@@ -1,129 +1,149 @@
 # Tree of Savior Addons 💧
 
-日本語 · [English](#english)
+日本語 · [English](#english) · [配布ファイル / Releases](https://github.com/rinodrops/TOSAddon/releases)
 
-艶姫 (rinodrops)が Tree of Savior 向けに保守する非公式アドオンです。日本語環境で動作確認を行っています。英語・韓国語環境での動作報告も歓迎します。
+艶姫（rinodrops）が開発・保守する Tree of Savior の非公式アドオンです。日本語環境で動作確認を行っています。英語・韓国語環境での動作報告も歓迎します。
 
-すべてのアドオンのインストール時のファイル名に **💧** が入ります。原作を引き継いだ派生版には名前の末尾に **RD** を付けています。
+## アドオン一覧
 
-## tpJoyExt RD
+アドオン名から詳しい使い方と設定方法を確認できます。
 
-ゲームパッドのクイックスロットを上下2段に並べ、合計40枠を同時に使えます。L2＋R2 でページを切り替える代わりに、肩ボタンの組み合わせで使う枠を選びます。
+| アドオン | 主な機能 | 必要なもの | 手動導入用 ZIP |
+| --- | --- | --- | --- |
+| [CloverFinder RD](addons/cloverfinder_rd/README.md) | 特別な敵をマークと音で通知 | `acutil.lua`、`json.lua` | `cloverfinder_rd-v1.0.0-manual.zip` |
+| [SkipSwitch](addons/skipswitch/README.md) | NPC の会話送りとカードブックの確認省略を個別に切り替え | なし | `skipswitch-v1.0.0-manual.zip` |
+| [tpJoyExt RD](addons/tpjoyext_rd/README.md) | ゲームパッド用の40枠を上下2段に表示 | `tpUtil`（別途導入） | `tpjoyext_rd-v1.0.0-manual.zip` |
+
+インストール後の IPF ファイル名には **💧** が入ります。原作を引き継いだ派生版は名前の末尾に **RD** が付きます。
+
+## インストール
+
+ゲームを終了し、旧版をお使いの場合は[リリースノート](#リリースノート)で移行手順を確認してください。導入方法は2通りです。
+
+- **Addon Manager**　表のアドオン名で検索し、使いたいものをインストールします。
+- **手動導入**　[Releases](https://github.com/rinodrops/TOSAddon/releases) で公開済みのバージョンを確認し、該当する `-manual.zip` を展開します。中の `data/` と `addons/` をゲームの同名フォルダーに統合します。CloverFinder RD の `source/` はゲームにコピーする必要はありません。
+
+**tpUtil は自動でインストールされません。** tpJoyExt RD の導入前に、Addon Manager で `tpUtil` を検索して別途インストールしてください。手動導入の場合も必要です。導入済みの場合はそのまま使えます。
+
+CloverFinder RD には、Addon Manager が導入する `release/lua/acutil.lua` と `release/lua/json.lua` が必要です。
+
+## リリースノート
+
+### CloverFinder RD
+
+**v1.0.0**　金・銀・青・赤・エリート・チャレンジの6種類を検出します。出現直後にバフが反映されない敵は再確認し、敵が消えたらマークも消します。
+
+- **旧版からの移行**　設定をバックアップし、旧 Clover Finder の IPF を `data/` の外に退避します。`addons/cloverfinder/setting.json` を残すと、RD 版の初回起動時に設定を引き継ぎます。パーティー通知は新規導入時には OFF、旧版で有効にしていた場合は ON のままです。
+- **動作確認**　`/clover test` で自分の頭上に4秒間マークが出て、効果音が鳴ります。テストではパーティーチャットに送信しません。
+
+Toukibi さんの Clover Finder v2.0.1 をもとにしています。[コマンド一覧](addons/cloverfinder_rd/README.md#コマンド) ・ [原作とライセンス](NOTICE.md#cloverfinder-rd)
+
+### SkipSwitch
+
+**v1.0.0**　画面左の **SS** を押して、2つのスイッチを開きます。起動時は **両方 OFF** です。折りたたんでも、タブの **N** と **B** で有効な機能が分かります。
+
+- **NPC**　文字を高速表示し、通常の台詞を自動で送ります。選択肢や OK が出たら止まるので、選択と決定は自分で行います。会話中でも切り替えられます。
+- **BOOK**　**ON の間にカードブックを使うと、確認なしで消費されます。** スイッチの切り替えだけで消費されることはありません。
+
+旧 FastRead の IPF は `data/` の外に退避してください。カードブックの確認を表示するには、BOOK と New Nexus Addons の **No Check** を両方 OFF にします。
+
+カードブックの機能は menimani さんの [FastRead](https://github.com/menimani/TOSAddon/tree/main/fastread) に着想を得ました。SkipSwitch は rinodrops の独自実装です。[操作と併用時の注意](addons/skipswitch/README.md)
+
+### tpJoyExt RD
+
+**v1.0.0**　ゲームパッドのクイックスロットを上下2段に並べ、合計40枠を同時に使えます。肩ボタンの組み合わせで枠を選びます。L2＋R2 は上段中央です。
 
 | 画面上の位置 | 左端 | 左から2番目 | 中央 | 右から2番目 | 右端 |
 | --- | --- | --- | --- | --- | --- |
 | 上段 | L1＋L2 | L2＋R1 | L2＋R2 | L1＋R2 | R1＋R2 |
 | 下段 | L1 | L2 | L1＋R1 | R2 | R1 |
 
-**tpUtil は自動でインストールされません。** ゲームを終了し、先に Addon Manager で `tpUtil` を検索して別途インストールしてください。導入済みの場合はそのまま使えます。
+旧 tpJoyExt の設定をバックアップしたら、旧版の IPF だけを `data/` の外に退避し、初回起動まで設定フォルダーを残します。旧版との同時使用はできません。
 
-旧 tpJoyExt をお使いの場合は設定をバックアップし、旧版の IPF だけを `data` の外に退避します。旧版との同時使用はできません。
-
-- **Addon Manager**　`tpJoyExt RD` を検索してインストールします。
-- **手動導入**　[Releases](https://github.com/rinodrops/TOSAddon/releases) の `tpjoyext_rd-v…-manual.zip` を展開し、`data` と `addons` をゲームの同名フォルダーにまとめます。
-
-[使い方・設定の引き継ぎ](addons/tpjoyext_rd/README.md) ・ [変更履歴](addons/tpjoyext_rd/CHANGELOG.md) ・ [ビルドとテスト](docs/development.md)
-
-原作は TP＠黒猫亭さんの [tpJoyExt v0.2.5](https://github.com/kuronekotei/ToSAddon/tree/9b8abc939df81cd533926727d7a2ac408087559d/tpJoyExt) です。[原作と参考資料](NOTICE.md)
-
-## CloverFinder RD
-
-金・銀・青・赤・エリート・チャレンジの対象を頭上のマークと音で知らせます。旧版の IPF を外し、設定フォルダーを残して切り替えます。`/clover test` で自分の頭上に4秒間マークを表示できます。
-
-[導入とコマンド](addons/cloverfinder_rd/README.md) ・ [原作とライセンス](NOTICE.md#cloverfinder-rd)
-
-## SkipSwitch
-
-画面左の **SS** を押すと、2つのスイッチが開きます。**NPC** は文字を高速表示し、通常の台詞を自動で送ります。選択肢と確認は手動です。**BOOK** はカードブック使用時の確認を省略します。初期値はどちらも OFF。前提アドオンはありません。
-
-カードブックの機能は menimani さんの [FastRead](https://github.com/menimani/TOSAddon/tree/main/fastread) に着想を得ました。SkipSwitch は rinodrops の独自実装です。
-
-[導入とボタンの使い方・No Check との併用](addons/skipswitch/README.md)
+原作は TP＠黒猫亭さんの [tpJoyExt v0.2.5](https://github.com/kuronekotei/ToSAddon/tree/9b8abc939df81cd533926727d7a2ac408087559d/tpJoyExt) です。[設定の引き継ぎ](addons/tpjoyext_rd/README.md#旧版からの移行) ・ [変更履歴](addons/tpjoyext_rd/CHANGELOG.md) ・ [原作と参考資料](NOTICE.md)
 
 ## 連絡先
 
-各アドオンの開発・保守は [rinodrops](https://github.com/rinodrops) が担当しています。
-
-- ゲーム内チーム名　**艶姫**
+- ゲーム内チーム名　**艶姫**（[rinodrops](https://github.com/rinodrops)）
 - Discord　**Rino/艶姫**（ID `rinodrops`）
 
 不具合のご連絡には、アドオン名、バージョン、発生したときの操作を添えていただけると助かります。
 
 ## リポジトリの構成
 
-各アドオンのソースとテストは [addons/](addons/) にまとめています。フォルダー名は [addons.json](addons.json) の `file` と同じです。
-
-| 場所 | 内容 |
-| --- | --- |
-| [addons/tpjoyext_rd/](addons/tpjoyext_rd/) | tpJoyExt RD の使い方と変更履歴。`src/` に Lua・XML、`tests/` にテストを収録 |
-| [addons/cloverfinder_rd/](addons/cloverfinder_rd/) | CloverFinder RD の使い方、ソース、テスト、ライセンス |
-| [addons/skipswitch/](addons/skipswitch/) | SkipSwitch の使い方、ソース、会話とアイテム使用のテスト |
-| [tools/](tools/) | 各アドオンに共通の IPF・ZIP 作成ツール |
-| [docs/](docs/development.md) | ビルド、テスト、新しいアドオンの追加手順 |
-
-ビルドした IPF と ZIP は `_dist/` に出力し、配布時に [Releases](https://github.com/rinodrops/TOSAddon/releases) に掲載します。
+[addons/](addons/) 内の各フォルダー名は [addons.json](addons.json) の `file` と同じです。各フォルダーの README に使い方、`src/` に Lua と XML、`tests/` にテストを収録しています。[tools/](tools/) の共通ツールで作成した IPF と ZIP は `_dist/` に出力されます。[ビルド・テスト・アドオン追加の手順](docs/development.md)
 
 ---
 
 ## English
 
-I’m 艶姫 (rinodrops). I maintain these unofficial addons for Tree of Savior. I test them with the game’s display language set to Japanese. Feedback from players using English or Korean is welcome.
+I’m 艶姫 (rinodrops). I develop and maintain these unofficial addons for Tree of Savior. I test them with the game’s display language set to Japanese. Feedback from players using English or Korean is welcome.
 
-Every installed filename includes **💧**. The **RD** suffix identifies forks.
+### Addons
 
-### tpJoyExt RD for gamepads
+Select an addon name to open its English guide.
 
-tpJoyExt RD displays all 40 quickslots in two rows. Hold the shoulder buttons shown below and press a face button to use a slot. L2+R2 selects the middle group in the top row, so you can use both rows without switching pages.
+| Addon | What it does | Requires | Manual ZIP |
+| --- | --- | --- | --- |
+| [CloverFinder RD](addons/cloverfinder_rd/README.md#english) | Marks special enemies and plays a sound | `acutil.lua` and `json.lua` | `cloverfinder_rd-v1.0.0-manual.zip` |
+| [SkipSwitch](addons/skipswitch/README.md#english) | Toggles NPC dialogue advancement and card book prompts independently | None | `skipswitch-v1.0.0-manual.zip` |
+| [tpJoyExt RD](addons/tpjoyext_rd/README.md#english) | Displays 40 gamepad quickslots in two rows | `tpUtil` (install separately) | `tpjoyext_rd-v1.0.0-manual.zip` |
+
+Every installed IPF filename includes **💧**. The **RD** suffix identifies forks.
+
+### Installation
+
+Close the game first. If you use an older addon, check the [release notes](#release-notes) for migration instructions. Choose one installation method.
+
+- **Addon Manager** — Search for the addon by its name in the table and install it.
+- **Manual installation** — Check [Releases](https://github.com/rinodrops/TOSAddon/releases) for published versions. Download the matching `-manual.zip`, extract it and merge the `data/` and `addons/` folders into the matching folders in your game directory. Leave CloverFinder RD’s `source/` folder outside the game directory.
+
+**[tpUtil](https://github.com/kuronekotei/ToSAddon/tree/master/tpUtil) is not installed automatically.** Before installing tpJoyExt RD, even from the manual ZIP, search for `tpUtil` in Addon Manager and install it separately. Skip this step if you already have tpUtil.
+
+CloverFinder RD requires `release/lua/acutil.lua` and `release/lua/json.lua`. Addon Manager supplies both files.
+
+### Release notes
+
+#### CloverFinder RD for special enemies
+
+**v1.0.0** — Detects gold, silver, blue, red, elite and challenge targets. It checks again if a buff appears late and removes the marker when the enemy disappears.
+
+- **Migration** — Back up your settings and move the original Clover Finder IPF out of `data/`. Keep `addons/cloverfinder/setting.json` in place for the first launch. Party notifications start OFF on a fresh install. If you enabled them in the original addon, the imported settings keep them ON.
+- **Preview** — Enter `/clover test` to see a four-second marker above your character and hear the sound. This sends no party message.
+
+Based on Clover Finder v2.0.1 by Toukibi. [Commands](addons/cloverfinder_rd/README.md#commands) · [Credits and license](addons/cloverfinder_rd/README.md#license)
+
+#### SkipSwitch for NPC dialogue and card books
+
+**v1.0.0** — Click **SS** on the left to open the two switches. **Both start OFF** when you launch the game. When the panel is collapsed, **N** and **B** show which switches are active.
+
+- **NPC** — Reveals text quickly and advances ordinary dialogue automatically. It stops at choices and OK prompts for you to decide. You can toggle it during a conversation.
+- **BOOK** — **Using a card book while this is ON consumes it without confirmation.** Toggling the switch alone never uses an item.
+
+Move the original FastRead IPF out of `data/`. To see the card book prompt, turn off both BOOK and **No Check** in New Nexus Addons.
+
+I built SkipSwitch independently. The card book feature takes inspiration from [FastRead](https://github.com/menimani/TOSAddon/tree/main/fastread) by menimani. [Controls and compatibility](addons/skipswitch/README.md#english)
+
+#### tpJoyExt RD for gamepads
+
+**v1.0.0** — Displays all 40 quickslots in two rows. Hold the shoulder buttons shown below and press a face button to use a slot. L2+R2 selects the middle group in the top row.
 
 | Row | Far left | Left | Center | Right | Far right |
 | --- | --- | --- | --- | --- | --- |
 | Top | L1+L2 | L2+R1 | L2+R2 | L1+R2 | R1+R2 |
 | Bottom | L1 | L2 | L1+R1 | R2 | R1 |
 
-**[tpUtil](https://github.com/kuronekotei/ToSAddon/tree/master/tpUtil) is not installed automatically.** Close the game, then search for `tpUtil` in Addon Manager and install it separately before installing tpJoyExt RD. Skip this step if you already have tpUtil.
+Back up your settings, move the original tpJoyExt IPF out of `data/` and leave the settings folder in place until the first launch. The two versions cannot run together.
 
-If you already use tpJoyExt, [back up your settings and move the old IPF out of `data`](addons/tpjoyext_rd/README.md#switching-from-tpjoyext). The two versions cannot run together.
-
-- **Addon Manager** — Search for `tpJoyExt RD` and install it.
-- **Manual installation** — Download `tpjoyext_rd-v…-manual.zip` from [Releases](https://github.com/rinodrops/TOSAddon/releases). Extract it and merge the `data` and `addons` folders into the matching folders in your game directory.
-
-[Installation, controls and settings](addons/tpjoyext_rd/README.md#english) · [Changelog (Japanese)](addons/tpjoyext_rd/CHANGELOG.md) · [Build and test guide (Japanese)](docs/development.md)
-
-This fork is based on [tpJoyExt v0.2.5](https://github.com/kuronekotei/ToSAddon/tree/9b8abc939df81cd533926727d7a2ac408087559d/tpJoyExt) by TP＠黒猫亭. See [Credits and references (Japanese)](NOTICE.md).
-
-### CloverFinder RD for special enemies
-
-Get a marker and sound for gold, silver, blue, red, elite and challenge targets. Remove the old IPF and keep the original settings folder when switching. Use `/clover test` for a four-second preview on your character.
-
-[Installation and commands](addons/cloverfinder_rd/README.md#english) · [Credits and license](addons/cloverfinder_rd/README.md#license)
-
-### SkipSwitch
-
-Click **SS** on the left to open the switches. **NPC** reveals text quickly and advances ordinary dialogue automatically. You make all choices and confirm decisions yourself. **BOOK** skips the card book confirmation. Both switches start OFF. No other addons are required.
-
-I built SkipSwitch independently. The card book feature takes inspiration from [FastRead](https://github.com/menimani/TOSAddon/tree/main/fastread) by menimani.
-
-[Installation, controls and using No Check](addons/skipswitch/README.md#english)
+Based on [tpJoyExt v0.2.5](https://github.com/kuronekotei/ToSAddon/tree/9b8abc939df81cd533926727d7a2ac408087559d/tpJoyExt) by TP＠黒猫亭. [Settings migration](addons/tpjoyext_rd/README.md#switching-from-tpjoyext) · [Changelog (Japanese)](addons/tpjoyext_rd/CHANGELOG.md) · [Credits and references (Japanese)](NOTICE.md)
 
 ### Contact
 
-[rinodrops](https://github.com/rinodrops) develops and maintains these addons.
-
-- **In-game team name** — 艶姫
+- **In-game team name** — 艶姫 ([rinodrops](https://github.com/rinodrops))
 - **Discord** — Rino/艶姫 (username `rinodrops`)
 
-When reporting a bug, please include the addon name, its version and what you were doing when the problem occurred.
+When reporting a bug, please include the addon name, version and what you were doing when the problem occurred.
 
 ### Repository layout
 
-Each addon has a folder under [addons/](addons/) that matches its `file` value in [addons.json](addons.json).
-
-| Path | Contents |
-| --- | --- |
-| [addons/tpjoyext_rd/](addons/tpjoyext_rd/) | User guide, changelog, Lua and XML files in `src/`, and tests in `tests/` |
-| [addons/cloverfinder_rd/](addons/cloverfinder_rd/) | CloverFinder RD guide, source, tests and license |
-| [addons/skipswitch/](addons/skipswitch/) | SkipSwitch guide, source and tests for dialogue and item use |
-| [tools/](tools/) | Shared tools for building IPF and ZIP files |
-| [docs/](docs/development.md) | Instructions for building, testing and adding addons (Japanese) |
-
-The build tools save IPF and ZIP files to `_dist/`. You can find published versions on the [Releases page](https://github.com/rinodrops/TOSAddon/releases).
+Each folder under [addons/](addons/) matches a `file` entry in [addons.json](addons.json). It contains a user guide, Lua and XML files in `src/` and tests in `tests/`. The shared [build tools](tools/) save IPF and ZIP files to `_dist/`. [Building, testing and adding addons (Japanese)](docs/development.md)
