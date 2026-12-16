@@ -1,0 +1,16 @@
+# Private top-level directories for build outputs and local working files
+/_dist/
+/_local/
+**/backup/
+*.ipf
+*.disabled
+*.zip
+stg_*.lua
+*.log
+.env
+.env.*
+node_modules/
+.DS_Store
+Thumbs.db
+/.vscode/
+/.idea/

@@ -1,0 +1,48 @@
+param([string] $Id = 'tpjoyext_rd')
+
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+$dist = Join-Path $root '_dist'
+& node (Join-Path $PSScriptRoot 'build.cjs') $Id
+if ($LASTEXITCODE -ne 0) { throw 'IPF build failed' }
+
+$catalog = Get-Content -LiteralPath (Join-Path $root 'addons.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$addon = $catalog | Where-Object { $_.file -eq $Id }
+$name = '_{0}-{1}-{2}.ipf' -f $addon.file, $addon.unicode, $addon.fileVersion
+$source = Join-Path $dist "manual/$name"
+$archive = Join-Path $dist ($addon.releaseTag + '-manual.zip')
+$data = "data/$name"
+$settings = "addons/$Id/"
+
+# Preserve the Unicode filename and create an empty directory for first-run settings.
+Add-Type -AssemblyName System.IO.Compression
+$stream = [IO.File]::Open($archive, [IO.FileMode]::Create, [IO.FileAccess]::Write)
+try {
+    $zip = [IO.Compression.ZipArchive]::new($stream, 'Create', $true, [Text.Encoding]::UTF8)
+    try {
+        $stamp = [DateTimeOffset]::new(2000, 1, 1, 0, 0, 0, [TimeSpan]::Zero)
+        $folder = $zip.CreateEntry($settings)
+        $folder.LastWriteTime = $stamp
+        $entry = $zip.CreateEntry($data, [IO.Compression.CompressionLevel]::NoCompression)
+        $entry.LastWriteTime = $stamp
+        $out = $entry.Open()
+        try {
+            $bytes = [IO.File]::ReadAllBytes($source)
+            $out.Write($bytes, 0, $bytes.Length)
+        } finally { $out.Dispose() }
+    } finally { $zip.Dispose() }
+} finally { $stream.Dispose() }
+
+$stream = [IO.File]::OpenRead($archive)
+try {
+    $zip = [IO.Compression.ZipArchive]::new($stream, 'Read')
+    try {
+        if ($zip.Entries.Count -ne 2 -or !$zip.GetEntry($settings)) { throw 'Invalid ZIP layout' }
+        $inputStream = $zip.GetEntry($data).Open()
+        try {
+            $hash = (Get-FileHash -InputStream $inputStream).Hash
+            if ($hash -ne (Get-FileHash -LiteralPath $source).Hash) { throw 'IPF hash mismatch' }
+        } finally { $inputStream.Dispose() }
+    } finally { $zip.Dispose() }
+} finally { $stream.Dispose() }
+Write-Output "Verified $archive"

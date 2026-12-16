@@ -1,0 +1,39 @@
+const assert = require('node:assert/strict');
+const { spawnSync } = require('node:child_process');
+const path = require('node:path');
+const { build } = require('../../../tools/build.cjs');
+const { open } = require('../../../tools/ipf.cjs');
+
+const { addon, files, prefix } = build('tpjoyext_rd');
+assert.equal(addon.name, 'tpJoyExt RD');
+const quote = bytes => {
+  const text = bytes.toString('utf8').replace(/^\uFEFF/, '');
+  assert(!text.includes(']======]'));
+  return '[======[' + text + ']======]';
+};
+const script = [
+  'local source = ' + quote(files.get(prefix + 'tpjoyext_rd.lua')()),
+  "local check = dofile('controls.lua')",
+  "local settings = dofile('settings.lua')",
+  'settings(source)',
+  'check(source)',
+];
+const game = process.argv[2];
+if (game) {
+  const get = (revision, ext) => {
+    const archive = open(path.join(game, 'patch', revision + '_001001.ipf'));
+    const key = 'addon.ipf/joystickquickslot/joystickquickslot.' + ext;
+    return quote(archive.files.get(key)());
+  };
+  script.push('check(source,' + get(417421, 'xml') + ',' + get(417723, 'lua') + ')');
+}
+const result = spawnSync(process.env.NVIM_EXE || 'nvim', [
+  '--headless', '-u', 'NONE', '-i', 'NONE', '-n', '--noplugin', '-l', '-',
+], { cwd: __dirname, input: script.join('\n'), timeout: 20000, encoding: 'utf8' });
+if (result.error) throw result.error;
+const report = result.stdout + result.stderr;
+console.log(report);
+assert.equal(result.status, 0);
+assert.match(report, /PASS new settings/);
+assert.equal((report.match(/PASS 80/g) || []).length, game ? 2 : 1);
+if (game) assert.match(report, /PASS deferred refresh/);

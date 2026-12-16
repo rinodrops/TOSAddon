@@ -1,0 +1,51 @@
+# ビルドとテスト
+
+リポジトリのルートで実行します。ビルドには Node.js 22.2 以降、テストには LuaJIT を含む Neovim が必要です。追加の npm パッケージは使いません。
+
+## 配布ファイル
+
+```powershell
+node tools/build.cjs tpjoyext_rd
+```
+
+[addons.json](../addons.json) の `file` を識別子（`<id>`）として、`addons/<id>/src/` から Lua と XML を読みます。IPF を生成後に再展開し、エントリー名、サイズ、CRC、ソースとの一致を調べます。引数を省略するとカタログ全体をビルドします。
+
+リポジトリの [addons/](../addons/) は開発用です。ゲーム側の `addons/` には設定ファイルを置きます。手動で導入する際は、配布用 ZIP 内の `data/` と `addons/` を使ってください。
+
+手動インストール用の ZIP も作るときは PowerShell で次のコマンドを使います。IPF のビルドと ZIP 内のファイル名・ハッシュの確認も行います。
+
+```powershell
+./tools/manual.ps1 tpjoyext_rd
+```
+
+| 生成物 | 用途 |
+| --- | --- |
+| `_dist/tpjoyext_rd-v1.0.0.ipf` | Addon Manager が Releases から取得するファイル |
+| `_dist/tpjoyext_rd-v1.0.0.ipf.sha256` | IPF のチェックサム |
+| `_dist/tpjoyext_rd-v1.0.0-manual.zip` | 手動インストール用。IPF と空の設定フォルダーを収録 |
+| `_dist/manual/_tpjoyext_rd-💧-v1.0.0.ipf` | ゲーム内でのファイル名を使ったローカル確認用 |
+
+## テスト
+
+```powershell
+node addons/tpjoyext_rd/tests/test.cjs
+```
+
+再ビルドした IPF の Lua を読み込み、設定の移行、上下段の配置、5つの複合キー表示、全40枠の割り当てと点灯を検証します。入力は新旧2方式です。ほかに乗降、休憩、変身用スロットへの切り替えを確認します。実行ファイルが PATH にない場合は環境変数 `NVIM_EXE` に Neovim のパスを指定してください。
+
+ゲーム本体と組み合わせる追加テストは、クライアント終了後にインストール先を第1引数に指定します。
+
+```powershell
+node addons/tpjoyext_rd/tests/test.cjs "C:\Program Files (x86)\Steam\steamapps\common\Tree of Savior (Japanese Ver.)"
+```
+
+手元の `patch/417421_001001.ipf` の XML と `patch/417723_001001.ipf` の Lua を読み取り、非表示中に保留された更新がパッド表示時に一度だけ実行されることを確認します。このテストは対象パッチを保持する環境向けです。ゲームの操作やインストールは行いません。
+
+実機では再ログイン、キーボードからパッドへの切り替え、マップ移動の後に上下段のアイコンとキー名を確認し、両段のスキルを実際に使ってください。
+
+## アドオンを追加するとき
+
+1. 表示名は「原作名 RD」、識別子は英小文字の `原作名_rd` とし、`unicode` に 💧 を使います。原作の配布条件を確認し、出典を記載します。
+2. `addons/<id>/src/<id>.lua` と `addons/<id>/src/<id>.xml` を配置します。フレーム名、初期化関数名、設定フォルダーは識別子に合わせます。
+3. [addons.json](../addons.json) に項目を追加します。バージョンはアドオンごとに管理し、タグを `<id>-vX.Y.Z` とします。
+4. [Addon Manager の実装](https://github.com/MizukiBelhi/Addon-Manager/blob/master/Source/AddonManager/DownloadManager.cs)は表示名を小文字にしたフォルダーの README を優先し、取得できない場合はルートの README を表示します。ルートから各アドオンの導入手順にたどれるようにします。
