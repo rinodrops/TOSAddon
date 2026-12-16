@@ -8,5 +8,25 @@
     "unicode": "💧",
     "description": "パッド用クイックスロット40枠を上下2段に表示します。TP＠黒猫亭さんの tpJoyExt をもとに rinodrops が開発した非公式の派生版です。<br>tpUtil は自動でインストールされません。先に Addon Manager で tpUtil を検索し、別途インストールしてください。<br>旧 tpJoyExt の IPF を外し、旧設定フォルダーは初回起動まで残してください。<br>日本語環境で動作確認を行っています。英語・韓国語環境での動作報告も歓迎します。<br><br>Unofficial fork of tpJoyExt. Displays all 40 gamepad quickslots in two rows.<br>tpUtil is not installed automatically. Search for tpUtil in Addon Manager and install it separately before installing tpJoyExt RD.<br>Remove the original tpJoyExt IPF. Keep the old settings folder until the first launch.<br>Tested with the game’s display language set to Japanese. Feedback from players using English or Korean is welcome.",
     "tags": ["joystick", "controller", "gamepad", "quickslot", "tpjoyext", "rinodrops"]
+  },
+  {
+    "name": "CloverFinder RD",
+    "file": "cloverfinder_rd",
+    "extension": "ipf",
+    "fileVersion": "v1.0.0",
+    "releaseTag": "cloverfinder_rd-v1.0.0",
+    "unicode": "💧",
+    "description": "特別なバフを持つ敵を見つけてマークと音で知らせます。Toukibi さんの Clover Finder v2.0.1 をもとにした非公式の派生版です。<br>旧版の IPF は外し、設定フォルダーは初回起動まで残してください。/clover test で表示と音を確認できます。<br><br>Marks nearby enemies with special buffs and plays a sound. Unofficial fork of Clover Finder v2.0.1 by Toukibi.<br>Remove the original IPF and keep its settings folder until the first launch. Use /clover test to check the marker and sound.",
+    "tags": ["cloverfinder", "clover", "monster", "buff", "rinodrops"]
+  },
+  {
+    "name": "SkipSwitch",
+    "file": "skipswitch",
+    "extension": "ipf",
+    "fileVersion": "v1.0.0",
+    "releaseTag": "skipswitch-v1.0.0",
+    "unicode": "💧",
+    "description": "画面左の SS を押してスイッチを開きます。NPC は文字を高速表示し、通常の台詞を自動で送ります。会話の選択と決定は手動です。BOOK はカードブック使用時の確認を省略します。初期値は両方 OFF。前提アドオンはありません。旧 FastRead は外してください。確認を残すには New Nexus Addons の No Check も無効にしてください。<br><br>Click SS to open the switches. NPC reveals text quickly and advances dialogue automatically. Choices and confirmations remain manual. BOOK skips the card book confirmation. Both start OFF. No dependencies. Remove FastRead and disable No Check in New Nexus Addons if you want card book prompts.",
+    "tags": ["skipswitch", "dialogue", "npc", "cardbook", "rinodrops"]
   }
 ]

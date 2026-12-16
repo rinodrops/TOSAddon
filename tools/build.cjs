@@ -7,14 +7,15 @@ const { open, pack } = require('./ipf.cjs');
 const catalog = require('../addons.json');
 const root = path.resolve(__dirname, '..');
 
-function validateCatalog() {
-  assert(Array.isArray(catalog) && catalog.length > 0);
+function validateCatalog(entries = catalog) {
+  assert(Array.isArray(entries) && entries.length > 0);
   const ids = new Set();
   const tags = new Set();
-  for (const addon of catalog) {
+  for (const addon of entries) {
     const { name, file, fileVersion, releaseTag, extension, unicode } = addon;
-    assert.match(name, /.+ RD$/);
-    assert.match(file, /^[a-z][a-z0-9_]*_rd$/);
+    assert(typeof name === 'string' && name.trim() === name && name.length > 0, 'Invalid display name');
+    assert.match(file, /^[a-z][a-z0-9_]*$/);
+    assert.equal(name.endsWith(' RD'), file.endsWith('_rd'), 'Expected paired RD suffixes');
     assert.match(fileVersion, /^v\d+\.\d+\.\d+$/);
     assert.equal(releaseTag, `${file}-${fileVersion}`);
     assert.equal(extension, 'ipf');
@@ -66,4 +67,4 @@ if (require.main === module) {
   const ids = process.argv.slice(2);
   for (const id of ids.length ? ids : catalog.map(a => a.file)) build(id);
 }
-module.exports = { build };
+module.exports = { build, validateCatalog };
