@@ -1,25 +1,92 @@
--- SkipSwitch by rinodrops. Both switches reset when the UI loads.
-local npc_enabled, book_enabled, expanded = false, false, false
+-- SkipSwitch by rinodrops. Only user preferences are shared across sessions.
+local settings_path = "../addons/skipswitch/settings.json"
+local prefs = {npc = false, book = false, expanded = false}
+local save_failed = false
 local page, due
 local inventory_hooked, requesting = false, false
+
+local function read_settings()
+    local file = io.open(settings_path, "r")
+    if not file then return end
+    local data = file:read(4097)
+    file:close()
+    -- The client decoder accepts trailing input. Expect a single flat object.
+    if not data or #data > 4096 or not data:match("^%s*{[^{}]*}%s*$") or data:find(",%s*}") then return end
+    return require("json_imc").decode(data)
+end
+
+local function load_settings()
+    local ok, saved = pcall(read_settings)
+    if not ok or type(saved) ~= "table" then return end
+    prefs.npc = saved.npc == true
+    prefs.book = saved.book == true
+    prefs.expanded = saved.expanded == true
+    if type(saved.x) == "number" and type(saved.y) == "number"
+        and saved.x % 1 == 0 and saved.y % 1 == 0 then
+        prefs.x, prefs.y = saved.x, saved.y
+    end
+end
+
+local function write_settings()
+    local data = require("json_imc").encode(prefs)
+    local file, _, code = io.open(settings_path, "w")
+    if not file and code == 2 and os and os.execute then
+        -- A manual IPF-only install may lack the folder supplied by the ZIP.
+        os.execute([[if not exist "..\addons\skipswitch" mkdir "..\addons\skipswitch"]])
+        file = io.open(settings_path, "w")
+    end
+    if not file then return false end
+    local written = file:write(data)
+    local closed = file:close()
+    return written and closed
+end
+
+local function save_settings()
+    local ok, saved = pcall(write_settings)
+    if not (ok and saved) and not save_failed then
+        CHAT_SYSTEM("[SkipSwitch] Cannot save settings. Check the addons/skipswitch folder.")
+    end
+    save_failed = not (ok and saved)
+end
+
+local function position_panel(frame)
+    if not prefs.x then return end
+    local x = math.max(0, math.min(prefs.x, ui.GetClientInitialWidth() - frame:GetWidth()))
+    local y = math.max(0, math.min(prefs.y, ui.GetClientInitialHeight() - frame:GetHeight()))
+    frame:SetPos(x, y)
+end
+
+function SKIPSWITCH_ON_DRAG_END(frame)
+    local x, y = frame:GetX(), frame:GetY()
+    if prefs.x == x and prefs.y == y then return end
+    prefs.x, prefs.y = x, y
+    position_panel(frame)
+    save_settings()
+end
 
 local function update_buttons(frame)
     local function label(name, enabled)
         local button = GET_CHILD(frame, name, "ui::CButton")
         local state = enabled and "{#8df5ab}ON" or "{#e2e4e8}OFF"
         button:SetText("{ol}{s13}" .. name .. " " .. state)
-        button:ShowWindow(expanded and 1 or 0)
+        button:ShowWindow(prefs.expanded and 1 or 0)
     end
-    frame:Resize(expanded and 224 or 64, 26)
-    local active = (npc_enabled and "{#8df5ab}N" or "") .. (book_enabled and "{#ffcf72}B" or "")
+    frame:Resize(prefs.expanded and 224 or 64, 26)
+    position_panel(frame)
+    local active = (prefs.npc and "{#8df5ab}N" or "") .. (prefs.book and "{#ffcf72}B" or "")
     GET_CHILD(frame, "SS", "ui::CButton"):SetText("{ol}{s13}SS" .. (active ~= "" and " " .. active or ""))
-    label("NPC", npc_enabled)
-    label("BOOK", book_enabled)
+    label("NPC", prefs.npc)
+    label("BOOK", prefs.book)
+end
+
+local function apply_change(frame)
+    update_buttons(frame)
+    save_settings()
 end
 
 function SKIPSWITCH_TOGGLE_PANEL(frame)
-    expanded = not expanded
-    update_buttons(frame)
+    prefs.expanded = not prefs.expanded
+    apply_change(frame)
 end
 
 local function cancel()
@@ -27,7 +94,7 @@ local function cancel()
 end
 
 local function schedule()
-    if npc_enabled and page and not page.sent then
+    if prefs.npc and page and not page.sent then
         due = imcTime.GetAppTime() + 0.2
     else
         due = nil
@@ -35,14 +102,14 @@ local function schedule()
 end
 
 function SKIPSWITCH_TOGGLE_NPC(frame)
-    npc_enabled = not npc_enabled
+    prefs.npc = not prefs.npc
     schedule()
-    update_buttons(frame)
+    apply_change(frame)
 end
 
 function SKIPSWITCH_TOGGLE_BOOK(frame)
-    book_enabled = not book_enabled
-    update_buttons(frame)
+    prefs.book = not prefs.book
+    apply_change(frame)
 end
 
 -- NEXT and OK share a frame type. Keep the event that identified the page.
@@ -152,12 +219,12 @@ local function advance()
 end
 
 function SKIPSWITCH_TICK(frame)
-    if due and npc_enabled then
+    if due and prefs.npc then
         local ok, err = pcall(advance)
         if not ok then
             cancel()
-            npc_enabled = false
-            update_buttons(frame)
+            prefs.npc = false
+            apply_change(frame)
             print("[SkipSwitch] Dialogue paused: " .. tostring(err))
         end
     end
@@ -183,7 +250,7 @@ local function hook_inventory()
     end
     inventory_hooked = true
     BEFORE_APPLIED_NON_EQUIP_ITEM_OPEN = function(inv_item, ...)
-        if not book_enabled then
+        if not prefs.book then
             return previous(inv_item, ...)
         end
         local valid, guid = pcall(book_guid, inv_item)
@@ -211,6 +278,8 @@ function SKIPSWITCH_ON_START(frame)
 end
 
 function SKIPSWITCH_ON_INIT(addon, frame)
+    load_settings()
+    frame:SetEventScript(ui.LBUTTONUP, "SKIPSWITCH_ON_DRAG_END")
     addon:RegisterMsg("GAME_START", "SKIPSWITCH_ON_START")
     addon:RegisterMsg("GAME_START_3SEC", "SKIPSWITCH_ON_START")
     for _, msg in ipairs({
