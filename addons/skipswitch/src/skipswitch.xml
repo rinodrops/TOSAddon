@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<uiframe name="skipswitch" x="0" y="0" width="124" height="104" create="open">
+    <frame layout_gravity="left center" margin="16 0 0 0"/>
+    <skin frameskin="chat_window"/>
+    <draw drawtitlebar="false"/>
+    <layer topmostlayer="true" layerlevel="101"/>
+    <input moveable="true" hittestframe="true" moveintitlebar="false"/>
+    <option visible="true" alwaysVisible="true" hideable="false" closebutton="false"/>
+    <controls>
+        <richtext name="title" rect="0 5 124 20" textalign="center center" resizebytext="false" hittest="false" caption="{ol}{s14}{#9adffd}SkipSwitch"/>
+        <button name="NPC" rect="8 27 108 34" skin="test_gray_button" caption="NPC   OFF" LBtnUpScp="SKIPSWITCH_TOGGLE_NPC" texttooltip="Advance plain NPC dialogue"/>
+        <button name="BOOK" rect="8 63 108 34" skin="test_gray_button" caption="BOOK   OFF" LBtnUpScp="SKIPSWITCH_TOGGLE_BOOK" texttooltip="Skip the card book use confirmation"/>
+        <timer name="addontimer" rect="0 0 10 10"/>
+    </controls>
+</uiframe>

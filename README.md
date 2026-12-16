@@ -4,7 +4,7 @@
 
 艶姫 (rinodrops)が Tree of Savior 向けに保守する非公式アドオンです。日本語環境で動作確認を行っています。英語・韓国語環境での動作報告も歓迎します。
 
-原作から引き継いだアドオンは、名前の末尾に **RD**、インストール時のファイル名に **💧** を付けています。
+すべてのアドオンのインストール時のファイル名に **💧** が入ります。原作を引き継いだ派生版には名前の末尾に **RD** を付けています。
 
 ## tpJoyExt RD
 
@@ -32,9 +32,17 @@
 
 [導入とコマンド](addons/cloverfinder_rd/README.md) ・ [原作とライセンス](NOTICE.md#cloverfinder-rd)
 
+## SkipSwitch
+
+画面左の **NPC** で通常の台詞を自動で送り、**BOOK** でカードブック使用時の確認を省略できます。初期値はどちらも OFF。会話の選択肢と決定は手動です。前提アドオンはありません。
+
+カードブックの機能は menimani さんの [FastRead](https://github.com/menimani/TOSAddon/tree/main/fastread) に着想を得ました。SkipSwitch は rinodrops の独自実装です。
+
+[導入とボタンの使い方・No Check との併用](addons/skipswitch/README.md)
+
 ## 連絡先
 
-RD 版の開発・保守は [rinodrops](https://github.com/rinodrops) が担当しています。
+各アドオンの開発・保守は [rinodrops](https://github.com/rinodrops) が担当しています。
 
 - ゲーム内チーム名　**艶姫**
 - Discord　**Rino/艶姫**（ID `rinodrops`）
@@ -49,6 +57,7 @@ RD 版の開発・保守は [rinodrops](https://github.com/rinodrops) が担当�
 | --- | --- |
 | [addons/tpjoyext_rd/](addons/tpjoyext_rd/) | tpJoyExt RD の使い方と変更履歴。`src/` に Lua・XML、`tests/` にテストを収録 |
 | [addons/cloverfinder_rd/](addons/cloverfinder_rd/) | CloverFinder RD の使い方、ソース、テスト、ライセンス |
+| [addons/skipswitch/](addons/skipswitch/) | SkipSwitch の使い方、ソース、会話とアイテム使用のテスト |
 | [tools/](tools/) | 各アドオンに共通の IPF・ZIP 作成ツール |
 | [docs/](docs/development.md) | ビルド、テスト、新しいアドオンの追加手順 |
 
@@ -60,7 +69,7 @@ RD 版の開発・保守は [rinodrops](https://github.com/rinodrops) が担当�
 
 I’m 艶姫 (rinodrops). I maintain these unofficial addons for Tree of Savior. I test them with the game’s display language set to Japanese. Feedback from players using English or Korean is welcome.
 
-My forks have **RD** at the end of the addon name and **💧** in the installed filename.
+Every installed filename includes **💧**. The **RD** suffix identifies forks.
 
 ### tpJoyExt RD for gamepads
 
@@ -88,9 +97,17 @@ Get a marker and sound for gold, silver, blue, red, elite and challenge targets.
 
 [Installation and commands](addons/cloverfinder_rd/README.md#english) · [Credits and license](addons/cloverfinder_rd/README.md#license)
 
+### SkipSwitch
+
+Use **NPC** to advance plain dialogue automatically and **BOOK** to skip the card book confirmation. Both buttons start OFF. You still make dialogue choices and confirm decisions yourself. No other addons are required.
+
+I built SkipSwitch independently. The card book feature takes inspiration from [FastRead](https://github.com/menimani/TOSAddon/tree/main/fastread) by menimani.
+
+[Installation, controls and using No Check](addons/skipswitch/README.md#english)
+
 ### Contact
 
-[rinodrops](https://github.com/rinodrops) develops and maintains the RD versions.
+[rinodrops](https://github.com/rinodrops) develops and maintains these addons.
 
 - **In-game team name** — 艶姫
 - **Discord** — Rino/艶姫 (username `rinodrops`)
@@ -105,6 +122,7 @@ Each addon has a folder under [addons/](addons/) that matches its `file` value i
 | --- | --- |
 | [addons/tpjoyext_rd/](addons/tpjoyext_rd/) | User guide, changelog, Lua and XML files in `src/`, and tests in `tests/` |
 | [addons/cloverfinder_rd/](addons/cloverfinder_rd/) | CloverFinder RD guide, source, tests and license |
+| [addons/skipswitch/](addons/skipswitch/) | SkipSwitch guide, source and tests for dialogue and item use |
 | [tools/](tools/) | Shared tools for building IPF and ZIP files |
 | [docs/](docs/development.md) | Instructions for building, testing and adding addons (Japanese) |
 

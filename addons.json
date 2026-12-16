@@ -18,5 +18,15 @@
     "unicode": "💧",
     "description": "特別なバフを持つ敵を見つけてマークと音で知らせます。Toukibi さんの Clover Finder v2.0.1 をもとにした非公式の派生版です。<br>旧版の IPF は外し、設定フォルダーは初回起動まで残してください。/clover test で表示と音を確認できます。<br><br>Marks nearby enemies with special buffs and plays a sound. Unofficial fork of Clover Finder v2.0.1 by Toukibi.<br>Remove the original IPF and keep its settings folder until the first launch. Use /clover test to check the marker and sound.",
     "tags": ["cloverfinder", "clover", "monster", "buff", "rinodrops"]
+  },
+  {
+    "name": "SkipSwitch",
+    "file": "skipswitch",
+    "extension": "ipf",
+    "fileVersion": "v1.0.0",
+    "releaseTag": "skipswitch-v1.0.0",
+    "unicode": "💧",
+    "description": "NPC の通常の台詞送りとカードブック使用時の確認省略を、ゲーム内のボタンで個別に切り替えます。初期値は両方 OFF。選択肢と決定は手動です。前提アドオンはありません。旧 FastRead は外してください。確認を残すには New Nexus Addons の No Check も無効にしてください。<br><br>Independently toggle automatic NPC dialogue advancement and skipping the card book confirmation. Both start OFF. Choices and confirmations remain manual during dialogue. No dependencies. Remove FastRead and disable No Check in New Nexus Addons if you want card book prompts.",
+    "tags": ["skipswitch", "dialogue", "npc", "cardbook", "rinodrops"]
   }
 ]

@@ -55,9 +55,25 @@ node addons/cloverfinder_rd/tests/test.cjs "C:\Program Files (x86)\Steam\steamap
 
 実機では旧版の IPF を外してから `/clover test` と `/clover status` を確認します。実際の検出は対象のいるフィールドで別途確認します。ZIP の `source/` 直下から `node tools/build.cjs cloverfinder_rd` で IPF を再作成できます。
 
+## SkipSwitch のビルドとテスト
+
+```powershell
+node tools/test_catalog.cjs
+node tools/build.cjs skipswitch
+node addons/skipswitch/tests/test.cjs
+node addons/skipswitch/tests/test.cjs "C:\Program Files (x86)\Steam\steamapps\common\Tree of Savior (Japanese Ver.)"
+./tools/manual.ps1 skipswitch
+```
+
+カタログのテストでは独自名と派生版名の混在、接尾辞の不一致、空名、不正な識別子、重複、配布情報の誤りを検査します。
+
+SkipSwitch のテストでは IPF 内の Lua を使い、ボタンの全4通り、会話中の切り替え、重複イベント、選択画面やマップ移動での停止、カードブックの使用判定を検証します。No Check の動作を模擬し、読み込み順も入れ替えます。ゲームのパスを渡すと、追加でパッチ 402785 と 417723 の会話・アイテム処理を読み込みます。どちらもゲームへの入力やアイテム消費はありません。
+
+実機では旧 FastRead を外し、通常の会話で NPC の ON / OFF を切り替えます。選択画面で止まり、プレイヤーが選ぶまで進まないことを確認します。BOOK は実際に消費する予定のときだけ有効にしてください。
+
 ## アドオンを追加するとき
 
-1. 表示名は「原作名 RD」、識別子は英小文字の `原作名_rd` とし、`unicode` に 💧 を使います。原作の配布条件を確認し、出典を記載します。
+1. 派生版は `CloverFinder RD` と `cloverfinder_rd` のように表示名と識別子の両方に接尾辞を付け、原作の配布条件を確認して出典を記載します。独自開発は `SkipSwitch` と `skipswitch` のように両方の接尾辞を省きます。識別子は英小文字で始め、英小文字・数字・アンダースコアだけを使います。`unicode` は共通で 💧 です。
 2. `addons/<id>/src/<id>.lua` と `addons/<id>/src/<id>.xml` を配置します。フレーム名、初期化関数名、設定フォルダーは識別子に合わせます。
 3. [addons.json](../addons.json) に項目を追加します。バージョンはアドオンごとに管理し、タグを `<id>-vX.Y.Z` とします。
 4. [Addon Manager の実装](https://github.com/MizukiBelhi/Addon-Manager/blob/master/Source/AddonManager/DownloadManager.cs)は表示名を小文字にしたフォルダーの README を優先し、取得できない場合はルートの README を表示します。ルートから各アドオンの導入手順にたどれるようにします。
