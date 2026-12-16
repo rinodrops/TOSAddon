@@ -43,6 +43,18 @@ node addons/tpjoyext_rd/tests/test.cjs "C:\Program Files (x86)\Steam\steamapps\c
 
 実機では再ログイン、キーボードからパッドへの切り替え、マップ移動の後に上下段のアイコンとキー名を確認し、両段のスキルを実際に使ってください。
 
+## CloverFinder RD のビルドとテスト
+
+```powershell
+node addons/cloverfinder_rd/tests/test.cjs
+node addons/cloverfinder_rd/tests/test.cjs "C:\Program Files (x86)\Steam\steamapps\common\Tree of Savior (Japanese Ver.)"
+./tools/manual.ps1 cloverfinder_rd
+```
+
+1行目は生成した IPF から Lua を取り出し、6種類の表示、敵の消滅、バフの遅延、通知の重複防止、設定移行を検証します。2行目では追加で手元のパッチ 380473、417421、417551 の表示部品と位置決め関数を使います。ゲームへの入力やチャット送信はありません。
+
+実機では旧版の IPF を外してから `/clover test` と `/clover status` を確認します。実際の検出は対象のいるフィールドで別途確認します。ZIP の `source/` 直下から `node tools/build.cjs cloverfinder_rd` で IPF を再作成できます。
+
 ## アドオンを追加するとき
 
 1. 表示名は「原作名 RD」、識別子は英小文字の `原作名_rd` とし、`unicode` に 💧 を使います。原作の配布条件を確認し、出典を記載します。
