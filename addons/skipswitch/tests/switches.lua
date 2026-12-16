@@ -3,16 +3,43 @@ local hook = "BEFORE_APPLIED_NON_EQUIP_ITEM_OPEN"
 local book = "SCR_SUMMON_MONSTER_FROM_CARDBOOK"
 local legend = "SCR_QUEST_CLEAR_LEGEND_CARD_LIFT"
 local next_msg = "DIALOG_CHANGE_NEXT"
+local json
 local function noop() end
 local function load_ui(code, env)
     setfenv(assert(loadstring(code)), env)()
 end
 
-local function session_mock(source, client, order, no_check)
+-- Each simulated installation lives in Neovim's temporary directory.
+local function installation()
+    local dir = vim.fn.tempname()
+    local disk = {path = dir .. "/settings.json", writes = 0, warnings = 0, created = 0}
+    function disk.open(path, mode)
+        assert(path == "../addons/skipswitch/settings.json")
+        if mode == "w" and disk.readonly then return nil, "Access denied", 13 end
+        local file, message, code = io.open(disk.path, mode)
+        if file and mode == "w" then disk.writes = disk.writes + 1 end
+        return file, message, code
+    end
+    function disk.mkdir(command)
+        assert(command == [[if not exist "..\addons\skipswitch" mkdir "..\addons\skipswitch"]])
+        disk.created = disk.created + 1
+        vim.fn.mkdir(dir)
+    end
+    return disk
+end
+
+local function session_mock(source, client, order, no_check, storage)
     local s = {time = 0, target = 10, map = "town", hp = 1, cooldown = 0,
         prompts = 0, requests = 0, used = 0, advanced = 0, revealed = 0, calls = 0,
         fast = 0, opened = 0, prepared = 0}
     local env = {ipairs = ipairs, pcall = pcall, type = type, tostring = tostring, string = string, print = noop}
+    local disk = storage or installation()
+    env.io, env.os, env.math = {open = disk.open}, {execute = disk.mkdir}, math
+    env.require = function(name)
+        assert(name == "json_imc")
+        return json
+    end
+    env.CHAT_SYSTEM = function() disk.warnings = disk.warnings + 1 end
     env._G = env
     s.env = env
     local function window()
@@ -28,6 +55,20 @@ local function session_mock(source, client, order, no_check)
         return f
     end
     local panel, dialog, messages = window(), window(), {}
+    function panel:SetEventScript(event, script)
+        assert(event == "mouse_up")
+        self.mouse_up = script
+    end
+    function panel:GetWidth() return self.width end
+    function panel:GetHeight() return self.height end
+    function panel:GetX() return self.x end
+    function panel:GetY() return self.y end
+    function panel:SetPos(x, y) self.x, self.y = x, y end
+    panel:SetPos(16, 527)
+    function s.drag(x, y)
+        panel:SetPos(x, y)
+        env[panel.mouse_up](panel)
+    end
     local frames = {dialog = dialog, dialogselect = window(), directormode = window(), inventory = window()}
     local text = {flow = 0, more = 0, ClearText = noop, SetFlowSpeed = noop}
     function text:IsFlowed() return self.flow end
@@ -48,6 +89,9 @@ local function session_mock(source, client, order, no_check)
     env.GET_CHILD = function(f, name) return f:GetChild(name) end
     env.imcTime = {GetAppTime = function() return s.time end}
     env.ui = {
+        LBUTTONUP = "mouse_up",
+        GetClientInitialWidth = function() return disk.width or 1920 end,
+        GetClientInitialHeight = function() return disk.height or 1080 end,
         GetFrame = function(name) return frames[name] end, ShowChatFrames = noop, SysMsg = noop,
         GetFirstMsgBox = function() return s.modal end,
         OpenFrame = function(name)
@@ -160,6 +204,7 @@ local function session_mock(source, client, order, no_check)
     if order == "after" then install_no_check() end
     s.emit("GAME_START")
     s.emit("GAME_START_3SEC")
+    if storage then return s end
     assert(panel.visible == 1 and s.state("NPC") == "OFF" and s.state("BOOK") == "OFF")
     assert(panel.width == 64 and panel.height == 26 and panel.children.NPC.visible == 0)
     s.toggle("PANEL")
@@ -167,7 +212,67 @@ local function session_mock(source, client, order, no_check)
     return s
 end
 
-return function(source, client)
+local function check_settings(source, client)
+    for mask = 0, 3 do
+        local disk = installation()
+        local s = session_mock(source, client, nil, nil, disk)
+        assert(s.panel.width == 64 and s.state("NPC") == "OFF" and s.state("BOOK") == "OFF")
+        assert(disk.writes == 0)
+        s.toggle("PANEL")
+        if mask >= 2 then s.toggle("NPC") end
+        if mask % 2 == 1 then s.toggle("BOOK") end
+        s.drag(1710, 900)
+        if mask % 2 == 0 then s.toggle("PANEL") end
+        s.emit(next_msg, "pending")
+        local writes = disk.writes
+        assert(disk.created == 1 and disk.warnings == 0)
+        local restored = session_mock(source, client, nil, nil, disk)
+        restored.tick()
+        assert(restored.advanced == 0 and restored.requests == 0)
+        assert(restored.state("NPC") == s.state("NPC") and restored.state("BOOK") == s.state("BOOK"))
+        assert(restored.panel.width == s.panel.width and restored.panel.children.NPC.visible == mask % 2)
+        assert(restored.panel.x == math.min(1710, 1920 - s.panel.width) and restored.panel.y == 900)
+        restored.open(book)
+        assert(restored.used == mask % 2 and restored.prompts == 1 - mask % 2)
+        restored.emit(next_msg, "new")
+        restored.tick()
+        assert(restored.advanced == math.floor(mask / 2))
+        assert(disk.writes == writes)
+
+        disk.width, disk.height = 1280, 720
+        restored.emit("GAME_START")
+        assert(restored.panel.x == 1280 - s.panel.width and restored.panel.y == 694)
+        restored.toggle("NPC")
+        restored.toggle("BOOK")
+        local other = session_mock(source, client, nil, nil, disk)
+        assert(other.state("NPC") ~= s.state("NPC") and other.state("BOOK") ~= s.state("BOOK"))
+    end
+
+    local disk = installation()
+    disk.readonly = true
+    local s = session_mock(source, client, nil, nil, disk)
+    s.toggle("PANEL")
+    s.toggle("BOOK")
+    assert(s.state("BOOK") == "ON" and disk.warnings == 1 and disk.created == 0)
+    disk.readonly = false
+    s.drag(0, 0)
+    local restored = session_mock(source, client, nil, nil, disk)
+    assert(restored.state("BOOK") == "ON" and restored.panel.x == 0 and restored.panel.y == 0)
+    for _, bad in ipairs({"", "{bad}", '{"book":true', '{"book":true}{}', '{"book":true,}', "null",
+        '{"npc":1,"book":"true","x":7,"y":"oops"}',
+        '{"expanded":1,"book":{},"x":3}', '{"book":true}' .. string.rep(" ", 4096)}) do
+        local file = assert(io.open(disk.path, "w"))
+        file:write(bad)
+        file:close()
+        local fresh = session_mock(source, client, nil, nil, disk)
+        assert(fresh.state("NPC") == "OFF" and fresh.state("BOOK") == "OFF")
+        assert(fresh.panel.width == 64 and fresh.panel.x == 16 and fresh.panel.y == 527)
+    end
+end
+
+return function(source, client, codec)
+    json = codec or vim.json
+    check_settings(source, client)
     for _, order in ipairs({"absent", "late", "before", "after"}) do
         for _, enabled in ipairs({false, true}) do
             local no_check = enabled and (order == "before" or order == "after")

@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { build } = require('../../../tools/build.cjs');
@@ -22,7 +23,7 @@ const source = files.get(prefix + 'skipswitch.lua')().toString();
 const tests = ["local check = dofile('switches.lua')", 'local source = ' + quote(source), 'check(source)'];
 const game = process.argv[2];
 if (game) {
-  // Read only these UI functions. All client calls run against the simulated session.
+  // Use the client's JSON codec and selected UI functions with a simulated session.
   function helpers(revision, name, functions) {
     const file = path.join(game, 'patch', revision + '_001001.ipf');
     const lua = open(file).files.get('addon.ipf/' + name + '/' + name + '.lua')().toString();
@@ -38,7 +39,9 @@ if (game) {
   const inventory = helpers(417723, 'inventory', [
     'BEFORE_APPLIED_NON_EQUIP_ITEM_OPEN', 'REQUEST_SUMMON_BOSS_TX', 'INV_ITEM_YES_SCP',
   ]);
-  tests.push('check(source,' + quote(dialog + '\n' + inventory) + ')');
+  const codec = fs.readFileSync(path.join(game, 'release/lua/json_imc.lua'), 'utf8').replace(/^\uFEFF/, '');
+  tests.push('local json = assert(loadstring(' + quote(codec) + '))()');
+  tests.push('check(source,' + quote(dialog + '\n' + inventory) + ', json)');
 }
 const run = spawnSync(process.env.NVIM_EXE || 'nvim', [
   '--headless', '-u', 'NONE', '-i', 'NONE', '-n', '--noplugin', '-l', '-',

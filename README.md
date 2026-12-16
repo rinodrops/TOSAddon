@@ -11,7 +11,7 @@
 | アドオン | 主な機能 | 必要なもの | 手動導入用 ZIP |
 | --- | --- | --- | --- |
 | [CloverFinder RD](addons/cloverfinder_rd/README.md) | 特別な敵をマークと音で通知 | `acutil.lua`、`json.lua` | `cloverfinder_rd-v1.0.0-manual.zip` |
-| [SkipSwitch](addons/skipswitch/README.md) | NPC の会話送りとカードブックの確認省略を個別に切り替え | なし | `skipswitch-v1.0.0-manual.zip` |
+| [SkipSwitch](addons/skipswitch/README.md) | NPC の会話送りとカードブックの確認省略を個別に切り替え | なし | `skipswitch-v1.1.0-manual.zip` |
 | [tpJoyExt RD](addons/tpjoyext_rd/README.md) | ゲームパッド用の40枠を上下2段に表示 | `tpUtil`（別途導入） | `tpjoyext_rd-v1.0.0-manual.zip` |
 
 インストール後の IPF ファイル名には **💧** が入ります。原作を引き継いだ派生版は名前の末尾に **RD** が付きます。
@@ -40,7 +40,9 @@ Toukibi さんの Clover Finder v2.0.1 をもとにしています。[コマン�
 
 ### SkipSwitch
 
-**v1.0.0**　画面左の **SS** を押して、2つのスイッチを開きます。起動時は **両方 OFF** です。折りたたんでも、タブの **N** と **B** で有効な機能が分かります。
+**v1.1.0**　NPC と BOOK の ON/OFF、パネルの位置と開閉状態を全キャラクター共通で自動保存します。初回は両方 OFF です。**BOOK を ON にすると、再起動後もカードブック使用時の確認を省略します。** [設定の保存とリセット](addons/skipswitch/README.md#設定の保存とリセット)
+
+**v1.0.0**　画面左の **SS** を押して、2つのスイッチを開きます。折りたたんでも、タブの **N** と **B** で有効な機能が分かります。
 
 - **NPC**　文字を高速表示し、通常の台詞を自動で送ります。選択肢や OK が出たら止まるので、選択と決定は自分で行います。会話中でも切り替えられます。
 - **BOOK**　**ON の間にカードブックを使うと、確認なしで消費されます。** スイッチの切り替えだけで消費されることはありません。
@@ -86,7 +88,7 @@ Select an addon name to open its English guide.
 | Addon | What it does | Requires | Manual ZIP |
 | --- | --- | --- | --- |
 | [CloverFinder RD](addons/cloverfinder_rd/README.md#english) | Marks special enemies and plays a sound | `acutil.lua` and `json.lua` | `cloverfinder_rd-v1.0.0-manual.zip` |
-| [SkipSwitch](addons/skipswitch/README.md#english) | Toggles NPC dialogue advancement and card book prompts independently | None | `skipswitch-v1.0.0-manual.zip` |
+| [SkipSwitch](addons/skipswitch/README.md#english) | Toggles NPC dialogue advancement and card book prompts independently | None | `skipswitch-v1.1.0-manual.zip` |
 | [tpJoyExt RD](addons/tpjoyext_rd/README.md#english) | Displays 40 gamepad quickslots in two rows | `tpUtil` (install separately) | `tpjoyext_rd-v1.0.0-manual.zip` |
 
 Every installed IPF filename includes **💧**. The **RD** suffix identifies forks.
@@ -115,7 +117,9 @@ Based on Clover Finder v2.0.1 by Toukibi. [Commands](addons/cloverfinder_rd/READ
 
 #### SkipSwitch for NPC dialogue and card books
 
-**v1.0.0** — Click **SS** on the left to open the two switches. **Both start OFF** when you launch the game. When the panel is collapsed, **N** and **B** show which switches are active.
+**v1.1.0** — SkipSwitch remembers both switches, the panel position and whether the panel is open. All characters using the same game installation share these settings. Both switches default to OFF. **If you turn BOOK on, it keeps skipping the card book prompt after a restart.** [Saving and resetting settings](addons/skipswitch/README.md#saving-and-resetting-settings)
+
+**v1.0.0** — Click **SS** on the left to open the two switches. When the panel is collapsed, **N** and **B** show which switches are active.
 
 - **NPC** — Reveals text quickly and advances ordinary dialogue automatically. It stops at choices and OK prompts for you to decide. You can toggle it during a conversation.
 - **BOOK** — **Using a card book while this is ON consumes it without confirmation.** Toggling the switch alone never uses an item.
