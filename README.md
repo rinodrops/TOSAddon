@@ -26,6 +26,12 @@
 
 原作は TP＠黒猫亭さんの [tpJoyExt v0.2.5](https://github.com/kuronekotei/ToSAddon/tree/9b8abc939df81cd533926727d7a2ac408087559d/tpJoyExt) です。[原作と参考資料](NOTICE.md)
 
+## CloverFinder RD
+
+金・銀・青・赤・エリート・チャレンジの対象を頭上のマークと音で知らせます。旧版の IPF を外し、設定フォルダーを残して切り替えます。`/clover test` で自分の頭上に4秒間マークを表示できます。
+
+[導入とコマンド](addons/cloverfinder_rd/README.md) ・ [原作とライセンス](NOTICE.md#cloverfinder-rd)
+
 ## 連絡先
 
 RD 版の開発・保守は [rinodrops](https://github.com/rinodrops) が担当しています。
@@ -42,6 +48,7 @@ RD 版の開発・保守は [rinodrops](https://github.com/rinodrops) が担当�
 | 場所 | 内容 |
 | --- | --- |
 | [addons/tpjoyext_rd/](addons/tpjoyext_rd/) | tpJoyExt RD の使い方と変更履歴。`src/` に Lua・XML、`tests/` にテストを収録 |
+| [addons/cloverfinder_rd/](addons/cloverfinder_rd/) | CloverFinder RD の使い方、ソース、テスト、ライセンス |
 | [tools/](tools/) | 各アドオンに共通の IPF・ZIP 作成ツール |
 | [docs/](docs/development.md) | ビルド、テスト、新しいアドオンの追加手順 |
 
@@ -75,6 +82,12 @@ If you already use tpJoyExt, [back up your settings and move the old IPF out of 
 
 This fork is based on [tpJoyExt v0.2.5](https://github.com/kuronekotei/ToSAddon/tree/9b8abc939df81cd533926727d7a2ac408087559d/tpJoyExt) by TP＠黒猫亭. See [Credits and references (Japanese)](NOTICE.md).
 
+### CloverFinder RD for special enemies
+
+Get a marker and sound for gold, silver, blue, red, elite and challenge targets. Remove the old IPF and keep the original settings folder when switching. Use `/clover test` for a four-second preview on your character.
+
+[Installation and commands](addons/cloverfinder_rd/README.md#english) · [Credits and license](addons/cloverfinder_rd/README.md#license)
+
 ### Contact
 
 [rinodrops](https://github.com/rinodrops) develops and maintains the RD versions.
@@ -91,6 +104,7 @@ Each addon has a folder under [addons/](addons/) that matches its `file` value i
 | Path | Contents |
 | --- | --- |
 | [addons/tpjoyext_rd/](addons/tpjoyext_rd/) | User guide, changelog, Lua and XML files in `src/`, and tests in `tests/` |
+| [addons/cloverfinder_rd/](addons/cloverfinder_rd/) | CloverFinder RD guide, source, tests and license |
 | [tools/](tools/) | Shared tools for building IPF and ZIP files |
 | [docs/](docs/development.md) | Instructions for building, testing and adding addons (Japanese) |
 

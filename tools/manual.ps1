@@ -13,6 +13,16 @@ $source = Join-Path $dist "manual/$name"
 $archive = Join-Path $dist ($addon.releaseTag + '-manual.zip')
 $data = "data/$name"
 $settings = "addons/$Id/"
+$files = [ordered]@{ $data = $source }
+if ($Id -eq 'cloverfinder_rd') {
+    # Keep the license and corresponding source outside the game directories.
+    foreach ($file in @('LICENSE', 'README.md', "src/$Id.lua", "src/$Id.xml")) {
+        $files["source/addons/$Id/$file"] = Join-Path $root "addons/$Id/$file"
+    }
+    foreach ($file in @('addons.json', 'tools/build.cjs', 'tools/ipf.cjs', 'tools/manual.ps1')) {
+        $files["source/$file"] = Join-Path $root $file
+    }
+}
 
 # Preserve the Unicode filename and create an empty directory for first-run settings.
 Add-Type -AssemblyName System.IO.Compression
@@ -23,13 +33,15 @@ try {
         $stamp = [DateTimeOffset]::new(2000, 1, 1, 0, 0, 0, [TimeSpan]::Zero)
         $folder = $zip.CreateEntry($settings)
         $folder.LastWriteTime = $stamp
-        $entry = $zip.CreateEntry($data, [IO.Compression.CompressionLevel]::NoCompression)
-        $entry.LastWriteTime = $stamp
-        $out = $entry.Open()
-        try {
-            $bytes = [IO.File]::ReadAllBytes($source)
-            $out.Write($bytes, 0, $bytes.Length)
-        } finally { $out.Dispose() }
+        foreach ($key in $files.Keys) {
+            $entry = $zip.CreateEntry($key, [IO.Compression.CompressionLevel]::NoCompression)
+            $entry.LastWriteTime = $stamp
+            $out = $entry.Open()
+            try {
+                $bytes = [IO.File]::ReadAllBytes($files[$key])
+                $out.Write($bytes, 0, $bytes.Length)
+            } finally { $out.Dispose() }
+        }
     } finally { $zip.Dispose() }
 } finally { $stream.Dispose() }
 
@@ -37,12 +49,14 @@ $stream = [IO.File]::OpenRead($archive)
 try {
     $zip = [IO.Compression.ZipArchive]::new($stream, 'Read')
     try {
-        if ($zip.Entries.Count -ne 2 -or !$zip.GetEntry($settings)) { throw 'Invalid ZIP layout' }
-        $inputStream = $zip.GetEntry($data).Open()
-        try {
-            $hash = (Get-FileHash -InputStream $inputStream).Hash
-            if ($hash -ne (Get-FileHash -LiteralPath $source).Hash) { throw 'IPF hash mismatch' }
-        } finally { $inputStream.Dispose() }
+        if ($zip.Entries.Count -ne ($files.Count + 1) -or !$zip.GetEntry($settings)) { throw 'Invalid ZIP layout' }
+        foreach ($key in $files.Keys) {
+            $inputStream = $zip.GetEntry($key).Open()
+            try {
+                $hash = (Get-FileHash -InputStream $inputStream).Hash
+                if ($hash -ne (Get-FileHash -LiteralPath $files[$key]).Hash) { throw "Hash mismatch for $key" }
+            } finally { $inputStream.Dispose() }
+        }
     } finally { $zip.Dispose() }
 } finally { $stream.Dispose() }
 Write-Output "Verified $archive"

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<uiframe name="cloverfinder_rd" x="0" y="0" width="10" height="10" create="open">
+    <frame layout_gravity="left top"/>
+    <input moveable="false" hittestframe="false"/>
+    <draw drawframe="false" drawtitlebarframe="false" drawtitlebar="false"/>
+    <option closebutton="false" hideable="false"/>
+    <controls>
+        <timer name="scan_timer" rect="0 0 10 10"/>
+    </controls>
+</uiframe>
