@@ -1,15 +1,25 @@
 -- SkipSwitch by rinodrops. Both switches reset when the UI loads.
-local npc_enabled, book_enabled = false, false
+local npc_enabled, book_enabled, expanded = false, false, false
 local page, due
 local inventory_hooked, requesting = false, false
 
 local function update_buttons(frame)
     local function label(name, enabled)
+        local button = GET_CHILD(frame, name, "ui::CButton")
         local state = enabled and "{#8df5ab}ON" or "{#e2e4e8}OFF"
-        GET_CHILD(frame, name, "ui::CButton"):SetText("{ol}{s14}" .. name .. "   " .. state)
+        button:SetText("{ol}{s13}" .. name .. " " .. state)
+        button:ShowWindow(expanded and 1 or 0)
     end
+    frame:Resize(expanded and 224 or 64, 26)
+    local active = (npc_enabled and "{#8df5ab}N" or "") .. (book_enabled and "{#ffcf72}B" or "")
+    GET_CHILD(frame, "SS", "ui::CButton"):SetText("{ol}{s13}SS" .. (active ~= "" and " " .. active or ""))
     label("NPC", npc_enabled)
     label("BOOK", book_enabled)
+end
+
+function SKIPSWITCH_TOGGLE_PANEL(frame)
+    expanded = not expanded
+    update_buttons(frame)
 end
 
 local function cancel()
@@ -18,7 +28,7 @@ end
 
 local function schedule()
     if npc_enabled and page and not page.sent then
-        due = imcTime.GetAppTime() + 0.25
+        due = imcTime.GetAppTime() + 0.2
     else
         due = nil
     end
@@ -35,9 +45,16 @@ function SKIPSWITCH_TOGGLE_BOOK(frame)
     update_buttons(frame)
 end
 
--- NEXT and OK both use DialogType 1. Only a NEXT event can arm a page.
+-- NEXT and OK share a frame type. Keep the event that identified the page.
+local dialog_types = {DIALOG_CHANGE_NEXT = 1, DIALOG_CHANGE_OK = 1, DIALOG_CHANGE_SELECT = 2}
+
 function SKIPSWITCH_ON_DIALOG(frame, msg, key)
-    if msg ~= "DIALOG_CHANGE_NEXT" or type(key) ~= "string" or key == "" or key == "None" then
+    if page and page.msg == "DIALOG_CHANGE_SELECT"
+        and (msg == "DIALOG_ADD_SELECT" or msg == "DIALOG_ADD_SELECT_MULTIPLE") then
+        -- Option rows can arrive separately from the greeting.
+        return
+    end
+    if not dialog_types[msg] or type(key) ~= "string" or key == "" or key == "None" then
         cancel()
         return
     end
@@ -49,20 +66,20 @@ function SKIPSWITCH_ON_DIALOG(frame, msg, key)
         cancel()
         return
     end
-    if page and page.key == key and page.map == map and page.target == target then
+    if page and page.msg == msg and page.key == key and page.map == map and page.target == target then
         return
     end
-    page = {key = key, map = map, target = target, steps = 0}
+    page = {msg = msg, key = key, map = map, target = target, steps = 0}
     schedule()
 end
 
 local blockers = {
-    "dialogselect", "questreward", "inputstring", "editmsgbox", "shop",
+    "questreward", "inputstring", "editmsgbox", "shop",
     "warningmsgbox", "warningmsgbox_ex", "warningmsgbox_item", "directormode"
 }
 
-local function plain_dialog(dialog)
-    if not dialog or dialog:IsVisible() ~= 1 or dialog:GetUserIValue("DialogType") ~= 1
+local function current_dialog(dialog)
+    if not dialog or dialog:IsVisible() ~= 1 or dialog:GetUserIValue("DialogType") ~= dialog_types[page.msg]
         or dialog:GetUserIValue("DialogNewOpen") ~= 0 or dialog:GetUserValue("DIALOGOKSCRIPT") ~= "None"
         or g_lastClassName ~= page.key or session.GetMapName() ~= page.map
         or session.GetTargetHandle() ~= page.target or ui.GetFirstMsgBox() ~= nil then
@@ -80,23 +97,53 @@ end
 local function advance()
     local now = imcTime.GetAppTime()
     local dialog = ui.GetFrame("dialog")
-    if not plain_dialog(dialog) or now > due + 1 then
+    if not current_dialog(dialog) or now > due + 1 then
         cancel()
+        return
+    end
+    local menu = ui.GetFrame("dialogselect")
+    local choosing = menu and menu:IsVisible() == 1
+    if choosing and page.msg ~= "DIALOG_CHANGE_SELECT" then
+        cancel()
+        return
+    end
+
+    local text = GET_CHILD(dialog, "textlist", "ui::CFlowText")
+    -- Reveal text on the first tick after the client sets up the flow control.
+    -- This affects only the current text and never sends a dialogue action.
+    if not page.revealed then
+        local current = page
+        current.revealed = true
+        if type(text.PassAllText) == "function" then
+            text:PassAllText()
+        end
+        if page ~= current or not due then
+            return
+        end
+    end
+    if page.msg == "DIALOG_CHANGE_OK" or choosing then
+        page.sent, due = true, nil
         return
     end
     if now < due then
         return
     end
-
-    local text = GET_CHILD(dialog, "textlist", "ui::CFlowText")
     local flowing = text:IsFlowed()
     if flowing == 1 and page.steps < 16 and (text:IsNextPage() == 0 or text:IsNextPage() == 1) then
         -- The standard skip handler reveals text before advancing a full page.
         page.steps = page.steps + 1
+        page.revealed = false
         schedule()
     elseif flowing == 0 then
         -- Retire this event before calling out. NEXT can arrive synchronously.
         page.sent, due = true, nil
+        if page.msg == "DIALOG_CHANGE_SELECT" then
+            -- Open the client's choice list without selecting an entry.
+            if menu and menu:IsVisible() == 0 then
+                DIALOG_ON_DIRECT_SELECT_DLG_LIST(dialog)
+            end
+            return
+        end
     else
         cancel()
         return
@@ -176,6 +223,6 @@ function SKIPSWITCH_ON_INIT(addon, frame)
     end
     local timer = GET_CHILD(frame, "addontimer", "ui::CAddOnTimer")
     timer:SetUpdateScript("SKIPSWITCH_TICK")
-    timer:Start(0.1)
+    timer:Start(0.05)
     SKIPSWITCH_ON_START(frame)
 end

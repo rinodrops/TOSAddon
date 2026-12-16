@@ -9,6 +9,7 @@ assert.equal(addon.name, 'SkipSwitch');
 assert.equal(path.basename(manual), '_skipswitch-💧-' + addon.fileVersion + '.ipf');
 const xml = files.get(prefix + 'skipswitch.xml')().toString();
 assert.match(xml, /<uiframe [^>]*create="open"/);
+assert.match(xml, /<button name="SS"[^>]+LBtnUpScp="SKIPSWITCH_TOGGLE_PANEL"/);
 for (const name of ['NPC', 'BOOK']) {
   assert.match(xml, new RegExp('<button name="' + name + '"[^>]+LBtnUpScp="SKIPSWITCH_TOGGLE_' + name + '"'));
 }
@@ -31,7 +32,9 @@ if (game) {
       return match[0];
     }).join('\n');
   }
-  const dialog = helpers(402785, 'dialog', ['DIALOG_ON_MSG', 'DIALOG_ON_SKIP', 'DIALOG_SEND_OK']);
+  const dialog = helpers(402785, 'dialog', [
+    'DIALOG_ON_MSG', 'DIALOG_ON_SKIP', 'DIALOG_SEND_OK', 'DIALOG_ON_DIRECT_SELECT_DLG_LIST',
+  ]);
   const inventory = helpers(417723, 'inventory', [
     'BEFORE_APPLIED_NON_EQUIP_ITEM_OPEN', 'REQUEST_SUMMON_BOSS_TX', 'INV_ITEM_YES_SCP',
   ]);

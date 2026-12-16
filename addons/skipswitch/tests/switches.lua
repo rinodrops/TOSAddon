@@ -10,7 +10,8 @@ end
 
 local function session_mock(source, client, order, no_check)
     local s = {time = 0, target = 10, map = "town", hp = 1, cooldown = 0,
-        prompts = 0, requests = 0, used = 0, advanced = 0, revealed = 0, calls = 0}
+        prompts = 0, requests = 0, used = 0, advanced = 0, revealed = 0, calls = 0,
+        fast = 0, opened = 0, prepared = 0}
     local env = {ipairs = ipairs, pcall = pcall, type = type, tostring = tostring, string = string, print = noop}
     env._G = env
     s.env = env
@@ -18,6 +19,7 @@ local function session_mock(source, client, order, no_check)
         local f = {visible = 0, values = {}, children = {}}
         function f:IsVisible() return self.visible end
         function f:ShowWindow(v) self.visible = v end
+        function f:Resize(w, h) self.width, self.height = w, h end
         function f:SetUserValue(k, v) self.values[k] = v end
         function f:GetUserValue(k) return self.values[k] or "None" end
         function f:GetUserIValue(k) return self.values[k] or 0 end
@@ -26,15 +28,18 @@ local function session_mock(source, client, order, no_check)
         return f
     end
     local panel, dialog, messages = window(), window(), {}
-    local frames = {dialog = dialog, directormode = window(), inventory = window()}
+    local frames = {dialog = dialog, dialogselect = window(), directormode = window(), inventory = window()}
     local text = {flow = 0, more = 0, ClearText = noop, SetFlowSpeed = noop}
     function text:IsFlowed() return self.flow end
     function text:IsNextPage() return self.more end
     function text:SetNextPage(v) self.more = v end
+    function text:PassAllText() s.fast = s.fast + 1 end
     dialog.children.textlist = text
-    s.dialog, s.frames, s.text = dialog, frames, text
-    for _, button in ipairs({"NPC", "BOOK"}) do
-        panel.children[button] = {SetText = function(self, label) self.label = label end}
+    s.dialog, s.frames, s.text, s.panel = dialog, frames, text, panel
+    for _, button in ipairs({"NPC", "BOOK", "SS"}) do
+        local control = window()
+        function control:SetText(label) self.label = label end
+        panel.children[button] = control
     end
     local timer = {}
     function timer:SetUpdateScript(name) self.tick = name end
@@ -45,12 +50,18 @@ local function session_mock(source, client, order, no_check)
     env.ui = {
         GetFrame = function(name) return frames[name] end, ShowChatFrames = noop, SysMsg = noop,
         GetFirstMsgBox = function() return s.modal end,
+        OpenFrame = function(name)
+            assert(name == "dialogselect")
+            s.opened = s.opened + 1
+            frames.dialogselect:ShowWindow(1)
+        end,
         MsgBox_NonNested = function() s.prompts = s.prompts + 1 end,
     }
     env.session = {
         GetMapName = function() return s.map end, GetTargetHandle = function() return s.target end,
         GetInvItemByGuid = function(id) assert(id == "book-guid") return s.current end,
         GetMyHandle = function() return 1 end,
+        SetSelectDlgList = function() s.prepared = s.prepared + 1 end,
     }
     env.control = {DialogOk = function()
         s.advanced = s.advanced + 1
@@ -77,6 +88,11 @@ local function session_mock(source, client, order, no_check)
         end
         env.DIALOG_ON_SKIP = function()
             if text.flow == 0 then env.control.DialogOk() else text.more = 1 - text.more end
+        end
+        env.DIALOG_ON_DIRECT_SELECT_DLG_LIST = function(f)
+            assert(f:GetUserIValue("DialogType") == 2)
+            env.session.SetSelectDlgList()
+            env.ui.OpenFrame("dialogselect")
         end
         env[hook] = function(inv)
             if inv and (inv.Script == book or inv.Script == legend) then env.ui.MsgBox_NonNested() end
@@ -145,6 +161,9 @@ local function session_mock(source, client, order, no_check)
     s.emit("GAME_START")
     s.emit("GAME_START_3SEC")
     assert(panel.visible == 1 and s.state("NPC") == "OFF" and s.state("BOOK") == "OFF")
+    assert(panel.width == 64 and panel.height == 26 and panel.children.NPC.visible == 0)
+    s.toggle("PANEL")
+    assert(panel.width == 224 and panel.height == 26 and panel.children.BOOK.visible == 1)
     return s
 end
 
@@ -159,7 +178,13 @@ return function(source, client)
                 if book_on then s.toggle("BOOK") end
                 assert(s.state("NPC") == (npc_on and "ON" or "OFF"))
                 assert(s.state("BOOK") == (book_on and "ON" or "OFF"))
+                s.toggle("PANEL")
+                local tab = s.panel.children.SS.label:gsub("{[^}]+}", "")
+                assert((tab:find("N") ~= nil) == npc_on and (tab:find("B") ~= nil) == book_on)
+                assert(s.panel.width == 64 and s.panel.children.NPC.visible == 0 and s.panel.children.BOOK.visible == 0)
                 s.emit(next_msg, "line")
+                s.tick(0.05)
+                assert(s.fast == (npc_on and 1 or 0) and s.advanced == 0)
                 s.tick()
                 assert(s.advanced == (npc_on and 1 or 0))
                 s.open(book)
@@ -174,6 +199,48 @@ return function(source, client)
         end
     end
 
+    local warehouse = session_mock(source, client)
+    warehouse.emit("DIALOG_CHANGE_SELECT", "greeting")
+    warehouse.emit("DIALOG_ADD_SELECT", "personal")
+    warehouse.tick()
+    assert(warehouse.fast == 0 and warehouse.opened == 0)
+    warehouse.toggle("NPC")
+    warehouse.tick(0.05)
+    assert(warehouse.fast == 1 and warehouse.opened == 0)
+    warehouse.emit("DIALOG_ADD_SELECT_MULTIPLE", "team")
+    warehouse.tick()
+    warehouse.tick()
+    assert(warehouse.prepared == 1 and warehouse.opened == 1 and warehouse.advanced == 0)
+    warehouse.emit("DIALOG_CHANGE_SELECT", "already open")
+    warehouse.tick()
+    assert(warehouse.fast == 2 and warehouse.opened == 1 and warehouse.advanced == 0)
+    warehouse.frames.dialogselect:ShowWindow(0)
+    warehouse.emit(next_msg, "ordinary")
+    warehouse.tick()
+    warehouse.emit("DIALOG_CHANGE_OK", "confirm")
+    warehouse.tick()
+    warehouse.tick()
+    assert(warehouse.fast == 4 and warehouse.advanced == 1 and warehouse.opened == 1)
+    warehouse.emit("DIALOG_CHANGE_SELECT", "another")
+    warehouse.tick(0.05)
+    warehouse.toggle("NPC")
+    warehouse.tick()
+    assert(warehouse.fast == 5 and warehouse.opened == 1 and warehouse.advanced == 1)
+    for _, msg in ipairs({"DIALOG_CLOSE", "DIALOG_TEXT_INPUT", "DIALOG_NUMBER_RANGE", "DIALOG_SKIP"}) do
+        local interrupted = session_mock(source, client)
+        interrupted.toggle("NPC")
+        interrupted.emit("DIALOG_CHANGE_SELECT", "greeting")
+        interrupted.tick(0.05)
+        interrupted.emit(msg)
+        interrupted.tick()
+        assert(interrupted.opened == 0 and interrupted.advanced == 0 and interrupted.fast == 1)
+    end
+    local changed = session_mock(source, client)
+    changed.toggle("NPC")
+    changed.emit(next_msg, "before")
+    changed.text.PassAllText = function() changed.emit("DIALOG_CHANGE_OK", "after") end
+    changed.tick()
+    assert(changed.advanced == 0 and changed.opened == 0)
     local s = session_mock(source, client)
     s.emit(next_msg, "A")
     s.toggle("NPC")
@@ -204,7 +271,7 @@ return function(source, client)
     assert(s.advanced == 3)
 
     for _, msg in ipairs({
-        "DIALOG_CHANGE_OK", "DIALOG_CHANGE_SELECT", "DIALOG_ADD_SELECT", "DIALOG_CLOSE",
+        "DIALOG_CHANGE_OK", "DIALOG_ADD_SELECT", "DIALOG_CLOSE",
         "DIALOG_NUMBER_RANGE", "DIALOG_TEXT_INPUT", "DIALOG_ADD_SELECT_MULTIPLE", "DIALOG_SKIP",
         "DIALOG_ESCAPE", "DIALOG_DIRECT_SELECT_DLG_LIST", "ESCAPE_PRESSED", "LEAVE_TRIGGER", "GAME_START",
     }) do

@@ -34,7 +34,7 @@
 
 ## SkipSwitch
 
-画面左の **NPC** で通常の台詞を自動で送り、**BOOK** でカードブック使用時の確認を省略できます。初期値はどちらも OFF。会話の選択肢と決定は手動です。前提アドオンはありません。
+画面左の **SS** を押すと、2つのスイッチが開きます。**NPC** は文字を高速表示し、通常の台詞を自動で送ります。選択肢と確認は手動です。**BOOK** はカードブック使用時の確認を省略します。初期値はどちらも OFF。前提アドオンはありません。
 
 カードブックの機能は menimani さんの [FastRead](https://github.com/menimani/TOSAddon/tree/main/fastread) に着想を得ました。SkipSwitch は rinodrops の独自実装です。
 
@@ -99,7 +99,7 @@ Get a marker and sound for gold, silver, blue, red, elite and challenge targets.
 
 ### SkipSwitch
 
-Use **NPC** to advance plain dialogue automatically and **BOOK** to skip the card book confirmation. Both buttons start OFF. You still make dialogue choices and confirm decisions yourself. No other addons are required.
+Click **SS** on the left to open the switches. **NPC** reveals text quickly and advances ordinary dialogue automatically. You make all choices and confirm decisions yourself. **BOOK** skips the card book confirmation. Both switches start OFF. No other addons are required.
 
 I built SkipSwitch independently. The card book feature takes inspiration from [FastRead](https://github.com/menimani/TOSAddon/tree/main/fastread) by menimani.
 
