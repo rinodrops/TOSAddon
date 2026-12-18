@@ -1,6 +1,6 @@
 -- VakarineSwitch by rinodrops. Equipment changes are acknowledged by item identity.
 local folder = "../addons/vakarineswitch/"
-local version = "v1.0.6"
+local version = "v1.0.7"
 local notice_name, settings_name = "vakarineswitch_notice", "vakarineswitch_options"
 local animus = "NECK04_103"
 local slots = {"RH", "LH", "RH_SUB", "LH_SUB", "SHIRT", "PANTS", "GLOVES", "BOOTS",
@@ -549,7 +549,8 @@ end
 local function setup_bar()
     local right = ui.RBUTTONDOWN or ui.RBUTTONUP
     local tip = {
-        gear = t("全装備を着直す", "Re-equip gear now"),
+        gear = t("全装備を着直し、首が対象なら最後にアニマスを装着",
+            "Re-equip gear and finish with Animus if the necklace is included"),
         neck = t("アニマスを装着し直す", "Equip or re-equip Animus now"),
         gearAuto = t("全装備の自動着脱（入場後）", "Auto re-equip after entry"),
         neckAuto = t("アニマス自動（入場後・退場後）", "Auto Animus after entry and exit"),
@@ -786,9 +787,12 @@ local function success()
     reset_set(done)
     job, next_scan = nil, 0
     if not finish_record() then return end
-    if done.animus then
+    if done.neck_warning then
+        notify(done.neck_warning)
+    elseif done.animus then
         local text = done.refresh and t("アニマス再装着", "Animus re-equipped")
             or t("アニマス装着", "Animus equipped")
+        if done.manual_gear then text = t("装備着脱完了・", "Gear re-equipped. ") .. text end
         notify(text, "green")
         if prefs.sound then imcSound.PlaySoundEvent("quest_ui_alarm_2") end
     elseif done.restore then notify(t("装備を復元しました", "Equipment restored"), "green")
@@ -805,14 +809,23 @@ local function add_step(plan, slot, target)
     plan.steps[#plan.steps + 1] = {slot = slot, target = target, set = set}
 end
 
-local function plan_swap(full, use_animus, normal, selected_animus)
-    local plan = {steps = {}, expected = {}, animus = use_animus, normal = normal}
+local function plan_swap(full, use_animus, command, selected_animus)
+    local plan = {steps = {}, expected = {}, animus = use_animus,
+        normal = command == "returnNormal", manual_gear = command == "gear"}
     local record = {original = {}, active = true, line = quickslot.GetActiveWeaponLine()}
     local original = record.original
     local neck, current = worn("NECK")
     if neck == nil then return nil, reason_text("wait") end
     local target, err
-    if use_animus then
+    if plan.manual_gear and not prefs.skip.NECK then
+        -- Choose before removing gear. Keep the original in the recovery record
+        -- and equip the chosen Animus directly in the final necklace step.
+        if neck ~= "" and not object(current) then return nil, reason_text("wait") end
+        plan.refresh = neck ~= "" and is_animus(current)
+        if plan.refresh then target = neck
+        else target, plan.neck_warning = select_neck(true) end
+        plan.animus = target ~= nil
+    elseif use_animus then
         plan.refresh = neck ~= "" and is_animus(current)
         if plan.refresh then
             target, record.animus = neck, true
@@ -825,7 +838,7 @@ local function plan_swap(full, use_animus, normal, selected_animus)
             if not target then target, err = select_neck(true) end
             if not target then return nil, err end
         end
-    elseif normal then
+    elseif plan.normal then
         target, err = select_neck(false)
         if not target then return nil, err end
     end
@@ -864,7 +877,7 @@ local function plan_swap(full, use_animus, normal, selected_animus)
         add_step(plan, "NECK", target or neck)
         plan.expected.NECK = neck
     end
-    if #plan.steps == 0 then return nil, t("対象の装備がありません", "No gear selected") end
+    if #plan.steps == 0 then return nil, plan.neck_warning or t("対象の装備がありません", "No gear selected") end
     for slot, id in pairs(original) do plan.expected[slot] = id end
     plan.record = record
     return plan
@@ -977,15 +990,26 @@ local function step()
         item.UnEquip(item.GetEquipSpotNum(action.slot))
     else
         local e = session.GetInvItemByGuid(action.target)
-        if item_id(e) ~= action.target or not can_equip(e) then stop("missing"); return end
+        if item_id(e) ~= action.target or not can_equip(e) then
+            -- If the chosen Animus became unavailable during the swap, only
+            -- the original necklace can replace it before the request is sent.
+            local original = plan.record.original.NECK
+            if not (plan.manual_gear and action.slot == "NECK" and plan.animus and original
+                and original ~= action.target) then stop("missing"); return end
+            e = session.GetInvItemByGuid(original)
+            if item_id(e) ~= original or not can_equip(e) then stop("missing"); return end
+            action.target, plan.animus = original, false
+            plan.neck_warning = t("アニマスを装着できません", "Cannot equip Animus")
+        end
         plan.deadline = now() + 3
         ITEM_EQUIP(e.invIndex, action.slot)
     end
 end
 
-local function begin(full, use_animus, normal, restore)
+local function begin(full, use_animus, command)
     if job then return end
     auto = nil
+    local normal, restore = command == "returnNormal", command == "recover"
     local reason = state_error()
     local selected_animus
     if use_animus and not full and (not reason or reason == "combat" or reason == "conflict") then
@@ -1026,7 +1050,7 @@ local function begin(full, use_animus, normal, restore)
         if not recovery then notify(t("未復帰の装備はありません", "No missing equipment")); return end
         plan, err = plan_restore(normal)
     else
-        plan, err = plan_swap(full, use_animus, normal, selected_animus)
+        plan, err = plan_swap(full, use_animus, command, selected_animus)
     end
     if not plan then notify(err); return end
     -- A saved recovery can belong to an earlier session with another active line.
@@ -1084,7 +1108,7 @@ function VAKARINESWITCH_CLICK(frame, ctrl)
     if not prefs or cid ~= identity() or leaving then return end
     local key = ctrl:GetName()
     if key == "gear" or key == "neck" then
-        local ok, err = protected_call(function() begin(key == "gear", key == "neck") end)
+        local ok, err = protected_call(function() begin(key == "gear", key == "neck", key) end)
         if not ok then report_error("click/" .. key, err) end
     elseif key == "gearAuto" or key == "neckAuto" or key == "pot" then
         toggle(key)
@@ -1096,7 +1120,7 @@ local function option_action(key)
     if job then return end
     if key == "returnNormal" or key == "recover" then
         hide_surface(settings_name)
-        begin(false, false, key == "returnNormal", key == "recover")
+        begin(false, false, key)
         return
     elseif key == "lock" then
         layout.lock = not layout.lock

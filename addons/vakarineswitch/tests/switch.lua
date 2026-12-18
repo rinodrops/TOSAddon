@@ -266,6 +266,77 @@ end
 return function(source, names, json, client)
     local function start(existing) return mock(source, names, json, client, existing) end
     local codec = json or vim.json
+    local function wearing_regular()
+        local s = start()
+        s.worn.NECK, s.bag[A], s.bag[N] = s.bag[N], s.worn.NECK, nil
+        return s
+    end
+    -- A manual full swap must finish directly on Animus regardless of auto switches.
+    for mask = 0, 7 do
+        local s = wearing_regular()
+        if mask % 2 == 1 then s.click("gearAuto") end
+        if math.floor(mask / 2) % 2 == 1 then s.click("neckAuto") end
+        if mask >= 4 then s.click("pot") end
+        local settings = s.disk["settings_100.json"]
+        s.click("gear")
+        assert(codec.decode(s.disk["recovery_100.json"]).original.NECK == N)
+        s.complete()
+        assert(s.worn.NECK.id == A and s.bag[N], "Manual armor must finish on Animus")
+        assert(#s.requests == 26 and s.requests[26].slot == "NECK" and s.requests[26].id == A)
+        for _, request in ipairs(s.requests) do assert(request.id ~= N) end
+        for i = 1, 12 do assert(s.worn[slots[i]].id == tostring(1000 + i)) end
+        assert(s.disk["settings_100.json"] == settings and not s.log)
+        assert(not codec.decode(s.disk["recovery_100.json"]).active)
+        s.result("アニマス装着")
+    end
+    do
+        local s = wearing_regular()
+        s.option("NECK"); s.click("neckAuto"); s.click("gear"); s.complete()
+        assert(#s.requests == 24 and s.worn.NECK.id == N)
+        for _, request in ipairs(s.requests) do assert(request.slot ~= "NECK") end
+        s.click("neck"); s.complete(); assert(s.worn.NECK.id == A)
+        s = wearing_regular(); s.click("gearAuto"); s.move("jsr"); s.complete()
+        assert(#s.requests == 26 and s.worn.NECK.id == N)
+        s = wearing_regular(); s.click("gearAuto"); s.click("neckAuto"); s.move("jsr"); s.complete()
+        assert(#s.requests == 26 and s.worn.NECK.id == A)
+        s = wearing_regular(); s.remove("NECK"); s.click("gear"); s.complete()
+        assert(#s.requests == 25 and s.worn.NECK.id == A)
+        s = start(); s.bag["333"] = gear("333", "NECK", "NECK04_103")
+        s.click("gear"); s.complete(); s.result("アニマス再装着")
+        assert(s.worn.NECK.id == A and #s.requests == 26)
+    end
+    do
+        local s = wearing_regular()
+        s.click("gear"); s.bag[A] = nil
+        s.bag["333"] = gear("333", "NECK", "NECK04_103")
+        s.complete()
+        assert(s.worn.NECK.id == N and #s.requests == 26 and not s.log)
+        s.result("アニマスを装着できません")
+        s = wearing_regular()
+        s.click("gear"); s.until_request("NECK", A)
+        s.pending = nil; s.tick(3.1); s.tick(10)
+        assert(#s.requests == 26 and not s.worn.NECK)
+        assert(codec.decode(s.disk["recovery_100.json"]).original.NECK == N)
+        s.option("recover"); s.complete()
+        assert(s.worn.NECK.id == N and #s.requests == 27)
+    end
+    do
+        for _, scenario in ipairs({"missing", "unusable", "ambiguous"}) do
+            local s = wearing_regular()
+            if scenario == "missing" then s.bag[A] = nil
+            elseif scenario == "unusable" then s.bag[A].invIndex = nil
+            else s.bag["333"] = gear("333", "NECK", "NECK04_103") end
+            s.option("sound"); s.click("gear"); s.complete()
+            assert(s.worn.NECK.id == N and #s.requests == 26 and not s.log and s.sound == 0)
+            s.result(({missing = "見つかりません", unusable = "装着できません", ambiguous = "先に装着"})[scenario])
+        end
+        local s = wearing_regular()
+        s.click("gear"); s.battle = 1; s.ack()
+        assert(#s.requests == 1 and not s.worn.NECK)
+        s.battle = 0; s.tick(12); assert(#s.requests == 1)
+        s.option("recover"); s.complete()
+        assert(#s.requests == 2 and s.worn.NECK.id == N)
+    end
     do
         local s = start()
         local record = codec.encode({cid = "100", active = true, original = {NECK = N}})
