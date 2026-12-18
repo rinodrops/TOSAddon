@@ -64,8 +64,19 @@ local function mock(source, names, json, client, saved)
     local frames, messages, bar = {}, {}, window("vakarineswitch")
     for _, name in ipairs(names) do bar:CreateOrGetControl(nil, name) end
     s.env, s.frames, s.bar = env, frames, bar
-    env.print = function(err) error(err) end
+    env.print = function(err)
+        if not s.readonly then error(err) end
+        s.printed = err
+    end
     env.io = {open = function(path, mode)
+        if path == "../addons/vakarineswitch/errors.log" then
+            assert(mode == "a")
+            if s.readonly then return nil, "Read-only", 13 end
+            return {write = function(_, data)
+                s.log = (s.log or "") .. data
+                return true
+            end, close = function() return true end}
+        end
         assert(path == "../addons/vakarineswitch/layout.json"
             or path:match("^%.%./addons/vakarineswitch/%w+_%d+%.json$"))
         local key = path:match("/([^/]+)$")
@@ -225,11 +236,12 @@ local function mock(source, names, json, client, saved)
         end
         s.click(key, frames.vakarineswitch_options)
     end
-    function s.move(map)
+    function s.move(map, defer)
         s.event("MOVE_ZONE")
         s.map = map
         s.event("GAME_START")
         s.event("ZONE_ENTER_COMPLETE")
+        if not defer then s.event("GAME_START_3SEC") end
         s.tick(0.3)
     end
     function s.result(text)
@@ -238,6 +250,7 @@ local function mock(source, names, json, client, saved)
         assert(f.visible == 1 and v:find(text, 1, true), v .. " expected " .. text)
     end
     s.event("GAME_START")
+    if not s.defer_start then s.event("GAME_START_3SEC") end
     s.tick()
     return s
 end
@@ -245,6 +258,177 @@ end
 return function(source, names, json, client)
     local function start(existing) return mock(source, names, json, client, existing) end
     local codec = json or vim.json
+    do
+        -- Loading and HUD events must not read stats, equipped items or the bag.
+        local s = start()
+        s.defer_start = true
+        local record = codec.encode({cid = s.cid, active = true, original = {NECK = A}})
+        s.disk["recovery_100.json"] = record
+        s = start(s)
+        assert(s.disk["recovery_100.json"] == record and not s.frames.vakarineswitch_notice)
+        local reads = 0
+        local function watch(api, key)
+            local original = api[key]
+            api[key] = function(...)
+                reads = reads + 1
+                return original(...)
+            end
+        end
+        watch(s.env.info, "GetStat")
+        for _, key in ipairs({"GetEquipItemList", "GetEquipItemBySpot", "GetInvItemList"}) do
+            watch(s.env.session, key)
+        end
+        s.event("EQUIP_ITEM_LIST_GET"); s.event("CHANGE_RESOLUTION"); s.init()
+        s.tick(4)
+        assert(s.bar.visible == 1 and s.bar.children.hp.text:find("HP --%", 1, true))
+        assert(reads == 0 and s.disk["recovery_100.json"] == record)
+        s.event("GAME_START_3SEC"); s.tick()
+        assert(reads > 0 and not codec.decode(s.disk["recovery_100.json"]).active)
+        assert(s.bar.children.hp.text:find("HP 42%", 1, true))
+        reads = 0
+        s.move("field", true); s.tick(3.5)
+        assert(reads == 0 and not s.log and s.bar.children.hp.text:find("HP --%", 1, true))
+        s.event("GAME_START_3SEC"); s.tick()
+        assert(reads > 0 and #s.requests == 0)
+    end
+    do
+        -- The wait starts on the client signal, not the first HUD refresh.
+        local s = start()
+        s.click("neckAuto"); s.move("jsr", true)
+        s.event("ZONE_ENTER_COMPLETE"); s.tick(6)
+        assert(#s.requests == 0)
+        local original = s.env.session.GetInvItemList
+        local probes = 0
+        s.env.session.GetInvItemList = function()
+            probes = probes + 1
+            return nil
+        end
+        s.event("GAME_START_3SEC"); s.tick()
+        s.event("GAME_START_3SEC"); s.tick(0.1)
+        assert(probes == 1 and #s.requests == 0)
+        s.tick(0.11); assert(probes == 2)
+        s.env.session.GetInvItemList = original
+        local equipped = s.env.session.GetEquipItemList
+        s.env.session.GetEquipItemList = function() return {GetGuidList = noop} end
+        s.event("EQUIP_ITEM_LIST_GET"); s.tick(0.21)
+        s.env.session.GetEquipItemList = function() return list({gear("0", "NECK")}) end
+        s.tick(0.21)
+        assert(not s.pending and not s.log)
+        s.env.session.GetEquipItemList = equipped
+        s.tick(0.21); s.complete()
+        s.event("GAME_START_3SEC"); s.tick(6)
+        assert(#s.requests == 2 and s.worn.NECK.id == A)
+        s.move("town", true); s.tick(3)
+        assert(#s.requests == 2)
+        s.event("GAME_START_3SEC"); s.complete()
+        assert(#s.requests == 4 and s.worn.NECK.id == A)
+    end
+    do
+        local s = start()
+        s.click("gearAuto"); s.move("raid", true)
+        local original, probes = s.env.session.GetInvItemList, 0
+        s.env.session.GetInvItemList = function() probes = probes + 1 end
+        s.event("GAME_START_3SEC")
+        for i = 1, 25 do
+            s.tick(i == 1 and 0.01 or 0.201)
+            if i == 20 then s.event("GAME_START_3SEC") end
+        end
+        assert(probes == 25 and #s.requests == 0)
+        s.env.session.GetInvItemList = original
+        s.tick(0.21); s.event("GAME_START_3SEC"); s.tick(5)
+        assert(#s.requests == 0 and not s.log)
+        s.move("town"); s.move("raid", true); s.event("GAME_START_3SEC")
+        s.tick(5.1); assert(#s.requests == 0)
+    end
+    do
+        local s = start()
+        s.click("neckAuto"); s.move("raid", true)
+        s.click("neck"); assert(s.pending)
+        s.complete(); s.event("GAME_START_3SEC"); s.tick(1)
+        assert(#s.requests == 2)
+        s.move("town", true); s.click("neckAuto"); s.click("neckAuto")
+        s.event("GAME_START_3SEC"); s.tick()
+        assert(#s.requests == 2)
+        s.move("raid", true)
+        s.battle = 1
+        local bag = s.bag
+        s.bag = {}
+        s.event("GAME_START_3SEC"); s.tick()
+        s.battle, s.bag = 0, bag
+        s.tick(1); s.result("戦闘中"); assert(#s.requests == 2)
+        s.move("town", true); s.move("field"); s.tick(1)
+        assert(#s.requests == 2)
+    end
+    do
+        local s = start()
+        s.click("neckAuto"); s.event("MOVE_ZONE"); s.map = "raid"
+        local get_class = s.env.GetClass
+        s.env.GetClass = noop
+        s.event("GAME_START_3SEC"); s.tick()
+        assert(not s.pending)
+        s.env.GetClass = get_class
+        s.tick(0.3); s.complete()
+        assert(#s.requests == 2)
+        s.move("field", true)
+        local session = s.env.session
+        local get_session = session.GetMySession
+        session.GetMySession = noop
+        s.event("GAME_START_3SEC"); s.tick(0.3)
+        session.GetMySession = get_session
+        s.tick(0.3); s.complete()
+        assert(#s.requests == 4)
+    end
+    do
+        local s = start()
+        local equipped = s.env.session.GetEquipItemList
+        s.env.session.GetEquipItemList = function() return list({}) end
+        s.move("field")
+        assert(s.bar.children.hp.text:find("ffffff"))
+        s.env.session.GetEquipItemList = equipped
+        s.tick(0.21)
+        assert(s.bar.children.hp.text:find("ff9926") and not s.log)
+    end
+    do
+        -- Log isolated display errors without dropping a gear transaction.
+        local s = start()
+        local stat = s.env.info.GetStat
+        s.env.info.GetStat = function() error("Stat not ready") end
+        for _ = 1, 4 do s.tick(0.25) end
+        assert(s.log:find("VakarineSwitch v1%.%d+%.%d+ map=town event=tick/hp"))
+        assert(select(2, s.log:gsub("Stat not ready", "")) == 1)
+        assert(s.log:find("stack traceback", 1, true) and #s.notices == 0)
+        assert(s.bar.children.hp.text:find("HP --%", 1, true))
+        s.env.info.GetStat = stat
+        s.env.GET_SPECIAL_OPTION_VALUE = function() error("Option unavailable") end
+        s.event("EQUIP_ITEM_LIST_GET"); s.tick(0.3)
+        assert(s.log:find("tick/scan_options", 1, true) and s.log:find("Option unavailable", 1, true))
+        s.click("neck")
+        s.env.info.GetBuff = function() error("Buff not ready") end
+        s.tick(0.25); s.complete()
+        assert(#s.requests == 2 and s.worn.NECK.id == A and s.log:find("Buff not ready", 1, true))
+    end
+    do
+        local s = start()
+        s.env.debug = false
+        s.env.GetClass = function() error("Map lookup failed") end
+        s.event("ZONE_ENTER_COMPLETE")
+        assert(#s.notices == 1 and s.log:find("event=ZONE_ENTER_COMPLETE", 1, true))
+        assert(s.log:find("Map lookup failed", 1, true) and not s.log:find("stack traceback", 1, true))
+        s.env.xpcall, s.readonly = false, true
+        s.event("GAME_START")
+        assert(s.printed:find("event=GAME_START", 1, true) and not s.pending)
+    end
+    do
+        local s = start()
+        s.click("neck")
+        s.env.ITEM_EQUIP = function() error("Equip failed " .. A) end
+        s.ack()
+        assert(s.log:find("tick/gear step=2 slot=NECK", 1, true))
+        assert(s.log:find("Equip failed", 1, true) and not s.log:find(A, 1, true))
+        assert(codec.decode(s.disk["recovery_100.json"]).active and #s.notices == 1)
+        s.tick(1); s.result("アニマス未復帰")
+        assert(#s.requests == 1)
+    end
     do
         local s = start()
         s.worn.NECK = nil
@@ -582,6 +766,7 @@ return function(source, names, json, client)
     s.tick(2.1); assert(s.frames.vakarineswitch_notice.visible == 0)
     s.click("neckAuto"); s.move("raid"); s.battle = 0; s.tick(15); assert(#s.requests == 0)
     s.click("neck"); s.pending = nil; s.tick(3.2); s.result("確認できません")
+    assert(s.log:find("gear/stop step=1 slot=NECK", 1, true) and s.log:find("timeout", 1, true))
     s.tick(12); assert(#s.requests == 1 and s.sound == 0)
     s.click("neck"); s.battle = 1; s.ack()
     s.result("アニマス未復帰"); assert(not s.pending and s.bar.children.alert1.visible == 1)

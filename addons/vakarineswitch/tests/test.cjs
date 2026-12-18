@@ -5,10 +5,11 @@ const { spawnSync } = require('node:child_process');
 const { build } = require('../../../tools/build.cjs');
 const { open } = require('../../../tools/ipf.cjs');
 
-const { files, prefix, manual } = build('vakarineswitch');
-assert.equal(path.basename(manual), '_vakarineswitch-💧-v1.0.4.ipf');
+const { addon, files, prefix, manual } = build('vakarineswitch');
+assert.equal(path.basename(manual), '_vakarineswitch-💧-v1.0.5.ipf');
 const xml = files.get(prefix + 'vakarineswitch.xml')().toString();
 const lua = files.get(prefix + 'vakarineswitch.lua')().toString();
+assert(lua.includes('local version = "' + addon.fileVersion + '"'));
 assert.match(xml, /width="224" height="26"/);
 assert.match(xml, /<picture name="slash"[^>]+hittest="false"/);
 const names = [...xml.matchAll(/<(?:button|picture|timer|richtext) name="(\w+)"/g)].map(m => m[1]);

@@ -1,5 +1,6 @@
 -- VakarineSwitch by rinodrops. Equipment changes are acknowledged by item identity.
 local folder = "../addons/vakarineswitch/"
+local version = "v1.0.5"
 local animus = "NECK04_103"
 local slots = {"RH", "LH", "RH_SUB", "LH_SUB", "SHIRT", "PANTS", "GLOVES", "BOOTS",
     "SHOULDER", "BELT", "RING1", "RING2", "NECK"}
@@ -23,11 +24,58 @@ local potions = {
 local jp, bar, panel, popup, cid, prefs, zone, travel, auto, job, recovery
 local layout = {x = 16, y = 320, lock = false}
 local notice, next_hp, next_scan, next_check, next_watch = nil, 0, 0, 0, 0
-local set_count, revenge, last_label, last_error = 0, 0
+local set_count, revenge, last_label = 0, 0
+local start_signal, tick_stage
 local last_settings_press
 local leaving, broken, last_conflict, observe_until = false, false, nil, nil
 local function t(ja, en) return jp and ja or en end
 local function now() return imcTime.GetAppTime() end
+
+-- Capture the stack before Lua unwinds it. Some clients omit the debug library.
+local function trace(err)
+    local detail = tostring(err)
+    if type(debug) == "table" and type(debug.traceback) == "function" then
+        local ok, stack = pcall(debug.traceback, detail, 2)
+        if ok then return stack end
+    end
+    return detail
+end
+
+local function protected_call(fn)
+    if type(xpcall) == "function" then return xpcall(fn, trace) end
+    return pcall(fn)
+end
+
+local recent_errors = {}
+local function log_error(source, err)
+    -- Diagnostics are best effort and must never interrupt recovery.
+    local ok, fresh = pcall(function()
+        local time = now()
+        local detail = tostring(err):sub(1, 4096):gsub("%d%d%d%d%d%d%d%d%d%d+", "[id]")
+        local known, map = pcall(session.GetMapName)
+        if not known or not map or map == "" then map = zone and zone.map or "unknown" end
+        local previous = recent_errors[source]
+        if previous and previous.map == map and previous.detail == detail
+            and time >= previous.at and time - previous.at < 30 then
+            return false
+        end
+        recent_errors[source] = {at = time, detail = detail, map = map}
+        local action = job and job.steps[job.index]
+        local operation = action and (" step=" .. job.index .. " slot=" .. action.slot) or ""
+        local stamp = os and os.date and os.date("%Y-%m-%d %H:%M:%S") or string.format("app %.2f", time)
+        local line = string.format("[%s] VakarineSwitch %s map=%s event=%s%s\n%s\n",
+            stamp, version, map, source, operation, detail)
+        local f = io.open(folder .. "errors.log", "a")
+        if f then
+            local written = f:write(line)
+            local closed = f:close()
+            if written and closed then return true end
+        end
+        print(line)
+        return true
+    end)
+    return not ok or fresh
+end
 local function bound(x, limit) return math.max(0, math.min(x, limit)) end
 local function child(frame, key, class) return GET_CHILD(frame, key, "ui::" .. class) end
 local function prop(obj, key, fallback)
@@ -56,6 +104,7 @@ local function read_file(kind)
     f:close()
     if not data or #data > 32768 or not data:match("^%s*{.*}%s*$") then return nil, true end
     local ok, value = pcall(require("json_imc").decode, data)
+    if not ok then log_error("read/" .. kind, value) end
     if not ok or type(value) ~= "table" then return nil, true end
     if kind ~= "layout" and value.cid ~= cid then return nil, true end
     return value, false
@@ -79,6 +128,7 @@ end
 local function save(kind, value)
     local ok, result = pcall(write_file, kind, value)
     if not ok or not result then
+        log_error("save/" .. kind, ok and "Write or verification failed" or result)
         ui.SysMsg(t("保存できません。addons/vakarineswitch/ を確認してください。",
             "Cannot save. Check addons/vakarineswitch/."))
         return false
@@ -226,6 +276,15 @@ local function select_neck(want_animus)
         or t("右クリックで通常の首を登録", "Right-click to select a necklace")
 end
 
+local function has_items(ids)
+    if not ids then return false end
+    for i = 0, ids:Count() - 1 do
+        local id = ids:Get(i)
+        if id and valid_id(tostring(id)) then return true end
+    end
+    return false
+end
+
 local function scan_options()
     local pc = GetMyPCObject()
     local count = 0
@@ -234,9 +293,13 @@ local function scan_options()
     local list = session.GetEquipItemList()
     if not list or not pc then return end
     local ids = list:GetGuidList()
+    if not has_items(ids) then
+        set_count, revenge = 0, 0
+        return
+    end
     for i = 0, ids:Count() - 1 do
         local id = ids:Get(i)
-        if id ~= "0" then
+        if id and valid_id(tostring(id)) then
             local obj = object(list:GetItemByGuid(id))
             for j = 1, limit do
                 local key = prop(obj, "RandomOption_" .. j, "None")
@@ -250,10 +313,10 @@ local function scan_options()
     end
     set_count = count
     revenge = tonumber((GET_SPECIAL_OPTION_VALUE(pc, "revenge"))) or 0
+    return true
 end
 
-local function update_hp()
-    local stat = info.GetStat(session.GetMyHandle())
+local function display_hp(stat)
     local hp, max = stat and stat.HP, stat and stat.maxHP
     local text, active = "--%", false
     if hp and max and hp >= 0 and max > 0 then
@@ -269,6 +332,11 @@ local function update_hp()
         child(bar, "hp", "CRichText"):SetText(label)
         last_label = label
     end
+end
+
+local function update_hp()
+    local handle = session.GetMyHandle()
+    display_hp(handle and handle ~= 0 and info.GetStat(handle) or nil)
 end
 
 function VAKARINESWITCH_BUFF(frame, msg, arg, id)
@@ -407,7 +475,8 @@ local function notify(text, kind, sticky)
     line:EnableHitTest(0)
     line:SetText("{ol}{s13}{#" .. ink .. "}" .. label)
     line:AdjustFontSizeByWidth(width - 14)
-    outline(red and sticky and recovery and recovery.original.NECK and worn("NECK") ~= recovery.original.NECK)
+    notice.outline = red and sticky and recovery and recovery.original.NECK and worn("NECK") ~= recovery.original.NECK
+    outline(notice.outline)
     place_notice()
     popup:ShowWindow(1)
 end
@@ -494,7 +563,8 @@ local function show_settings()
     button("sound", 157, 33, 146, t("成功音 ", "Success sound ") .. state(prefs.sound))
     local normal = t("自動選択（候補1個）", "Auto (one candidate)")
     if prefs.normal then
-        local ok, name = pcall(registered_name)
+        local ok, name = protected_call(registered_name)
+        if not ok then log_error("settings/necklace", name) end
         if not ok or type(name) ~= "string" or name == "" then name = t("不在", "Unavailable") end
         normal = name .. " [" .. prefs.normal:sub(-5) .. "]"
     end
@@ -536,15 +606,17 @@ end
 local function state_error()
     if leaving or cid ~= identity() or not zone or zone.map ~= session.GetMapName() then return "zone" end
     local pc = GetMyPCObject()
-    local stat = info.GetStat(session.GetMyHandle())
-    if not pc or not stat or not stat.HP or stat.HP <= 0 or not session.GetEquipItemList()
-        or not session.GetInvItemList() then return "wait" end
+    if not pc then return "wait" end
     if not IsBattleState then return "unknown" end
     local fighting = tonumber(IsBattleState(pc))
     if fighting == 1 then return "combat" end
     if fighting ~= 0 then return "unknown" end
     if BEING_TRADING_STATE and BEING_TRADING_STATE() == true then return "busy" end
     if conflict(false) then return "conflict" end
+    local handle = session.GetMyHandle()
+    local stat = handle and handle ~= 0 and info.GetStat(handle)
+    if not stat or not stat.HP or stat.HP <= 0 or not stat.maxHP or stat.maxHP <= 0
+        or not session.GetEquipItemList() or not session.GetInvItemList() then return "wait" end
 end
 
 local function reason_text(reason)
@@ -588,9 +660,10 @@ end
 local function reset_set(plan)
     if not plan or not plan.previous_set or plan.selected == plan.previous_set then return end
     -- Leave a user's intervening selection alone, including during error handling.
-    pcall(function()
+    local ok, err = protected_call(function()
         if cid == identity() then select_set(plan, plan.previous_set) end
     end)
+    if not ok then log_error("gear/reset_set", err) end
 end
 
 local function prepare_sets(plan)
@@ -641,6 +714,9 @@ end
 local function stop(reason, slot)
     local sent = job and job.deadline
     local action = job and job.steps[job.index]
+    if job and (reason == "timeout" or reason == "changed" or reason == "selector" or reason == "missing") then
+        log_error("gear/stop", "Reason: " .. reason .. (slot and " at " .. slot or ""))
+    end
     reset_set(job)
     job, auto = nil, nil
     next_scan = 0
@@ -887,7 +963,8 @@ local function begin(full, use_animus, normal, restore)
     -- A saved recovery can belong to an earlier session with another active line.
     plan.line = quickslot.GetActiveWeaponLine()
     if plan.sets then
-        local ok, ready = pcall(prepare_sets, plan)
+        local ok, ready = protected_call(function() return prepare_sets(plan) end)
+        if not ok then log_error("gear/prepare_sets", ready) end
         if not ok or not ready then
             reset_set(plan)
             ui.SysMsg("[VS] " .. reason_text("selector"))
@@ -909,13 +986,11 @@ local function begin(full, use_animus, normal, restore)
     step()
 end
 
-local function report_error(err)
+local function report_error(source, err)
+    local fresh = log_error(source, err)
     reset_set(job)
     job, auto = nil, nil
-    local detail = tostring(err)
-    if last_error ~= detail then
-        last_error = detail
-        print("[VakarineSwitch] " .. detail)
+    if fresh then
         ui.SysMsg(t("VS の処理を中断しました。装備を確認してください。",
             "VakarineSwitch stopped. Check your gear."))
     end
@@ -927,6 +1002,11 @@ local function toggle(key)
         return
     end
     prefs[key] = not prefs[key]
+    if auto and not prefs[key] then
+        if key == "gearAuto" then auto.full = false end
+        if key == "neckAuto" then auto.neck = false end
+        if not auto.full and not auto.neck then auto = nil end
+    end
     if not save("settings", prefs) and prefs[key] then prefs[key] = false end
     paint_bar()
 end
@@ -935,8 +1015,8 @@ function VAKARINESWITCH_CLICK(frame, ctrl)
     if not prefs or cid ~= identity() or leaving then return end
     local key = ctrl:GetName()
     if key == "gear" or key == "neck" then
-        local ok, err = pcall(begin, key == "gear", key == "neck")
-        if not ok then report_error(err) end
+        local ok, err = protected_call(function() begin(key == "gear", key == "neck") end)
+        if not ok then report_error("click/" .. key, err) end
     elseif key == "gearAuto" or key == "neckAuto" or key == "pot" then
         toggle(key)
     end
@@ -974,8 +1054,9 @@ end
 
 function VAKARINESWITCH_OPTION(frame, ctrl)
     if not prefs or cid ~= identity() or leaving then return end
-    local ok, err = pcall(option_action, ctrl:GetName())
-    if not ok then report_error(err) end
+    local key = ctrl:GetName()
+    local ok, err = protected_call(function() option_action(key) end)
+    if not ok then report_error("option/" .. key, err) end
 end
 
 -- Use map metadata, never a hard-coded map number or a per-raid policy.
@@ -1000,12 +1081,13 @@ local function map_info()
 end
 
 local function depart()
-    if not zone or leaving or cid ~= identity() then return end
+    start_signal = nil
+    if not zone or leaving then return end
     reset_set(job)
     auto, job, leaving = nil, nil, true
     travel = {map = zone.map, kind = zone.kind, at = os.time(), clock = now()}
     -- Some loading screens recreate the Lua state. Only a real departure arms a transfer.
-    if prefs.gearAuto or prefs.neckAuto then save("travel", travel) end
+    if (prefs.gearAuto or prefs.neckAuto) and cid == identity() then save("travel", travel) end
     if panel then panel:ShowWindow(0) end
 end
 
@@ -1015,23 +1097,17 @@ local function refresh_bar()
     layout_icons()
     paint_bar()
     last_label, next_hp = nil, 0
+    if not zone or not zone.started then display_hp(nil) end
     bar:ShowWindow(1)
     if panel and panel:IsVisible() == 1 then near_bar(panel, bar:GetX(), 336, false) end
     if notice then
         place_notice()
         popup:ShowWindow(1)
-        outline(notice.sticky and recovery and recovery.original.NECK and worn("NECK") ~= recovery.original.NECK)
+        outline(notice.outline)
     end
 end
 
-local function arrive()
-    local id, destination = identity(), map_info()
-    if not id or not destination then return end
-    if id ~= cid then load_character(id) end
-    if zone and destination.map == zone.map and not leaving then
-        refresh_bar()
-        return
-    end
+local function enter_zone(destination)
     reset_set(job)
     local previous = travel or zone
     if not previous then previous = read_file("travel") end
@@ -1043,6 +1119,7 @@ local function arrive()
         if not save("travel", {consumed = true}) then previous = nil end
     end
     zone, travel, leaving, auto, job = destination, nil, false, nil, nil
+    set_count, revenge = 0, 0
     if panel then panel:ShowWindow(0) end
     clear_notice()
     refresh_bar()
@@ -1053,33 +1130,54 @@ local function arrive()
     if not entry and not exit then return end
     local full, neck = entry and prefs.gearAuto, prefs.neckAuto
     if (full or neck) and not conflict(false) then
-        auto = {full = full, neck = neck, deadline = now() + 5, ready = now() + 0.15}
+        auto = {full = full, neck = neck, tries = 0}
+    end
+end
+
+local function arrive(msg)
+    local id = identity()
+    if msg == "GAME_START_3SEC" and not start_signal then
+        -- The character or the map class may become available one frame later.
+        start_signal = {at = now(), id = id, map = session.GetMapName()}
+    end
+    local destination = map_info()
+    if not id or not destination then return end
+    if id ~= cid then load_character(id) end
+    if zone and destination.map == zone.map and not leaving then
+        refresh_bar()
+    else
+        enter_zone(destination)
+    end
+    if start_signal then
+        local signal = start_signal
+        start_signal = nil
+        local map = signal.map
+        if not zone.started and (not signal.id or signal.id == id)
+            and (not map or map == "" or map == "None" or map == zone.map) then
+            zone.started = signal.at
+            next_check, next_hp, next_scan = 0, 0, 0
+        end
     end
 end
 
 local function attempt_auto(time)
-    if time > auto.deadline then auto = nil; return end
+    local deadline = zone.started + 5
+    if time >= deadline or auto.tries >= 25 then auto = nil; return end
+    if auto.next_probe and time < auto.next_probe then return end
+    auto.tries, auto.next_probe = auto.tries + 1, time + 0.2
     local reason = state_error()
     if reason == "wait" then return end
     if reason then auto = nil; if reason == "combat" then combat_notice() end; return end
-    if time < auto.ready then return end
-    local list = session.GetEquipItemList():GetGuidList()
-    local loaded = false
-    for i = 0, list:Count() - 1 do
-        if valid_id(tostring(list:Get(i))) then loaded = true; break end
-    end
-    if not loaded or session.GetInvItemList():Count() == 0 then return end
+    if not has_items(session.GetEquipItemList():GetGuidList())
+        or not has_items(session.GetInvItemList():GetGuidList()) then return end
     local full, neck = auto.full and prefs.gearAuto, auto.neck and prefs.neckAuto
     if neck then
         local id, e = worn("NECK")
         if id == nil or id ~= "" and not object(e) then return end
-        if time < auto.deadline - 0.35 then
+        if time < deadline - 0.35 then
             if is_animus(e) then
-                if (not full or prefs.skip.NECK) and not select_neck(false) then
-                    auto.ready = time + 0.25
-                    return
-                end
-            elseif not select_neck(true) then auto.ready = time + 0.25; return end
+                if (not full or prefs.skip.NECK) and not select_neck(false) then return end
+            elseif not select_neck(true) then return end
         end
     end
     auto = nil
@@ -1087,16 +1185,28 @@ local function attempt_auto(time)
 end
 
 local function tick()
+    tick_stage = "watch"
     local time = now()
     if time >= next_watch then
         next_watch = time + 0.25
         local id = identity()
-        if not id then job, auto = nil, nil; return end
-        if id ~= cid or not zone or (not leaving and session.GetMapName() ~= zone.map) then arrive() end
+        if not id then
+            job = nil
+            if not start_signal then auto = nil end
+            return
+        end
+        if start_signal or id ~= cid or not zone or (not leaving and session.GetMapName() ~= zone.map) then arrive() end
         if leaving and travel and time > travel.clock + 90 then arrive() end
     end
-    if not prefs or not zone or leaving then return end
-    if job then step() elseif auto then attempt_auto(time) end
+    if not prefs or not zone or leaving or cid ~= identity() or session.GetMapName() ~= zone.map then return end
+    if job then
+        tick_stage = "gear"
+        step()
+    elseif auto and zone.started then
+        tick_stage = "auto"
+        attempt_auto(time)
+    end
+    tick_stage = "bar"
     if notice then
         if notice.extra_until and time >= notice.extra_until then notify(notice.text, "red", true)
         elseif not notice.sticky and time >= notice.until_time then clear_notice()
@@ -1111,24 +1221,41 @@ local function tick()
             if panel and panel:IsVisible() == 1 then near_bar(panel, bar:GetX(), 336, false) end
         end
         if broken and not notice then notify(t("復元記録を確認してください", "Check recovery data"), "red", true) end
-        if recovery and not job then reconcile() end
+        if zone.started and recovery and not job then
+            tick_stage = "recovery"
+            reconcile()
+            tick_stage = "bar"
+        end
         if (conflict(false) or conflict(true)) ~= last_conflict then paint_bar() end
     end
+    if not zone.started then return end
     if time >= next_scan and not job then
         next_scan = time + 5
-        local ok = pcall(scan_options)
-        if not ok then set_count, revenge = 0, 0 end
+        local ok, scanned = protected_call(scan_options)
+        if not ok then
+            set_count, revenge = 0, 0
+            log_error("tick/scan_options", scanned)
+        elseif not scanned and time < zone.started + 5 then
+            next_scan = time + 0.2
+        end
     end
-    if time >= next_hp then next_hp = time + 0.2; update_hp() end
+    if time >= next_hp then
+        next_hp = time + 0.2
+        local ok, err = protected_call(update_hp)
+        if not ok then
+            log_error("tick/hp", err)
+            pcall(display_hp, nil)
+        end
+    end
 end
 
 function VAKARINESWITCH_TICK()
-    local ok, err = pcall(tick)
-    if not ok then report_error(err) end
+    local ok, err = protected_call(tick)
+    if not ok then report_error("tick/" .. tick_stage, err) end
     return 1
 end
 
-function VAKARINESWITCH_EVENT(frame, msg)
+local function on_event(msg)
     if msg == "EQUIP_ITEM_LIST_GET" then
         next_scan, next_check = 0, 0
         return
@@ -1137,8 +1264,12 @@ function VAKARINESWITCH_EVENT(frame, msg)
         if prefs and not leaving and cid == identity() then refresh_bar() end
         return
     end
-    local ok, err = pcall(msg == "MOVE_ZONE" and depart or arrive)
-    if not ok then report_error(err) end
+    if msg == "MOVE_ZONE" then depart() else arrive(msg) end
+end
+
+function VAKARINESWITCH_EVENT(frame, msg)
+    local ok, err = protected_call(function() on_event(msg) end)
+    if not ok then report_error(msg, err) end
 end
 
 function VAKARINESWITCH_ON_INIT(addon, frame)
