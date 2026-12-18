@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<uiframe name="vakarineswitch" x="0" y="0" width="224" height="26" create="open">
+    <frame layout_gravity="left top" margin="16 320 0 0"/>
+    <skin frameskin="chat_window"/>
+    <draw drawtitlebar="false"/>
+    <layer topmostlayer="true" layerlevel="101"/>
+    <input moveable="true" hittestframe="true" moveintitlebar="false"/>
+    <option visible="true" alwaysVisible="true" hideable="false" closebutton="false"/>
+    <controls>
+        <richtext name="grip" rect="0 0 12 26" textalign="center center" resizebytext="false" hittest="false" caption="{ol}{s12}{#9adffd}||"/>
+        <richtext name="hp" rect="12 0 60 26" textalign="center center" resizebytext="false" hittest="true" caption="{ol}{s12}HP --%"/>
+        <picture name="gearbg" rect="0 0 26 26" margin="72 0 0 0" layout_gravity="left top" stretch="true" hittest="false"/>
+        <picture name="gear" rect="0 0 26 26" margin="72 0 0 0" layout_gravity="left top" stretch="true" hittest="true"/>
+        <button name="gearAuto" rect="99 0 32 26" skin="test_gray_button" caption="OFF"/>
+        <picture name="neckbg" rect="0 0 26 26" margin="135 0 0 0" layout_gravity="left top" stretch="true" hittest="false"/>
+        <picture name="neck" rect="0 0 26 26" margin="135 0 0 0" layout_gravity="left top" stretch="true" hittest="true"/>
+        <button name="neckAuto" rect="162 0 32 26" skin="test_gray_button" caption="OFF"/>
+        <picture name="pot" rect="0 0 26 26" margin="198 0 0 0" layout_gravity="left top" stretch="true" hittest="true"/>
+        <picture name="bottle" rect="0 0 16 20" margin="203 3 0 0" layout_gravity="left top" stretch="true" hittest="false"/>
+        <picture name="slash" rect="0 0 24 24" margin="199 1 0 0" layout_gravity="left top" stretch="true" hittest="false"/>
+        <timer name="addontimer" rect="0 0 10 10"/>
+    </controls>
+</uiframe>

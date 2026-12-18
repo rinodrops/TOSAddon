@@ -73,6 +73,18 @@ SkipSwitch のテストでは IPF 内の Lua を使い、ボタンの全4通り�
 
 実機では旧 FastRead を外し、SS タブを開いて NPC の ON / OFF を切り替えます。通常の会話で文字表示とページ送りが速くなること、倉庫番の挨拶後はプレイヤーが選ぶまで止まることを確認します。タブを折りたたんでも設定が変わらず、背後の UI を操作できることも確認します。NPC を ON、BOOK を OFF にしてパネルを動かし、ゲーム再起動とキャラクター変更の後も同じ状態であることを確認します。実物のカードブックは不要です。
 
+## VakarineSwitch のビルドとテスト
+
+```powershell
+node addons/vakarineswitch/tests/test.cjs
+node addons/vakarineswitch/tests/test.cjs "C:\Program Files (x86)\Steam\steamapps\common\Tree of Savior (Japanese Ver.)"
+./tools/manual.ps1 vakarineswitch
+```
+
+IPF の Lua に模擬セッションを接続し、スイッチ8通り、13枠の装備順、首の現物確認、戦闘中の中断、遅延、復元、バフの識別、設定保存を検査します。武器は装備画面の選択先と戦闘用のセットを分け、主武器2で停止した旧版の復元記録と、一部を手動で戻した場合も検査します。
+
+ゲームのパスを渡すとパッチ 417421、417551、417723 の武器セット選択・装備・復讐計算の関数とゲーム付属の JSON 処理でも検査します。サーバーの応答は模擬しており、実際の装備やバフは変更しません。実機での確認項目は[テスト版の案内](../addons/vakarineswitch/README.md)を参照してください。
+
 ## アドオンを追加するとき
 
 1. 派生版は `CloverFinder RD` と `cloverfinder_rd` のように表示名と識別子の両方に接尾辞を付け、原作の配布条件を確認して出典を記載します。独自開発は `SkipSwitch` と `skipswitch` のように両方の接尾辞を省きます。識別子は英小文字で始め、英小文字・数字・アンダースコアだけを使います。`unicode` は共通で 💧 です。

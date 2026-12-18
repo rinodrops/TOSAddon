@@ -1,0 +1,52 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const { build } = require('../../../tools/build.cjs');
+const { open } = require('../../../tools/ipf.cjs');
+
+const { files, prefix, manual } = build('vakarineswitch');
+assert.equal(path.basename(manual), '_vakarineswitch-💧-v1.0.0.ipf');
+const xml = files.get(prefix + 'vakarineswitch.xml')().toString();
+const lua = files.get(prefix + 'vakarineswitch.lua')().toString();
+assert.match(xml, /width="224" height="26"/);
+assert.match(xml, /<picture name="slash"[^>]+hittest="false"/);
+const names = [...xml.matchAll(/<(?:button|picture|timer|richtext) name="(\w+)"/g)].map(m => m[1]);
+const quote = s => {
+  assert(!s.includes(']======]'));
+  return '[======[' + s + ']======]';
+};
+const tests = ["local run = dofile('switch.lua')", 'local source = ' + quote(lua),
+  'local names = {' + names.map(n => JSON.stringify(n)).join(',') + '}', 'run(source, names)'];
+const base = process.argv[2];
+if (base) {
+  const read = (revision, key) =>
+    open(path.join(base, 'patch', revision + '_001001.ipf')).files.get(key)().toString();
+  const inventory = read(417723, 'addon.ipf/inventory/inventory.lua');
+  const status = read(417723, 'addon.ipf/status/status.lua');
+  const gear = read(417421, 'addon.ipf/inventory_old/inventory_old.lua');
+  assert.match(helperSource(status, 'STATUS_F1_WEAPON_SET'), /DO_WEAPON_SLOT_CHANGE\(ui.GetFrame\(INV_EQUIP_FRAME_NAME\), index\)/);
+  const game = read(417551, 'ui.ipf/uiscp/game.lua');
+  const codec = fs.readFileSync(path.join(base, 'release/lua/json_imc.lua'), 'utf8').replace(/^\uFEFF/, '');
+  for (const token of ['EQUIP_ITEM_LIST_GET', 'GetEquipItemBySpot', 'INV_USER_SLOT_LIMIT']) {
+    assert(inventory.includes(token));
+  }
+  function helperSource(src, name) {
+    const fn = src.match(new RegExp('^function ' + name + '\\([^]*?^end\\b', 'm'));
+    assert(fn, name);
+    return fn[0];
+  }
+  const functions = ['ITEM_EQUIP', 'ITEM_EQUIP_EXCEPTION', 'ITEM_EQUIP_MSG']
+    .map(name => helperSource(game, name)).concat(helperSource(status, 'GET_SPECIAL_OPTION_VALUE'),
+      helperSource(gear, 'DO_WEAPON_SLOT_CHANGE'));
+  tests.push('local json = assert(loadstring(' + quote(codec) + '))()',
+    'run(source, names, json, ' + quote(functions.join('\n')) + ')');
+}
+const proc = spawnSync(process.env.NVIM_EXE || 'nvim',
+  ['--headless', '-u', 'NONE', '-i', 'NONE', '-n', '--noplugin', '-l', '-'],
+  { cwd: __dirname, input: tests.join('\n'), encoding: 'utf8', timeout: 20000 });
+if (proc.error) throw proc.error;
+const report = proc.stdout + proc.stderr;
+console.log(report);
+assert.equal(proc.status, 0);
+assert.equal((report.match(/PASS VakarineSwitch/g) || []).length, base ? 2 : 1);

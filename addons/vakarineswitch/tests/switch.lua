@@ -1,0 +1,427 @@
+-- A simulated character, two weapon lines, and asynchronous inventory responses.
+local function noop() end
+local slots = {"RH", "LH", "RH_SUB", "LH_SUB", "SHIRT", "PANTS", "GLOVES", "BOOTS",
+    "SHOULDER", "BELT", "RING1", "RING2", "NECK"}
+local A, N = "90071992547409921", "90071992547409922"
+local function gear(id, slot, cls)
+    return {id = id, invIndex = tonumber(id:sub(-3)), type = 123,
+        GetIESID = function(self) return self.id end, GetObject = function(self) return self end,
+        DefaultEqpSlot = slot, ClassName = cls or slot, Name = cls or slot}
+end
+
+local function window(name)
+    local f = {name = name, children = {}, visible = 1, x = 0, y = 0, events = {}}
+    function f:GetChild(key) return self.children[key] end
+    function f:CreateOrGetControl(_, key)
+        self.children[key] = self.children[key] or window(key)
+        return self.children[key]
+    end
+    function f:GetName() return self.name end
+    function f:SetEventScript(ev, fn) self.events[ev] = fn end
+    function f:SetText(v) self.text = v end
+    function f:GetWidth() return self.w end
+    function f:Resize(w, h) self.w, self.h = w, h end
+    function f:SetMargin(x, y) self.left, self.top = x, y end
+    function f:SetOffset(x, y) self.x, self.y = x, y end
+    function f:SetPos(x, y) self.x, self.y = x, y end
+    function f:GetX() return self.x end
+    function f:GetY() return self.y end
+    function f:IsVisible() return self.visible end
+    function f:ShowWindow(v) self.visible = v end
+    function f:EnableMove(v) self.move = v end
+    function f:SetUpdateScript(v) self.update = v end
+    for _, k in ipairs({"SetSkinName","SetTitleBarSkin","SetLayerLevel","SetGravity","EnableHittestFrame",
+        "SetImage","SetEnableStretch","SetColorTone","EnableHitTest","SetTextTooltip","Start","AdjustFontSizeByWidth"}) do
+        f[k] = noop
+    end
+    return f
+end
+
+local function list(items)
+    local guids, entries = {}, {}
+    for _, e in pairs(items) do guids[#guids + 1], entries[e.id] = e.id, e end
+    local ids = {Count = function() return #guids end, Get = function(_, i) return guids[i + 1] end}
+    return {Count = ids.Count, GetGuidList = function() return ids end,
+        GetItemByGuid = function(_, id) return entries[id] end}
+end
+
+local function mock(source, names, json, client, saved)
+    local s = saved or {disk = {}, cid = "100", time = 100, map = "town", line = 1, battle = 0,
+        stats = {HP = 42, maxHP = 100}, bag = {}, worn = {}, requests = {}, removed = {}, notices = {}, sound = 0}
+    if not saved then
+        for i, slot in ipairs(slots) do
+            local e = gear(tostring(1000 + i), slot)
+            if i <= 5 then e.RandomOption_1 = "vakarine_bless" end
+            e.RandomOption_2, e.RandomOptionValue_2 = "revenge", 3
+            s.worn[slot] = e
+        end
+        s.worn.NECK = gear(A, "NECK", "NECK04_103")
+        s.bag[N] = gear(N, "NECK", "Regular")
+    end
+    local env = setmetatable({ADDONS = {}}, {__index = _G})
+    env._G = env
+    local frames, messages, bar = {}, {}, window("vakarineswitch")
+    for _, name in ipairs(names) do bar:CreateOrGetControl(nil, name) end
+    s.env, s.frames, s.bar = env, frames, bar
+    env.print = function(err) error(err) end
+    env.io = {open = function(path, mode)
+        assert(path:match("^%.%./addons/vakarineswitch/%w+_%d+%.json$"))
+        local key = path:match("/([^/]+)$")
+        if mode == "r" then
+            if not s.disk[key] then return nil, "Missing", 2 end
+            return {read = function() return s.disk[key] end, close = noop}
+        end
+        assert(mode == "w")
+        if s.readonly then return nil, "Read-only", 13 end
+        return {write = function(_, data) s.disk[key] = data; return true end, close = function() return true end}
+    end}
+    env.require = function(key) assert(key == "json_imc"); return json or vim.json end
+    env.os = {time = function() return math.floor(s.time) end}
+    env.imcTime = {GetAppTime = function() return s.time end}
+    env.imcSound = {PlaySoundEvent = function() s.sound = s.sound + 1 end}
+    env.option = {GetCurrentCountry = function() return s.country or "Japanese" end}
+    env.ui = {LBUTTONUP = 1, RBUTTONUP = 2, GetClientInitialWidth = function() return 800 end,
+        GetClientInitialHeight = function() return 600 end, GetFrame = function(k) return frames[k] end,
+        CreateNewFrame = function(_, k) frames[k] = window(k); return frames[k] end,
+        SysMsg = function(text) s.notices[#s.notices + 1] = text end}
+    env.AUTO_CAST = noop
+    env.dic = {getTranslatedStr = function(n) return n end}
+    env.GET_CHILD = function(f, key) return assert(f:GetChild(key), key) end
+    env.GetMyPCObject = function() return s end
+    env.GetIES = function(e) return e end
+    env.GetExProp = function() return 0 end
+    env.TryGetProp = function(e, key, fallback) return e[key] or fallback end
+    env.ScpArgMsg = function(k) return k end
+    env.shared_item_goddess_icor = {get_max_option_count = function() return 2 end}
+    env.GET_SPECIAL_OPTION_VALUE = function() return s.revenge or 100 end
+    env.IsBattleState = function() return s.battle end
+    env.BEING_TRADING_STATE = function() return false end
+    env.CHECK_EQUIPABLE = function() return "OK" end
+    env.INV_USER_SLOT_LIMIT = 100
+    env.info = {GetStat = function() return s.stats end,
+        GetBuff = function(handle, id) if handle == 7 and s.buff == id then return {} end end}
+    env.packet = {ReqRemoveBuff = function(id) s.removed[#s.removed + 1] = id end}
+    env.GetClassByType = function(_, id)
+        return {ClassName = s.buff_name or ({[4139]="Drug_Heal100HP_Dot",[4724]="Drug_Heal100HP_Dot2"})[id],
+            UserRemove = s.removable or "YES"}
+    end
+    env.GetClass = function(_, map)
+        if map == "town" then return {MapType = "City"} end
+        if map == "field" then return {MapType = "Field"} end
+        return {MapType = "Instance", Keyword = ({raid = "IsRaidField;NoTrade", jsr = "FieldBossMap",
+            weekly = "WeeklyBossMap"})[map] or "Mission"}
+    end
+    env.GetClassByStrProp = function(_, _, name)
+        if name == "earring" then return {DungeonType = "EarringRaid"} end
+    end
+    env.quickslot = {GetActiveWeaponLine = function() return s.line end}
+    -- The inventory target and active combat line are independent.
+    env.INV_EQUIP_FRAME_NAME = "inventory_old"
+    local equipment = window(env.INV_EQUIP_FRAME_NAME)
+    frames.inventory_old = equipment
+    s.selected = s.selected or 1
+    function equipment:GetUserIValue(key)
+        assert(key == "CURRENT_WEAPON_INDEX")
+        return s.selected
+    end
+    function equipment:SetUserValue(key, index)
+        assert(key == "CURRENT_WEAPON_INDEX")
+        s.selections = (s.selections or 0) + 1
+        if not s.refuse_selection then s.selected = index end
+    end
+    equipment.GetUserConfig = noop
+    env.GET_CHILD_RECURSIVELY = function(_, k) return window(k) end
+    env.DO_WEAPON_SLOT_CHANGE = function(frame, index) frame:SetUserValue("CURRENT_WEAPON_INDEX", index) end
+    local function by_index(i)
+        for _, e in pairs(s.bag) do if e.invIndex == i then return e end end
+    end
+    env.session = {GetMapName = function() return s.map end, GetMyHandle = function() return 7 end,
+        GetMySession = function() return {GetCID = function() return s.cid end} end,
+        GetInvItem = by_index, GetInvItemList = function() return list(s.bag) end,
+        GetInvItemByGuid = function(id) return s.bag[id] end,
+        GetEquipItemList = function() return list(s.worn) end,
+        GetEquipItemBySpot = function(index) return s.worn[slots[index]] end}
+    local function request(slot, id)
+        assert(not s.pending, "Overlapping requests")
+        assert(s.battle == 0, "Changed gear in combat")
+        local set = ({RH = 1, LH = 1, RH_SUB = 2, LH_SUB = 2})[slot]
+        if set then assert(s.selected == set, "Wrong weapon target for " .. slot) end
+        s.pending = {slot = slot, id = id, selected = s.selected}
+        s.requests[#s.requests + 1] = s.pending
+    end
+    env.item = {GetEquipSpotNum = function(slot)
+        for index, name in ipairs(slots) do if name == slot then return index end end
+        return -1
+    end, UnEquip = function(index) request(slots[index], "") end}
+    env.ITEM_EQUIP = function(index, slot) request(slot, by_index(index).id) end
+    env.RunStringScript = function(script)
+        local slot, index = script:match('^item%.Equip%("([%w_]+)", (%d+)%)$')
+        assert(slot, script)
+        request(slot, by_index(tonumber(index)).id)
+    end
+    if client then setfenv(assert(loadstring(client)), env)() end
+    setfenv(assert(loadstring(source)), env)()
+    env.VAKARINESWITCH_ON_INIT({RegisterMsg = function(_, k, fn) messages[k] = fn end}, bar)
+    function s.event(msg, id) env[messages[msg]](bar, msg, "", id) end
+    function s.tick(dt)
+        s.time = s.time + (dt or 0.05)
+        env[bar.children.addontimer.update]()
+    end
+    function s.ack()
+        local op = assert(s.pending)
+        s.pending = nil
+        local old = s.worn[op.slot]
+        if old then s.bag[old.id] = old end
+        if op.id ~= "" then
+            s.worn[op.slot] = assert(s.bag[op.id])
+            s.bag[op.id] = nil
+        else s.worn[op.slot] = nil end
+        s.event("EQUIP_ITEM_LIST_GET")
+        s.tick()
+    end
+    function s.complete()
+        local idle = 0
+        for _ = 1, 90 do
+            if s.pending then idle = 0; s.ack()
+            else idle = idle + 1; s.tick(0.1) end
+            if idle >= 4 then return end
+        end
+        error("Operation did not finish")
+    end
+    function s.until_request(slot, id)
+        for _ = 1, 80 do
+            if s.pending and s.pending.slot == slot and s.pending.id == id then return end
+            if s.pending then s.ack() else s.tick(0.1) end
+        end
+        error("Missing request for " .. slot)
+    end
+    function s.click(name, frame, event)
+        local f = frame or bar
+        local c = assert(f.children[name], name)
+        env[assert(c.events[event or 1])](f, c)
+    end
+    function s.option(key)
+        local p = frames.vakarineswitch_options
+        if not p or p.visible == 0 then s.click("hp", nil, 2) end
+        s.click(key, frames.vakarineswitch_options)
+    end
+    function s.move(map)
+        s.event("MOVE_ZONE")
+        s.map = map
+        s.event("GAME_START")
+        s.event("ZONE_ENTER_COMPLETE")
+        s.tick(0.3)
+    end
+    function s.result(text)
+        local f = assert(frames.vakarineswitch_notice)
+        local v = f.children.result.text
+        assert(f.visible == 1 and v:find(text, 1, true), v .. " expected " .. text)
+    end
+    s.event("GAME_START")
+    s.tick()
+    return s
+end
+
+return function(source, names, json, client)
+    local function start(existing) return mock(source, names, json, client, existing) end
+    for mask = 0, 7 do
+        local g, n, p = mask % 2 == 1, math.floor(mask / 2) % 2 == 1, mask >= 4
+        local s = start()
+        for key, x in pairs({gear = 72, neck = 135, pot = 198, bottle = 203, slash = 199}) do
+            local pic = s.bar.children[key]
+            assert(pic.left == x and pic.x == x and pic.w + x <= 224 and pic.h + pic.y <= 26)
+        end
+        assert(s.bar.children.gearAuto.text:find("OFF") and s.bar.children.slash.visible == 0)
+        if g then s.click("gearAuto") end
+        if n then s.click("neckAuto") end
+        if p then s.click("pot") end
+        assert(#s.requests == 0)
+        s = start(s)
+        s.buff = 4139
+        s.event("BUFF_ADD", s.buff); s.event("BUFF_UPDATE", s.buff)
+        assert(#s.removed == (p and 2 or 0))
+        s.move("field"); s.move("town"); assert(#s.requests == 0)
+        s.move("jsr"); s.complete()
+        local count = g and 26 or n and 2 or 0
+        assert(#s.requests == count and s.worn.NECK.id == A, mask)
+        if g then
+            assert(s.requests[14].slot == "SHIRT" and s.requests[21].slot == "RING2")
+            for i = 1, 4 do assert(s.requests[21 + i].slot == slots[i]) end
+            for i = 1, 12 do assert(s.worn[slots[i]].id == tostring(1000 + i)) end
+            assert(s.requests[26].id == A and s.line == 1 and s.selected == 1)
+        else
+            assert(not s.selections)
+        end
+        s.event("GAME_START_3SEC"); s.move("raid"); s.move("raid")
+        assert(#s.requests == count)
+        s.move("field"); s.complete()
+        assert(#s.requests == count + (n and 2 or 0))
+    end
+    -- F1 can target either set regardless of the active combat line.
+    for _, line in ipairs({0, 1}) do
+        for _, selected in ipairs({0, 1, 2}) do
+            local run = start()
+            run.line, run.selected = line, selected
+            run.click("gear"); run.complete()
+            assert(run.line == line and run.selected == (selected == 0 and line + 1 or selected))
+            assert(#run.requests == 26 and run.requests[24].selected == 2)
+            run.result("装備着脱完了")
+        end
+    end
+    -- Recovery from a previous build, with set one already restored. A manually
+    -- restored second main hand must be left in place, even after a line change.
+    for _, restored in ipairs({2, 3, 13}) do
+        local run, original = start(), {}
+        for i, slot in ipairs(slots) do
+            local e = run.worn[slot]
+            original[slot] = e.id
+            if i > restored then run.bag[e.id], run.worn[slot] = e, nil end
+        end
+        run.disk["recovery_100.json"] = (json or vim.json).encode({
+            active = true, cid = "100", original = original, line = 0})
+        run = start(run)
+        assert(not run.pending)
+        if restored < 13 then
+            run.result(restored == 2 and "主武器 2" or "補助武器 2")
+            run.option("recover"); run.complete()
+            assert(run.requests[1].slot == "SHIRT" and run.requests[13 - restored].slot == "NECK")
+            run.result("装備を復元しました")
+        end
+        assert(#run.requests == 13 - restored and run.selected == 1 and run.line == 1)
+        for slot, id in pairs(original) do assert(run.worn[slot].id == id) end
+        assert((json or vim.json).decode(run.disk["recovery_100.json"]).active == false)
+    end
+    local s = start()
+    s.refuse_selection = true
+    s.click("gear")
+    assert(not s.pending and not s.disk["recovery_100.json"] and s.notices[1]:find("武器セット"))
+    s = start(); s.env.DO_WEAPON_SLOT_CHANGE = nil; s.click("gear")
+    assert(not s.pending and not s.disk["recovery_100.json"])
+    for i = 1, 4 do s.option(slots[i]) end
+    s.click("gear"); s.complete()
+    assert(#s.requests == 18 and not s.selections)
+    s = start(); s.click("gear"); s.until_request("RH_SUB", "1003")
+    s.pending = nil; s.tick(3.1); s.tick(10)
+    assert(s.selected == 1 and #s.requests == 24 and s.worn.RING2 and s.worn.SHIRT)
+    s.result("主武器 2 +2")
+    assert(s.notices[1]:find("主武器 2") and s.notices[1]:find("確認できません"))
+    s.refuse_selection = true
+    s.option("recover"); s.complete()
+    s.result("主武器 2 +1")
+    assert(s.worn.NECK.id == A and s.bar.children.alert1.visible == 0 and #s.requests == 25)
+    s.refuse_selection = false
+    s.option("recover"); s.complete()
+    assert(s.selected == 1 and #s.requests == 27 and s.worn.RH_SUB.id == "1003")
+    s = start(); s.click("gear"); s.until_request("RH_SUB", "1003")
+    s.battle = 1; s.ack(); s.battle = 0; s.tick(15)
+    assert(s.selected == 1 and #s.requests == 24 and not s.worn.LH_SUB)
+    s = start(); s.click("gear"); s.until_request("LH", "1002"); s.ack()
+    assert(s.selected == 2 and not s.pending)
+    s.selected = 1; s.tick(0.2); s.tick(3)
+    assert(s.selected == 1 and #s.requests == 23 and not s.worn.RH_SUB)
+    s = start(); s.click("gear"); s.until_request("RH_SUB", "1003")
+    s.move("field"); assert(s.selected == 1)
+    s = start(); s.option("RH"); s.option("LH"); s.click("gear"); s.complete()
+    assert(#s.requests == 22 and s.selected == 1 and s.worn.RH.id == "1001")
+    for _, request in ipairs(s.requests) do assert(request.slot ~= "RH" and request.slot ~= "LH") end
+    s = start()
+    s.option("sound"); s.click("neck")
+    assert(s.pending.id == N)
+    s.click("neck"); s.tick(); s.event("EQUIP_ITEM_LIST_GET"); s.tick()
+    assert(#s.requests == 1 and not s.frames.vakarineswitch_notice)
+    s.ack(); assert(s.pending.id == A); s.ack()
+    s.result("アニマス再装着"); assert(s.sound == 1)
+    s.tick(1.51); assert(s.frames.vakarineswitch_notice.visible == 0)
+    s.option("returnNormal"); s.complete()
+    assert(s.worn.NECK.id == N)
+    s.option("register")
+    s.click("neck"); s.complete(); s.result("アニマス装着")
+    s.bag["333"] = gear("333", "NECK", "Regular")
+    s = start(s); s.click("neck"); assert(s.pending.id == N); s.complete()
+    s.bag[N] = nil
+    s.click("neck"); assert(not s.pending); s.result("登録した")
+    s.option("forget"); s.bag[N] = gear(N, "NECK", "Regular")
+    s.click("neck"); assert(not s.pending); s.result("右クリック")
+    s.bag[N], s.bag["333"] = nil, nil
+    s.click("neck"); assert(not s.pending); s.result("交換用")
+    s = start(); s.bag[A], s.worn.NECK = s.worn.NECK, nil
+    s.click("neck"); s.complete(); assert(#s.requests == 1)
+    s = start(); s.bag["334"] = gear("334", "NECK", "NECK04_103")
+    s.click("neck"); s.complete(); assert(s.worn.NECK.id == A)
+    s.worn.NECK, s.bag[A] = nil, s.worn.NECK
+    s.click("neck"); assert(not s.pending)
+    s = start(); s.option("SHOULDER"); s.option("BELT"); s.click("gear")
+    s.complete(); assert(#s.requests == 22)
+    s = start(); s.option("NECK"); s.click("gearAuto"); s.click("neckAuto")
+    s.move("weekly"); s.complete()
+    assert(#s.requests == 26 and s.requests[25].id == N and s.requests[26].id == A)
+    s.click("neckAuto"); s.move("town"); assert(not s.pending)
+    s = start(); s.battle = 1; s.click("neck"); s.result("戦闘中")
+    s.tick(2.1); assert(s.frames.vakarineswitch_notice.visible == 0)
+    s.click("neckAuto"); s.move("raid"); s.battle = 0; s.tick(15); assert(#s.requests == 0)
+    s.click("neck"); s.pending = nil; s.tick(3.2); s.result("確認できません")
+    s.tick(12); assert(#s.requests == 1 and s.sound == 0)
+    s.click("neck"); s.battle = 1; s.ack()
+    s.result("アニマス未復帰"); assert(not s.pending and s.bar.children.alert1.visible == 1)
+    s.battle = 0; s.tick(60); s.result("アニマス未復帰"); assert(not s.pending)
+    s = start(s); s.result("アニマス未復帰")
+    s.click("gear"); s.click("neck"); assert(not s.pending)
+    s.option("recover"); s.complete()
+    assert(s.worn.NECK.id == A and s.bar.children.alert1.visible == 0)
+    s = start(); s.click("neck"); s.battle = 1; s.tick(); s.result("戦闘中")
+    s.ack(); s.tick(1); s.result("アニマス未復帰")
+    assert(#s.requests == 1 and s.worn.NECK.id == N)
+    s = start(); s.click("neck"); s.ack(); s.pending = nil; s.tick(4)
+    s.worn.NECK = gear("555", "NECK", "Manual")
+    s.option("recover"); assert(not s.pending and s.worn.NECK.id == "555")
+    s = start(); s.click("gear"); s.ack(); s.ack(); s.pending = nil
+    s.move("field"); assert(not s.pending); s.option("recover"); s.complete()
+    assert(s.worn.NECK.id == A and s.worn.RING2.id == "1012")
+    s = start(); s.env.INV_USER_SLOT_LIMIT = 10; s.click("gear"); assert(not s.pending)
+    s.readonly = true; s.click("neck"); assert(not s.pending)
+    s = start(); s.click("neckAuto"); s.event("MOVE_ZONE"); s.map = "earring"
+    s = start(s); s.tick(0.3); s.complete(); assert(#s.requests == 2)
+    s = start(s); s.tick(1); assert(#s.requests == 2)
+    s.move("town"); s.complete(); s.move("mission"); assert(#s.requests == 4)
+    s = start(); s.click("neckAuto"); s.event("MOVE_ZONE"); s.map = "raid"; s.time = s.time + 130
+    s = start(s); s.tick(2); assert(not s.pending)
+    s = start(); s.click("pot"); s.buff = 4724; s.battle = 1; s.stats.HP = 1
+    s.event("BUFF_ADD", 4724); assert(#s.removed == 1)
+    for _, id in ipairs({4019, 140006, 6006, 6007, 123}) do s.buff = id; s.event("BUFF_ADD", id) end
+    s.event("BUFF_ADD", 4139)
+    s.buff, s.removable = 4139, "NO"; s.event("BUFF_ADD", 4139)
+    s.removable, s.buff_name = "YES", "Unrelated"; s.event("BUFF_UPDATE", 4139)
+    assert(#s.removed == 1)
+    s = start(); s.click("pot")
+    s.env.ADDONS.yomae = {_NEXUS_ADDONS = {settings = {vakarine_equip = {use = 1}}}}
+    s.buff = 4139; s.event("BUFF_ADD", 4139); s.click("neck"); s.click("gear")
+    assert(not s.pending and #s.removed == 0)
+    s = start()
+    s.worn.SHIRT.RandomOption_1 = nil
+    s.event("EQUIP_ITEM_LIST_GET"); s.tick(0.4)
+    assert(s.bar.children.hp.text:find("ff9926"))
+    s.worn.LH_SUB.RandomOption_1 = nil
+    s.event("EQUIP_ITEM_LIST_GET"); s.tick(0.4)
+    assert(s.bar.children.hp.text:find("ffffff"))
+    s.stats.HP = 35; s.tick(0.4); assert(s.bar.children.hp.text:find("ff9926"))
+    s.revenge = 0
+    for _, e in pairs(s.worn) do e.RandomOption_2 = nil end
+    s.event("EQUIP_ITEM_LIST_GET"); s.tick(0.4); assert(s.bar.children.hp.text:find("ffffff"))
+    s.buff, s.buff_name = 552, "RevengeState_buff"
+    s.tick(0.4); assert(s.bar.children.hp.text:find("ff9926"))
+    s = start()
+    for hp, expected in pairs({[0]="0%", [1]="<1%", [450]="45%", [451]=">45%", [1000]="100%"}) do
+        s.stats.HP, s.stats.maxHP = hp, 1000; s.tick(0.3)
+        local label = s.bar.children.hp.text
+        assert(label:find("HP " .. expected, 1, true), label)
+        assert((label:find("ff9926", 1, true) ~= nil) == (hp > 0 and hp <= 450))
+    end
+    s.bar:SetPos(990, -40); s.env.VAKARINESWITCH_DRAG_END()
+    s.click("gearAuto"); s.option("lock"); s = start(s)
+    assert(s.bar.x == 576 and s.bar.y == 0 and s.bar.move == 0)
+    s.cid = "200"; s.event("GAME_START")
+    assert(s.bar.children.gearAuto.text:find("OFF") and s.bar.move == 1)
+    s.country = "Korean"; s = start(s); s.click("neck"); s.complete(); s.result("Animus re-equipped")
+    s.country = "Unknown"; s = start(s); s.battle = 1; s.click("gear"); s.result("in combat")
+    print("PASS VakarineSwitch " .. (client and "with client helpers" or "with simulated session"))
+end

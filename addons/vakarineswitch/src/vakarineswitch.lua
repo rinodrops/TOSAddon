@@ -1,0 +1,1022 @@
+-- VakarineSwitch by rinodrops. Equipment changes are acknowledged by item identity.
+local folder = "../addons/vakarineswitch/"
+local animus = "NECK04_103"
+local slots = {"RH", "LH", "RH_SUB", "LH_SUB", "SHIRT", "PANTS", "GLOVES", "BOOTS",
+    "SHOULDER", "BELT", "RING1", "RING2", "NECK"}
+local weapon_sets = {RH = 1, LH = 1, RH_SUB = 2, LH_SUB = 2}
+local equip_order = {"SHIRT", "PANTS", "GLOVES", "BOOTS", "SHOULDER", "BELT", "RING1", "RING2",
+    "RH", "LH", "RH_SUB", "LH_SUB", "NECK"}
+local names = {
+    RH = {"主武器 1", "Main 1"}, LH = {"補助武器 1", "Off-hand 1"},
+    RH_SUB = {"主武器 2", "Main 2"}, LH_SUB = {"補助武器 2", "Off-hand 2"},
+    SHIRT = {"上半身", "Top"}, PANTS = {"下半身", "Bottom"}, GLOVES = {"手袋", "Gloves"},
+    BOOTS = {"靴", "Boots"}, SHOULDER = {"肩防具", "Shoulder"}, BELT = {"ベルト", "Belt"},
+    RING1 = {"腕輪 1", "Bracelet 1"}, RING2 = {"腕輪 2", "Bracelet 2"}, NECK = {"首", "Neck"}
+}
+local potions = {
+    [4011] = "Drug_HealHP_Dot", [4139] = "Drug_Heal100HP_Dot",
+    [4147] = "Drug_HealHP", [4148] = "Drug_DotHealHP", [4635] = "Drug_HealHP_MHP",
+    [4724] = "Drug_Heal100HP_Dot2", [7544] = "Steam_Drug_Heal100HP_Dot"
+}
+local jp, bar, panel, popup, cid, prefs, zone, travel, auto, job, recovery
+local notice, next_hp, next_scan, next_check, next_watch = nil, 0, 0, 0, 0
+local set_count, revenge, last_label, last_error = 0, 0
+local leaving, broken, last_conflict, observe_until = false, false, nil, nil
+local function t(ja, en) return jp and ja or en end
+local function now() return imcTime.GetAppTime() end
+local function bound(x, limit) return math.max(0, math.min(x, limit)) end
+local function child(frame, key, class) return GET_CHILD(frame, key, "ui::" .. class) end
+local function prop(obj, key, fallback)
+    if not obj then return fallback end
+    return TryGetProp(obj, key, fallback)
+end
+
+local function identity()
+    local me = session.GetMySession()
+    local id = me and tostring(me:GetCID())
+    if id and id:match("^%d+$") and id ~= "0" then return id end
+end
+
+local function valid_id(id)
+    return type(id) == "string" and id ~= "0" and id ~= "None" and id:match("^[%w_%-]+$") and #id <= 80
+end
+
+local function path(kind) return folder .. kind .. "_" .. cid .. ".json" end
+local function read_file(kind)
+    local f, _, code = io.open(path(kind), "r")
+    if not f then return nil, code ~= 2 end
+    local data = f:read(32769)
+    f:close()
+    if not data or #data > 32768 or not data:match("^%s*{.*}%s*$") then return nil, true end
+    local ok, value = pcall(require("json_imc").decode, data)
+    if not ok or type(value) ~= "table" or value.cid ~= cid then return nil, true end
+    return value, false
+end
+
+local function write_file(kind, value)
+    value.cid = cid
+    local data = require("json_imc").encode(value)
+    local f = io.open(path(kind), "w")
+    if not f then return false end
+    local written = f:write(data)
+    local closed = f:close()
+    if not written or not closed then return false end
+    local check = io.open(path(kind), "r")
+    if not check then return false end
+    local saved = check:read("*a")
+    check:close()
+    return saved == data
+end
+
+local function save(kind, value)
+    local ok, result = pcall(write_file, kind, value)
+    if not ok or not result then
+        ui.SysMsg(t("保存できません。addons/vakarineswitch/ を確認してください。",
+            "Cannot save. Check addons/vakarineswitch/."))
+        return false
+    end
+    return true
+end
+
+local function load_character(id)
+    cid, auto, job, travel, zone, notice, recovery = id
+    leaving, broken, last_conflict, observe_until = false, false, nil, nil
+    if panel then panel:ShowWindow(0) end
+    if popup then popup:ShowWindow(0) end
+    local settings, bad = read_file("settings")
+    prefs = {skip = {}}
+    if settings then
+        for _, key in ipairs({"gearAuto", "neckAuto", "pot", "lock", "sound"}) do
+            prefs[key] = settings[key] == true
+        end
+        if valid_id(settings.normal) then prefs.normal = settings.normal end
+        if type(settings.skip) == "table" then
+            for _, slot in ipairs(slots) do prefs.skip[slot] = settings.skip[slot] == true end
+        end
+        if type(settings.x) == "number" and type(settings.y) == "number" then
+            prefs.x, prefs.y = math.floor(settings.x), math.floor(settings.y)
+        end
+    elseif bad then
+        ui.SysMsg(t("設定を読み込めません。自動操作は OFF です。", "Settings unreadable. Switches are off."))
+    end
+    local record, invalid = read_file("recovery")
+    broken = invalid
+    if record and record.active == true then
+        if type(record.original) ~= "table" or not next(record.original) then broken = true
+        else
+            for slot, guid in pairs(record.original) do
+                if not names[slot] or not valid_id(guid) then broken = true end
+            end
+            if record.temporary and not valid_id(record.temporary) then broken = true end
+            if not broken then recovery = record end
+        end
+    elseif record and record.active ~= false then broken = true end
+    set_count, revenge, next_scan, next_hp, next_check, last_label = 0, 0, 0, 0, 0, nil
+end
+
+-- The two affected features have separate conflict checks. Never edit other addons.
+local function conflict(potion)
+    local all = _G.ADDONS or {}
+    local nexus = (all.yomae or {})._NEXUS_ADDONS
+    local ve = nexus and nexus.settings and nexus.settings.vakarine_equip
+    if ve and tonumber(ve.use) == 1 then return "New Nexus / Vakarine Equip" end
+    if (all.Rakka or {}).VAKARINE_HELPER then return "Vakarine Helper" end
+    local keeper = (all.Yomae or {}).auto_keeper
+    local s = keeper and keeper.settings
+    local c = s and s.vk and s.vk.chars and s.vk.chars[cid]
+    if s and ((potion and s.potion == 1) or (not potion and c and c.auto == 1)) then return "Auto Keeper" end
+end
+
+local function check_conflicts()
+    local equipment, potion = conflict(false), conflict(true)
+    local reason = equipment or potion
+    if reason and reason ~= last_conflict then
+        ui.SysMsg("[VS] " .. reason .. t(" が有効です。重複する操作を停止します。", " is active. Conflicting actions paused."))
+    end
+    last_conflict = reason
+    return equipment, potion
+end
+
+local function item_id(e)
+    if not e then return "" end
+    local id = tostring(e:GetIESID())
+    if id == "0" or id == "None" then return "" end
+    if valid_id(id) then return id end
+end
+
+local function worn(slot)
+    local spot = item.GetEquipSpotNum(slot)
+    if not spot or spot < 0 then return nil end
+    local e = session.GetEquipItemBySpot(spot)
+    return item_id(e), e
+end
+
+local function object(e)
+    if not e then return end
+    local obj = e:GetObject()
+    if obj then return GetIES(obj) end
+end
+
+local function is_animus(e) return prop(object(e), "ClassName", "") == animus end
+
+local function can_equip(e)
+    local obj = object(e)
+    if not obj or not e.invIndex or CHECK_EQUIPABLE(e.type) ~= "OK" then return false end
+    local action = prop(obj, "EquipActionType", "")
+    -- Do not start a transaction that could open a binding confirmation.
+    return not ((action == "EquipCharacterBelonging" and prop(obj, "CharacterBelonging", 0) == 0)
+        or (action == "EquipTeamBelonging" and prop(obj, "TeamBelonging", 0) == 0)
+        or (prop(obj, "IsPrivate", "") == "YES" and prop(obj, "Equiped", 0) == 0))
+end
+
+local function necklace(e, want_animus)
+    local obj = object(e)
+    return obj and prop(obj, "DefaultEqpSlot", "") == "NECK"
+        and (prop(obj, "ClassName", "") == animus) == want_animus and can_equip(e)
+end
+
+local function necklaces(want_animus)
+    local result = {}
+    local list = session.GetInvItemList():GetGuidList()
+    for i = 0, list:Count() - 1 do
+        local id = tostring(list:Get(i))
+        if valid_id(id) and necklace(session.GetInvItemByGuid(id), want_animus) then
+            result[#result + 1] = id
+        end
+    end
+    table.sort(result)
+    return result
+end
+
+local function select_neck(want_animus)
+    if not want_animus and prefs.normal then
+        if necklace(session.GetInvItemByGuid(prefs.normal), false) then return prefs.normal end
+        return nil, t("登録した首飾りが使えません", "Registered necklace unavailable")
+    end
+    local ids = necklaces(want_animus)
+    if #ids == 1 then return ids[1] end
+    if #ids == 0 then
+        return nil, want_animus and t("アニマスがありません", "No usable Animus")
+            or t("交換用の首飾りがありません", "No alternate necklace")
+    end
+    return nil, want_animus and t("使うアニマスを先に装着してください", "Equip the desired Animus first")
+        or t("右クリックで通常の首を登録", "Right-click to select a necklace")
+end
+
+local function scan_options()
+    local pc = GetMyPCObject()
+    local count = 0
+    local limit = shared_item_goddess_icor and shared_item_goddess_icor.get_max_option_count()
+        or MAX_OPTION_EXTRACT_COUNT or 10
+    local list = session.GetEquipItemList()
+    if not list or not pc then return end
+    local ids = list:GetGuidList()
+    for i = 0, ids:Count() - 1 do
+        local id = ids:Get(i)
+        if id ~= "0" then
+            local obj = object(list:GetItemByGuid(id))
+            for j = 1, limit do
+                local key = prop(obj, "RandomOption_" .. j, "None")
+                if key ~= "None" and key ~= "" and (key:find("vakarine_bless", 1, true)
+                    or tostring(ScpArgMsg(key)):find("vakarine_bless", 1, true)) then
+                    count = count + 1
+                    break
+                end
+            end
+        end
+    end
+    set_count = count
+    revenge = tonumber((GET_SPECIAL_OPTION_VALUE(pc, "revenge"))) or 0
+end
+
+local function update_hp()
+    local stat = info.GetStat(session.GetMyHandle())
+    local hp, max = stat and stat.HP, stat and stat.maxHP
+    local text, active = "--%", false
+    if hp and max and hp >= 0 and max > 0 then
+        local pct = hp * 100 / max
+        text = (pct > 0 and pct < 1 and "<1" or pct > 45 and pct < 46 and ">45" or math.floor(pct)) .. "%"
+        -- Some clients omit hidden buffs. The four-piece bonus raises the threshold by 10 points.
+        local effect = info.GetBuff(session.GetMyHandle(), 552)
+        local direct = effect and prop(GetClassByType("Buff", 552), "ClassName", "") == "RevengeState_buff"
+        active = hp > 0 and (direct or revenge > 0 and pct <= (set_count >= 4 and 45 or 35))
+    end
+    local label = "{ol}{s12}" .. (active and "{#ff9926}" or "{#ffffff}") .. "HP " .. text
+    if label ~= last_label then
+        child(bar, "hp", "CRichText"):SetText(label)
+        last_label = label
+    end
+end
+
+function VAKARINESWITCH_BUFF(frame, msg, arg, id)
+    id = tonumber(id)
+    if not potions[id] or not prefs or not prefs.pot or leaving or cid ~= identity() or conflict(true) then return end
+    local cls = GetClassByType("Buff", id)
+    if cls and cls.ClassName == potions[id] and cls.UserRemove == "YES"
+        and info.GetBuff(session.GetMyHandle(), id) then
+        packet.ReqRemoveBuff(id)
+    end
+end
+
+local function surface(name, interactive)
+    local f = ui.GetFrame(name) or ui.CreateNewFrame("notice_on_pc", name, 0, 0, 0, 0)
+    AUTO_CAST(f)
+    f:SetSkinName("None")
+    f:SetTitleBarSkin("None")
+    f:SetLayerLevel(102)
+    f:SetGravity(ui.LEFT, ui.TOP)
+    f:EnableMove(0)
+    f:EnableHittestFrame(interactive and 1 or 0)
+    f:EnableHitTest(interactive and 1 or 0)
+    return f
+end
+
+local function control(f, kind, name, x, y, w, h)
+    local c = f:CreateOrGetControl(kind, name, x, y, w, h)
+    AUTO_CAST(c)
+    return c
+end
+
+local function image(pic, key, color, hit)
+    pic:SetEnableStretch(1)
+    pic:SetImage(key)
+    pic:SetColorTone(color)
+    pic:EnableHitTest(hit and 1 or 0)
+end
+
+-- Picture controls can be realigned to the frame origin when their texture is loaded.
+local function place(c, x, y, w, h)
+    c:SetGravity(ui.LEFT, ui.TOP)
+    c:Resize(w, h)
+    c:SetMargin(x, y, 0, 0)
+    c:SetOffset(x, y)
+end
+
+local function fill(f, name, x, y, w, h, color)
+    local pic = control(f, "picture", name, x, y, w, h)
+    image(pic, "fullwhite", color, false)
+    place(pic, x, y, w, h)
+    return pic
+end
+
+local function paint_bar()
+    local gear_conflict, pot_conflict = check_conflicts()
+    for _, key in ipairs({"gearAuto", "neckAuto"}) do
+        local on = prefs[key] and not gear_conflict
+        child(bar, key, "CButton"):SetText("{ol}{s12}" .. (on and "{#a2ffbc}ON" or "{#e6e8ea}OFF"))
+    end
+    child(bar, "slash", "CPicture"):ShowWindow(prefs.pot and not pot_conflict and 1 or 0)
+    bar:EnableMove(prefs.lock and 0 or 1)
+end
+
+local function position()
+    local w, h = ui.GetClientInitialWidth(), ui.GetClientInitialHeight()
+    bar:SetPos(bound(prefs.x or 16, w - 224), bound(prefs.y or 320, h - 26))
+end
+
+local function near_bar(f, x, h, above)
+    local y = bar:GetY()
+    if above and y >= h + 4 or y + 30 + h > ui.GetClientInitialHeight() then
+        y = y - h - 4
+    else
+        y = y + 30
+    end
+    f:SetPos(bound(x, ui.GetClientInitialWidth() - f:GetWidth()), bound(y, ui.GetClientInitialHeight() - h))
+end
+
+local function place_notice()
+    if notice then near_bar(popup, bar:GetX() + math.min(224 - notice.w, 148 - math.floor(notice.w / 2)), 26, true) end
+end
+
+local function outline(red)
+    for i, rect in ipairs({{135, 0, 26, 2}, {135, 24, 26, 2}, {135, 2, 2, 22}, {159, 2, 2, 22}}) do
+        local edge = bar:GetChild("alert" .. i)
+        if red and not edge then
+            edge = fill(bar, "alert" .. i, rect[1], rect[2], rect[3], rect[4], "FFFF534C")
+        end
+        if edge then edge:ShowWindow(red and 1 or 0) end
+    end
+end
+
+local function clear_notice()
+    if popup then popup:ShowWindow(0) end
+    notice = nil
+    outline(false)
+end
+
+local function notify(text, kind, sticky)
+    if notice and notice.sticky and not sticky then
+        ui.SysMsg("[VS] " .. text)
+        return
+    end
+    if not popup then popup = surface("vakarineswitch_notice", false) end
+    local red, green = kind == "red", kind == "green"
+    local tone = red and "FF792729" or green and "FF243930" or "FF41331E"
+    local ink = red and "FFF3F0" or green and "ABF5B6" or "FFDB7E"
+    local label = (green and "✓ " or "! ") .. text
+    local length = #label - select(2, label:gsub("[\128-\191]", ""))
+    local width = math.min(ui.GetClientInitialWidth(), math.max(116, 20 + length * (jp and 13 or 8)))
+    notice = {sticky = sticky, until_time = now() + (green and 1.5 or 2), w = width}
+    popup:Resize(width, 26)
+    fill(popup, "background", 0, 0, width, 26, tone)
+    local line = control(popup, "richtext", "result", 7, 4, width - 14, 20)
+    line:EnableHitTest(0)
+    line:SetText("{ol}{s13}{#" .. ink .. "}" .. label)
+    line:AdjustFontSizeByWidth(width - 14)
+    outline(red and sticky and recovery and recovery.original.NECK and worn("NECK") ~= recovery.original.NECK)
+    place_notice()
+    popup:ShowWindow(1)
+end
+
+local function combat_notice()
+    notify(t("戦闘中のため着脱できません", "Cannot change gear in combat"))
+end
+
+local function layout_icons()
+    for key, x in pairs({gearbg = 72, gear = 72, neckbg = 135, neck = 135, pot = 198}) do
+        place(child(bar, key, "CPicture"), x, 0, 26, 26)
+    end
+    place(child(bar, "bottle", "CPicture"), 203, 3, 16, 20)
+    place(child(bar, "slash", "CPicture"), 199, 1, 24, 24)
+end
+
+local function setup_bar()
+    local tip = {
+        gear = t("全装備を着直す", "Re-equip gear now"),
+        neck = t("アニマスを装着し直す", "Equip or re-equip Animus now"),
+        gearAuto = t("全装備の自動着脱（入場後）", "Auto re-equip after entry"),
+        neckAuto = t("アニマス自動（入場後・退場後）", "Auto Animus after entry and exit"),
+        pot = t("HPポーションの継続回復を付与・更新時に解除。即時回復は残ります。",
+            "Cancel HP potion regeneration on application and refresh. The initial heal remains."),
+        hp = t("オレンジは復讐の条件成立。右クリックで設定", "Orange indicates Revenge conditions. Right-click for settings.")
+    }
+    for key, text in pairs(tip) do
+        local c = bar:GetChild(key)
+        c:SetTextTooltip(text)
+        c:SetEventScript(ui.RBUTTONUP, "VAKARINESWITCH_SETTINGS")
+        if key ~= "hp" then c:SetEventScript(ui.LBUTTONUP, "VAKARINESWITCH_CLICK") end
+    end
+    local function pic(key, sprite, color, hit) image(child(bar, key, "CPicture"), sprite, color, hit) end
+    pic("gearbg", "fullwhite", "FFFAF6EC")
+    pic("neckbg", "fullwhite", "FFFAF6EC")
+    pic("gear", "indun_armour", "FFFFFFFF", true)
+    pic("neck", "item_necklace_07", "FFFFFFFF", true)
+    pic("pot", "fullwhite", "FF40484C", true)
+    pic("bottle", "potionhud", "FFFFFFFF")
+    pic("slash", "impossible_yellow", "FFFFFFFF")
+    layout_icons()
+    bar:SetEventScript(ui.RBUTTONUP, "VAKARINESWITCH_SETTINGS")
+    bar:SetEventScript(ui.LBUTTONUP, "VAKARINESWITCH_DRAG_END")
+end
+
+local function show_settings()
+    if not panel then panel = surface("vakarineswitch_options", true) end
+    panel:Resize(310, 336)
+    fill(panel, "background", 0, 0, 310, 336, "FF30373D")
+    local function label(name, y, text)
+        local c = control(panel, "richtext", name, 9, y, 292, 22)
+        c:SetText("{ol}{s13}" .. text)
+        c:AdjustFontSizeByWidth(292)
+        c:EnableHitTest(0)
+    end
+    local function button(key, x, y, w, text)
+        local b = control(panel, "button", key, x, y, w, 25)
+        b:SetSkinName("test_gray_button")
+        b:SetText("{ol}{s12}" .. text)
+        b:SetEventScript(ui.LBUTTONUP, "VAKARINESWITCH_OPTION")
+        return b
+    end
+    local function state(on) return on and "{#a2ffbc}ON" or "{#e6e8ea}OFF" end
+    label("header", 8, "VakarineSwitch")
+    button("close", 274, 4, 29, "X")
+    button("lock", 7, 33, 146, t("位置固定 ", "Lock position ") .. state(prefs.lock))
+    button("sound", 157, 33, 146, t("成功音 ", "Success sound ") .. state(prefs.sound))
+    local normal = t("自動選択（候補1個）", "Auto (one candidate)")
+    if prefs.normal then
+        local id, current = worn("NECK")
+        local e = id == prefs.normal and current or session.GetInvItemByGuid(prefs.normal)
+        local name = prop(object(e), "Name", t("不在", "Unavailable"))
+        normal = dic.getTranslatedStr(name) .. " [" .. prefs.normal:sub(-5) .. "]"
+    end
+    label("registered", 64, t("通常の首　", "Necklace  ") .. normal)
+    button("register", 7, 86, 146, t("装着中の首を登録", "Register equipped"))
+    button("forget", 157, 86, 146, t("登録解除", "Clear selection"))
+    button("returnNormal", 7, 114, 146, t("通常の首に戻す", "Equip regular necklace"))
+    button("recover", 157, 114, 146, t("未復帰の装備を復元", "Restore missing gear"))
+    label("hint", 146, t("全身着脱の対象（首単独の操作は別）", "Full gear slots (Animus is separate)"))
+    for i, slot in ipairs(slots) do
+        local name = names[slot]
+        button(slot, 7 + (i - 1) % 3 * 100, 168 + math.floor((i - 1) / 3) * 27,
+            96, t(name[1], name[2]) .. " " .. state(not prefs.skip[slot]))
+    end
+    label("footer", 308, t("左端をドラッグで移動　右クリックで設定", "Drag the handle. Right-click for settings."))
+    near_bar(panel, bar:GetX(), 336, false)
+    panel:ShowWindow(1)
+end
+
+function VAKARINESWITCH_SETTINGS()
+    if not prefs or cid ~= identity() then return end
+    if panel and panel:IsVisible() == 1 then panel:ShowWindow(0) else show_settings() end
+end
+
+function VAKARINESWITCH_DRAG_END()
+    if not prefs or prefs.lock or cid ~= identity() then return end
+    local x, y = bar:GetX(), bar:GetY()
+    if x == prefs.x and y == prefs.y then return end
+    prefs.x, prefs.y = x, y
+    position()
+    place_notice()
+    if panel and panel:IsVisible() == 1 then show_settings() end
+    save("settings", prefs)
+end
+
+-- Each operation has one request in flight. Only a matching update advances it.
+local function state_error()
+    if leaving or cid ~= identity() or not zone or zone.map ~= session.GetMapName() then return "zone" end
+    local pc = GetMyPCObject()
+    local stat = info.GetStat(session.GetMyHandle())
+    if not pc or not stat or not stat.HP or stat.HP <= 0 or not session.GetEquipItemList()
+        or not session.GetInvItemList() then return "wait" end
+    if not IsBattleState then return "unknown" end
+    local fighting = tonumber(IsBattleState(pc))
+    if fighting == 1 then return "combat" end
+    if fighting ~= 0 then return "unknown" end
+    if BEING_TRADING_STATE and BEING_TRADING_STATE() == true then return "busy" end
+    if conflict(false) then return "conflict" end
+end
+
+local function reason_text(reason)
+    if reason == "combat" then return t("戦闘中のため着脱できません", "Cannot change gear in combat") end
+    if reason == "busy" then return t("取引中です", "Trade in progress") end
+    if reason == "conflict" then return t("重複機能を OFF にしてください", "Disable conflicting addons") end
+    if reason == "timeout" then return t("装備変更を確認できません", "Gear change not confirmed") end
+    if reason == "changed" then return t("装備が変わったため中断", "Equipment changed. Stopped.") end
+    if reason == "selector" then return t("武器セットを選択できません", "Cannot select the weapon set") end
+    if reason == "missing" then return t("対象の装備が使えません", "Gear unavailable") end
+    if reason == "space" then return t("所持品の空きが足りません", "Not enough inventory space") end
+    return t("装備変更の条件を確認できません", "Cannot verify equipment conditions")
+end
+
+local function missing_slots(order)
+    local missing = {}
+    for _, slot in ipairs(order or slots) do
+        if recovery.original[slot] and worn(slot) ~= recovery.original[slot] then
+            missing[#missing + 1] = slot
+        end
+    end
+    return missing
+end
+
+-- F1 uses a one-based equipment target independent of the active combat line.
+local function weapon_frame()
+    return INV_EQUIP_FRAME_NAME and ui.GetFrame(INV_EQUIP_FRAME_NAME)
+end
+
+local function select_set(plan, index)
+    local frame = weapon_frame()
+    if not frame or not DO_WEAPON_SLOT_CHANGE then return false end
+    local current = frame:GetUserIValue("CURRENT_WEAPON_INDEX")
+    if plan.selected and current ~= plan.selected then return false end
+    plan.selected = index
+    if current ~= index then DO_WEAPON_SLOT_CHANGE(frame, index) end
+    return frame:GetUserIValue("CURRENT_WEAPON_INDEX") == index
+end
+
+local function reset_set(plan)
+    if not plan or not plan.previous_set or plan.selected == plan.previous_set then return end
+    -- Leave a user's intervening selection alone, including during error handling.
+    pcall(function()
+        if cid == identity() then select_set(plan, plan.previous_set) end
+    end)
+end
+
+local function prepare_sets(plan)
+    local frame = weapon_frame()
+    if not frame then return false end
+    local index = frame:GetUserIValue("CURRENT_WEAPON_INDEX")
+    if index ~= 1 and index ~= 2 then index = plan.line == 1 and 2 or 1 end
+    plan.previous_set = index
+    -- Check the selector before removing anything. This never swaps the combat line.
+    for i = 1, 2 do
+        if plan.sets[i] and not select_set(plan, i) then return false end
+    end
+    return select_set(plan, index)
+end
+
+local function finish_record()
+    if recovery and not save("recovery", {active = false}) then return false end
+    recovery, observe_until = nil, nil
+    clear_notice()
+    return true
+end
+
+local function reconcile()
+    if not recovery or job or leaving or cid ~= identity() or not session.GetEquipItemList() then return end
+    local missing = missing_slots()
+    if #missing == 0 then
+        if observe_until and now() < observe_until then return end
+        local changed = not observe_until
+        if finish_record() and changed then notify(t("装備を復元しました", "Equipment restored"), "green") end
+        return
+    end
+    observe_until = nil
+    local text
+    if recovery.animus and recovery.original.NECK and worn("NECK") ~= recovery.original.NECK then
+        text = t("アニマス未復帰", "Animus not restored")
+    else
+        local first = names[missing[1]]
+        text = t("装備未復帰　", "Missing gear  ") .. t(first[1], first[2])
+        if #missing > 1 then text = text .. " +" .. (#missing - 1) end
+    end
+    if not notice or notice.text ~= text then
+        notify(text, "red", true)
+        notice.text = text
+    end
+end
+
+local function stop(reason)
+    local sent = job and job.deadline
+    local action = job and job.steps[job.index]
+    reset_set(job)
+    job, auto = nil, nil
+    next_scan = 0
+    if recovery and not leaving and cid == identity() and session.GetEquipItemList() then
+        if #missing_slots() > 0 then
+            if action then
+                local label = names[action.slot]
+                ui.SysMsg("[VS] " .. t(label[1], label[2]) .. "  " .. reason_text(reason))
+            end
+            reconcile()
+            return
+        end
+        -- A late reply can still change the slot after combat starts or the UI times out.
+        -- Keep the original identity during the client's acknowledgment window. Never resend.
+        if sent then observe_until = sent + 12 else finish_record() end
+    end
+    if reason == "combat" then combat_notice() else notify(reason_text(reason)) end
+end
+
+local function success()
+    local done = job
+    reset_set(done)
+    job, next_scan = nil, 0
+    if not finish_record() then return end
+    if done.animus then
+        local text = done.refresh and t("アニマス再装着", "Animus re-equipped")
+            or t("アニマス装着", "Animus equipped")
+        notify(text, "green")
+        if prefs.sound then imcSound.PlaySoundEvent("quest_ui_alarm_2") end
+    elseif done.restore then notify(t("装備を復元しました", "Equipment restored"), "green")
+    elseif done.normal then notify(t("通常の首を装着", "Necklace equipped"), "green")
+    else notify(t("装備着脱完了", "Gear re-equipped"), "green") end
+end
+
+local function add_step(plan, slot, target)
+    local set = weapon_sets[slot]
+    if set then
+        plan.sets = plan.sets or {}
+        plan.sets[set] = true
+    end
+    plan.steps[#plan.steps + 1] = {slot = slot, target = target, set = set}
+end
+
+local function plan_swap(full, use_animus, normal)
+    local plan = {steps = {}, expected = {}, animus = use_animus, normal = normal}
+    local record = {original = {}, active = true, line = quickslot.GetActiveWeaponLine()}
+    local original = record.original
+    local neck, current = worn("NECK")
+    if neck == nil then return nil, reason_text("wait") end
+    local target, err
+    if use_animus then
+        plan.refresh = neck ~= "" and is_animus(current)
+        if plan.refresh then
+            target, record.animus = neck, true
+            if not full or prefs.skip.NECK then
+                record.temporary, err = select_neck(false)
+                if not record.temporary then return nil, err end
+            end
+        else
+            target, err = select_neck(true)
+            if not target then return nil, err end
+        end
+    elseif normal then
+        target, err = select_neck(false)
+        if not target then return nil, err end
+    end
+    if full then
+        for _, slot in ipairs(slots) do
+            if not prefs.skip[slot] then
+                local id = worn(slot)
+                if id == nil then return nil, reason_text("wait") end
+                if id ~= "" then original[slot] = id end
+            end
+        end
+        -- Remove off-hands first. Restore armor and bracelets before the weapons.
+        for i = #slots, 1, -1 do
+            local slot = slots[i]
+            if original[slot] then add_step(plan, slot, "") end
+        end
+        local used = session.GetInvItemList():Count()
+        if GET_TOTAL_MONEY_STR and (tonumber(GET_TOTAL_MONEY_STR()) or 0) > 0 then used = used - 1 end
+        if not INV_USER_SLOT_LIMIT or used + #plan.steps > INV_USER_SLOT_LIMIT then
+            return nil, reason_text("space")
+        end
+        for _, slot in ipairs(equip_order) do
+            if original[slot] and slot ~= "NECK" then add_step(plan, slot, original[slot]) end
+        end
+    end
+    if target or original.NECK then
+        if neck ~= "" then original.NECK = neck end
+        if record.temporary then add_step(plan, "NECK", record.temporary) end
+        add_step(plan, "NECK", target or neck)
+        plan.expected.NECK = neck
+    end
+    if #plan.steps == 0 then return nil, t("対象の装備がありません", "No gear selected") end
+    for slot, id in pairs(original) do plan.expected[slot] = id end
+    plan.record = record
+    return plan
+end
+
+local function plan_restore()
+    local plan = {steps = {}, expected = {}, restore = true, record = recovery}
+    for _, slot in ipairs(missing_slots(equip_order)) do
+        local id = worn(slot)
+        if id == "" or (slot == "NECK" and id == recovery.temporary) then
+            local original = recovery.original[slot]
+            if can_equip(session.GetInvItemByGuid(original)) then
+                plan.expected[slot] = id
+                add_step(plan, slot, original)
+                if slot == "NECK" and recovery.animus then plan.animus, plan.refresh = true, true end
+            end
+        end
+    end
+    if #plan.steps == 0 then return nil, t("元の装備を手動で戻してください", "Restore the original gear manually") end
+    return plan
+end
+
+local function step()
+    local plan = job
+    local action = plan.steps[plan.index]
+    if cid ~= identity() or leaving or session.GetMapName() ~= zone.map then
+        reset_set(plan)
+        job = nil
+        return
+    end
+    if not session.GetEquipItemList() or not session.GetInvItemList() then stop("wait"); return end
+    if plan.deadline then
+        local id = worn(action.slot)
+        if id == action.target and (id ~= "" or session.GetInvItemByGuid(plan.expected[action.slot])) then
+            plan.expected[action.slot] = id
+            plan.index, plan.deadline = plan.index + 1, nil
+            action = plan.steps[plan.index]
+        elseif now() >= plan.deadline then stop("timeout"); return
+        else
+            local reason = state_error()
+            if reason then stop(reason) end
+            return
+        end
+    end
+    for slot, id in pairs(plan.expected) do
+        if worn(slot) ~= id then stop("changed"); return end
+    end
+    if plan.line ~= quickslot.GetActiveWeaponLine() then stop("changed"); return end
+    if not action then
+        if plan.restore and #missing_slots() > 0 then
+            reset_set(plan)
+            job = nil
+            reconcile()
+            return
+        end
+        success()
+        return
+    end
+    local reason = state_error()
+    if reason then stop(reason); return end
+    if plan.expected[action.slot] == action.target then stop("changed"); return end
+    if action.set then
+        local changed = plan.selected ~= action.set
+        if not select_set(plan, action.set) then stop("selector"); return end
+        if changed then plan.ready = now() + 0.1 end
+        if plan.ready and now() < plan.ready then return end
+    end
+    if action.target == "" then
+        plan.deadline = now() + 3
+        item.UnEquip(item.GetEquipSpotNum(action.slot))
+    else
+        local e = session.GetInvItemByGuid(action.target)
+        if item_id(e) ~= action.target or not can_equip(e) then stop("missing"); return end
+        plan.deadline = now() + 3
+        ITEM_EQUIP(e.invIndex, action.slot)
+    end
+end
+
+local function begin(full, use_animus, normal, restore)
+    if job then return end
+    auto = nil
+    if broken then
+        notify(t("復元記録を確認してください", "Check recovery data"), "red", true)
+        return
+    end
+    local reason = state_error()
+    if reason then stop(reason); return end
+    if recovery then
+        reconcile()
+        if observe_until then notify(t("装備の反映を確認中です", "Waiting for equipment update")); return end
+        if recovery and not restore then
+            ui.SysMsg(t("右クリック → 未復帰の装備を復元", "Right-click and select Restore missing gear."))
+            return
+        end
+    end
+    local plan, err
+    if restore then
+        if not recovery then notify(t("未復帰の装備はありません", "No missing equipment")); return end
+        plan, err = plan_restore()
+    else
+        plan, err = plan_swap(full, use_animus, normal)
+    end
+    if not plan then notify(err); return end
+    -- A saved recovery can belong to an earlier session with another active line.
+    plan.line = quickslot.GetActiveWeaponLine()
+    if plan.sets then
+        local ok, ready = pcall(prepare_sets, plan)
+        if not ok or not ready then
+            reset_set(plan)
+            ui.SysMsg("[VS] " .. reason_text("selector"))
+            if not restore then return end
+            -- Recovery never strips gear. Still return the other items if F1 is unavailable.
+            local other = {}
+            for _, action in ipairs(plan.steps) do
+                if not action.set then other[#other + 1] = action end
+            end
+            if #other == 0 then return end
+            plan.steps, plan.previous_set = other, nil
+        end
+    end
+    if not restore and next(plan.record.original) then
+        if not save("recovery", plan.record) then return end
+        recovery = plan.record
+    end
+    plan.index, job = 1, plan
+    step()
+end
+
+local function report_error(err)
+    reset_set(job)
+    job, auto = nil, nil
+    local detail = tostring(err)
+    if last_error ~= detail then
+        last_error = detail
+        print("[VakarineSwitch] " .. detail)
+        ui.SysMsg(t("VS の処理を中断しました。装備を確認してください。",
+            "VakarineSwitch stopped. Check your gear."))
+    end
+end
+
+local function toggle(key)
+    if not prefs[key] and conflict(key == "pot") then
+        ui.SysMsg("[VS] " .. conflict(key == "pot") .. t(" を先に OFF にしてください。", " must be disabled first."))
+        return
+    end
+    prefs[key] = not prefs[key]
+    if not save("settings", prefs) and prefs[key] then prefs[key] = false end
+    paint_bar()
+end
+
+function VAKARINESWITCH_CLICK(frame, ctrl)
+    if not prefs or cid ~= identity() or leaving then return end
+    local key = ctrl:GetName()
+    if key == "gear" or key == "neck" then
+        local ok, err = pcall(begin, key == "gear", key == "neck")
+        if not ok then report_error(err) end
+    elseif key == "gearAuto" or key == "neckAuto" or key == "pot" then
+        toggle(key)
+    end
+end
+
+local function option_action(key)
+    if key == "close" then panel:ShowWindow(0); return end
+    if job then return end
+    if key == "returnNormal" or key == "recover" then
+        panel:ShowWindow(0)
+        begin(false, false, key == "returnNormal", key == "recover")
+        return
+    elseif key == "lock" or key == "sound" then
+        prefs[key] = not prefs[key]
+    elseif key == "register" then
+        local id, e = worn("NECK")
+        if not valid_id(id) or is_animus(e) or not object(e) then
+            ui.SysMsg(t("アニマス以外の首飾りを先に装着してください。", "Equip a necklace other than Animus first."))
+            return
+        end
+        prefs.normal = id
+    elseif key == "forget" then prefs.normal = nil
+    elseif names[key] then prefs.skip[key] = not prefs.skip[key]
+    else return end
+    save("settings", prefs)
+    paint_bar()
+    show_settings()
+end
+
+function VAKARINESWITCH_OPTION(frame, ctrl)
+    if not prefs or cid ~= identity() or leaving then return end
+    local ok, err = pcall(option_action, ctrl:GetName())
+    if not ok then report_error(err) end
+end
+
+-- Use map metadata, never a hard-coded map number or a per-raid policy.
+local function map_info()
+    local name = session.GetMapName()
+    if not name or name == "" or name == "None" then return end
+    local m = GetClass("Map", name)
+    if not m then return end
+    local kind = m.MapType
+    if kind == "City" or kind == "Field" then return {map = name, kind = "outside"} end
+    if kind == "Instance" then
+        local keywords = ";" .. prop(m, "Keyword", "") .. ";"
+        local raid = keywords:find(";IsRaidField;", 1, true) or keywords:find(";WeeklyBossMap;", 1, true)
+            or keywords:find(";FieldBossMap;", 1, true)
+        if not raid and GetClassByStrProp then
+            local dungeon = GetClassByStrProp("Indun", "MapName", name)
+            raid = prop(dungeon, "DungeonType", ""):find("Raid", 1, true)
+        end
+        if raid then return {map = name, kind = "raid"} end
+    end
+    return {map = name, kind = "other"}
+end
+
+local function depart()
+    if not zone or leaving or cid ~= identity() then return end
+    reset_set(job)
+    auto, job, leaving = nil, nil, true
+    travel = {map = zone.map, kind = zone.kind, at = os.time(), clock = now()}
+    -- Some loading screens recreate the Lua state. Only a real departure arms a transfer.
+    if prefs.gearAuto or prefs.neckAuto then save("travel", travel) end
+    if panel then panel:ShowWindow(0) end
+end
+
+local function arrive()
+    local id, destination = identity(), map_info()
+    if not id or not destination then return end
+    if id ~= cid then load_character(id) end
+    if zone and destination.map == zone.map and not leaving then return end
+    reset_set(job)
+    local previous = travel or zone
+    if not previous then previous = read_file("travel") end
+    if previous and previous.at and (type(previous.at) ~= "number" or type(previous.clock) ~= "number") then previous = nil end
+    if previous and previous.at then
+        local age = os.time() - previous.at
+        local elapsed = now() - previous.clock
+        if age < 0 or age > 90 or elapsed < 0 or elapsed > 95 then previous = nil end
+        if not save("travel", {consumed = true}) then previous = nil end
+    end
+    zone, travel, leaving, auto, job = destination, nil, false, nil, nil
+    if panel then panel:ShowWindow(0) end
+    clear_notice()
+    position()
+    layout_icons()
+    paint_bar()
+    bar:ShowWindow(1)
+    next_scan, next_hp, next_check = 0, 0, 0
+    if not previous or previous.map == zone.map or broken or recovery then return end
+    local entry = previous.kind == "outside" and zone.kind == "raid"
+    local exit = previous.kind == "raid" and zone.kind == "outside"
+    if not entry and not exit then return end
+    local full, neck = entry and prefs.gearAuto, prefs.neckAuto
+    if (full or neck) and not conflict(false) then
+        auto = {full = full, neck = neck, deadline = now() + 5, ready = now() + 0.15}
+    end
+end
+
+local function attempt_auto(time)
+    if time > auto.deadline then auto = nil; return end
+    local reason = state_error()
+    if reason == "wait" then return end
+    if reason then auto = nil; if reason == "combat" then combat_notice() end; return end
+    if time < auto.ready then return end
+    local list = session.GetEquipItemList():GetGuidList()
+    local loaded = false
+    for i = 0, list:Count() - 1 do
+        if valid_id(tostring(list:Get(i))) then loaded = true; break end
+    end
+    if not loaded or session.GetInvItemList():Count() == 0 then return end
+    local full, neck = auto.full and prefs.gearAuto, auto.neck and prefs.neckAuto
+    if neck then
+        local id, e = worn("NECK")
+        if id == nil or id ~= "" and not object(e) then return end
+        if time < auto.deadline - 0.35 then
+            if is_animus(e) then
+                if (not full or prefs.skip.NECK) and not select_neck(false) then
+                    auto.ready = time + 0.25
+                    return
+                end
+            elseif not select_neck(true) then auto.ready = time + 0.25; return end
+        end
+    end
+    auto = nil
+    if full or neck then begin(full, neck) end
+end
+
+local function tick()
+    local time = now()
+    if time >= next_watch then
+        next_watch = time + 0.25
+        local id = identity()
+        if not id then job, auto = nil, nil; return end
+        if id ~= cid or not zone or (not leaving and session.GetMapName() ~= zone.map) then arrive() end
+        if leaving and travel and time > travel.clock + 90 then arrive() end
+    end
+    if not prefs or not zone or leaving then return end
+    if job then step() elseif auto then attempt_auto(time) end
+    if notice then
+        if not notice.sticky and time >= notice.until_time then clear_notice()
+        else place_notice() end
+    end
+    if time >= next_check then
+        next_check = time + 0.5
+        if broken and not notice then notify(t("復元記録を確認してください", "Check recovery data"), "red", true) end
+        if recovery and not job then reconcile() end
+        if (conflict(false) or conflict(true)) ~= last_conflict then paint_bar() end
+    end
+    if time >= next_scan and not job then
+        next_scan = time + 5
+        local ok = pcall(scan_options)
+        if not ok then set_count, revenge = 0, 0 end
+    end
+    if time >= next_hp then next_hp = time + 0.2; update_hp() end
+end
+
+function VAKARINESWITCH_TICK()
+    local ok, err = pcall(tick)
+    if not ok then report_error(err) end
+    return 1
+end
+
+function VAKARINESWITCH_EVENT(frame, msg)
+    if msg == "EQUIP_ITEM_LIST_GET" then
+        next_scan, next_check = 0, 0
+        return
+    end
+    if msg == "CHANGE_RESOLUTION" then
+        if prefs then position(); layout_icons(); place_notice() end
+        return
+    end
+    local ok, err = pcall(msg == "MOVE_ZONE" and depart or arrive)
+    if not ok then report_error(err) end
+end
+
+function VAKARINESWITCH_ON_INIT(addon, frame)
+    bar = frame
+    local ok, country = pcall(function() return option.GetCurrentCountry() end)
+    jp = ok and country == "Japanese"
+    setup_bar()
+    bar:ShowWindow(0)
+    for _, msg in ipairs({"GAME_START", "ZONE_ENTER_COMPLETE", "GAME_START_3SEC", "MOVE_ZONE",
+        "EQUIP_ITEM_LIST_GET", "CHANGE_RESOLUTION"}) do
+        addon:RegisterMsg(msg, "VAKARINESWITCH_EVENT")
+    end
+    addon:RegisterMsg("BUFF_ADD", "VAKARINESWITCH_BUFF")
+    addon:RegisterMsg("BUFF_UPDATE", "VAKARINESWITCH_BUFF")
+    local timer = child(bar, "addontimer", "CAddOnTimer")
+    timer:SetUpdateScript("VAKARINESWITCH_TICK")
+    timer:Start(0.05)
+end
