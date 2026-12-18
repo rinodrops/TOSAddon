@@ -8,7 +8,7 @@
 
 1. New Nexus Addons の設定で **Vakarine Equip 本体を OFF** にします。右クリックで自動着脱だけを切ると、バフの処理が残ることがあります。Auto Keeper の装備着脱とポーション解除も無効にします。
 2. ゲームを終了します。旧 Vakarine Helper と旧版の `_vakarineswitch-💧-*.ipf` は `data/` の外に退避し、テスト版 ZIP 内の `data/` と `addons/` をゲームの同名フォルダーに統合します。設定と復元記録は残してください。
-3. `data/_vakarineswitch-💧-v1.0.3.ipf` と **`addons/vakarineswitch/`** を確認し、ゲームを起動します。空フォルダーが展開されなかった場合は手動で作成してください。前提アドオンはありません。
+3. `data/_vakarineswitch-💧-v1.0.4.ipf` と **`addons/vakarineswitch/`** を確認し、ゲームを起動します。空フォルダーが展開されなかった場合は手動で作成してください。前提アドオンはありません。
 
 ## バーの操作
 
@@ -27,6 +27,7 @@
 **JSR で首だけを替える場合**は、鎧 OFF・首飾り ON にします。町で親善試合を終えた後や女神像・アンビリカルコードの効果を受けた後は、必要に応じて手動で首飾りを押します。入場後と町・フィールドへの退場後は自動で付け直します。レイドの判定にはマップ情報を使い、通常の移動では操作しません。
 
 - アニマスを装着中は、別の首飾りを一度着けてから元のアニマスに戻します。交換用が1個なら自動で選びます。複数ある場合は希望の品を装着し、右クリック → **装着中の首を登録** で指定します。登録した品が使えないときは停止します。アニマス自体が複数ある場合は使う品を先に装着してください。
+- 首飾りボタンを押すと、装備中の首と所持品を確認します。アニマスがなければ「アニマスが見つかりません」、所持していても使えなければ「アニマスを装着できません」と2秒間表示します。どちらの場合も装備は変更しません。
 - 全身着脱は武器2セット、防具、肩、ベルト、腕輪2個、首の計13枠が対象です。空き枠と設定で除外した部位は飛ばします。所持品に空きを確保してください。両方 ON のときは、入場後の全身着脱の最後にアニマスを着けます。全身の対象から首を外しても首単独の操作は有効です。
 - **斜線ありの間は低 HP でも継続回復を止めます。** 飲んだ瞬間の回復や既に起きた回復は残るため、HP が必ず45%以下に収まる保証はありません。HP・SP 複合回復、リバイブ、ヒールは対象外です。ポーションを自動で使用する機能はありません。
 - HP のオレンジは復讐の目安です。状態バフを取得できない場合は復讐の数値と HP 比率で判定します。通常は35%以下、ヴァカリネの恩恵が4つ以上なら45%以下です。
@@ -51,7 +52,7 @@ VakarineSwitch is a team test build for Revenge users. All three switches start 
 
 1. Disable **Vakarine Equip itself** in New Nexus Addons. Disabling only its automatic gear changes can leave buff handling active. Disable overlapping gear and potion features in Auto Keeper.
 2. Close the game. Move Vakarine Helper and any older `_vakarineswitch-💧-*.ipf` outside `data/`. Merge the ZIP's `data/` and `addons/` directories into the game directory. Keep your settings and recovery files.
-3. Check for `data/_vakarineswitch-💧-v1.0.3.ipf` and **`addons/vakarineswitch/`**. Create the settings directory if your ZIP tool skipped it. Start the game. No other addon is required.
+3. Check for `data/_vakarineswitch-💧-v1.0.4.ipf` and **`addons/vakarineswitch/`**. Create the settings directory if your ZIP tool skipped it. Start the game. No other addon is required.
 
 ### Controls
 
@@ -63,6 +64,7 @@ New installations start 16 pixels from the left and 320 pixels from the top. On 
 - Click the armor to re-equip gear once. The adjacent switch runs it after raid entry. The 13 slots include both weapon sets, armor, shoulder, belt, both bracelets and the necklace. Leave inventory space for all selected items.
 - Click the necklace to equip or refresh Animus. Its switch runs after raid entry and after returning to town or the field. For necklace-only JSR runs, use armor OFF and necklace ON. Refresh manually after a duel, statue buff or Lifeline as needed. Both switches ON combine the entry actions. Excluding the necklace from full gear does not disable the separate Animus action.
 - If wearing Animus, keep one usable alternative necklace in your inventory. If you have several, equip the preferred one and select **Register equipped**. If you own multiple copies of Animus, equip the one you want first.
+- Clicking the necklace checks your equipped necklace and inventory. The bar shows **Animus not found** if you have no Animus or **Cannot equip Animus** if you have one but cannot use it. Both messages last two seconds and leave your gear unchanged.
 - Click the white bottle to toggle cancellation. **A yellow slash cancels HP potion regeneration even at low HP.** The initial heal remains. Combined HP/SP effects, Revive and Heal are excluded. No items are consumed automatically. HP can exceed 45%.
 - Orange HP indicates likely Revenge activation. If the state buff is unavailable, the addon checks the Revenge stat and the HP threshold of 35%, or 45% with at least four Vakarine bonuses.
 

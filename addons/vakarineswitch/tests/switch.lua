@@ -83,7 +83,7 @@ local function mock(source, names, json, client, saved)
     env.imcSound = {PlaySoundEvent = function() s.sound = s.sound + 1 end}
     env.option = {GetCurrentCountry = function() return s.country or "Japanese" end}
     env.mouse = {IsLBtnPressed = function() return s.dragging and 1 or 0 end}
-    env.ui = {LBUTTONUP = 1, RBUTTONUP = 2, GetClientInitialWidth = function() return s.width or 800 end,
+    env.ui = {LBUTTONUP = 1, RBUTTONUP = 2, RBUTTONDOWN = 3, GetClientInitialWidth = function() return s.width or 800 end,
         GetClientInitialHeight = function() return s.height or 600 end,
         GetSceneWidth = function() return s.scene_width or s.width or 800 end,
         GetSceneHeight = function() return s.scene_height or s.height or 600 end,
@@ -219,7 +219,10 @@ local function mock(source, names, json, client, saved)
     end
     function s.option(key)
         local p = frames.vakarineswitch_options
-        if not p or p.visible == 0 then s.click("hp", nil, 2) end
+        if not p or p.visible == 0 then
+            s.time = s.time + 0.2
+            s.click("hp", nil, env.ui.RBUTTONDOWN)
+        end
         s.click(key, frames.vakarineswitch_options)
     end
     function s.move(map)
@@ -242,6 +245,54 @@ end
 return function(source, names, json, client)
     local function start(existing) return mock(source, names, json, client, existing) end
     local codec = json or vim.json
+    do
+        local s = start()
+        s.worn.NECK = nil
+        s.click("neck"); s.result("アニマスが見つかりません")
+        assert(not s.pending and not s.disk["recovery_100.json"])
+        s.tick(2.2); assert(s.frames.vakarineswitch_notice.visible == 0)
+        s.worn.NECK, s.bag[N] = s.bag[N], nil
+        s.battle = 1; s.click("neck"); s.result("アニマスが見つかりません")
+        s.battle = 0
+        s.bag[A] = gear(A, "NECK", "NECK04_103")
+        s.bag[A].IsPrivate = "YES"
+        s.click("neck"); s.result("アニマスを装着できません")
+        s.bag[A] = nil
+        s.country = "Korean"; s = start(s)
+        s.click("neck"); s.result("Animus not found")
+        assert(#s.requests == 0)
+    end
+    do
+        local s = start()
+        s.worn.NECK = nil
+        local saved = codec.encode({cid = "100", active = true, original = {NECK = "1122"}})
+        s.disk["recovery_100.json"] = saved
+        s = start(s); s.result("装備未復帰")
+        s.click("neck"); s.result("装備未復帰"); s.result("アニマスが見つかりません")
+        s.tick(0.7); s.result("アニマスが見つかりません")
+        s.tick(2); s.result("装備未復帰")
+        assert(not s.frames.vakarineswitch_notice.children.result.text:find("見つかりません"))
+        assert(not s.pending and s.disk["recovery_100.json"] == saved)
+    end
+    do
+        local s = start()
+        local right = s.env.ui.RBUTTONDOWN
+        for _, key in ipairs({"hp", "gear", "neck", "pot", "gearAuto", "neckAuto"}) do
+            s.click(key, nil, right)
+            s.env[s.bar.events[right]](s.bar, s.bar)
+            assert(s.frames.vakarineswitch_options.visible == 1, key)
+            s.tick(0.25)
+            s.env[s.bar.events[right]](s.bar, s.bar)
+            assert(s.frames.vakarineswitch_options.visible == 0)
+            s.tick(0.25)
+        end
+        assert(#s.requests == 0 and not s.disk["settings_100.json"])
+        s.disk["settings_100.json"] = codec.encode({cid = "100", normal = N})
+        s = start(s)
+        s.env.dic.getTranslatedStr = function() error("Translation unavailable") end
+        s.click("neck", nil, right)
+        assert(s.frames.vakarineswitch_options.visible == 1 and not s.pending)
+    end
     do
         -- A layout migrates once, without copying a character's switches or gear.
         local s = start()

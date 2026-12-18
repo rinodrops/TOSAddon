@@ -24,6 +24,7 @@ local jp, bar, panel, popup, cid, prefs, zone, travel, auto, job, recovery
 local layout = {x = 16, y = 320, lock = false}
 local notice, next_hp, next_scan, next_check, next_watch = nil, 0, 0, 0, 0
 local set_count, revenge, last_label, last_error = 0, 0
+local last_settings_press
 local leaving, broken, last_conflict, observe_until = false, false, nil, nil
 local function t(ja, en) return jp and ja or en end
 local function now() return imcTime.GetAppTime() end
@@ -100,6 +101,7 @@ end
 
 local function load_character(id)
     cid, auto, job, travel, zone, notice, recovery = id
+    last_settings_press = nil
     leaving, broken, last_conflict, observe_until = false, false, nil, nil
     if panel then panel:ShowWindow(0) end
     if popup then popup:ShowWindow(0) end
@@ -189,21 +191,23 @@ end
 
 local function necklace(e, want_animus)
     local obj = object(e)
-    return obj and prop(obj, "DefaultEqpSlot", "") == "NECK"
-        and (prop(obj, "ClassName", "") == animus) == want_animus and can_equip(e)
+    local matches = obj and (prop(obj, "ClassName", "") == animus) == want_animus
+    return matches and prop(obj, "DefaultEqpSlot", "") == "NECK" and can_equip(e), matches
 end
 
 local function necklaces(want_animus)
-    local result = {}
+    local result, found = {}, false
     local list = session.GetInvItemList():GetGuidList()
     for i = 0, list:Count() - 1 do
         local id = tostring(list:Get(i))
-        if valid_id(id) and necklace(session.GetInvItemByGuid(id), want_animus) then
-            result[#result + 1] = id
+        if valid_id(id) then
+            local usable, matches = necklace(session.GetInvItemByGuid(id), want_animus)
+            if matches then found = true end
+            if usable then result[#result + 1] = id end
         end
     end
     table.sort(result)
-    return result
+    return result, found
 end
 
 local function select_neck(want_animus)
@@ -211,11 +215,12 @@ local function select_neck(want_animus)
         if necklace(session.GetInvItemByGuid(prefs.normal), false) then return prefs.normal end
         return nil, t("登録した首飾りが使えません", "Registered necklace unavailable")
     end
-    local ids = necklaces(want_animus)
+    local ids, found = necklaces(want_animus)
     if #ids == 1 then return ids[1] end
     if #ids == 0 then
-        return nil, want_animus and t("アニマスがありません", "No usable Animus")
-            or t("交換用の首飾りがありません", "No alternate necklace")
+        if not want_animus then return nil, t("交換用の首飾りがありません", "No alternate necklace") end
+        if found then return nil, t("アニマスを装着できません", "Cannot equip Animus") end
+        return nil, t("アニマスが見つかりません", "Animus not found")
     end
     return nil, want_animus and t("使うアニマスを先に装着してください", "Equip the desired Animus first")
         or t("右クリックで通常の首を登録", "Right-click to select a necklace")
@@ -281,7 +286,7 @@ local function surface(name, interactive)
     AUTO_CAST(f)
     f:SetSkinName("None")
     f:SetTitleBarSkin("None")
-    f:SetLayerLevel(102)
+    f:SetLayerLevel(interactive and 102 or 103)
     f:SetGravity(ui.LEFT, ui.TOP)
     f:EnableMove(0)
     f:EnableHittestFrame(interactive and 1 or 0)
@@ -394,16 +399,25 @@ local function notify(text, kind, sticky)
     local label = (green and "✓ " or "! ") .. text
     local length = #label - select(2, label:gsub("[\128-\191]", ""))
     local width = math.min(screen_size() or 224, math.max(116, 20 + length * (jp and 13 or 8)))
-    notice = {sticky = sticky, until_time = now() + (green and 1.5 or 2), w = width}
+    notice = {text = text, sticky = sticky, until_time = now() + (green and 1.5 or 2), w = width}
     popup:Resize(width, 26)
     fill(popup, "background", 0, 0, width, 26, tone)
     local line = control(popup, "richtext", "result", 7, 4, width - 14, 20)
+    line:Resize(width - 14, 20)
     line:EnableHitTest(0)
     line:SetText("{ol}{s13}{#" .. ink .. "}" .. label)
     line:AdjustFontSizeByWidth(width - 14)
     outline(red and sticky and recovery and recovery.original.NECK and worn("NECK") ~= recovery.original.NECK)
     place_notice()
     popup:ShowWindow(1)
+end
+
+local function necklace_notice(text)
+    if not notice or not notice.sticky then notify(text); return end
+    -- Keep the recovery warning visible while showing feedback for the button.
+    local warning = notice.text
+    notify(warning .. " / " .. text, "red", true)
+    notice.text, notice.extra_until = warning, now() + 2
 end
 
 local function combat_notice()
@@ -419,6 +433,7 @@ local function layout_icons()
 end
 
 local function setup_bar()
+    local right = ui.RBUTTONDOWN or ui.RBUTTONUP
     local tip = {
         gear = t("全装備を着直す", "Re-equip gear now"),
         neck = t("アニマスを装着し直す", "Equip or re-equip Animus now"),
@@ -431,7 +446,7 @@ local function setup_bar()
     for key, text in pairs(tip) do
         local c = bar:GetChild(key)
         c:SetTextTooltip(text)
-        c:SetEventScript(ui.RBUTTONUP, "VAKARINESWITCH_SETTINGS")
+        c:SetEventScript(right, "VAKARINESWITCH_SETTINGS")
         if key ~= "hp" then c:SetEventScript(ui.LBUTTONUP, "VAKARINESWITCH_CLICK") end
     end
     local function pic(key, sprite, color, hit) image(child(bar, key, "CPicture"), sprite, color, hit) end
@@ -443,12 +458,20 @@ local function setup_bar()
     pic("bottle", "potionhud", "FFFFFFFF")
     pic("slash", "impossible_yellow", "FFFFFFFF")
     layout_icons()
-    bar:SetEventScript(ui.RBUTTONUP, "VAKARINESWITCH_SETTINGS")
+    bar:SetEventScript(right, "VAKARINESWITCH_SETTINGS")
     bar:SetEventScript(ui.LBUTTONUP, "VAKARINESWITCH_DRAG_END")
 end
 
+local function registered_name()
+    local id, current = worn("NECK")
+    local e = id == prefs.normal and current or session.GetInvItemByGuid(prefs.normal)
+    local name = prop(object(e), "Name", "")
+    if name == "" then return end
+    return dic.getTranslatedStr(name)
+end
+
 local function show_settings()
-    if not panel then panel = surface("vakarineswitch_options", true) end
+    panel = surface("vakarineswitch_options", true)
     panel:Resize(310, 336)
     fill(panel, "background", 0, 0, 310, 336, "FF30373D")
     local function label(name, y, text)
@@ -471,10 +494,9 @@ local function show_settings()
     button("sound", 157, 33, 146, t("成功音 ", "Success sound ") .. state(prefs.sound))
     local normal = t("自動選択（候補1個）", "Auto (one candidate)")
     if prefs.normal then
-        local id, current = worn("NECK")
-        local e = id == prefs.normal and current or session.GetInvItemByGuid(prefs.normal)
-        local name = prop(object(e), "Name", t("不在", "Unavailable"))
-        normal = dic.getTranslatedStr(name) .. " [" .. prefs.normal:sub(-5) .. "]"
+        local ok, name = pcall(registered_name)
+        if not ok or type(name) ~= "string" or name == "" then name = t("不在", "Unavailable") end
+        normal = name .. " [" .. prefs.normal:sub(-5) .. "]"
     end
     label("registered", 64, t("通常の首　", "Necklace  ") .. normal)
     button("register", 7, 86, 146, t("装着中の首を登録", "Register equipped"))
@@ -493,7 +515,12 @@ local function show_settings()
 end
 
 function VAKARINESWITCH_SETTINGS()
-    if not prefs or cid ~= identity() then return end
+    if not prefs or leaving or cid ~= identity() then return end
+    -- A child and the bar can both receive the same right-button press.
+    local time = now()
+    if last_settings_press and time >= last_settings_press and time - last_settings_press < 0.12 then return end
+    last_settings_press = time
+    panel = ui.GetFrame("vakarineswitch_options")
     if panel and panel:IsVisible() == 1 then panel:ShowWindow(0) else show_settings() end
 end
 
@@ -608,7 +635,6 @@ local function reconcile()
     end
     if not notice or notice.text ~= text then
         notify(text, "red", true)
-        notice.text = text
     end
 end
 
@@ -658,7 +684,7 @@ local function add_step(plan, slot, target)
     plan.steps[#plan.steps + 1] = {slot = slot, target = target, set = set}
 end
 
-local function plan_swap(full, use_animus, normal)
+local function plan_swap(full, use_animus, normal, selected_animus)
     local plan = {steps = {}, expected = {}, animus = use_animus, normal = normal}
     local record = {original = {}, active = true, line = quickslot.GetActiveWeaponLine()}
     local original = record.original
@@ -674,7 +700,8 @@ local function plan_swap(full, use_animus, normal)
                 if not record.temporary then return nil, err end
             end
         else
-            target, err = select_neck(true)
+            target = selected_animus
+            if not target then target, err = select_neck(true) end
             if not target then return nil, err end
         end
     elseif normal then
@@ -822,11 +849,24 @@ end
 local function begin(full, use_animus, normal, restore)
     if job then return end
     auto = nil
+    local reason = state_error()
+    local selected_animus
+    if use_animus and not full and (not reason or reason == "combat" or reason == "conflict") then
+        local id, current = worn("NECK")
+        if id == "" or (id and object(current) and not is_animus(current)) then
+            local err
+            selected_animus, err = select_neck(true)
+            if not selected_animus then
+                if recovery then reconcile() end
+                necklace_notice(err)
+                return
+            end
+        end
+    end
     if broken then
         notify(t("復元記録を確認してください", "Check recovery data"), "red", true)
         return
     end
-    local reason = state_error()
     if reason then stop(reason); return end
     if recovery then
         reconcile()
@@ -841,7 +881,7 @@ local function begin(full, use_animus, normal, restore)
         if not recovery then notify(t("未復帰の装備はありません", "No missing equipment")); return end
         plan, err = plan_restore()
     else
-        plan, err = plan_swap(full, use_animus, normal)
+        plan, err = plan_swap(full, use_animus, normal, selected_animus)
     end
     if not plan then notify(err); return end
     -- A saved recovery can belong to an earlier session with another active line.
@@ -1058,7 +1098,8 @@ local function tick()
     if not prefs or not zone or leaving then return end
     if job then step() elseif auto then attempt_auto(time) end
     if notice then
-        if not notice.sticky and time >= notice.until_time then clear_notice()
+        if notice.extra_until and time >= notice.extra_until then notify(notice.text, "red", true)
+        elseif not notice.sticky and time >= notice.until_time then clear_notice()
         else place_notice() end
     end
     if time >= next_check then
