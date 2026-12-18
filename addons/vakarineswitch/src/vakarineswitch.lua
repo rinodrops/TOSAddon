@@ -1,6 +1,6 @@
 -- VakarineSwitch by rinodrops. Equipment changes are acknowledged by item identity.
 local folder = "../addons/vakarineswitch/"
-local version = "v1.0.9"
+local version = "v1.0.10"
 local notice_name, settings_name = "vakarineswitch_notice", "vakarineswitch_options"
 local animus = "NECK04_103"
 local slots = {"RH", "LH", "RH_SUB", "LH_SUB", "SHIRT", "PANTS", "GLOVES", "BOOTS",
@@ -1162,11 +1162,15 @@ local function update_menu()
     menu.view, menu.page = view, 1
 end
 
--- The DX11 client brightens fullwhite tints from linear RGB to approximately
--- sRGB. Use precomputed linear values for settings backgrounds only.
+-- Match the HUD menu header, divider and hover colors on the client's black skin.
 local menu_tones = {
-    deep = "FF030405", frame = "FF06080A", raised = "FF090F12", active = "FF0E2023"
+    header = "613D3024", divider = "76BFA47A", hover = "FF756542",
+    section = "303D3024", clear = "00000000", inactive = "FF090F12", active = "FF0E2023"
 }
+
+function VAKARINESWITCH_ROW_TONE(parent, ctrl, tone)
+    ctrl:SetColorTone(tone)
+end
 
 local function menu_controls(panel)
     -- Reuse existing controls, including the one handling the current click.
@@ -1184,15 +1188,25 @@ local function menu_controls(panel)
         label:SetText("{ol}{s" .. (size or 12) .. "}{#" .. (tone or "FFFFFF") .. "}" .. text)
         label:AdjustFontSizeByWidth(w)
     end
-    function c.pic(key, x, y, w, h, sprite, tone, hit)
+    function c.pic(key, x, y, w, h, sprite, tone)
         local p = make("picture", key, x, y, w, h)
-        image(p, sprite, tone or "FFFFFFFF", hit)
+        image(p, sprite, tone or "FFFFFFFF", false)
         place(p, x, y, w, h)
-        if hit then p:SetEventScript(ui.LBUTTONUP, "VAKARINESWITCH_OPTION") end
         return p
     end
-    function c.box(key, x, y, w, h, tone, hit)
-        return c.pic(key, x, y, w, h, "fullwhite", tone, hit)
+    function c.box(key, x, y, w, h, tone)
+        return c.pic(key, x, y, w, h, "fullwhite", tone)
+    end
+    function c.row(key, x, y, w, h, tone)
+        local base = tone or menu_tones.clear
+        local row = c.box(key, x, y, w, h, base)
+        row:EnableHitTest(1)
+        row:SetEventScript(ui.LBUTTONUP, "VAKARINESWITCH_OPTION")
+        row:SetEventScript(ui.MOUSEON, "VAKARINESWITCH_ROW_TONE")
+        row:SetEventScriptArgString(ui.MOUSEON, menu_tones.hover)
+        row:SetEventScript(ui.MOUSEOFF, "VAKARINESWITCH_ROW_TONE")
+        row:SetEventScriptArgString(ui.MOUSEOFF, base)
+        return row
     end
     function c.button(key, x, y, w, text, enabled)
         local b = make("button", key, x, y, w, 25)
@@ -1208,15 +1222,15 @@ local function menu_controls(panel)
     end
     function c.section(key, y, h)
         local opened = menu.section == key
-        local button = c.box(key, 7, y, 306, h, opened and menu_tones.raised or menu_tones.frame, true)
+        local button = c.row(key, 7, y, 306, h, opened and menu_tones.header or menu_tones.section)
         c.pic(key .. "Arrow", 293, y + math.floor((h - 12) / 2), 12, 12,
             opened and "guild_arrow_down" or "grey_arrow_right")
         return button
     end
     function c.switch(key, x, y, caption, on, tip)
-        c.box(key, x, y, 150, 26, menu_tones.deep, true):SetTextTooltip(tip)
+        c.row(key, x, y, 150, 26):SetTextTooltip(tip)
         c.text(key .. "Label", x + 7, y + 5, 94, caption)
-        c.box(key .. "Track", x + 103, y + 3, 43, 20, on and menu_tones.active or menu_tones.raised)
+        c.box(key .. "Track", x + 103, y + 3, 43, 20, on and menu_tones.active or menu_tones.inactive)
         c.text(key .. "State", x + 112, y + 5, 32, on and "ON" or "OFF", on and "ADFFCE" or "E6E8EA")
     end
     return c
@@ -1302,7 +1316,7 @@ local function draw_slots(c, y)
             local col = (i - group[2]) % cols
             local x = 9 + col * stride
             local on = not prefs.skip[slot]
-            c.box(slot, x, y, stride - 1, 23, menu_tones.frame, true)
+            c.row(slot, x, y, stride - 1, 23)
             c.pic(slot .. "Check", x + 3, y + 3, 17, 17, on and "hero_btn_check_on" or "hero_btn_check_off")
             c.text(slot .. "Label", x + 23, y + 3, stride - 25, t(name[1], name[2]), on and "FFFFFF" or "ADB3B8")
             if col == cols - 1 or i == group[3] then y = y + 24 end
@@ -1316,7 +1330,15 @@ local function show_settings()
     local panel = surface(settings_name, true)
     local c, view = menu_controls(panel), menu.view
     menu.enabled = {}
-    local bg = c.box("background", 0, 0, 320, 170, menu_tones.deep)
+    -- The notice frame has no frame drawing. Keep the skin behind the controls.
+    local bg = control(panel, "groupbox", "background", 0, 0, 320, 170)
+    bg:EnableDrawFrame(1)
+    bg:EnableScrollBar(0)
+    bg:EnableHitTest(0)
+    bg:SetSkinName("blackbox_op_50")
+    bg:ShowWindow(1)
+    c.box("headerBg", 5, 4, 310, 23, menu_tones.header)
+    c.box("headerLine", 14, 27, 292, 1, menu_tones.divider)
     c.text("header", 10, 6, 258, "VakarineSwitch  " .. version, "F2EFE6", 13)
     c.button("close", 285, 2, 28, "X", true)
     local y = 30

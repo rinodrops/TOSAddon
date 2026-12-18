@@ -10,7 +10,7 @@ local function gear(id, slot, cls)
 end
 
 local function window(name)
-    local f = {name = name, children = {}, order = {}, visible = 1, x = 0, y = 0, events = {}}
+    local f = {name = name, children = {}, order = {}, visible = 1, x = 0, y = 0, events = {}, args = {}}
     function f:GetChild(key) return self.children[key] end
     function f:GetChildCount() return #self.order end
     function f:GetChildByIndex(i) return self.order[i + 1] end
@@ -25,6 +25,10 @@ local function window(name)
     end
     function f:GetName() return self.name end
     function f:SetEventScript(ev, fn) self.events[ev] = fn end
+    function f:SetEventScriptArgString(ev, arg) self.args[ev] = arg end
+    function f:SetSkinName(skin) self.skin = skin end
+    function f:EnableDrawFrame(value) self.draw = value end
+    function f:EnableScrollBar(value) self.scrollbar = value end
     function f:SetText(v) self.text = v end
     function f:GetWidth() return self.w end
     function f:GetHeight() return self.h end
@@ -44,7 +48,7 @@ local function window(name)
     function f:EnableMove(v) self.move = v end
     function f:SetUpdateScript(v) self.update = v end
     function f:EnableHideUpdate(v) self.update_hidden = v end
-    for _, k in ipairs({"SetSkinName","SetTitleBarSkin","SetLayerLevel","SetGravity","EnableHittestFrame",
+    for _, k in ipairs({"SetTitleBarSkin","SetLayerLevel","SetGravity","EnableHittestFrame",
         "SetEnableStretch","Start","AdjustFontSizeByWidth"}) do
         f[k] = noop
     end
@@ -110,7 +114,8 @@ local function mock(source, names, json, client, saved)
     end}
     env.option = {GetCurrentCountry = function() return s.country or "Japanese" end}
     env.mouse = {IsLBtnPressed = function() return s.dragging and 1 or 0 end}
-    env.ui = {LBUTTONUP = 1, RBUTTONUP = 2, RBUTTONDOWN = 3, GetClientInitialWidth = function() return s.width or 800 end,
+    env.ui = {LBUTTONUP = 1, RBUTTONUP = 2, RBUTTONDOWN = 3, MOUSEON = 4, MOUSEOFF = 5,
+        GetClientInitialWidth = function() return s.width or 800 end,
         GetClientInitialHeight = function() return s.height or 600 end,
         GetSceneWidth = function() return s.scene_width or s.width or 800 end,
         GetSceneHeight = function() return s.scene_height or s.height or 600 end,
@@ -254,7 +259,7 @@ local function mock(source, names, json, client, saved)
             assert(f.visible == 1 and c.visible == 1 and c.hit ~= 0, name)
             if c.enabled == 0 then return end
         end
-        env[assert(c.events[event or 1])](f, c)
+        env[assert(c.events[event or 1])](f, c, c.args[event or 1])
     end
     function s.panel()
         local p = frames.vakarineswitch_options
@@ -336,8 +341,25 @@ return function(source, names, json, client)
         end
         local p = s.panel()
         local c, h = p.children, p.h
-        assert(c.background.tone == "FF030405" and c.necklaces.tone == "FF06080A" and c.slots.tone == "FF06080A")
-        assert(c.lock.tone == c.background.tone and c.sound.tone == c.background.tone)
+        local bg = c.background
+        local function check_skin()
+            assert(p.skin == "None" and p.order[1] == bg and bg.kind == "groupbox")
+            assert(bg.skin == "blackbox_op_50" and bg.hit == 0 and bg.draw == 1 and bg.scrollbar == 0)
+            assert(bg.visible == 1 and bg.w == p.w and bg.h == p.h and bg.x == 0 and bg.y == 0)
+            assert(c.headerBg.tone == "613D3024" and c.headerLine.tone == "76BFA47A")
+            assert(c.headerBg.hit == 0 and c.headerLine.hit == 0)
+        end
+        local function hover(key, base)
+            assert(c[key].tone == base and c[key].events[1] == "VAKARINESWITCH_OPTION")
+            s.click(key, p, s.env.ui.MOUSEON)
+            assert(c[key].tone == "FF756542")
+            s.click(key, p, s.env.ui.MOUSEOFF)
+            assert(c[key].tone == base)
+        end
+        check_skin()
+        hover("necklaces", "303D3024")
+        hover("lock", "00000000")
+        hover("sound", "00000000")
         assert(c.currentIcon.tone == "FFFFFFFF" and c.registeredIconBg.tone == "FFE7E1D1")
         assert(s.bar.children.gearbg.tone == "FFFAF6EC" and s.bar.children.pot.tone == "FF40484C")
         assert(c.current.text:find("NECK04_103") and c.registered.text:find("{#FFFFFF}青いしずく", 1, true))
@@ -345,16 +367,22 @@ return function(source, names, json, client)
         assert(c.returnNormal.enabled == 1 and not c.recover and not c.register and not c.NECK)
         s.option("necklaces")
         assert(p.h > h and c.register.enabled == 0 and c.forget.enabled == 0)
-        assert(c.necklaces.tone == "FF090F12" and c.slots.tone == "FF06080A")
+        check_skin()
+        hover("necklaces", "613D3024")
+        hover("slots", "303D3024")
         assert(c.candidate1.text:find("青いしずく") and c.candidate1Level.text:find("540"))
         assert(c.candidate1Check.visible == 1 and c.candidate2Level.text:find("480"))
         s.option("slots")
         assert(c.register.visible == 0 and c.candidate1.visible == 0 and c.NECKLabel.text:find("ネックレス"))
         assert(c.RH.y == c.LH.y and c.RH_SUB.y == c.LH_SUB.y and c.RH_SUB.y > c.RH.y)
-        assert(c.necklaces.tone == "FF06080A" and c.slots.tone == "FF090F12" and c.NECK.tone == "FF06080A")
+        check_skin()
+        hover("necklaces", "303D3024")
+        hover("slots", "613D3024")
+        hover("NECK", "00000000")
         assert(c.NECKCheck.image == "hero_btn_check_on" and c.slotCount.text:find("13 / 13"))
         s.option("slots")
         assert(p.h == h and c.NECK.visible == 0)
+        check_skin()
         s.tick(10)
         s.option("close")
         assert(scans == 1 and #s.requests == 0 and not next(s.disk) and not s.log)
