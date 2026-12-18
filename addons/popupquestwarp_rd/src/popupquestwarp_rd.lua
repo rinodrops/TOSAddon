@@ -395,10 +395,29 @@ local function group(panel, name, x, width, height, reset)
     return box, pos
 end
 
+-- Match the HUD menu without tinting the labels, item icons or scrollbars.
+local menu_tones = {
+    header = "613D3024", divider = "76BFA47A", hover = "FF756542",
+    section = "303D3024", clear = "00000000"
+}
+
+function POPUPQUESTWARP_RD_ROW_TONE(parent, ctrl, tone)
+    ctrl:SetColorTone(tone)
+end
+
+local function menu_row(box, name, y, height, base, action, key, number)
+    local row = pic(box, name, 3, y, box:GetWidth() - 24, height, "fullwhite", base, action, key, number)
+    row:SetEventScript(ui.MOUSEON, "POPUPQUESTWARP_RD_ROW_TONE")
+    row:SetEventScriptArgString(ui.MOUSEON, menu_tones.hover)
+    row:SetEventScript(ui.MOUSEOFF, "POPUPQUESTWARP_RD_ROW_TONE")
+    row:SetEventScriptArgString(ui.MOUSEOFF, base)
+    return row
+end
+
 local function quest_row(box, q, y)
     local width = box:GetWidth() - 24
     local key = "quest_" .. q.id
-    local button = pic(box, key, 3, y, width, 25, "fullwhite", "FF06080A", "POPUPQUESTWARP_RD_USE", "quest", q.id)
+    local button = menu_row(box, key, y, 25, menu_tones.clear, "POPUPQUESTWARP_RD_USE", "quest", q.id)
     button:SetUserValue("PC_FID", q.fid)
     button:SetUserValue("RETURN_QUEST_NAME", q.class)
     button:SetTextTooltip(q.map_name .. "  " .. q.name)
@@ -461,9 +480,15 @@ local function draw_popup(reset)
     local height = math.min(596, sh - (prefs.Horizontal and bar:GetHeight() or 0) - 4,
         50 + math.max(118, left_height, right_height))
     panel:Resize(width, height)
-    pic(panel, "back", 0, 0, width, height, "fullwhite", "FA030405")
-    text(panel, "towns", 13, 7, split - 15, tr("街・お気に入り", "Towns and favorites"), "FFDA89", 14)
-    text(panel, "title", split + 9, 7, width - split - 16, tr("クエストワープ", "Quest warp"), "FFDA89", 14)
+    local bg = control(panel, "groupbox", "back", 0, 0, width, height)
+    bg:EnableDrawFrame(1)
+    bg:EnableScrollBar(0)
+    bg:EnableHitTest(0)
+    bg:SetSkinName("blackbox_op_50")
+    pic(panel, "headerBg", 5, 5, width - 10, 24, "fullwhite", menu_tones.header)
+    pic(panel, "headerLine", 14, 29, width - 28, 1, "fullwhite", menu_tones.divider)
+    text(panel, "towns", 13, 7, split - 15, tr("街・お気に入り", "Towns and favorites"), "F2EFE6", 14)
+    text(panel, "title", split + 9, 7, width - split - 16, tr("クエストワープ", "Quest warp"), "F2EFE6", 14)
     local left, left_pos = group(panel, "town_list", 6, split - 9, height - 39, reset)
     local right, right_pos = group(panel, "quest_list", split + 2, width - split - 7, height - 39, reset)
     local y = 0
@@ -471,7 +496,7 @@ local function draw_popup(reset)
     for _, town in ipairs(towns) do
         local key = "Display" .. town.key
         local expanded = prefs[key]
-        pic(left, key, 3, y, left:GetWidth() - 24, 26, "fullwhite", "FF090F12", "POPUPQUESTWARP_RD_TOWN", key)
+        menu_row(left, key, y, 26, menu_tones.section, "POPUPQUESTWARP_RD_TOWN", key)
         pic(left, key .. "_icon", 7, y + 4, 18, 18, expanded and "friend_team" or "friend_team_off")
         local name = tr(town.ja, town.key)
         text(left, key .. "_name", 30, y + 4, left:GetWidth() - 64, name)

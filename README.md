@@ -11,7 +11,7 @@
 | アドオン | 主な機能 | 必要なもの | 手動導入用 ZIP |
 | --- | --- | --- | --- |
 | [CloverFinder RD](addons/cloverfinder_rd/README.md) | 特別な敵をマークと音で通知 | `acutil.lua`、`json.lua` | `cloverfinder_rd-v1.0.0-manual.zip` |
-| [Popup Quest Warp RD](addons/popupquestwarp_rd/README.md) | クエストの行き先、街の帰還石・スクロール、お気に入りを一覧表示 | コマンドのみ `acutil.lua` | `popupquestwarp_rd-v1.0.0-manual.zip` |
+| [Popup Quest Warp RD](addons/popupquestwarp_rd/README.md) | クエストの行き先、街の帰還石・スクロール、お気に入りを一覧表示 | コマンドのみ `acutil.lua` | `popupquestwarp_rd-v1.0.1-manual.zip` |
 | [SkipSwitch](addons/skipswitch/README.md) | NPC の会話送りとカードブックの確認省略を個別に切り替え | なし | `skipswitch-v1.1.0-manual.zip` |
 | [tpJoyExt RD](addons/tpjoyext_rd/README.md) | ゲームパッド用の40枠を上下2段に表示 | `tpUtil`（別途導入） | `tpjoyext_rd-v1.0.0-manual.zip` |
 | [VakarineSwitch](addons/vakarineswitch/README.md)（テスト版） | 復讐用の全身着脱、アニマスの付け替え、HPポーションの継続回復解除 | Vakarine Equip を無効化 | `vakarineswitch-v1.0.9-manual.zip` |
@@ -41,6 +41,8 @@ CloverFinder RD には、Addon Manager が導入する `release/lua/acutil.lua` 
 Toukibi さんの Clover Finder v2.0.1 をもとにしています。[コマンド一覧](addons/cloverfinder_rd/README.md#コマンド) ・ [原作とライセンス](NOTICE.md#cloverfinder-rd)
 
 ### Popup Quest Warp RD
+
+**v1.0.1**　ワープ一覧をゲーム標準の半透明メニューに合わせました。街の見出しやクエストにカーソルを合わせると、その行が淡い金色になります。
 
 **v1.0.0**　Toukibi さんの Popup Quest Warp v1.0.1 を移植しました。一部のメインクエストの開始地点を一覧に加え、スクロールの残数を合算して更新します。旧 IPF を外し、初回起動まで旧設定フォルダーを残してください。[設定の引き継ぎと操作](addons/popupquestwarp_rd/README.md)
 
@@ -94,7 +96,7 @@ Select an addon name to open its English guide.
 | Addon | What it does | Requires | Manual ZIP |
 | --- | --- | --- | --- |
 | [CloverFinder RD](addons/cloverfinder_rd/README.md#english) | Marks special enemies and plays a sound | `acutil.lua` and `json.lua` | `cloverfinder_rd-v1.0.0-manual.zip` |
-| [Popup Quest Warp RD](addons/popupquestwarp_rd/README.md#english) | Lists quest destinations, town stones, scrolls and favorite maps | `acutil.lua` for commands only | `popupquestwarp_rd-v1.0.0-manual.zip` |
+| [Popup Quest Warp RD](addons/popupquestwarp_rd/README.md#english) | Lists quest destinations, town stones, scrolls and favorite maps | `acutil.lua` for commands only | `popupquestwarp_rd-v1.0.1-manual.zip` |
 | [SkipSwitch](addons/skipswitch/README.md#english) | Toggles NPC dialogue advancement and card book prompts independently | None | `skipswitch-v1.1.0-manual.zip` |
 | [tpJoyExt RD](addons/tpjoyext_rd/README.md#english) | Displays 40 gamepad quickslots in two rows | `tpUtil` (install separately) | `tpjoyext_rd-v1.0.0-manual.zip` |
 | [VakarineSwitch](addons/vakarineswitch/README.md#english) (test build) | Re-equips gear, refreshes Animus and cancels HP potion regeneration for Revenge builds | Disable Vakarine Equip | `vakarineswitch-v1.0.9-manual.zip` |
@@ -124,6 +126,8 @@ CloverFinder RD requires `release/lua/acutil.lua` and `release/lua/json.lua`. Ad
 Based on Clover Finder v2.0.1 by Toukibi. [Commands](addons/cloverfinder_rd/README.md#commands) · [Credits and license](addons/cloverfinder_rd/README.md#license)
 
 #### Popup Quest Warp RD for quest and town travel
+
+**v1.0.1** — The warp list uses the game's translucent menu background. Hover over a town or quest to highlight its row in pale gold.
 
 **v1.0.0** — This port of Toukibi’s Popup Quest Warp v1.0.1 adds eligible main quest starts and updates scroll totals across stacks. Remove the old IPF and keep its settings folder until the first launch. [Migration and controls](addons/popupquestwarp_rd/README.md#english)
 

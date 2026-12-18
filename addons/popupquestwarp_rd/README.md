@@ -8,12 +8,13 @@
 
 1. ゲームを終了し、旧版の `_popupquestwarp-⛄-v1.0.1.ipf` を含む旧 IPF を `data/` の外に移します。設定フォルダーは残します。
 2. Addon Manager から導入するか、手動配布 ZIP の `data/` と `addons/` をゲームフォルダーに統合します。`source/` はビルド用です。
-3. `data/_popupquestwarp_rd-💧-v1.0.0.ipf` と `addons/popupquestwarp_rd/` を確認します。設定フォルダーがない場合は作成してください。
+3. `data/_popupquestwarp_rd-💧-v1.0.1.ipf` と `addons/popupquestwarp_rd/` を確認します。設定フォルダーがない場合は作成してください。
 
 初回起動時に `addons/popupquestwarp/setting.json` と `setting_sub.json` があれば、位置、表示方向、帰還石の表示、街の開閉、お気に入りを引き継ぎます。旧設定には書き込みません。新しい設定は全キャラクター共通で `addons/popupquestwarp_rd/setting.json` に保存します。
 
 ## 操作
 
+- 一覧の背景にはゲーム標準の半透明の黒を使っています。街の見出しやクエストにカーソルを合わせると、その行が淡い金色になります。
 - **ワープの矢印にカーソルを合わせる**と一覧が開きます。バーと一覧から離れると閉じます。一覧を開くだけでは移動や消費は発生しません。
 - **左側**は街とお気に入りです。街の見出しを押すと折りたたみ、その街のクエストは右側に移ります。**右側**はマップ名順のクエスト一覧です。マップ名の星でお気に入りを切り替えます。
 - クエスト名を押すと標準のワープ処理を呼び出します。高レベル地域の確認や移動制限はゲームに従います。クエストの進行で行き先が変わったときは一覧を見直してください。
@@ -30,12 +31,13 @@ Popup Quest Warp RD is an unofficial port of Toukibi’s [Popup Quest Warp v1.0.
 
 1. Close the game. Move any old Popup Quest Warp IPF outside `data/`. Keep the original settings folder.
 2. Use Addon Manager or merge the manual ZIP’s `data/` and `addons/` directories into the game directory. Keep `source/` outside the game directory.
-3. Check for `data/_popupquestwarp_rd-💧-v1.0.0.ipf` and create `addons/popupquestwarp_rd/` if your ZIP tool skipped it.
+3. Check for `data/_popupquestwarp_rd-💧-v1.0.1.ipf` and create `addons/popupquestwarp_rd/` if your ZIP tool skipped it.
 
 On first launch, the addon reads `setting.json` and `setting_sub.json` from `addons/popupquestwarp/` if available. It imports the position, orientation, visible stones, town sections and bookmarks. All characters share the new `addons/popupquestwarp_rd/setting.json`. The original files remain unchanged.
 
 ### Controls
 
+- The list uses the game's translucent black menu background. Hover over a town heading or quest to highlight its row in pale gold.
 - Hover over the warp arrow to open the list. Moving away closes it. Opening the list does not use an item or initiate travel.
 - The left column contains towns and favorites. Collapse a town to move its quests to the right column. The right column groups quests by map. Click a star to toggle a favorite.
 - Click a quest to use the standard warp action. Game restrictions and high-level destination prompts still apply. If the quest destination changes before you click, review the updated list.
