@@ -14,14 +14,19 @@ $archive = Join-Path $dist ($addon.releaseTag + '-manual.zip')
 $data = "data/$name"
 $settings = "addons/$Id/"
 $files = [ordered]@{ $data = $source }
-if ($Id -eq 'cloverfinder_rd') {
+if ($Id -in @('cloverfinder_rd', 'popupquestwarp_rd')) {
     # Keep the license and corresponding source outside the game directories.
     foreach ($file in @('LICENSE', 'README.md', "src/$Id.lua", "src/$Id.xml")) {
         $files["source/addons/$Id/$file"] = Join-Path $root "addons/$Id/$file"
     }
-    foreach ($file in @('addons.json', 'tools/build.cjs', 'tools/ipf.cjs', 'tools/manual.ps1')) {
+    foreach ($file in @('tools/build.cjs', 'tools/ipf.cjs', 'tools/manual.ps1')) {
         $files["source/$file"] = Join-Path $root $file
     }
+    # Only the packaged addon belongs in the standalone source catalog.
+    $single = Join-Path $dist ($addon.releaseTag + '-addons.json')
+    $json = ConvertTo-Json -InputObject @($addon) -Depth 16
+    [IO.File]::WriteAllText($single, $json, [Text.UTF8Encoding]::new($false))
+    $files['source/addons.json'] = $single
 }
 
 # Preserve the Unicode filename and create an empty directory for first-run settings.

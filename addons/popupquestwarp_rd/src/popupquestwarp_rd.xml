@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Popup Quest Warp by Toukibi. Modified by rinodrops on 2026-12-19. GPL-3.0. -->
+<uiframe name="popupquestwarp_rd" x="120" y="0" width="42" height="28" create="open">
+    <frame layout_gravity="left top" margin="120 0 0 0"/>
+    <input moveable="true" moveintitlebar="false" hittestframe="true" hittest="true"/>
+    <layer layerlevel="62"/>
+    <draw drawframe="false" drawtitlebarframe="false" drawtitlebar="false"/>
+    <skin frameskin="chat_window"/>
+    <option visible="true" alwaysVisible="true" closebutton="false" hideable="false"/>
+    <controls>
+        <timer name="refresh" rect="0 0 10 10"/>
+    </controls>
+</uiframe>

@@ -13,6 +13,11 @@
 - 2026年12月16日、rinodrops が検出処理、表示の後始末、設定移行、動作確認コマンドを改修しました。CloverFinder RD には原作と同じ [GNU GPL v3](addons/cloverfinder_rd/LICENSE) を適用します。
 - [対応ソース](addons/cloverfinder_rd/src/) とビルドツールを公開し、手動導入用 ZIP の `source/` にも収録します。
 
+## Popup Quest Warp RD
+
+- 原作は Toukibi さんの [Popup Quest Warp v1.0.1](https://github.com/Toukibi/ToSAddon/tree/454bce3e221003410f1a11ca96e9776bc1e72419/PopupQuestWarp) です。
+- 2026年12月19日、rinodrops がワープ条件、所持品更新、設定移行と表示処理を改修しました。[GNU GPL v3](addons/popupquestwarp_rd/LICENSE) を適用し、[対応ソース](addons/popupquestwarp_rd/src/) とビルド手段を手動導入用 ZIP にも収録します。
+
 ## SkipSwitch
 
 カードブックの使用確認を省略する機能は、menimani さんの [FastRead](https://github.com/menimani/TOSAddon/tree/main/fastread) に着想を得ました。NPC 会話送りと個別の切り替えボタンを含め、rinodrops が独自に実装しました。FastRead のコードや素材は使用していません。

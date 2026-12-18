@@ -11,6 +11,7 @@
 | アドオン | 主な機能 | 必要なもの | 手動導入用 ZIP |
 | --- | --- | --- | --- |
 | [CloverFinder RD](addons/cloverfinder_rd/README.md) | 特別な敵をマークと音で通知 | `acutil.lua`、`json.lua` | `cloverfinder_rd-v1.0.0-manual.zip` |
+| [Popup Quest Warp RD](addons/popupquestwarp_rd/README.md) | クエストの行き先、街の帰還石・スクロール、お気に入りを一覧表示 | コマンドのみ `acutil.lua` | `popupquestwarp_rd-v1.0.0-manual.zip` |
 | [SkipSwitch](addons/skipswitch/README.md) | NPC の会話送りとカードブックの確認省略を個別に切り替え | なし | `skipswitch-v1.1.0-manual.zip` |
 | [tpJoyExt RD](addons/tpjoyext_rd/README.md) | ゲームパッド用の40枠を上下2段に表示 | `tpUtil`（別途導入） | `tpjoyext_rd-v1.0.0-manual.zip` |
 | [VakarineSwitch](addons/vakarineswitch/README.md)（テスト版） | 復讐用の全身着脱、アニマスの付け替え、HPポーションの継続回復解除 | Vakarine Equip を無効化 | `vakarineswitch-v1.0.9-manual.zip` |
@@ -22,7 +23,7 @@
 ゲームを終了し、旧版をお使いの場合は[リリースノート](#リリースノート)で移行手順を確認してください。導入方法は2通りです。
 
 - **Addon Manager**　表のアドオン名で検索し、使いたいものをインストールします。
-- **手動導入**　[Releases](https://github.com/rinodrops/TOSAddon/releases) で公開済みのバージョンを確認し、該当する `-manual.zip` を展開します。中の `data/` と `addons/` をゲームの同名フォルダーに統合します。CloverFinder RD の `source/` はゲームにコピーする必要はありません。
+- **手動導入**　[Releases](https://github.com/rinodrops/TOSAddon/releases) で公開済みのバージョンを確認し、該当する `-manual.zip` を展開します。中の `data/` と `addons/` をゲームの同名フォルダーに統合します。`source/` がある場合、ゲームにコピーする必要はありません。
 
 **tpUtil は自動でインストールされません。** tpJoyExt RD の導入前に、Addon Manager で `tpUtil` を検索して別途インストールしてください。手動導入の場合も必要です。導入済みの場合はそのまま使えます。
 
@@ -38,6 +39,10 @@ CloverFinder RD には、Addon Manager が導入する `release/lua/acutil.lua` 
 - **動作確認**　`/clover test` で自分の頭上に4秒間マークが出て、効果音が鳴ります。テストではパーティーチャットに送信しません。
 
 Toukibi さんの Clover Finder v2.0.1 をもとにしています。[コマンド一覧](addons/cloverfinder_rd/README.md#コマンド) ・ [原作とライセンス](NOTICE.md#cloverfinder-rd)
+
+### Popup Quest Warp RD
+
+**v1.0.0**　Toukibi さんの Popup Quest Warp v1.0.1 を移植しました。一部のメインクエストの開始地点を一覧に加え、スクロールの残数を合算して更新します。旧 IPF を外し、初回起動まで旧設定フォルダーを残してください。[設定の引き継ぎと操作](addons/popupquestwarp_rd/README.md)
 
 ### SkipSwitch
 
@@ -89,6 +94,7 @@ Select an addon name to open its English guide.
 | Addon | What it does | Requires | Manual ZIP |
 | --- | --- | --- | --- |
 | [CloverFinder RD](addons/cloverfinder_rd/README.md#english) | Marks special enemies and plays a sound | `acutil.lua` and `json.lua` | `cloverfinder_rd-v1.0.0-manual.zip` |
+| [Popup Quest Warp RD](addons/popupquestwarp_rd/README.md#english) | Lists quest destinations, town stones, scrolls and favorite maps | `acutil.lua` for commands only | `popupquestwarp_rd-v1.0.0-manual.zip` |
 | [SkipSwitch](addons/skipswitch/README.md#english) | Toggles NPC dialogue advancement and card book prompts independently | None | `skipswitch-v1.1.0-manual.zip` |
 | [tpJoyExt RD](addons/tpjoyext_rd/README.md#english) | Displays 40 gamepad quickslots in two rows | `tpUtil` (install separately) | `tpjoyext_rd-v1.0.0-manual.zip` |
 | [VakarineSwitch](addons/vakarineswitch/README.md#english) (test build) | Re-equips gear, refreshes Animus and cancels HP potion regeneration for Revenge builds | Disable Vakarine Equip | `vakarineswitch-v1.0.9-manual.zip` |
@@ -100,7 +106,7 @@ Every installed IPF filename includes **💧**. The **RD** suffix identifies for
 Close the game first. If you use an older addon, check the [release notes](#release-notes) for migration instructions. Choose one installation method.
 
 - **Addon Manager** — Search for the addon by its name in the table and install it.
-- **Manual installation** — Check [Releases](https://github.com/rinodrops/TOSAddon/releases) for published versions. Download the matching `-manual.zip`, extract it and merge the `data/` and `addons/` folders into the matching folders in your game directory. Leave CloverFinder RD’s `source/` folder outside the game directory.
+- **Manual installation** — Check [Releases](https://github.com/rinodrops/TOSAddon/releases) for published versions. Download the matching `-manual.zip`, extract it and merge the `data/` and `addons/` folders into the matching folders in your game directory. Leave any `source/` folder outside the game directory.
 
 **[tpUtil](https://github.com/kuronekotei/ToSAddon/tree/master/tpUtil) is not installed automatically.** Before installing tpJoyExt RD, even from the manual ZIP, search for `tpUtil` in Addon Manager and install it separately. Skip this step if you already have tpUtil.
 
@@ -116,6 +122,10 @@ CloverFinder RD requires `release/lua/acutil.lua` and `release/lua/json.lua`. Ad
 - **Preview** — Enter `/clover test` to see a four-second marker above your character and hear the sound. This sends no party message.
 
 Based on Clover Finder v2.0.1 by Toukibi. [Commands](addons/cloverfinder_rd/README.md#commands) · [Credits and license](addons/cloverfinder_rd/README.md#license)
+
+#### Popup Quest Warp RD for quest and town travel
+
+**v1.0.0** — This port of Toukibi’s Popup Quest Warp v1.0.1 adds eligible main quest starts and updates scroll totals across stacks. Remove the old IPF and keep its settings folder until the first launch. [Migration and controls](addons/popupquestwarp_rd/README.md#english)
 
 #### SkipSwitch for NPC dialogue and card books
 
