@@ -9,8 +9,8 @@ local unequip_order = {"NECK", "RING2", "RING1", "BELT", "SHOULDER", "BOOTS", "G
 local equip_order = {"SHIRT", "PANTS", "GLOVES", "BOOTS", "SHOULDER", "BELT", "RING1", "RING2",
     "RH", "LH", "RH_SUB", "LH_SUB", "NECK"}
 local names = {
-    RH = {"主武器 1", "Main 1"}, LH = {"補助武器 1", "Off-hand 1"},
-    RH_SUB = {"主武器 2", "Main 2"}, LH_SUB = {"補助武器 2", "Off-hand 2"},
+    RH = {"主武器1", "Main 1"}, LH = {"補助武器1", "Off-hand 1"},
+    RH_SUB = {"主武器2", "Main 2"}, LH_SUB = {"補助武器2", "Off-hand 2"},
     SHIRT = {"上半身", "Top"}, PANTS = {"下半身", "Bottom"}, GLOVES = {"手袋", "Gloves"},
     BOOTS = {"靴", "Boots"}, SHOULDER = {"肩防具", "Shoulder"}, BELT = {"ベルト", "Belt"},
     RING1 = {"腕輪 1", "Bracelet 1"}, RING2 = {"腕輪 2", "Bracelet 2"}, NECK = {"首", "Neck"}
@@ -569,7 +569,9 @@ local function reconcile()
     else
         local first = names[missing[1]]
         text = t("装備未復帰　", "Missing gear  ") .. t(first[1], first[2])
-        if #missing > 1 then text = text .. " +" .. (#missing - 1) end
+        if #missing > 1 then
+            text = text .. string.format(t(" ほか%d件", " and %d more"), #missing - 1)
+        end
     end
     if not notice or notice.text ~= text then
         notify(text, "red", true)
