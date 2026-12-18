@@ -21,6 +21,7 @@ local potions = {
     [4724] = "Drug_Heal100HP_Dot2", [7544] = "Steam_Drug_Heal100HP_Dot"
 }
 local jp, bar, panel, popup, cid, prefs, zone, travel, auto, job, recovery
+local layout = {x = 16, y = 320, lock = false}
 local notice, next_hp, next_scan, next_check, next_watch = nil, 0, 0, 0, 0
 local set_count, revenge, last_label, last_error = 0, 0
 local leaving, broken, last_conflict, observe_until = false, false, nil, nil
@@ -43,7 +44,10 @@ local function valid_id(id)
     return type(id) == "string" and id ~= "0" and id ~= "None" and id:match("^[%w_%-]+$") and #id <= 80
 end
 
-local function path(kind) return folder .. kind .. "_" .. cid .. ".json" end
+local function path(kind)
+    if kind == "layout" then return folder .. "layout.json" end
+    return folder .. kind .. "_" .. cid .. ".json"
+end
 local function read_file(kind)
     local f, _, code = io.open(path(kind), "r")
     if not f then return nil, code ~= 2 end
@@ -51,12 +55,13 @@ local function read_file(kind)
     f:close()
     if not data or #data > 32768 or not data:match("^%s*{.*}%s*$") then return nil, true end
     local ok, value = pcall(require("json_imc").decode, data)
-    if not ok or type(value) ~= "table" or value.cid ~= cid then return nil, true end
+    if not ok or type(value) ~= "table" then return nil, true end
+    if kind ~= "layout" and value.cid ~= cid then return nil, true end
     return value, false
 end
 
 local function write_file(kind, value)
-    value.cid = cid
+    if kind ~= "layout" then value.cid = cid end
     local data = require("json_imc").encode(value)
     local f = io.open(path(kind), "w")
     if not f then return false end
@@ -80,23 +85,34 @@ local function save(kind, value)
     return true
 end
 
+local function load_layout(legacy)
+    local saved, bad = read_file("layout")
+    local source = saved or legacy
+    if bad or not source then return end
+    local point = type(source.x) == "number" and type(source.y) == "number"
+        and math.abs(source.x) < math.huge and math.abs(source.y) < math.huge
+    if not point and source.lock ~= true then return end
+    layout = {x = point and math.floor(source.x) or 16, y = point and math.floor(source.y) or 320,
+        lock = source.lock == true}
+    -- Only import an old character position until the shared file exists.
+    if not saved then save("layout", layout) end
+end
+
 local function load_character(id)
     cid, auto, job, travel, zone, notice, recovery = id
     leaving, broken, last_conflict, observe_until = false, false, nil, nil
     if panel then panel:ShowWindow(0) end
     if popup then popup:ShowWindow(0) end
     local settings, bad = read_file("settings")
+    load_layout(settings)
     prefs = {skip = {}}
     if settings then
-        for _, key in ipairs({"gearAuto", "neckAuto", "pot", "lock", "sound"}) do
+        for _, key in ipairs({"gearAuto", "neckAuto", "pot", "sound"}) do
             prefs[key] = settings[key] == true
         end
         if valid_id(settings.normal) then prefs.normal = settings.normal end
         if type(settings.skip) == "table" then
             for _, slot in ipairs(slots) do prefs.skip[slot] = settings.skip[slot] == true end
-        end
-        if type(settings.x) == "number" and type(settings.y) == "number" then
-            prefs.x, prefs.y = math.floor(settings.x), math.floor(settings.y)
         end
     elseif bad then
         ui.SysMsg(t("設定を読み込めません。自動操作は OFF です。", "Settings unreadable. Switches are off."))
@@ -308,22 +324,42 @@ local function paint_bar()
         child(bar, key, "CButton"):SetText("{ol}{s12}" .. (on and "{#a2ffbc}ON" or "{#e6e8ea}OFF"))
     end
     child(bar, "slash", "CPicture"):ShowWindow(prefs.pot and not pot_conflict and 1 or 0)
-    bar:EnableMove(prefs.lock and 0 or 1)
+    bar:EnableMove(layout.lock and 0 or 1)
 end
 
-local function position()
+local function screen_size()
     local w, h = ui.GetClientInitialWidth(), ui.GetClientInitialHeight()
-    bar:SetPos(bound(prefs.x or 16, w - 224), bound(prefs.y or 320, h - 26))
+    if not w or not h or w <= 0 or h <= 0 then return end
+    if FRAME_HUD_SCREEN_BOUNDS then
+        local _, width, height = FRAME_HUD_SCREEN_BOUNDS()
+        w, h = width, height
+    end
+    -- Do not persist a transient window size during a resolution change.
+    if w and h and w >= 224 and h >= 26 then return w, h end
+end
+
+local function position(x, y)
+    local w, h = screen_size()
+    if not w then return end
+    x = bound(math.floor(x or layout.x), w - 224)
+    y = bound(math.floor(y or layout.y), h - 26)
+    if bar:GetX() ~= x or bar:GetY() ~= y then bar:SetPos(x, y) end
+    if layout.x ~= x or layout.y ~= y then
+        layout.x, layout.y = x, y
+        save("layout", layout)
+    end
 end
 
 local function near_bar(f, x, h, above)
+    local width, height = screen_size()
+    if not width then return end
     local y = bar:GetY()
-    if above and y >= h + 4 or y + 30 + h > ui.GetClientInitialHeight() then
+    if above and y >= h + 4 or y + 30 + h > height then
         y = y - h - 4
     else
         y = y + 30
     end
-    f:SetPos(bound(x, ui.GetClientInitialWidth() - f:GetWidth()), bound(y, ui.GetClientInitialHeight() - h))
+    f:SetPos(bound(x, width - f:GetWidth()), bound(y, height - h))
 end
 
 local function place_notice()
@@ -357,7 +393,7 @@ local function notify(text, kind, sticky)
     local ink = red and "FFF3F0" or green and "ABF5B6" or "FFDB7E"
     local label = (green and "✓ " or "! ") .. text
     local length = #label - select(2, label:gsub("[\128-\191]", ""))
-    local width = math.min(ui.GetClientInitialWidth(), math.max(116, 20 + length * (jp and 13 or 8)))
+    local width = math.min(screen_size() or 224, math.max(116, 20 + length * (jp and 13 or 8)))
     notice = {sticky = sticky, until_time = now() + (green and 1.5 or 2), w = width}
     popup:Resize(width, 26)
     fill(popup, "background", 0, 0, width, 26, tone)
@@ -431,7 +467,7 @@ local function show_settings()
     local function state(on) return on and "{#a2ffbc}ON" or "{#e6e8ea}OFF" end
     label("header", 8, "VakarineSwitch")
     button("close", 274, 4, 29, "X")
-    button("lock", 7, 33, 146, t("位置固定 ", "Lock position ") .. state(prefs.lock))
+    button("lock", 7, 33, 146, t("位置固定 ", "Lock position ") .. state(layout.lock))
     button("sound", 157, 33, 146, t("成功音 ", "Success sound ") .. state(prefs.sound))
     local normal = t("自動選択（候補1個）", "Auto (one candidate)")
     if prefs.normal then
@@ -462,14 +498,11 @@ function VAKARINESWITCH_SETTINGS()
 end
 
 function VAKARINESWITCH_DRAG_END()
-    if not prefs or prefs.lock or cid ~= identity() then return end
-    local x, y = bar:GetX(), bar:GetY()
-    if x == prefs.x and y == prefs.y then return end
-    prefs.x, prefs.y = x, y
-    position()
+    if not prefs or leaving or cid ~= identity() then return end
+    if layout.lock then position(); return end
+    position(bar:GetX(), bar:GetY())
     place_notice()
-    if panel and panel:IsVisible() == 1 then show_settings() end
-    save("settings", prefs)
+    if panel and panel:IsVisible() == 1 then near_bar(panel, bar:GetX(), 336, false) end
 end
 
 -- Each operation has one request in flight. Only a matching update advances it.
@@ -876,8 +909,14 @@ local function option_action(key)
         panel:ShowWindow(0)
         begin(false, false, key == "returnNormal", key == "recover")
         return
-    elseif key == "lock" or key == "sound" then
-        prefs[key] = not prefs[key]
+    elseif key == "lock" then
+        layout.lock = not layout.lock
+        if not save("layout", layout) then layout.lock = not layout.lock end
+        paint_bar()
+        show_settings()
+        return
+    elseif key == "sound" then
+        prefs.sound = not prefs.sound
     elseif key == "register" then
         local id, e = worn("NECK")
         if not valid_id(id) or is_animus(e) or not object(e) then
@@ -930,11 +969,29 @@ local function depart()
     if panel then panel:ShowWindow(0) end
 end
 
+-- Restoring the HUD is independent of travel, queued swaps and recovery.
+local function refresh_bar()
+    position()
+    layout_icons()
+    paint_bar()
+    last_label, next_hp = nil, 0
+    bar:ShowWindow(1)
+    if panel and panel:IsVisible() == 1 then near_bar(panel, bar:GetX(), 336, false) end
+    if notice then
+        place_notice()
+        popup:ShowWindow(1)
+        outline(notice.sticky and recovery and recovery.original.NECK and worn("NECK") ~= recovery.original.NECK)
+    end
+end
+
 local function arrive()
     local id, destination = identity(), map_info()
     if not id or not destination then return end
     if id ~= cid then load_character(id) end
-    if zone and destination.map == zone.map and not leaving then return end
+    if zone and destination.map == zone.map and not leaving then
+        refresh_bar()
+        return
+    end
     reset_set(job)
     local previous = travel or zone
     if not previous then previous = read_file("travel") end
@@ -948,10 +1005,7 @@ local function arrive()
     zone, travel, leaving, auto, job = destination, nil, false, nil, nil
     if panel then panel:ShowWindow(0) end
     clear_notice()
-    position()
-    layout_icons()
-    paint_bar()
-    bar:ShowWindow(1)
+    refresh_bar()
     next_scan, next_hp, next_check = 0, 0, 0
     if not previous or previous.map == zone.map or broken or recovery then return end
     local entry = previous.kind == "outside" and zone.kind == "raid"
@@ -1009,6 +1063,12 @@ local function tick()
     end
     if time >= next_check then
         next_check = time + 0.5
+        if bar:IsVisible() == 0 then
+            refresh_bar()
+        elseif not mouse or mouse.IsLBtnPressed() ~= 1 then
+            position()
+            if panel and panel:IsVisible() == 1 then near_bar(panel, bar:GetX(), 336, false) end
+        end
         if broken and not notice then notify(t("復元記録を確認してください", "Check recovery data"), "red", true) end
         if recovery and not job then reconcile() end
         if (conflict(false) or conflict(true)) ~= last_conflict then paint_bar() end
@@ -1033,7 +1093,7 @@ function VAKARINESWITCH_EVENT(frame, msg)
         return
     end
     if msg == "CHANGE_RESOLUTION" then
-        if prefs then position(); layout_icons(); place_notice() end
+        if prefs and not leaving and cid == identity() then refresh_bar() end
         return
     end
     local ok, err = pcall(msg == "MOVE_ZONE" and depart or arrive)
@@ -1045,7 +1105,11 @@ function VAKARINESWITCH_ON_INIT(addon, frame)
     local ok, country = pcall(function() return option.GetCurrentCountry() end)
     jp = ok and country == "Japanese"
     setup_bar()
-    bar:ShowWindow(0)
+    if prefs and zone and not leaving and cid == identity() and zone.map == session.GetMapName() then
+        refresh_bar()
+    else
+        bar:ShowWindow(0)
+    end
     for _, msg in ipairs({"GAME_START", "ZONE_ENTER_COMPLETE", "GAME_START_3SEC", "MOVE_ZONE",
         "EQUIP_ITEM_LIST_GET", "CHANGE_RESOLUTION"}) do
         addon:RegisterMsg(msg, "VAKARINESWITCH_EVENT")
@@ -1053,6 +1117,7 @@ function VAKARINESWITCH_ON_INIT(addon, frame)
     addon:RegisterMsg("BUFF_ADD", "VAKARINESWITCH_BUFF")
     addon:RegisterMsg("BUFF_UPDATE", "VAKARINESWITCH_BUFF")
     local timer = child(bar, "addontimer", "CAddOnTimer")
+    timer:EnableHideUpdate(1)
     timer:SetUpdateScript("VAKARINESWITCH_TICK")
     timer:Start(0.05)
 end

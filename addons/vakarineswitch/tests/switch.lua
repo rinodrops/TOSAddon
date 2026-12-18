@@ -30,6 +30,7 @@ local function window(name)
     function f:ShowWindow(v) self.visible = v end
     function f:EnableMove(v) self.move = v end
     function f:SetUpdateScript(v) self.update = v end
+    function f:EnableHideUpdate(v) self.update_hidden = v end
     for _, k in ipairs({"SetSkinName","SetTitleBarSkin","SetLayerLevel","SetGravity","EnableHittestFrame",
         "SetImage","SetEnableStretch","SetColorTone","EnableHitTest","SetTextTooltip","Start","AdjustFontSizeByWidth"}) do
         f[k] = noop
@@ -65,7 +66,8 @@ local function mock(source, names, json, client, saved)
     s.env, s.frames, s.bar = env, frames, bar
     env.print = function(err) error(err) end
     env.io = {open = function(path, mode)
-        assert(path:match("^%.%./addons/vakarineswitch/%w+_%d+%.json$"))
+        assert(path == "../addons/vakarineswitch/layout.json"
+            or path:match("^%.%./addons/vakarineswitch/%w+_%d+%.json$"))
         local key = path:match("/([^/]+)$")
         if mode == "r" then
             if not s.disk[key] then return nil, "Missing", 2 end
@@ -80,8 +82,12 @@ local function mock(source, names, json, client, saved)
     env.imcTime = {GetAppTime = function() return s.time end}
     env.imcSound = {PlaySoundEvent = function() s.sound = s.sound + 1 end}
     env.option = {GetCurrentCountry = function() return s.country or "Japanese" end}
-    env.ui = {LBUTTONUP = 1, RBUTTONUP = 2, GetClientInitialWidth = function() return 800 end,
-        GetClientInitialHeight = function() return 600 end, GetFrame = function(k) return frames[k] end,
+    env.mouse = {IsLBtnPressed = function() return s.dragging and 1 or 0 end}
+    env.ui = {LBUTTONUP = 1, RBUTTONUP = 2, GetClientInitialWidth = function() return s.width or 800 end,
+        GetClientInitialHeight = function() return s.height or 600 end,
+        GetSceneWidth = function() return s.scene_width or s.width or 800 end,
+        GetSceneHeight = function() return s.scene_height or s.height or 600 end,
+        GetFrame = function(k) return frames[k] end,
         CreateNewFrame = function(_, k) frames[k] = window(k); return frames[k] end,
         SysMsg = function(text) s.notices[#s.notices + 1] = text end}
     env.AUTO_CAST = noop
@@ -161,10 +167,14 @@ local function mock(source, names, json, client, saved)
     end
     if client then setfenv(assert(loadstring(client)), env)() end
     setfenv(assert(loadstring(source)), env)()
-    env.VAKARINESWITCH_ON_INIT({RegisterMsg = function(_, k, fn) messages[k] = fn end}, bar)
+    function s.init()
+        env.VAKARINESWITCH_ON_INIT({RegisterMsg = function(_, k, fn) messages[k] = fn end}, bar)
+    end
+    s.init()
     function s.event(msg, id) env[messages[msg]](bar, msg, "", id) end
     function s.tick(dt)
         s.time = s.time + (dt or 0.05)
+        if bar.visible == 0 and bar.children.addontimer.update_hidden ~= 1 then return end
         env[bar.children.addontimer.update]()
     end
     function s.remove(slot, delay)
@@ -231,6 +241,77 @@ end
 
 return function(source, names, json, client)
     local function start(existing) return mock(source, names, json, client, existing) end
+    local codec = json or vim.json
+    do
+        -- A layout migrates once, without copying a character's switches or gear.
+        local s = start()
+        local old = codec.encode({cid = "100", x = 750, y = 500, lock = true, normal = N, sound = true,
+            gearAuto = true, neckAuto = true, pot = true, skip = {BELT = true}})
+        s.disk["settings_100.json"] = old
+        s.disk["settings_200.json"] = codec.encode({cid = "200", x = 17, y = 18, lock = false})
+        s = start(s)
+        assert(s.bar.x == 576 and s.bar.y == 500 and s.bar.move == 0)
+        local shared = codec.decode(s.disk["layout.json"])
+        assert(shared.x == 576 and shared.y == 500 and shared.lock == true)
+        for key in pairs(shared) do assert(key == "x" or key == "y" or key == "lock") end
+        assert(s.disk["settings_100.json"] == old)
+        s.cid = "200"; s.event("GAME_START")
+        assert(s.bar.x == 576 and s.bar.y == 500 and s.bar.move == 0)
+        assert(s.bar.children.gearAuto.text:find("OFF") and s.bar.children.neckAuto.text:find("OFF"))
+        assert(s.bar.children.slash.visible == 0)
+        s.option("lock")
+        assert(s.bar.move == 1 and s.frames.vakarineswitch_options.children.BELT.text:find("ON"))
+        s.bar:SetPos(219, 144); s.env.VAKARINESWITCH_DRAG_END()
+        s.cid = "100"; s = start(s)
+        assert(s.bar.x == 219 and s.bar.y == 144 and s.bar.move == 1)
+        assert(s.bar.children.gearAuto.text:find("ON") and s.bar.children.neckAuto.text:find("ON"))
+        assert(s.bar.children.slash.visible == 1)
+        s.click("gearAuto")
+        local prefs = codec.decode(s.disk["settings_100.json"])
+        assert(prefs.normal == N and prefs.skip.BELT and prefs.sound)
+        assert(prefs.x == nil and prefs.y == nil and prefs.lock == nil and prefs.cid == "100")
+    end
+    do
+        local s = start()
+        s.bar:SetPos(650, 595); s.env.VAKARINESWITCH_DRAG_END()
+        s.option("lock")
+        assert(s.bar.x == 576 and s.bar.y == 574)
+        s.width, s.height = 0, 0
+        s.event("CHANGE_RESOLUTION"); s.tick(0.6)
+        assert(codec.decode(s.disk["layout.json"]).x == 576)
+        s.width, s.height = 640, 480
+        s.event("CHANGE_RESOLUTION")
+        assert(s.bar.x == 416 and s.bar.y == 454 and s.bar.move == 0)
+        local panel = s.frames.vakarineswitch_options
+        assert(panel.x + panel.w <= 640 and panel.y >= 0 and panel.y + panel.h <= 480)
+        if client then
+            s.scene_width, s.scene_height = 300, 200
+            s.tick(0.6)
+            assert(s.bar.x == 376 and s.bar.y == 374)
+        end
+        local corrected = codec.decode(s.disk["layout.json"])
+        assert(corrected.x == s.bar.x and corrected.y == s.bar.y and corrected.lock)
+        s.bar:SetPos(-500, 3000); s.tick(0.6)
+        assert(s.bar.x == corrected.x and s.bar.y == corrected.y)
+        s.option("lock")
+        s.dragging = true; s.bar:SetPos(90, 80); s.tick(0.6)
+        assert(s.bar.x == 90 and s.bar.y == 80)
+        s.dragging = false; s.env.VAKARINESWITCH_DRAG_END()
+        assert(codec.decode(s.disk["layout.json"]).x == 90)
+    end
+    do
+        local s = start()
+        s.click("neckAuto"); s.move("raid"); s.complete()
+        assert(#s.requests == 2)
+        s.init(); s.event("GAME_START"); s.event("ZONE_ENTER_COMPLETE"); s.tick(0.6)
+        assert(s.bar.visible == 1 and s.bar.children.neckAuto.text:find("ON"))
+        s.bar:ShowWindow(0); s.event("GAME_START_3SEC")
+        assert(s.bar.visible == 1)
+        s.bar:ShowWindow(0); s.tick(0.6)
+        assert(s.bar.visible == 1 and #s.requests == 2)
+        s.click("neck"); s.init(); s.event("GAME_START"); s.complete()
+        assert(#s.requests == 4 and s.worn.NECK.id == A)
+    end
     -- The server can return both weapons of set two for a single unequip.
     for _, automatic in ipairs({false, true}) do
         local s = start()
@@ -513,9 +594,9 @@ return function(source, names, json, client)
     s.revenge = 0
     for _, e in pairs(s.worn) do e.RandomOption_1, e.RandomOption_2 = nil, nil end
     s.cid = "200"; s.event("GAME_START"); s.tick(0.3)
-    assert(s.bar.visible == 1 and s.bar.x == 16 and s.bar.y == 320)
+    assert(s.bar.visible == 1 and s.bar.x == 576 and s.bar.y == 0)
     assert(s.bar.children.hp.text:find("ffffff"))
-    assert(s.bar.children.gearAuto.text:find("OFF") and s.bar.move == 1)
+    assert(s.bar.children.gearAuto.text:find("OFF") and s.bar.move == 0)
     s.country = "Korean"; s = start(s); s.click("neck"); s.complete(); s.result("Animus re-equipped")
     s.country = "Unknown"; s = start(s); s.battle = 1; s.click("gear"); s.result("in combat")
     print("PASS VakarineSwitch " .. (client and "with client helpers" or "with simulated session"))

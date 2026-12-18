@@ -6,7 +6,7 @@ const { build } = require('../../../tools/build.cjs');
 const { open } = require('../../../tools/ipf.cjs');
 
 const { files, prefix, manual } = build('vakarineswitch');
-assert.equal(path.basename(manual), '_vakarineswitch-💧-v1.0.2.ipf');
+assert.equal(path.basename(manual), '_vakarineswitch-💧-v1.0.3.ipf');
 const xml = files.get(prefix + 'vakarineswitch.xml')().toString();
 const lua = files.get(prefix + 'vakarineswitch.lua')().toString();
 assert.match(xml, /width="224" height="26"/);
@@ -25,6 +25,7 @@ if (base) {
   const inventory = read(417723, 'addon.ipf/inventory/inventory.lua');
   const status = read(417723, 'addon.ipf/status/status.lua');
   const gear = read(417421, 'addon.ipf/inventory_old/inventory_old.lua');
+  const frames = read(417421, 'ui.ipf/uiscp/lib_frame.lua');
   assert.match(helperSource(status, 'STATUS_F1_WEAPON_SET'), /DO_WEAPON_SLOT_CHANGE\(ui.GetFrame\(INV_EQUIP_FRAME_NAME\), index\)/);
   const game = read(417551, 'ui.ipf/uiscp/game.lua');
   const codec = fs.readFileSync(path.join(base, 'release/lua/json_imc.lua'), 'utf8').replace(/^\uFEFF/, '');
@@ -38,7 +39,7 @@ if (base) {
   }
   const functions = ['ITEM_EQUIP', 'ITEM_EQUIP_EXCEPTION', 'ITEM_EQUIP_MSG']
     .map(name => helperSource(game, name)).concat(helperSource(status, 'GET_SPECIAL_OPTION_VALUE'),
-      helperSource(gear, 'DO_WEAPON_SLOT_CHANGE'));
+      helperSource(gear, 'DO_WEAPON_SLOT_CHANGE'), helperSource(frames, 'FRAME_HUD_SCREEN_BOUNDS'));
   tests.push('local json = assert(loadstring(' + quote(codec) + '))()',
     'run(source, names, json, ' + quote(functions.join('\n')) + ')');
 }

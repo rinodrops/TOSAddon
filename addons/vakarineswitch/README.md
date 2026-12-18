@@ -8,11 +8,13 @@
 
 1. New Nexus Addons の設定で **Vakarine Equip 本体を OFF** にします。右クリックで自動着脱だけを切ると、バフの処理が残ることがあります。Auto Keeper の装備着脱とポーション解除も無効にします。
 2. ゲームを終了します。旧 Vakarine Helper と旧版の `_vakarineswitch-💧-*.ipf` は `data/` の外に退避し、テスト版 ZIP 内の `data/` と `addons/` をゲームの同名フォルダーに統合します。設定と復元記録は残してください。
-3. `data/_vakarineswitch-💧-v1.0.2.ipf` と **`addons/vakarineswitch/`** を確認し、ゲームを起動します。空フォルダーが展開されなかった場合は手動で作成してください。前提アドオンはありません。
+3. `data/_vakarineswitch-💧-v1.0.3.ipf` と **`addons/vakarineswitch/`** を確認し、ゲームを起動します。空フォルダーが展開されなかった場合は手動で作成してください。前提アドオンはありません。
 
 ## バーの操作
 
-バーの位置はキャラクター別に保存されます。初期位置は画面左端から16、上から320です。復讐やヴァカリネの恩恵がないキャラクターでも表示されます。
+**バーの位置と位置固定は、同じゲームフォルダーを使う全キャラクターで共通です。** 3つのスイッチ、対象部位、通常の首の登録、成功音、復元記録はキャラクター別です。復讐やヴァカリネの恩恵がないキャラクターにもバーが表示されます。
+
+新規導入時は画面左端から16、上から320の位置に表示されます。旧版から更新すると、共通設定がない場合に最初に読み込んだ保存済みの位置と固定状態を引き継ぎます。位置は左端の二本線で変更できます。画面の再初期化後はバーを再表示し、解像度が変わってはみ出した場合は、固定中でも画面内に戻します。
 
 | 操作 | 動作 |
 | --- | --- |
@@ -37,7 +39,7 @@
 
 緑の装着通知は対象のアニマスが新たに装着されたことを示します。戦闘中は着脱せず、戦闘終了後の自動再試行もしません。**赤い未復帰警告が残ったら、戦闘を離れて装備を確認し、右クリック → 未復帰の装備を復元** を選びます。自分で別の品を着けた部位は上書きしません。復元できない場合は元の品を手動で装着してください。
 
-「装備未復帰　主武器2 ほか10件」は、主武器2を含む計11枠が元に戻っていないことを示します。設定と復元記録はキャラクター別に `addons/vakarineswitch/` に保存します。書き込みができない場合は装備を外す前に停止します。復元が終わるまで記録を削除しないでください。
+「装備未復帰　主武器2 ほか10件」は、主武器2を含む計11枠が元に戻っていないことを示します。`addons/vakarineswitch/` の `layout.json` に共通の位置と固定状態を、それ以外のファイルにキャラクター別の設定と復元記録を保存します。書き込みができない場合は装備を外す前に停止します。復元が終わるまで記録を削除しないでください。
 
 テストでは、町での首替え、全身着脱後の武器2セットと左右の腕輪、入退場ごとの動作、通知、再起動後の設定を確認してください。不具合は、発生場面、3つのスイッチの状態、通知内容を添えてお知らせください。
 
@@ -49,11 +51,13 @@ VakarineSwitch is a team test build for Revenge users. All three switches start 
 
 1. Disable **Vakarine Equip itself** in New Nexus Addons. Disabling only its automatic gear changes can leave buff handling active. Disable overlapping gear and potion features in Auto Keeper.
 2. Close the game. Move Vakarine Helper and any older `_vakarineswitch-💧-*.ipf` outside `data/`. Merge the ZIP's `data/` and `addons/` directories into the game directory. Keep your settings and recovery files.
-3. Check for `data/_vakarineswitch-💧-v1.0.2.ipf` and **`addons/vakarineswitch/`**. Create the settings directory if your ZIP tool skipped it. Start the game. No other addon is required.
+3. Check for `data/_vakarineswitch-💧-v1.0.3.ipf` and **`addons/vakarineswitch/`**. Create the settings directory if your ZIP tool skipped it. Start the game. No other addon is required.
 
 ### Controls
 
-Each character has a separate bar position. The bar starts 16 pixels from the left and 320 pixels from the top. It also appears on characters without Revenge or Vakarine’s Grace.
+**All characters using the same game directory share the bar position and position lock** in `addons/vakarineswitch/layout.json`. Each character keeps separate switches, slot exclusions, necklace registration, sound preferences and recovery records. The bar also appears on characters without Revenge or Vakarine’s Grace.
+
+New installations start 16 pixels from the left and 320 pixels from the top. On upgrade, the first saved character layout loaded becomes the shared layout unless a shared file already exists. The bar reappears after a UI reset and moves back on screen after a resolution change, even when locked.
 
 - Drag the two lines on the left. Right-click the bar for settings, slot exclusions, position lock, sound, necklace registration and recovery.
 - Click the armor to re-equip gear once. The adjacent switch runs it after raid entry. The 13 slots include both weapon sets, armor, shoulder, belt, both bracelets and the necklace. Leave inventory space for all selected items.
