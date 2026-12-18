@@ -29,6 +29,7 @@ local function window(name)
     function f:GetWidth() return self.w end
     function f:GetHeight() return self.h end
     function f:SetImage(key) self.image = key end
+    function f:SetColorTone(tone) self.tone = tone end
     function f:SetEnable(value) self.enabled = value end
     function f:EnableHitTest(value) self.hit = value end
     function f:SetTextTooltip(value) self.tooltip = value end
@@ -44,7 +45,7 @@ local function window(name)
     function f:SetUpdateScript(v) self.update = v end
     function f:EnableHideUpdate(v) self.update_hidden = v end
     for _, k in ipairs({"SetSkinName","SetTitleBarSkin","SetLayerLevel","SetGravity","EnableHittestFrame",
-        "SetEnableStretch","SetColorTone","Start","AdjustFontSizeByWidth"}) do
+        "SetEnableStretch","Start","AdjustFontSizeByWidth"}) do
         f[k] = noop
     end
     return f
@@ -335,16 +336,22 @@ return function(source, names, json, client)
         end
         local p = s.panel()
         local c, h = p.children, p.h
+        assert(c.background.tone == "FF030405" and c.necklaces.tone == "FF06080A" and c.slots.tone == "FF06080A")
+        assert(c.lock.tone == c.background.tone and c.sound.tone == c.background.tone)
+        assert(c.currentIcon.tone == "FFFFFFFF" and c.registeredIconBg.tone == "FFE7E1D1")
+        assert(s.bar.children.gearbg.tone == "FFFAF6EC" and s.bar.children.pot.tone == "FF40484C")
         assert(c.current.text:find("NECK04_103") and c.registered.text:find("{#FFFFFF}青いしずく", 1, true))
         assert(c.registeredIcon.image == "blue" and c.method.text:find("自動選択") and c.count.text:find("2個"))
         assert(c.returnNormal.enabled == 1 and not c.recover and not c.register and not c.NECK)
         s.option("necklaces")
         assert(p.h > h and c.register.enabled == 0 and c.forget.enabled == 0)
+        assert(c.necklaces.tone == "FF090F12" and c.slots.tone == "FF06080A")
         assert(c.candidate1.text:find("青いしずく") and c.candidate1Level.text:find("540"))
         assert(c.candidate1Check.visible == 1 and c.candidate2Level.text:find("480"))
         s.option("slots")
         assert(c.register.visible == 0 and c.candidate1.visible == 0 and c.NECKLabel.text:find("ネックレス"))
         assert(c.RH.y == c.LH.y and c.RH_SUB.y == c.LH_SUB.y and c.RH_SUB.y > c.RH.y)
+        assert(c.necklaces.tone == "FF06080A" and c.slots.tone == "FF090F12" and c.NECK.tone == "FF06080A")
         assert(c.NECKCheck.image == "hero_btn_check_on" and c.slotCount.text:find("13 / 13"))
         s.option("slots")
         assert(p.h == h and c.NECK.visible == 0)
@@ -467,7 +474,9 @@ return function(source, names, json, client)
         local s = start()
         local c = s.panel().children
         assert(s.sound == 0 and c.soundState.text:find("OFF"))
+        assert(c.soundTrack.tone == "FF090F12")
         s.option("sound")
+        assert(c.soundTrack.tone == "FF0E2023" and c.lockTrack.tone == "FF090F12")
         assert(s.sound == 1 and c.soundState.text:find("ON") and #s.requests == 0)
         s.option("close"); s = start(s); s.panel()
         assert(s.sound == 1)
@@ -558,6 +567,7 @@ return function(source, names, json, client)
         assert(#s.requests == 0 and s.notices[1]:find("通常のネックレスに戻す"))
         local controls = s.panel().children
         assert(controls.warning.text:find("ネックレス") and controls.recover.enabled == 0)
+        assert(controls.warningBg.tone == "FF792729")
         assert(controls.returnNormal.enabled == 1)
         s.option("recover"); assert(not s.pending)
         s.battle = 1; s.option("returnNormal"); assert(not s.pending)

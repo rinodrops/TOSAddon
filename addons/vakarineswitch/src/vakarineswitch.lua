@@ -1,6 +1,6 @@
 -- VakarineSwitch by rinodrops. Equipment changes are acknowledged by item identity.
 local folder = "../addons/vakarineswitch/"
-local version = "v1.0.8"
+local version = "v1.0.9"
 local notice_name, settings_name = "vakarineswitch_notice", "vakarineswitch_options"
 local animus = "NECK04_103"
 local slots = {"RH", "LH", "RH_SUB", "LH_SUB", "SHIRT", "PANTS", "GLOVES", "BOOTS",
@@ -1162,6 +1162,12 @@ local function update_menu()
     menu.view, menu.page = view, 1
 end
 
+-- The DX11 client brightens fullwhite tints from linear RGB to approximately
+-- sRGB. Use precomputed linear values for settings backgrounds only.
+local menu_tones = {
+    deep = "FF030405", frame = "FF06080A", raised = "FF090F12", active = "FF0E2023"
+}
+
 local function menu_controls(panel)
     -- Reuse existing controls, including the one handling the current click.
     for i = 0, panel:GetChildCount() - 1 do panel:GetChildByIndex(i):ShowWindow(0) end
@@ -1202,15 +1208,15 @@ local function menu_controls(panel)
     end
     function c.section(key, y, h)
         local opened = menu.section == key
-        local button = c.box(key, 7, y, 306, h, opened and "FF46545D" or "FF38434B", true)
+        local button = c.box(key, 7, y, 306, h, opened and menu_tones.raised or menu_tones.frame, true)
         c.pic(key .. "Arrow", 293, y + math.floor((h - 12) / 2), 12, 12,
             opened and "guild_arrow_down" or "grey_arrow_right")
         return button
     end
     function c.switch(key, x, y, caption, on, tip)
-        c.box(key, x, y, 150, 26, "FF303A41", true):SetTextTooltip(tip)
+        c.box(key, x, y, 150, 26, menu_tones.deep, true):SetTextTooltip(tip)
         c.text(key .. "Label", x + 7, y + 5, 94, caption)
-        c.box(key .. "Track", x + 103, y + 3, 43, 20, on and "FF246249" or "FF4A535B")
+        c.box(key .. "Track", x + 103, y + 3, 43, 20, on and menu_tones.active or menu_tones.raised)
         c.text(key .. "State", x + 112, y + 5, 32, on and "ON" or "OFF", on and "ADFFCE" or "E6E8EA")
     end
     return c
@@ -1296,7 +1302,7 @@ local function draw_slots(c, y)
             local col = (i - group[2]) % cols
             local x = 9 + col * stride
             local on = not prefs.skip[slot]
-            c.box(slot, x, y, stride - 1, 23, "FF2C343A", true)
+            c.box(slot, x, y, stride - 1, 23, menu_tones.frame, true)
             c.pic(slot .. "Check", x + 3, y + 3, 17, 17, on and "hero_btn_check_on" or "hero_btn_check_off")
             c.text(slot .. "Label", x + 23, y + 3, stride - 25, t(name[1], name[2]), on and "FFFFFF" or "ADB3B8")
             if col == cols - 1 or i == group[3] then y = y + 24 end
@@ -1310,7 +1316,7 @@ local function show_settings()
     local panel = surface(settings_name, true)
     local c, view = menu_controls(panel), menu.view
     menu.enabled = {}
-    local bg = c.box("background", 0, 0, 320, 170, "FF222A30")
+    local bg = c.box("background", 0, 0, 320, 170, menu_tones.deep)
     c.text("header", 10, 6, 258, "VakarineSwitch  " .. version, "F2EFE6", 13)
     c.button("close", 285, 2, 28, "X", true)
     local y = 30
