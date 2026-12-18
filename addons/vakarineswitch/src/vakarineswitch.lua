@@ -4,6 +4,8 @@ local animus = "NECK04_103"
 local slots = {"RH", "LH", "RH_SUB", "LH_SUB", "SHIRT", "PANTS", "GLOVES", "BOOTS",
     "SHOULDER", "BELT", "RING1", "RING2", "NECK"}
 local weapon_sets = {RH = 1, LH = 1, RH_SUB = 2, LH_SUB = 2}
+local unequip_order = {"NECK", "RING2", "RING1", "BELT", "SHOULDER", "BOOTS", "GLOVES", "PANTS",
+    "SHIRT", "RH_SUB", "LH_SUB", "LH", "RH"}
 local equip_order = {"SHIRT", "PANTS", "GLOVES", "BOOTS", "SHOULDER", "BELT", "RING1", "RING2",
     "RH", "LH", "RH_SUB", "LH_SUB", "NECK"}
 local names = {
@@ -491,6 +493,7 @@ local function reason_text(reason)
     if reason == "conflict" then return t("重複機能を OFF にしてください", "Disable conflicting addons") end
     if reason == "timeout" then return t("装備変更を確認できません", "Gear change not confirmed") end
     if reason == "changed" then return t("装備が変わったため中断", "Equipment changed. Stopped.") end
+    if reason == "line" then return t("使用中の武器セットが変わったため中断", "Active weapon set changed. Stopped.") end
     if reason == "selector" then return t("武器セットを選択できません", "Cannot select the weapon set") end
     if reason == "missing" then return t("対象の装備が使えません", "Gear unavailable") end
     if reason == "space" then return t("所持品の空きが足りません", "Not enough inventory space") end
@@ -574,7 +577,7 @@ local function reconcile()
     end
 end
 
-local function stop(reason)
+local function stop(reason, slot)
     local sent = job and job.deadline
     local action = job and job.steps[job.index]
     reset_set(job)
@@ -582,8 +585,8 @@ local function stop(reason)
     next_scan = 0
     if recovery and not leaving and cid == identity() and session.GetEquipItemList() then
         if #missing_slots() > 0 then
-            if action then
-                local label = names[action.slot]
+            if slot or action then
+                local label = names[slot or action.slot]
                 ui.SysMsg("[VS] " .. t(label[1], label[2]) .. "  " .. reason_text(reason))
             end
             reconcile()
@@ -651,9 +654,16 @@ local function plan_swap(full, use_animus, normal)
                 if id ~= "" then original[slot] = id end
             end
         end
-        -- Remove off-hands first. Restore armor and bracelets before the weapons.
-        for i = #slots, 1, -1 do
-            local slot = slots[i]
+        -- Either slot can detach both weapons. Never risk removing an excluded item.
+        if (original.RH_SUB or original.LH_SUB) and not (original.RH_SUB and original.LH_SUB) then
+            local other = original.RH_SUB and "LH_SUB" or "RH_SUB"
+            if worn(other) ~= "" then
+                return nil, t("主武器2と補助武器2の ON/OFF を揃えてください",
+                    "Set Main 2 and Off-hand 2 both ON or both OFF.")
+            end
+            plan.expected[other] = ""
+        end
+        for _, slot in ipairs(unequip_order) do
             if original[slot] then add_step(plan, slot, "") end
         end
         local used = session.GetInvItemList():Count()
@@ -694,6 +704,27 @@ local function plan_restore()
     return plan
 end
 
+local function in_bag(id)
+    return item_id(session.GetInvItemByGuid(id)) == id
+end
+
+-- Count only confirmed changes. Set two can return both items for one request.
+-- Keep the same deadline while equipment and inventory notifications catch up.
+local function confirmed_steps(plan, action)
+    if worn(action.slot) ~= action.target then return 0 end
+    if action.target ~= "" then return 1 end
+    if not in_bag(plan.expected[action.slot]) then return 0 end
+    local following = plan.steps[plan.index + 1]
+    if action.slot ~= "RH_SUB" or not following or following.slot ~= "LH_SUB"
+        or following.target ~= "" then return 1 end
+    local other = worn("LH_SUB")
+    if other == "" then return in_bag(plan.expected.LH_SUB) and 2 or 0 end
+    if other ~= plan.expected.LH_SUB then return 1 end
+    -- If the off-hand stays equipped, issue its own removal after a brief grace period.
+    action.settle = action.settle or now() + 0.15
+    return now() >= action.settle and 1 or 0
+end
+
 local function step()
     local plan = job
     local action = plan.steps[plan.index]
@@ -704,10 +735,13 @@ local function step()
     end
     if not session.GetEquipItemList() or not session.GetInvItemList() then stop("wait"); return end
     if plan.deadline then
-        local id = worn(action.slot)
-        if id == action.target and (id ~= "" or session.GetInvItemByGuid(plan.expected[action.slot])) then
-            plan.expected[action.slot] = id
-            plan.index, plan.deadline = plan.index + 1, nil
+        local count = confirmed_steps(plan, action)
+        if count > 0 then
+            for i = plan.index, plan.index + count - 1 do
+                local done = plan.steps[i]
+                plan.expected[done.slot] = done.target
+            end
+            plan.index, plan.deadline = plan.index + count, nil
             action = plan.steps[plan.index]
         elseif now() >= plan.deadline then stop("timeout"); return
         else
@@ -717,9 +751,9 @@ local function step()
         end
     end
     for slot, id in pairs(plan.expected) do
-        if worn(slot) ~= id then stop("changed"); return end
+        if worn(slot) ~= id then stop("changed", slot); return end
     end
-    if plan.line ~= quickslot.GetActiveWeaponLine() then stop("changed"); return end
+    if plan.line ~= quickslot.GetActiveWeaponLine() then stop("line"); return end
     if not action then
         if plan.restore and #missing_slots() > 0 then
             reset_set(plan)

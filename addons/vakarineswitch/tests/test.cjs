@@ -6,7 +6,7 @@ const { build } = require('../../../tools/build.cjs');
 const { open } = require('../../../tools/ipf.cjs');
 
 const { files, prefix, manual } = build('vakarineswitch');
-assert.equal(path.basename(manual), '_vakarineswitch-💧-v1.0.0.ipf');
+assert.equal(path.basename(manual), '_vakarineswitch-💧-v1.0.1.ipf');
 const xml = files.get(prefix + 'vakarineswitch.xml')().toString();
 const lua = files.get(prefix + 'vakarineswitch.lua')().toString();
 assert.match(xml, /width="224" height="26"/);

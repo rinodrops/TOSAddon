@@ -167,15 +167,22 @@ local function mock(source, names, json, client, saved)
         s.time = s.time + (dt or 0.05)
         env[bar.children.addontimer.update]()
     end
+    function s.remove(slot, delay)
+        local old = assert(s.worn[slot], "Duplicate removal of " .. slot)
+        s.worn[slot] = nil
+        if delay then s.delayed = old else s.bag[old.id] = old end
+    end
     function s.ack()
         local op = assert(s.pending)
         s.pending = nil
-        local old = s.worn[op.slot]
-        if old then s.bag[old.id] = old end
+        if s.worn[op.slot] or op.id == "" then s.remove(op.slot) end
         if op.id ~= "" then
             s.worn[op.slot] = assert(s.bag[op.id])
             s.bag[op.id] = nil
-        else s.worn[op.slot] = nil end
+        elseif s.linked and (op.slot == "RH_SUB" or op.slot == "LH_SUB") then
+            local other = op.slot == "RH_SUB" and "LH_SUB" or "RH_SUB"
+            if s.worn[other] then s.remove(other, s.delay_partner) end
+        end
         s.event("EQUIP_ITEM_LIST_GET")
         s.tick()
     end
@@ -224,6 +231,86 @@ end
 
 return function(source, names, json, client)
     local function start(existing) return mock(source, names, json, client, existing) end
+    -- The server can return both weapons of set two for a single unequip.
+    for _, automatic in ipairs({false, true}) do
+        local s = start()
+        s.line, s.selected, s.linked = 0, 2, true
+        if automatic then s.click("gearAuto"); s.click("neckAuto"); s.move("jsr")
+        else s.click("gear") end
+        s.complete()
+        assert(#s.requests == 25, s.notices[1] or "Expected one removal for the second set")
+        assert(s.requests[10].slot == "RH_SUB" and s.requests[11].slot == "LH")
+        assert(s.requests[23].id == "1003" and s.requests[24].id == "1004")
+        for i = 1, 12 do assert(s.worn[slots[i]].id == tostring(1000 + i)) end
+        assert(s.worn.NECK.id == A and s.selected == 2 and s.line == 0)
+        assert((json or vim.json).decode(s.disk["recovery_100.json"]).active == false)
+        s.result(automatic and "アニマス再装着" or "装備着脱完了")
+    end
+    -- The off-hand can disappear later or reach the bag after the slot clears.
+    local function at_second_set()
+        local s = start()
+        s.click("gear"); s.until_request("RH_SUB", "")
+        assert(#s.requests == 10)
+        return s
+    end
+    for _, delayed in ipairs({false, true}) do
+        local s = at_second_set()
+        s.linked, s.delay_partner = delayed, true
+        s.ack()
+        assert(not s.pending)
+        if not delayed then s.remove("LH_SUB", true) end
+        s.tick(0.3)
+        assert(not s.pending and #s.requests == 10)
+        s.bag[s.delayed.id] = s.delayed
+        s.complete()
+        assert(#s.requests == 25 and s.worn.LH_SUB.id == "1004")
+    end
+    do
+        local s = at_second_set()
+        s.linked, s.delay_partner = true, true
+        s.ack()
+        s.bag[s.delayed.id] = gear("2222", "LH_SUB")
+        s.tick(3.1); s.tick(10)
+        assert(not s.pending and #s.requests == 10)
+        s.result("主武器 2 +10")
+        s.bag[s.delayed.id] = s.delayed
+        s.option("recover"); s.complete()
+        assert(#s.requests == 21 and s.worn.LH_SUB.id == "1004")
+    end
+    do
+        local s = at_second_set()
+        s.worn.LH_SUB = gear("3333", "LH_SUB")
+        s.ack(); s.tick(5)
+        assert(#s.requests == 10 and s.worn.LH_SUB.id == "3333")
+        assert(s.notices[1]:find("補助武器 2") and s.notices[1]:find("装備が変わった"))
+        s.option("recover"); s.complete()
+        assert(s.worn.LH_SUB.id == "3333" and s.worn.RH_SUB.id == "1003")
+        s.result("補助武器 2")
+    end
+    do
+        local s = at_second_set()
+        s.linked, s.battle = true, 1
+        s.ack(); s.battle = 0; s.tick(10)
+        assert(#s.requests == 10 and not s.pending and s.selected == 1)
+        s.result("主武器 2 +10")
+    end
+    for _, slot in ipairs({"RH_SUB", "LH_SUB"}) do
+        local s = start()
+        s.option(slot); s.click("gear")
+        s.result("ON/OFF")
+        assert(not s.pending and not s.disk["recovery_100.json"])
+        s.worn[slot] = nil
+        s.click("gear"); s.complete()
+        assert(#s.requests == 24 and s.worn[slot] == nil)
+    end
+    do
+        local s = start()
+        s.worn.LH_SUB = nil
+        s.click("gear")
+        s.worn.LH_SUB = gear("3333", "LH_SUB")
+        s.ack(); s.complete()
+        assert(#s.requests == 1 and s.worn.LH_SUB.id == "3333")
+    end
     for mask = 0, 7 do
         local g, n, p = mask % 2 == 1, math.floor(mask / 2) % 2 == 1, mask >= 4
         local s = start()
