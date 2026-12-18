@@ -9,8 +9,10 @@ local function window(name)
     function f:CreateOrGetControl(kind, key)
         if not self.children[key] then
             local c = window(key)
+            c.kind = kind
             self.children[key], self.order[#self.order + 1] = c, c
         end
+        assert(self.children[key].kind == kind, key)
         return self.children[key]
     end
     function f:GetChildCount() return #self.order end
@@ -33,13 +35,17 @@ local function window(name)
     function f:SetImage(value) self.image = value end
     function f:SetText(value) self.text = value end
     function f:SetColorTone(value) self.tone = value end
+    function f:SetSkinName(value) self.skin = value end
+    function f:EnableDrawFrame(value) self.draw = value end
+    function f:EnableHitTest(value) self.hit = value end
+    function f:EnableScrollBar(value) self.scrollbar = value end
     function f:EnableMove(value) self.movable = value end
     function f:GetScrollCurPos() return self.scroll end
     function f:SetScrollPos(n) self.scroll = n end
     function f:SetUpdateScript(fn) self.update = fn end
-    for _, method in ipairs({"SetSkinName", "SetGravity", "SetMargin", "SetEnableStretch", "SetTextAlign",
-        "EnableHitTest", "SetTextTooltip", "SetTitleBarSkin", "SetLayerLevel", "EnableHittestFrame", "SetAngleLoop",
-        "AdjustFontSizeByWidth", "EnableScrollBar", "SetScrollBarSkinName", "Start", "EnableHideUpdate"}) do f[method] = noop end
+    for _, method in ipairs({"SetGravity", "SetMargin", "SetEnableStretch", "SetTextAlign",
+        "SetTextTooltip", "SetTitleBarSkin", "SetLayerLevel", "EnableHittestFrame", "SetAngleLoop",
+        "AdjustFontSizeByWidth", "SetScrollBarSkinName", "Start", "EnableHideUpdate"}) do f[method] = noop end
     return f
 end
 
@@ -73,7 +79,7 @@ local function mock(source, client, json, disk)
     end
     e.option = {GetCurrentCountry = function() return s.country or "Japanese" end}
     e.imcTime = {GetAppTime = function() return s.time end}
-    e.ui = {LBUTTONUP = 1, MOUSEMOVE = 2, RBUTTONDOWN = 3,
+    e.ui = {LBUTTONUP = 1, MOUSEMOVE = 2, RBUTTONDOWN = 3, MOUSEON = 4, MOUSEOFF = 5,
         GetFrame = function(key) return s.frames[key] end,
         CreateNewFrame = function(_, key) s.frames[key] = window(key); return s.frames[key] end,
         CreateContextMenu = function() s.menus = {}; return s.menus end, OpenContextMenu = noop,
@@ -217,6 +223,31 @@ return function(source, client, json)
     s.tick()
     assert(s.bar.children["item_" .. stone].visible == 1)
     local left, right, panel = s.open()
+    local function check_skin()
+        local bg = panel.children.back
+        assert(panel.skin == "None" and panel.order[1] == bg and bg.kind == "groupbox")
+        assert(bg.skin == "blackbox_op_50" and bg.draw == 1 and bg.hit == 0 and bg.scrollbar == 0)
+        assert(bg.visible == 1 and bg.x == 0 and bg.y == 0 and bg.w == panel.w and bg.h == panel.h)
+        assert(panel.children.headerBg.tone == "613D3024" and panel.children.headerLine.tone == "76BFA47A")
+        assert(panel.children.headerBg.hit == 0 and panel.children.headerLine.hit == 0)
+        for _, box in ipairs({left, right}) do
+            assert(box.skin == "None" and box.hit == 1 and box.scrollbar == 1)
+        end
+    end
+    local function hover(box, key, base)
+        local row = box.children[key]
+        assert(row.hit == 1 and row.tone == base)
+        s.click(box, key, s.e.ui.MOUSEON)
+        assert(row.tone == "FF756542")
+        s.click(box, key, s.e.ui.MOUSEOFF)
+        assert(row.tone == base and #s.calls == 0 and #s.uses == 0)
+    end
+    check_skin()
+    hover(left, "DisplayKlaipeda", "303D3024")
+    hover(left, "quest_1", "00000000")
+    hover(right, "quest_1", "00000000")
+    assert(right.children.quest_1_icon.tone == "FFFFFFFF" and right.children.quest_1_title.hit == 0)
+    assert(right.children.quest_1.args[1] == "quest" and right.children.quest_1.nums[1] == 1)
     local function amount(n)
         assert(left.children["item_" .. scroll .. "_count"].text:sub(-1) == tostring(n))
     end
@@ -227,10 +258,16 @@ return function(source, client, json)
     s.click(left, "DisplayKlaipeda"); s.tick()
     assert(not left.children.quest_5 and not left.children["item_" .. scroll])
     assert(right.children.quest_5 and not right.children.map_c_Klaipe)
+    check_skin()
+    hover(right, "quest_5", "00000000")
     s.click(left, "DisplayKlaipeda"); s.tick()
     assert(left.children.quest_5 and not right.children.quest_5)
     s.bag.a.count = 4
+    left:SetScrollPos(8)
+    right:SetScrollPos(12)
     s.event("INV_ITEM_CHANGE_COUNT"); s.tick()
+    assert(left.scroll == 8 and right.scroll == 12)
+    check_skin()
     amount(4)
     s.bag.a.isLockState = true
     s.add("b", scroll, 3)
@@ -269,6 +306,7 @@ return function(source, client, json)
     s.width, s.height = 640, 480
     s.event("CHANGE_RESOLUTION"); s.tick()
     left, right, panel = s.open()
+    check_skin()
     assert(panel.x >= 0 and panel.y >= 0 and panel.x + panel.w <= 640 and panel.y + panel.h <= 480)
     assert(s.bar.x + s.bar.w <= 640 and s.bar.y + s.bar.h <= 480)
     s.x, s.y = -10, -10; s.tick()

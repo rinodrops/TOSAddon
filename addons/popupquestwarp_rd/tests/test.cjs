@@ -6,7 +6,7 @@ const { build } = require('../../../tools/build.cjs');
 const { open } = require('../../../tools/ipf.cjs');
 
 const { files, prefix, manual } = build('popupquestwarp_rd');
-assert.equal(path.basename(manual), '_popupquestwarp_rd-💧-v1.0.0.ipf');
+assert.equal(path.basename(manual), '_popupquestwarp_rd-💧-v1.0.1.ipf');
 assert.equal(files.size, 2);
 const xml = files.get(prefix + 'popupquestwarp_rd.xml')().toString();
 assert.match(xml, /<timer name="refresh"/);
