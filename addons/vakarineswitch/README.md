@@ -8,7 +8,7 @@
 
 1. New Nexus Addons の設定で **Vakarine Equip 本体を OFF** にします。右クリックで自動着脱だけを切ると、バフの処理が残ることがあります。Auto Keeper の装備着脱とポーション解除も無効にします。
 2. ゲームを終了します。旧 Vakarine Helper と旧版の `_vakarineswitch-💧-*.ipf` は `data/` の外に退避し、テスト版 ZIP 内の `data/` と `addons/` をゲームの同名フォルダーに統合します。設定と復元記録は残してください。
-3. `data/_vakarineswitch-💧-v1.0.5.ipf` と **`addons/vakarineswitch/`** を確認し、ゲームを起動します。空フォルダーが展開されなかった場合は手動で作成してください。前提アドオンはありません。
+3. `data/_vakarineswitch-💧-v1.0.6.ipf` と **`addons/vakarineswitch/`** を確認し、ゲームを起動します。空フォルダーが展開されなかった場合は手動で作成してください。前提アドオンはありません。
 
 ## バーの操作
 
@@ -42,6 +42,8 @@
 
 緑の装着通知は対象のアニマスが新たに装着されたことを示します。戦闘中は着脱せず、戦闘終了後の自動再試行もしません。**赤い未復帰警告が残ったら、戦闘を離れて装備を確認し、右クリック → 未復帰の装備を復元** を選びます。自分で別の品を着けた部位は上書きしません。復元できない場合は元の品を手動で装着してください。
 
+旧版で通常の首飾りからアニマスへの交換が中断し、**「装備未復帰　首」** が残ることがあります。アニマスを装着中で、記録が登録済みの通常ネックレス1点だけなら、右クリック → **通常の首に戻す** を選べます。元の首飾りの装着が確認されると警告が消えます。その後、首飾りアイコンでアニマスを装着できます。設定ファイルの削除は不要です。
+
 「装備未復帰　主武器2 ほか10件」は、主武器2を含む計11枠が元に戻っていないことを示します。`addons/vakarineswitch/` の `layout.json` に共通の位置と固定状態を、それ以外の JSON ファイルにキャラクター別の設定と復元記録を保存します。書き込みができない場合は装備を外す前に停止します。復元が終わるまで記録を削除しないでください。
 
 Lua エラーや装備変更のタイムアウトが起きると、`addons/vakarineswitch/errors.log` に日時、バージョン、マップ、処理名、原因を追記します。着脱中は手順と部位も記録します。マップ切り替え時に中断が再発したら、設定は消さずに発生時刻付近のログを確認してください。
@@ -56,7 +58,7 @@ VakarineSwitch is a team test build for Revenge users. All three switches start 
 
 1. Disable **Vakarine Equip itself** in New Nexus Addons. Disabling only its automatic gear changes can leave buff handling active. Disable overlapping gear and potion features in Auto Keeper.
 2. Close the game. Move Vakarine Helper and any older `_vakarineswitch-💧-*.ipf` outside `data/`. Merge the ZIP's `data/` and `addons/` directories into the game directory. Keep your settings and recovery files.
-3. Check for `data/_vakarineswitch-💧-v1.0.5.ipf` and **`addons/vakarineswitch/`**. Create the settings directory if your ZIP tool skipped it. Start the game. No other addon is required.
+3. Check for `data/_vakarineswitch-💧-v1.0.6.ipf` and **`addons/vakarineswitch/`**. Create the settings directory if your ZIP tool skipped it. Start the game. No other addon is required.
 
 ### Controls
 
@@ -83,6 +85,8 @@ Before removing gear, the addon checks that it can select each required weapon s
 The game may remove both weapons in set two together. If both slots are occupied, set **Main 2** and **Off-hand 2** both ON or both OFF. With mixed settings, the addon stops before removing any gear to protect the excluded item.
 
 Green confirms a new Animus equip. Combat stops gear changes without automatic retries. If a red warning persists, leave combat, inspect your equipment and right-click the bar to **Restore missing gear**. Manual replacements are preserved. Re-equip the original items yourself if necessary. Keep the recovery files in `addons/vakarineswitch/` until the warning clears.
+
+An interrupted swap to Animus in an older version may leave a **Missing gear  Neck** warning. If you are wearing Animus and the recovery record contains only your registered regular necklace, right-click the bar and select **Equip regular necklace**. Once the original necklace is back on, the warning clears. Click the necklace icon to equip Animus again. Keep your settings files.
 
 Lua errors and gear change timeouts are recorded in `addons/vakarineswitch/errors.log`. Entries include the time, version, map, operation and cause, plus the step and slot during a swap. If an interruption occurs during a map change, keep your settings and check the log around the time of the interruption.
 

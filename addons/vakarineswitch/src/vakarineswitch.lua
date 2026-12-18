@@ -1,6 +1,7 @@
 -- VakarineSwitch by rinodrops. Equipment changes are acknowledged by item identity.
 local folder = "../addons/vakarineswitch/"
-local version = "v1.0.5"
+local version = "v1.0.6"
+local notice_name, settings_name = "vakarineswitch_notice", "vakarineswitch_options"
 local animus = "NECK04_103"
 local slots = {"RH", "LH", "RH_SUB", "LH_SUB", "SHIRT", "PANTS", "GLOVES", "BOOTS",
     "SHOULDER", "BELT", "RING1", "RING2", "NECK"}
@@ -21,7 +22,7 @@ local potions = {
     [4147] = "Drug_HealHP", [4148] = "Drug_DotHealHP", [4635] = "Drug_HealHP_MHP",
     [4724] = "Drug_Heal100HP_Dot2", [7544] = "Steam_Drug_Heal100HP_Dot"
 }
-local jp, bar, panel, popup, cid, prefs, zone, travel, auto, job, recovery
+local jp, bar, cid, prefs, zone, travel, auto, job, recovery
 local layout = {x = 16, y = 320, lock = false}
 local notice, next_hp, next_scan, next_check, next_watch = nil, 0, 0, 0, 0
 local set_count, revenge, last_label = 0, 0
@@ -149,12 +150,20 @@ local function load_layout(legacy)
     if not saved then save("layout", layout) end
 end
 
+-- Dynamic frames can be destroyed while the Lua state survives the barracks.
+-- Look up the current frame on each use. Never create a frame just to hide it.
+local function hide_surface(name)
+    local ok, err = protected_call(function()
+        local frame = ui.GetFrame(name)
+        if frame then frame:ShowWindow(0) end
+    end)
+    if not ok then log_error("ui/hide/" .. name, err) end
+end
+
 local function load_character(id)
     cid, auto, job, travel, zone, notice, recovery = id
     last_settings_press = nil
     leaving, broken, last_conflict, observe_until = false, false, nil, nil
-    if panel then panel:ShowWindow(0) end
-    if popup then popup:ShowWindow(0) end
     local settings, bad = read_file("settings")
     load_layout(settings)
     prefs = {skip = {}}
@@ -182,6 +191,8 @@ local function load_character(id)
         end
     elseif record and record.active ~= false then broken = true end
     set_count, revenge, next_scan, next_hp, next_check, last_label = 0, 0, 0, 0, 0, nil
+    hide_surface(settings_name)
+    hide_surface(notice_name)
 end
 
 -- The two affected features have separate conflict checks. Never edit other addons.
@@ -435,8 +446,14 @@ local function near_bar(f, x, h, above)
     f:SetPos(bound(x, width - f:GetWidth()), bound(y, height - h))
 end
 
-local function place_notice()
-    if notice then near_bar(popup, bar:GetX() + math.min(224 - notice.w, 148 - math.floor(notice.w / 2)), 26, true) end
+local function position_settings()
+    local panel = ui.GetFrame(settings_name)
+    if panel and panel:IsVisible() == 1 then near_bar(panel, bar:GetX(), 336, false) end
+end
+
+local function place_settings()
+    local ok, err = protected_call(position_settings)
+    if not ok then log_error("ui/settings", err) end
 end
 
 local function outline(red)
@@ -450,24 +467,20 @@ local function outline(red)
 end
 
 local function clear_notice()
-    if popup then popup:ShowWindow(0) end
     notice = nil
-    outline(false)
+    hide_surface(notice_name)
+    local ok, err = pcall(outline, false)
+    if not ok then log_error("ui/outline", err) end
 end
 
-local function notify(text, kind, sticky)
-    if notice and notice.sticky and not sticky then
-        ui.SysMsg("[VS] " .. text)
-        return
-    end
-    if not popup then popup = surface("vakarineswitch_notice", false) end
-    local red, green = kind == "red", kind == "green"
+local function draw_notice()
+    local red, green = notice.kind == "red", notice.kind == "green"
     local tone = red and "FF792729" or green and "FF243930" or "FF41331E"
     local ink = red and "FFF3F0" or green and "ABF5B6" or "FFDB7E"
-    local label = (green and "✓ " or "! ") .. text
+    local label = (green and "✓ " or "! ") .. notice.message
     local length = #label - select(2, label:gsub("[\128-\191]", ""))
     local width = math.min(screen_size() or 224, math.max(116, 20 + length * (jp and 13 or 8)))
-    notice = {text = text, sticky = sticky, until_time = now() + (green and 1.5 or 2), w = width}
+    local popup = surface(notice_name, false)
     popup:Resize(width, 26)
     fill(popup, "background", 0, 0, width, 26, tone)
     local line = control(popup, "richtext", "result", 7, 4, width - 14, 20)
@@ -475,10 +488,42 @@ local function notify(text, kind, sticky)
     line:EnableHitTest(0)
     line:SetText("{ol}{s13}{#" .. ink .. "}" .. label)
     line:AdjustFontSizeByWidth(width - 14)
-    notice.outline = red and sticky and recovery and recovery.original.NECK and worn("NECK") ~= recovery.original.NECK
     outline(notice.outline)
-    place_notice()
+    notice.w = width
     popup:ShowWindow(1)
+    return popup
+end
+
+local function position_notice()
+    local popup = ui.GetFrame(notice_name)
+    if not notice.w or not popup or not popup:GetChild("result") then popup = draw_notice() end
+    near_bar(popup, bar:GetX() + math.min(224 - notice.w, 148 - math.floor(notice.w / 2)), 26, true)
+end
+
+local function place_notice()
+    if not notice or notice.retry and now() < notice.retry then return end
+    local ok, err = protected_call(position_notice)
+    if not ok then
+        -- Retry only the display, never the equipment change.
+        notice.w, notice.retry = nil, now() + 0.5
+        log_error("ui/notice", err)
+        if not notice.reported then
+            notice.reported = true
+            pcall(ui.SysMsg, "[VS] " .. notice.message)
+        end
+    end
+end
+
+local function notify(text, kind, sticky)
+    if notice and notice.sticky and not sticky then
+        ui.SysMsg("[VS] " .. text)
+        return
+    end
+    notice = {text = text, message = text, kind = kind, sticky = sticky,
+        until_time = now() + (kind == "green" and 1.5 or 2)}
+    notice.outline = kind == "red" and sticky and recovery and recovery.original.NECK
+        and worn("NECK") ~= recovery.original.NECK
+    place_notice()
 end
 
 local function necklace_notice(text)
@@ -540,7 +585,7 @@ local function registered_name()
 end
 
 local function show_settings()
-    panel = surface("vakarineswitch_options", true)
+    local panel = surface(settings_name, true)
     panel:Resize(310, 336)
     fill(panel, "background", 0, 0, 310, 336, "FF30373D")
     local function label(name, y, text)
@@ -590,7 +635,7 @@ function VAKARINESWITCH_SETTINGS()
     local time = now()
     if last_settings_press and time >= last_settings_press and time - last_settings_press < 0.12 then return end
     last_settings_press = time
-    panel = ui.GetFrame("vakarineswitch_options")
+    local panel = ui.GetFrame(settings_name)
     if panel and panel:IsVisible() == 1 then panel:ShowWindow(0) else show_settings() end
 end
 
@@ -599,7 +644,7 @@ function VAKARINESWITCH_DRAG_END()
     if layout.lock then position(); return end
     position(bar:GetX(), bar:GetY())
     place_notice()
-    if panel and panel:IsVisible() == 1 then near_bar(panel, bar:GetX(), 336, false) end
+    place_settings()
 end
 
 -- Each operation has one request in flight. Only a matching update advances it.
@@ -825,12 +870,28 @@ local function plan_swap(full, use_animus, normal, selected_animus)
     return plan
 end
 
-local function plan_restore()
+-- An interrupted regular-to-Animus swap can leave the original registered
+-- necklace pending. Only an explicit return to that exact item can replace
+-- the worn Animus. Generic recovery still preserves all manual changes.
+local function pending_regular()
+    if recovery.animus or recovery.temporary or not prefs.normal
+        or recovery.original.NECK ~= prefs.normal then return false end
+    for slot in pairs(recovery.original) do
+        if slot ~= "NECK" then return false end
+    end
+    local id, current = worn("NECK")
+    return valid_id(id) and is_animus(current)
+end
+
+local function plan_restore(regular)
     local plan = {steps = {}, expected = {}, restore = true, record = recovery}
     for _, slot in ipairs(missing_slots(equip_order)) do
-        local id = worn(slot)
-        if id == "" or (slot == "NECK" and id == recovery.temporary) then
+        local id, current = worn(slot)
+        if id == "" or (slot == "NECK" and (id == recovery.temporary or regular and is_animus(current))) then
             local original = recovery.original[slot]
+            if regular and not necklace(session.GetInvItemByGuid(original), false) then
+                return nil, t("登録した首飾りが使えません", "Registered necklace unavailable")
+            end
             if can_equip(session.GetInvItemByGuid(original)) then
                 plan.expected[slot] = id
                 add_step(plan, slot, original)
@@ -948,14 +1009,22 @@ local function begin(full, use_animus, normal, restore)
         reconcile()
         if observe_until then notify(t("装備の反映を確認中です", "Waiting for equipment update")); return end
         if recovery and not restore then
-            ui.SysMsg(t("右クリック → 未復帰の装備を復元", "Right-click and select Restore missing gear."))
-            return
+            if pending_regular() then
+                if not normal then
+                    ui.SysMsg(t("右クリック → 通常の首に戻す", "Right-click and select Equip regular necklace."))
+                    return
+                end
+                restore = true
+            else
+                ui.SysMsg(t("右クリック → 未復帰の装備を復元", "Right-click and select Restore missing gear."))
+                return
+            end
         end
     end
     local plan, err
     if restore then
         if not recovery then notify(t("未復帰の装備はありません", "No missing equipment")); return end
-        plan, err = plan_restore()
+        plan, err = plan_restore(normal)
     else
         plan, err = plan_swap(full, use_animus, normal, selected_animus)
     end
@@ -1023,10 +1092,10 @@ function VAKARINESWITCH_CLICK(frame, ctrl)
 end
 
 local function option_action(key)
-    if key == "close" then panel:ShowWindow(0); return end
+    if key == "close" then hide_surface(settings_name); return end
     if job then return end
     if key == "returnNormal" or key == "recover" then
-        panel:ShowWindow(0)
+        hide_surface(settings_name)
         begin(false, false, key == "returnNormal", key == "recover")
         return
     elseif key == "lock" then
@@ -1088,7 +1157,7 @@ local function depart()
     travel = {map = zone.map, kind = zone.kind, at = os.time(), clock = now()}
     -- Some loading screens recreate the Lua state. Only a real departure arms a transfer.
     if (prefs.gearAuto or prefs.neckAuto) and cid == identity() then save("travel", travel) end
-    if panel then panel:ShowWindow(0) end
+    hide_surface(settings_name)
 end
 
 -- Restoring the HUD is independent of travel, queued swaps and recovery.
@@ -1099,11 +1168,10 @@ local function refresh_bar()
     last_label, next_hp = nil, 0
     if not zone or not zone.started then display_hp(nil) end
     bar:ShowWindow(1)
-    if panel and panel:IsVisible() == 1 then near_bar(panel, bar:GetX(), 336, false) end
+    place_settings()
     if notice then
+        notice.w = nil
         place_notice()
-        popup:ShowWindow(1)
-        outline(notice.outline)
     end
 end
 
@@ -1120,7 +1188,7 @@ local function enter_zone(destination)
     end
     zone, travel, leaving, auto, job = destination, nil, false, nil, nil
     set_count, revenge = 0, 0
-    if panel then panel:ShowWindow(0) end
+    hide_surface(settings_name)
     clear_notice()
     refresh_bar()
     next_scan, next_hp, next_check = 0, 0, 0
@@ -1218,7 +1286,7 @@ local function tick()
             refresh_bar()
         elseif not mouse or mouse.IsLBtnPressed() ~= 1 then
             position()
-            if panel and panel:IsVisible() == 1 then near_bar(panel, bar:GetX(), 336, false) end
+            place_settings()
         end
         if broken and not notice then notify(t("復元記録を確認してください", "Check recovery data"), "red", true) end
         if zone.started and recovery and not job then

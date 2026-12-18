@@ -181,6 +181,14 @@ local function mock(source, names, json, client, saved)
     function s.init()
         env.VAKARINESWITCH_ON_INIT({RegisterMsg = function(_, k, fn) messages[k] = fn end}, bar)
     end
+    function s.destroy(name)
+        local f = assert(frames[name], name)
+        frames[name] = nil
+        -- The Lua reference survives, but the game has destroyed the native frame.
+        local function invalid() error("Invalid UI object") end
+        for key in pairs(f) do f[key] = nil end
+        setmetatable(f, {__index = invalid, __newindex = invalid})
+    end
     s.init()
     function s.event(msg, id) env[messages[msg]](bar, msg, "", id) end
     function s.tick(dt)
@@ -258,6 +266,111 @@ end
 return function(source, names, json, client)
     local function start(existing) return mock(source, names, json, client, existing) end
     local codec = json or vim.json
+    do
+        local s = start()
+        local record = codec.encode({cid = "100", active = true, original = {NECK = N}})
+        s.disk["settings_100.json"] = codec.encode({cid = "100", normal = N, neckAuto = true})
+        s.disk["recovery_100.json"] = record
+        s = start(s)
+        s.result("装備未復帰")
+        s.move("jsr"); s.tick(1); s.click("neck")
+        assert(#s.requests == 0 and s.notices[1]:find("通常の首に戻す"))
+        s.option("recover"); assert(not s.pending)
+        s.battle = 1; s.option("returnNormal"); assert(not s.pending)
+        s.battle = 0; s.option("returnNormal")
+        assert(s.pending.id == N and s.disk["recovery_100.json"] == record)
+        s.complete()
+        assert(s.worn.NECK.id == N and not codec.decode(s.disk["recovery_100.json"]).active)
+        s.click("neck"); s.complete(); s.click("neck"); s.complete()
+        assert(s.worn.NECK.id == A and #s.requests == 4 and not s.log)
+        s.result("アニマス再装着")
+    end
+    do
+        for _, reason in ipairs({"manual", "other", "unregistered", "multi", "unavailable"}) do
+            local s = start()
+            local original = {NECK = N}
+            if reason == "multi" then original.SHIRT = "1005" end
+            if reason == "manual" then s.worn.NECK = gear("444", "NECK", "Manual") end
+            if reason == "unavailable" then s.bag[N] = nil end
+            if reason ~= "unregistered" then
+                s.disk["settings_100.json"] = codec.encode({cid = "100", normal = reason == "other" and "334" or N})
+            end
+            local record = codec.encode({cid = "100", active = true, original = original})
+            s.disk["recovery_100.json"] = record
+            s = start(s); s.option("returnNormal"); s.tick()
+            assert(#s.requests == 0 and not s.log and s.disk["recovery_100.json"] == record, reason)
+        end
+    end
+    do
+        -- Return to the barracks with a notice open. The next character has a
+        -- registered necklace and two candidates, so using stale settings fails.
+        local s = start()
+        s.click("pot"); s.click("neck"); s.complete()
+        s.result("アニマス再装着")
+        s.destroy("vakarineswitch_notice")
+        s.disk["settings_200.json"] = codec.encode({cid = "200", normal = N, sound = true})
+        s.cid = "200"
+        s.bag["334"] = gear("334", "NECK", "Spare")
+        s.worn.NECK, s.bag[A], s.bag[N] = s.bag[N], s.worn.NECK, nil
+        s.tick(0.3); s.event("GAME_START"); s.event("GAME_START_3SEC"); s.tick()
+        assert(not s.log and #s.notices == 0, "Character change used a destroyed notice")
+        assert(s.bar.children.slash.visible == 0)
+        s.click("neck"); s.complete(); s.result("アニマス装着")
+        assert(s.worn.NECK.id == A and s.sound == 1)
+        s.destroy("vakarineswitch_notice")
+        s.click("neck"); s.complete(); s.result("アニマス再装着")
+        assert(#s.requests == 5 and s.requests[4].id == N and s.requests[5].id == A)
+        assert(s.sound == 2 and not s.log and #s.notices == 0)
+        assert(not codec.decode(s.disk["recovery_200.json"]).active)
+    end
+    do
+        local s = start()
+        s.option("sound"); s.destroy("vakarineswitch_options")
+        s.move("field"); s.option("sound")
+        assert(s.frames.vakarineswitch_options.visible == 1)
+        s.destroy("vakarineswitch_options")
+        s.cid = "200"; s.event("GAME_START"); s.event("GAME_START_3SEC"); s.tick()
+        assert(not s.log and #s.notices == 0)
+        s.click("neck"); s.battle = 1; s.ack()
+        s.result("アニマス未復帰")
+        local record = s.disk["recovery_200.json"]
+        s.destroy("vakarineswitch_notice"); s.init(); s.tick(0.6)
+        s.result("アニマス未復帰")
+        assert(s.bar.children.alert1.visible == 1 and s.disk["recovery_200.json"] == record)
+        s.destroy("vakarineswitch_notice"); s.tick(0.3)
+        s.result("アニマス未復帰")
+        s.battle = 0; s.option("recover"); s.complete(); s.result("アニマス再装着")
+        assert(#s.requests == 2 and not s.log)
+        assert(#s.notices == 1 and s.notices[1]:find("戦闘中"), table.concat(s.notices, " "))
+    end
+    do
+        local s = start()
+        s.click("neck"); s.complete()
+        s.destroy("vakarineswitch_notice"); s.tick(2)
+        assert(not s.frames.vakarineswitch_notice and not s.log)
+        s.bag[N] = nil
+        s.click("neck"); s.result("交換用")
+        s.destroy("vakarineswitch_notice")
+        s.bag[N] = gear(N, "NECK", "Regular")
+        s.click("neck"); s.tick(); s.complete(); s.result("アニマス再装着")
+        assert(#s.requests == 4 and not s.log and #s.notices == 0)
+    end
+    do
+        -- A display failure while a request is in flight must not cancel it.
+        local s = start()
+        s.battle = 1; s.click("neck"); s.battle = 0
+        s.click("neck"); assert(s.pending)
+        s.destroy("vakarineswitch_notice")
+        local create = s.env.ui.CreateNewFrame
+        s.env.ui.CreateNewFrame = function() error("UI unavailable") end
+        s.tick(); s.complete()
+        assert(s.log:find("UI unavailable", 1, true))
+        assert(#s.requests == 2 and s.worn.NECK.id == A)
+        assert(not codec.decode(s.disk["recovery_100.json"]).active)
+        for _, text in ipairs(s.notices) do assert(not text:find("処理を中断")) end
+        s.env.ui.CreateNewFrame = create
+        s.tick(0.55); s.result("アニマス再装着")
+    end
     do
         -- Loading and HUD events must not read stats, equipped items or the bag.
         local s = start()
