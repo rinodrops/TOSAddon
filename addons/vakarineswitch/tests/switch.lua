@@ -1,0 +1,1248 @@
+-- A simulated character, two weapon lines, and asynchronous inventory responses.
+local function noop() end
+local slots = {"RH", "LH", "RH_SUB", "LH_SUB", "SHIRT", "PANTS", "GLOVES", "BOOTS",
+    "SHOULDER", "BELT", "RING1", "RING2", "NECK"}
+local A, N = "90071992547409921", "90071992547409922"
+local function gear(id, slot, cls)
+    return {id = id, invIndex = tonumber(id:sub(-3)), type = 123,
+        GetIESID = function(self) return self.id end, GetObject = function(self) return self end,
+        DefaultEqpSlot = slot, ClassName = cls or slot, Name = cls or slot}
+end
+
+local function window(name)
+    local f = {name = name, children = {}, order = {}, visible = 1, x = 0, y = 0, events = {}}
+    function f:GetChild(key) return self.children[key] end
+    function f:GetChildCount() return #self.order end
+    function f:GetChildByIndex(i) return self.order[i + 1] end
+    function f:CreateOrGetControl(kind, key)
+        if not self.children[key] then
+            self.children[key] = window(key)
+            self.children[key].kind = kind
+            self.order[#self.order + 1] = self.children[key]
+        end
+        assert(self.children[key].kind == kind, key)
+        return self.children[key]
+    end
+    function f:GetName() return self.name end
+    function f:SetEventScript(ev, fn) self.events[ev] = fn end
+    function f:SetText(v) self.text = v end
+    function f:GetWidth() return self.w end
+    function f:GetHeight() return self.h end
+    function f:SetImage(key) self.image = key end
+    function f:SetColorTone(tone) self.tone = tone end
+    function f:SetEnable(value) self.enabled = value end
+    function f:EnableHitTest(value) self.hit = value end
+    function f:SetTextTooltip(value) self.tooltip = value end
+    function f:Resize(w, h) self.w, self.h = w, h end
+    function f:SetMargin(x, y) self.left, self.top = x, y end
+    function f:SetOffset(x, y) self.x, self.y = x, y end
+    function f:SetPos(x, y) self.x, self.y = x, y end
+    function f:GetX() return self.x end
+    function f:GetY() return self.y end
+    function f:IsVisible() return self.visible end
+    function f:ShowWindow(v) self.visible = v end
+    function f:EnableMove(v) self.move = v end
+    function f:SetUpdateScript(v) self.update = v end
+    function f:EnableHideUpdate(v) self.update_hidden = v end
+    for _, k in ipairs({"SetSkinName","SetTitleBarSkin","SetLayerLevel","SetGravity","EnableHittestFrame",
+        "SetEnableStretch","Start","AdjustFontSizeByWidth"}) do
+        f[k] = noop
+    end
+    return f
+end
+
+local function list(items)
+    local guids, entries = {}, {}
+    for _, e in pairs(items) do guids[#guids + 1], entries[e.id] = e.id, e end
+    local ids = {Count = function() return #guids end, Get = function(_, i) return guids[i + 1] end}
+    return {Count = ids.Count, GetGuidList = function() return ids end,
+        GetItemByGuid = function(_, id) return entries[id] end}
+end
+
+local function mock(source, names, json, client, saved)
+    local s = saved or {disk = {}, cid = "100", time = 100, map = "town", line = 1, battle = 0,
+        stats = {HP = 42, maxHP = 100}, bag = {}, worn = {}, requests = {}, removed = {}, notices = {}, sound = 0}
+    if not saved then
+        for i, slot in ipairs(slots) do
+            local e = gear(tostring(1000 + i), slot)
+            if i <= 5 then e.RandomOption_1 = "vakarine_bless" end
+            e.RandomOption_2, e.RandomOptionValue_2 = "revenge", 3
+            s.worn[slot] = e
+        end
+        s.worn.NECK = gear(A, "NECK", "NECK04_103")
+        s.bag[N] = gear(N, "NECK", "Regular")
+    end
+    local env = setmetatable({ADDONS = {}}, {__index = _G})
+    env._G = env
+    local frames, messages, bar = {}, {}, window("vakarineswitch")
+    for _, name in ipairs(names) do bar:CreateOrGetControl(nil, name) end
+    s.env, s.frames, s.bar = env, frames, bar
+    env.print = function(err)
+        if not s.readonly then error(err) end
+        s.printed = err
+    end
+    env.io = {open = function(path, mode)
+        if path == "../addons/vakarineswitch/errors.log" then
+            assert(mode == "a")
+            if s.readonly then return nil, "Read-only", 13 end
+            return {write = function(_, data)
+                s.log = (s.log or "") .. data
+                return true
+            end, close = function() return true end}
+        end
+        assert(path == "../addons/vakarineswitch/layout.json"
+            or path:match("^%.%./addons/vakarineswitch/%w+_%d+%.json$"))
+        local key = path:match("/([^/]+)$")
+        if mode == "r" then
+            if not s.disk[key] then return nil, "Missing", 2 end
+            return {read = function() return s.disk[key] end, close = noop}
+        end
+        assert(mode == "w")
+        if s.readonly then return nil, "Read-only", 13 end
+        return {write = function(_, data) s.disk[key] = data; return true end, close = function() return true end}
+    end}
+    env.require = function(key) assert(key == "json_imc"); return json or vim.json end
+    env.os = {time = function() return math.floor(s.time) end}
+    env.imcTime = {GetAppTime = function() return s.time end}
+    env.imcSound = {PlaySoundEvent = function(event)
+        assert(event == "quest_ui_alarm_2")
+        s.sound = s.sound + 1
+    end}
+    env.option = {GetCurrentCountry = function() return s.country or "Japanese" end}
+    env.mouse = {IsLBtnPressed = function() return s.dragging and 1 or 0 end}
+    env.ui = {LBUTTONUP = 1, RBUTTONUP = 2, RBUTTONDOWN = 3, GetClientInitialWidth = function() return s.width or 800 end,
+        GetClientInitialHeight = function() return s.height or 600 end,
+        GetSceneWidth = function() return s.scene_width or s.width or 800 end,
+        GetSceneHeight = function() return s.scene_height or s.height or 600 end,
+        GetFrame = function(k) return frames[k] end,
+        CreateNewFrame = function(_, k) frames[k] = window(k); return frames[k] end,
+        SysMsg = function(text) s.notices[#s.notices + 1] = text end}
+    env.AUTO_CAST = noop
+    env.dic = {getTranslatedStr = function(n) return n end}
+    env.GET_CHILD = function(f, key) return assert(f:GetChild(key), key) end
+    env.GetMyPCObject = function() return s end
+    env.GetIES = function(e) return e end
+    env.GetExProp = function() return 0 end
+    env.TryGetProp = function(e, key, fallback) return e[key] or fallback end
+    env.ScpArgMsg = function(k) return k end
+    env.shared_item_goddess_icor = {get_max_option_count = function() return 2 end}
+    env.GET_SPECIAL_OPTION_VALUE = function() return s.revenge or 100 end
+    env.IsBattleState = function() return s.battle end
+    env.BEING_TRADING_STATE = function() return false end
+    env.CHECK_EQUIPABLE = function() return "OK" end
+    env.INV_USER_SLOT_LIMIT = 100
+    env.info = {GetStat = function() return s.stats end,
+        GetBuff = function(handle, id) if handle == 7 and s.buff == id then return {} end end}
+    env.packet = {ReqRemoveBuff = function(id) s.removed[#s.removed + 1] = id end}
+    env.GetClassByType = function(_, id)
+        return {ClassName = s.buff_name or ({[4139]="Drug_Heal100HP_Dot",[4724]="Drug_Heal100HP_Dot2"})[id],
+            UserRemove = s.removable or "YES"}
+    end
+    env.GetClass = function(_, map)
+        if map == "town" then return {MapType = "City"} end
+        if map == "field" then return {MapType = "Field"} end
+        return {MapType = "Instance", Keyword = ({raid = "IsRaidField;NoTrade", jsr = "FieldBossMap",
+            weekly = "WeeklyBossMap"})[map] or "Mission"}
+    end
+    env.GetClassByStrProp = function(_, _, name)
+        if name == "earring" then return {DungeonType = "EarringRaid"} end
+    end
+    env.quickslot = {GetActiveWeaponLine = function() return s.line end}
+    -- The inventory target and active combat line are independent.
+    env.INV_EQUIP_FRAME_NAME = "inventory_old"
+    local equipment = window(env.INV_EQUIP_FRAME_NAME)
+    frames.inventory_old = equipment
+    s.selected = s.selected or 1
+    function equipment:GetUserIValue(key)
+        assert(key == "CURRENT_WEAPON_INDEX")
+        return s.selected
+    end
+    function equipment:SetUserValue(key, index)
+        assert(key == "CURRENT_WEAPON_INDEX")
+        s.selections = (s.selections or 0) + 1
+        if not s.refuse_selection then s.selected = index end
+    end
+    equipment.GetUserConfig = noop
+    env.GET_CHILD_RECURSIVELY = function(_, k) return window(k) end
+    env.DO_WEAPON_SLOT_CHANGE = function(frame, index) frame:SetUserValue("CURRENT_WEAPON_INDEX", index) end
+    local function by_index(i)
+        for _, e in pairs(s.bag) do if e.invIndex == i then return e end end
+    end
+    env.session = {GetMapName = function() return s.map end, GetMyHandle = function() return 7 end,
+        GetMySession = function() return {GetCID = function() return s.cid end} end,
+        GetInvItem = by_index, GetInvItemList = function() return list(s.bag) end,
+        GetInvItemByGuid = function(id) return s.bag[id] end,
+        GetEquipItemList = function() return list(s.worn) end,
+        GetEquipItemBySpot = function(index) return s.worn[slots[index]] end}
+    local function request(slot, id)
+        assert(not s.pending, "Overlapping requests")
+        assert(s.battle == 0, "Changed gear in combat")
+        local set = ({RH = 1, LH = 1, RH_SUB = 2, LH_SUB = 2})[slot]
+        if set then assert(s.selected == set, "Wrong weapon target for " .. slot) end
+        s.pending = {slot = slot, id = id, selected = s.selected}
+        s.requests[#s.requests + 1] = s.pending
+    end
+    env.item = {GetEquipSpotNum = function(slot)
+        for index, name in ipairs(slots) do if name == slot then return index end end
+        return -1
+    end, UnEquip = function(index) request(slots[index], "") end}
+    env.ITEM_EQUIP = function(index, slot) request(slot, by_index(index).id) end
+    env.RunStringScript = function(script)
+        local slot, index = script:match('^item%.Equip%("([%w_]+)", (%d+)%)$')
+        assert(slot, script)
+        request(slot, by_index(tonumber(index)).id)
+    end
+    if client then setfenv(assert(loadstring(client)), env)() end
+    setfenv(assert(loadstring(source)), env)()
+    function s.init()
+        env.VAKARINESWITCH_ON_INIT({RegisterMsg = function(_, k, fn) messages[k] = fn end}, bar)
+    end
+    function s.destroy(name)
+        local f = assert(frames[name], name)
+        frames[name] = nil
+        -- The Lua reference survives, but the game has destroyed the native frame.
+        local function invalid() error("Invalid UI object") end
+        for key in pairs(f) do f[key] = nil end
+        setmetatable(f, {__index = invalid, __newindex = invalid})
+    end
+    s.init()
+    function s.event(msg, id) env[messages[msg]](bar, msg, "", id) end
+    function s.tick(dt)
+        s.time = s.time + (dt or 0.05)
+        if bar.visible == 0 and bar.children.addontimer.update_hidden ~= 1 then return end
+        env[bar.children.addontimer.update]()
+    end
+    function s.remove(slot, delay)
+        local old = assert(s.worn[slot], "Duplicate removal of " .. slot)
+        s.worn[slot] = nil
+        if delay then s.delayed = old else s.bag[old.id] = old end
+    end
+    function s.ack()
+        local op = assert(s.pending)
+        s.pending = nil
+        if s.worn[op.slot] or op.id == "" then s.remove(op.slot) end
+        if op.id ~= "" then
+            s.worn[op.slot] = assert(s.bag[op.id])
+            s.bag[op.id] = nil
+        elseif s.linked and (op.slot == "RH_SUB" or op.slot == "LH_SUB") then
+            local other = op.slot == "RH_SUB" and "LH_SUB" or "RH_SUB"
+            if s.worn[other] then s.remove(other, s.delay_partner) end
+        end
+        s.event("EQUIP_ITEM_LIST_GET")
+        s.tick()
+    end
+    function s.complete()
+        local idle = 0
+        for _ = 1, 90 do
+            if s.pending then idle = 0; s.ack()
+            else idle = idle + 1; s.tick(0.1) end
+            if idle >= 4 then return end
+        end
+        error("Operation did not finish")
+    end
+    function s.until_request(slot, id)
+        for _ = 1, 80 do
+            if s.pending and s.pending.slot == slot and s.pending.id == id then return end
+            if s.pending then s.ack() else s.tick(0.1) end
+        end
+        error("Missing request for " .. slot)
+    end
+    function s.click(name, frame, event)
+        local f = frame or bar
+        local c = assert(f.children[name], name)
+        if frame then
+            assert(f.visible == 1 and c.visible == 1 and c.hit ~= 0, name)
+            if c.enabled == 0 then return end
+        end
+        env[assert(c.events[event or 1])](f, c)
+    end
+    function s.panel()
+        local p = frames.vakarineswitch_options
+        if not p or p.visible == 0 then
+            s.time = s.time + 0.2
+            s.click("hp", nil, env.ui.RBUTTONDOWN)
+        end
+        p = assert(frames.vakarineswitch_options, s.log)
+        assert(p.visible == 1, s.log)
+        return p
+    end
+    function s.option(key)
+        local p = s.panel()
+        if not p.children[key] or p.children[key].visible == 0 then
+            if key == "register" or key == "forget" then s.click("necklaces", p)
+            else
+                for _, name in ipairs(slots) do if key == name then s.click("slots", p) end end
+            end
+        end
+        s.click(key, p)
+    end
+    function s.move(map, defer)
+        s.event("MOVE_ZONE")
+        s.map = map
+        s.event("GAME_START")
+        s.event("ZONE_ENTER_COMPLETE")
+        if not defer then s.event("GAME_START_3SEC") end
+        s.tick(0.3)
+    end
+    function s.result(text)
+        local f = assert(frames.vakarineswitch_notice)
+        local v = f.children.result.text
+        assert(f.visible == 1 and v:find(text, 1, true), v .. " expected " .. text)
+    end
+    s.event("GAME_START")
+    if not s.defer_start then s.event("GAME_START_3SEC") end
+    s.tick()
+    return s
+end
+
+return function(source, names, json, client)
+    local function start(existing) return mock(source, names, json, client, existing) end
+    local codec = json or vim.json
+    local function wearing_regular()
+        local s = start()
+        s.worn.NECK, s.bag[A], s.bag[N] = s.bag[N], s.worn.NECK, nil
+        return s
+    end
+    -- The folded preview, return action and Animus refresh use the same level order.
+    local function alternatives(s)
+        s.bag[N].UseLv, s.bag[N].ItemGrade = 480, 9
+        s.bag[N].Icon = "chain"
+        local high = gear("333", "NECK", "Drop")
+        high.UseLv, high.ItemGrade, high.Icon, high.ItemType = "540", 1, "blue", "Equip"
+        s.bag["333"] = high
+        local blocked = gear("334", "NECK", "Bound")
+        blocked.UseLv, blocked.EquipActionType = 600, "EquipCharacterBelonging"
+        s.bag["334"] = blocked
+        s.bag["335"] = gear("335", "BELT", "Belt")
+        s.bag["335"].UseLv = 700
+        s.env.dic.getTranslatedStr = function(name) return name == "Drop" and "青いしずく" or name end
+    end
+    local function in_bounds(p, width, height)
+        assert(p.x >= 0 and p.y >= 0 and p.x + p.w <= width and p.y + p.h <= height)
+        for _, child in ipairs(p.order) do
+            if child.visible == 1 then
+                assert(child.x >= 0 and child.y >= 0 and child.x + child.w <= p.w
+                    and child.y + child.h <= p.h, child.name)
+            end
+        end
+    end
+    do
+        local s, scans = start(), 0
+        alternatives(s)
+        local read = s.env.session.GetInvItemList
+        s.env.session.GetInvItemList = function()
+            scans = scans + 1
+            return read()
+        end
+        local p = s.panel()
+        local c, h = p.children, p.h
+        assert(c.background.tone == "FF030405" and c.necklaces.tone == "FF06080A" and c.slots.tone == "FF06080A")
+        assert(c.lock.tone == c.background.tone and c.sound.tone == c.background.tone)
+        assert(c.currentIcon.tone == "FFFFFFFF" and c.registeredIconBg.tone == "FFE7E1D1")
+        assert(s.bar.children.gearbg.tone == "FFFAF6EC" and s.bar.children.pot.tone == "FF40484C")
+        assert(c.current.text:find("NECK04_103") and c.registered.text:find("{#FFFFFF}青いしずく", 1, true))
+        assert(c.registeredIcon.image == "blue" and c.method.text:find("自動選択") and c.count.text:find("2個"))
+        assert(c.returnNormal.enabled == 1 and not c.recover and not c.register and not c.NECK)
+        s.option("necklaces")
+        assert(p.h > h and c.register.enabled == 0 and c.forget.enabled == 0)
+        assert(c.necklaces.tone == "FF090F12" and c.slots.tone == "FF06080A")
+        assert(c.candidate1.text:find("青いしずく") and c.candidate1Level.text:find("540"))
+        assert(c.candidate1Check.visible == 1 and c.candidate2Level.text:find("480"))
+        s.option("slots")
+        assert(c.register.visible == 0 and c.candidate1.visible == 0 and c.NECKLabel.text:find("ネックレス"))
+        assert(c.RH.y == c.LH.y and c.RH_SUB.y == c.LH_SUB.y and c.RH_SUB.y > c.RH.y)
+        assert(c.necklaces.tone == "FF06080A" and c.slots.tone == "FF090F12" and c.NECK.tone == "FF06080A")
+        assert(c.NECKCheck.image == "hero_btn_check_on" and c.slotCount.text:find("13 / 13"))
+        s.option("slots")
+        assert(p.h == h and c.NECK.visible == 0)
+        s.tick(10)
+        s.option("close")
+        assert(scans == 1 and #s.requests == 0 and not next(s.disk) and not s.log)
+        s.option("returnNormal")
+        assert(s.pending.id == "333"); s.complete()
+        assert(s.worn.NECK.id == "333" and not s.disk["settings_100.json"])
+        s = start(); alternatives(s); s.click("neck")
+        assert(s.pending.id == "333"); s.complete()
+        assert(#s.requests == 2 and s.worn.NECK.id == A and not s.log)
+        s.click("neckAuto"); s.move("jsr"); s.complete()
+        assert(s.requests[3].id == "333" and s.requests[4].id == A)
+    end
+    do
+        local s = start()
+        alternatives(s)
+        for _, value in ipairs({540, "None", -1}) do
+            s.bag[N].UseLv = value
+            local c = s.panel().children
+            assert(c.returnNormal.enabled == 0 and c.method.text:find("要登録") and c.count.text:find("2個"))
+            assert(c.registered.text:find(value == 540 and "同じ" or "比較"))
+            s.option("returnNormal"); s.option("close")
+            s.click("neck"); s.result("右クリック")
+            assert(not s.pending and #s.requests == 0 and not next(s.disk))
+        end
+        s.bag[N], s.bag["333"] = nil, nil
+        local c = s.panel().children
+        assert(c.method.text:find("未登録") and c.registeredIcon.image == "unknown_item")
+        assert(c.registered.text:find("候補なし") and c.count.visible == 0 and c.returnNormal.enabled == 0)
+        s.option("close")
+        s.bag[N] = gear(N, "NECK", "Single")
+        assert(s.panel().children.registered.text:find("Single"))
+        s.option("returnNormal"); s.complete()
+        assert(s.worn.NECK.id == N)
+    end
+    do
+        local s = start()
+        alternatives(s)
+        local p = s.panel()
+        s.bag["333"] = nil
+        s.option("returnNormal")
+        assert(not s.pending and p.visible == 1 and p.children.registered.text:find("Regular"))
+        s.option("returnNormal"); s.complete(); assert(s.worn.NECK.id == N)
+        s.option("register")
+        local c = p.children
+        assert(c.method.text:find("手動登録") and c.registeredIcon.image == "chain")
+        assert(c.returnNormal.enabled == 0 and c.register.enabled == 0 and c.forget.enabled == 1)
+        assert(not c.registered.text:find(N:sub(-5)) and codec.decode(s.disk["settings_100.json"]).normal == N)
+        s.click("neck"); s.complete()
+        alternatives(s)
+        s.option("necklaces")
+        assert(c.method.text:find("手動登録") and c.registered.text:find("Regular") and c.count.text:find("2個"))
+        assert(c.candidate2Check.visible == 1)
+        s.click("neck"); assert(s.pending.id == N); s.complete()
+        local regular = s.bag[N]
+        s.bag[N] = nil
+        assert(s.panel().children.registered.text:find("登録品が見つかりません"))
+        assert(c.returnNormal.enabled == 0)
+        s.bag[N] = regular; regular.invIndex = nil
+        s.event("EQUIP_ITEM_LIST_GET")
+        assert(c.method.text:find("使用不可") and c.returnNormal.enabled == 0)
+        regular.invIndex = 922
+        local n = #s.requests
+        s.option("forget")
+        assert(c.method.text:find("自動選択") and c.registeredIcon.image == "blue" and c.candidate2Check.visible == 0)
+        assert(#s.requests == n and not codec.decode(s.disk["settings_100.json"]).normal and not s.log)
+    end
+    do
+        local s = start()
+        s.width, s.height = 640, 480
+        s.country = "Korean"
+        s.init()
+        s.worn.NECK.Name = string.rep("Long name ", 6)
+        for i = 1, 9 do
+            local id = tostring(400 + i)
+            s.bag[id] = gear(id, "NECK", "Candidate " .. i)
+            s.bag[id].UseLv = 400 + i
+        end
+        s.bag[N].UseLv = 480
+        s.bar:SetPos(416, 454); s.env.VAKARINESWITCH_DRAG_END()
+        local p = s.panel()
+        local c = p.children
+        assert(c.method.text:find("Auto") and c.count.text:find("10 items"))
+        assert(c.current.text:find(s.worn.NECK.Name, 1, true) and c.returnNormal.y > c.current.y)
+        in_bounds(p, 640, 480)
+        s.option("necklaces"); in_bounds(p, 640, 480)
+        assert(c.page.text:find("1 / 3") and c.prev.enabled == 0 and c.candidate1Level.text:find("480"))
+        s.option("next"); s.option("next")
+        assert(c.page.text:find("3 / 3") and c.next.enabled == 0 and c.candidate3.visible == 0)
+        assert(c.candidate2.text:find("Candidate 1") and c.candidate1Check.visible == 0)
+        s.option("prev"); s.option("slots"); in_bounds(p, 640, 480)
+        assert(c.NECKLabel.text:find("Necklace") and c.next.visible == 0)
+        s.option("BELT")
+        assert(c.BELTCheck.image == "hero_btn_check_off" and c.slotCount.text:find("12 / 13"))
+        s.cid = "200"; s.event("GAME_START")
+        assert(p.visible == 0)
+        s.panel()
+        assert(c.registered.text:find("Loading") and c.returnNormal.enabled == 0)
+        s.event("GAME_START_3SEC")
+        assert(c.registered.text:find("Regular") and c.slotCount.text:find("13 / 13"))
+        assert(not s.log and #s.requests == 0)
+    end
+    do
+        local s = start()
+        s.defer_start = true
+        s = start(s)
+        local read, count = s.env.session.GetInvItemList, 0
+        s.env.session.GetInvItemList = function() count = count + 1 end
+        local c = s.panel().children
+        assert(count == 0 and c.registered.text:find("読み込み中"))
+        s.event("GAME_START_3SEC")
+        assert(count == 1 and c.registered.text:find("読み込み中") and c.returnNormal.enabled == 0)
+        s.env.session.GetInvItemList = read
+        s.event("EQUIP_ITEM_LIST_GET")
+        assert(c.registered.text:find("Regular") and not s.log and not next(s.disk))
+    end
+    do
+        local s = start()
+        local c = s.panel().children
+        assert(s.sound == 0 and c.soundState.text:find("OFF"))
+        assert(c.soundTrack.tone == "FF090F12")
+        s.option("sound")
+        assert(c.soundTrack.tone == "FF0E2023" and c.lockTrack.tone == "FF090F12")
+        assert(s.sound == 1 and c.soundState.text:find("ON") and #s.requests == 0)
+        s.option("close"); s = start(s); s.panel()
+        assert(s.sound == 1)
+        s.option("sound"); assert(s.sound == 1)
+        s.readonly = true; s.option("sound")
+        assert(s.sound == 1 and s.panel().children.soundState.text:find("OFF"))
+        s.readonly = false
+        s.env.imcSound.PlaySoundEvent = function() error("Audio unavailable") end
+        s.option("sound")
+        assert(s.log:find("sound/play") and #s.requests == 0)
+        s.click("neck"); s.complete(); s.result("アニマス再装着")
+        assert(s.worn.NECK.id == A and #s.requests == 2 and not codec.decode(s.disk["recovery_100.json"]).active)
+    end
+    -- A manual full swap must finish directly on Animus regardless of auto switches.
+    for mask = 0, 7 do
+        local s = wearing_regular()
+        if mask % 2 == 1 then s.click("gearAuto") end
+        if math.floor(mask / 2) % 2 == 1 then s.click("neckAuto") end
+        if mask >= 4 then s.click("pot") end
+        local settings = s.disk["settings_100.json"]
+        s.click("gear")
+        assert(codec.decode(s.disk["recovery_100.json"]).original.NECK == N)
+        s.complete()
+        assert(s.worn.NECK.id == A and s.bag[N], "Manual armor must finish on Animus")
+        assert(#s.requests == 26 and s.requests[26].slot == "NECK" and s.requests[26].id == A)
+        for _, request in ipairs(s.requests) do assert(request.id ~= N) end
+        for i = 1, 12 do assert(s.worn[slots[i]].id == tostring(1000 + i)) end
+        assert(s.disk["settings_100.json"] == settings and not s.log)
+        assert(not codec.decode(s.disk["recovery_100.json"]).active)
+        s.result("アニマス装着")
+    end
+    do
+        local s = wearing_regular()
+        s.option("NECK"); s.click("neckAuto"); s.click("gear"); s.complete()
+        assert(#s.requests == 24 and s.worn.NECK.id == N)
+        for _, request in ipairs(s.requests) do assert(request.slot ~= "NECK") end
+        s.click("neck"); s.complete(); assert(s.worn.NECK.id == A)
+        s = wearing_regular(); s.click("gearAuto"); s.move("jsr"); s.complete()
+        assert(#s.requests == 26 and s.worn.NECK.id == N)
+        s = wearing_regular(); s.click("gearAuto"); s.click("neckAuto"); s.move("jsr"); s.complete()
+        assert(#s.requests == 26 and s.worn.NECK.id == A)
+        s = wearing_regular(); s.remove("NECK"); s.click("gear"); s.complete()
+        assert(#s.requests == 25 and s.worn.NECK.id == A)
+        s = start(); s.bag["333"] = gear("333", "NECK", "NECK04_103")
+        s.click("gear"); s.complete(); s.result("アニマス再装着")
+        assert(s.worn.NECK.id == A and #s.requests == 26)
+    end
+    do
+        local s = wearing_regular()
+        s.click("gear"); s.bag[A] = nil
+        s.bag["333"] = gear("333", "NECK", "NECK04_103")
+        s.complete()
+        assert(s.worn.NECK.id == N and #s.requests == 26 and not s.log)
+        s.result("アニマスを装着できません")
+        s = wearing_regular()
+        s.click("gear"); s.until_request("NECK", A)
+        s.pending = nil; s.tick(3.1); s.tick(10)
+        assert(#s.requests == 26 and not s.worn.NECK)
+        assert(codec.decode(s.disk["recovery_100.json"]).original.NECK == N)
+        s.option("recover"); s.complete()
+        assert(s.worn.NECK.id == N and #s.requests == 27)
+    end
+    do
+        for _, scenario in ipairs({"missing", "unusable", "ambiguous"}) do
+            local s = wearing_regular()
+            if scenario == "missing" then s.bag[A] = nil
+            elseif scenario == "unusable" then s.bag[A].invIndex = nil
+            else s.bag["333"] = gear("333", "NECK", "NECK04_103") end
+            s.option("sound"); s.click("gear"); s.complete()
+            assert(s.worn.NECK.id == N and #s.requests == 26 and not s.log and s.sound == 1)
+            s.result(({missing = "見つかりません", unusable = "装着できません", ambiguous = "先に装着"})[scenario])
+        end
+        local s = wearing_regular()
+        s.click("gear"); s.battle = 1; s.ack()
+        assert(#s.requests == 1 and not s.worn.NECK)
+        s.battle = 0; s.tick(12); assert(#s.requests == 1)
+        s.option("recover"); s.complete()
+        assert(#s.requests == 2 and s.worn.NECK.id == N)
+    end
+    do
+        local s = start()
+        local record = codec.encode({cid = "100", active = true, original = {NECK = N}})
+        s.disk["settings_100.json"] = codec.encode({cid = "100", normal = N, neckAuto = true})
+        s.disk["recovery_100.json"] = record
+        s = start(s)
+        s.result("装備未復帰")
+        s.move("jsr"); s.tick(1); s.click("neck")
+        assert(#s.requests == 0 and s.notices[1]:find("通常のネックレスに戻す"))
+        local controls = s.panel().children
+        assert(controls.warning.text:find("ネックレス") and controls.recover.enabled == 0)
+        assert(controls.warningBg.tone == "FF792729")
+        assert(controls.returnNormal.enabled == 1)
+        s.option("recover"); assert(not s.pending)
+        s.battle = 1; s.option("returnNormal"); assert(not s.pending)
+        s.battle = 0; s.option("returnNormal")
+        assert(s.pending.id == N and s.disk["recovery_100.json"] == record)
+        s.complete()
+        assert(s.worn.NECK.id == N and not codec.decode(s.disk["recovery_100.json"]).active)
+        assert(s.panel().children.recover.visible == 0 and controls.warning.visible == 0)
+        s.click("neck"); s.complete(); s.click("neck"); s.complete()
+        assert(s.worn.NECK.id == A and #s.requests == 4 and not s.log)
+        s.result("アニマス再装着")
+    end
+    do
+        for _, reason in ipairs({"manual", "other", "unregistered", "multi", "unavailable"}) do
+            local s = start()
+            local original = {NECK = N}
+            if reason == "multi" then original.SHIRT = "1005" end
+            if reason == "manual" then s.worn.NECK = gear("444", "NECK", "Manual") end
+            if reason == "unavailable" then s.bag[N] = nil end
+            if reason ~= "unregistered" then
+                s.disk["settings_100.json"] = codec.encode({cid = "100", normal = reason == "other" and "334" or N})
+            end
+            local record = codec.encode({cid = "100", active = true, original = original})
+            s.disk["recovery_100.json"] = record
+            s = start(s); s.option("returnNormal"); s.tick()
+            assert(#s.requests == 0 and not s.log and s.disk["recovery_100.json"] == record, reason)
+        end
+    end
+    do
+        -- Return to the barracks with a notice open. The next character has a
+        -- registered necklace and two candidates, so using stale settings fails.
+        local s = start()
+        s.click("pot"); s.click("neck"); s.complete()
+        s.result("アニマス再装着")
+        s.destroy("vakarineswitch_notice")
+        s.disk["settings_200.json"] = codec.encode({cid = "200", normal = N, sound = true})
+        s.cid = "200"
+        s.bag["334"] = gear("334", "NECK", "Spare")
+        s.worn.NECK, s.bag[A], s.bag[N] = s.bag[N], s.worn.NECK, nil
+        s.tick(0.3); s.event("GAME_START"); s.event("GAME_START_3SEC"); s.tick()
+        assert(not s.log and #s.notices == 0, "Character change used a destroyed notice")
+        assert(s.bar.children.slash.visible == 0)
+        s.click("neck"); s.complete(); s.result("アニマス装着")
+        assert(s.worn.NECK.id == A and s.sound == 1)
+        s.destroy("vakarineswitch_notice")
+        s.click("neck"); s.complete(); s.result("アニマス再装着")
+        assert(#s.requests == 5 and s.requests[4].id == N and s.requests[5].id == A)
+        assert(s.sound == 2 and not s.log and #s.notices == 0)
+        assert(not codec.decode(s.disk["recovery_200.json"]).active)
+    end
+    do
+        local s = start()
+        s.option("sound"); s.destroy("vakarineswitch_options")
+        s.move("field"); s.option("sound")
+        assert(s.frames.vakarineswitch_options.visible == 1)
+        s.destroy("vakarineswitch_options")
+        s.cid = "200"; s.event("GAME_START"); s.event("GAME_START_3SEC"); s.tick()
+        assert(not s.log and #s.notices == 0)
+        s.click("neck"); s.battle = 1; s.ack()
+        s.result("アニマス未復帰")
+        local record = s.disk["recovery_200.json"]
+        s.destroy("vakarineswitch_notice"); s.init(); s.tick(0.6)
+        s.result("アニマス未復帰")
+        assert(s.bar.children.alert1.visible == 1 and s.disk["recovery_200.json"] == record)
+        s.destroy("vakarineswitch_notice"); s.tick(0.3)
+        s.result("アニマス未復帰")
+        s.battle = 0; s.option("recover"); s.complete(); s.result("アニマス再装着")
+        assert(#s.requests == 2 and not s.log)
+        assert(#s.notices == 1 and s.notices[1]:find("戦闘中"), table.concat(s.notices, " "))
+    end
+    do
+        local s = start()
+        s.click("neck"); s.complete()
+        s.destroy("vakarineswitch_notice"); s.tick(2)
+        assert(not s.frames.vakarineswitch_notice and not s.log)
+        s.bag[N] = nil
+        s.click("neck"); s.result("交換用")
+        s.destroy("vakarineswitch_notice")
+        s.bag[N] = gear(N, "NECK", "Regular")
+        s.click("neck"); s.tick(); s.complete(); s.result("アニマス再装着")
+        assert(#s.requests == 4 and not s.log and #s.notices == 0)
+    end
+    do
+        -- A display failure while a request is in flight must not cancel it.
+        local s = start()
+        s.battle = 1; s.click("neck"); s.battle = 0
+        s.click("neck"); assert(s.pending)
+        s.destroy("vakarineswitch_notice")
+        local create = s.env.ui.CreateNewFrame
+        s.env.ui.CreateNewFrame = function() error("UI unavailable") end
+        s.tick(); s.complete()
+        assert(s.log:find("UI unavailable", 1, true))
+        assert(#s.requests == 2 and s.worn.NECK.id == A)
+        assert(not codec.decode(s.disk["recovery_100.json"]).active)
+        for _, text in ipairs(s.notices) do assert(not text:find("処理を中断")) end
+        s.env.ui.CreateNewFrame = create
+        s.tick(0.55); s.result("アニマス再装着")
+    end
+    do
+        -- Loading and HUD events must not read stats, equipped items or the bag.
+        local s = start()
+        s.defer_start = true
+        local record = codec.encode({cid = s.cid, active = true, original = {NECK = A}})
+        s.disk["recovery_100.json"] = record
+        s = start(s)
+        assert(s.disk["recovery_100.json"] == record and not s.frames.vakarineswitch_notice)
+        local reads = 0
+        local function watch(api, key)
+            local original = api[key]
+            api[key] = function(...)
+                reads = reads + 1
+                return original(...)
+            end
+        end
+        watch(s.env.info, "GetStat")
+        for _, key in ipairs({"GetEquipItemList", "GetEquipItemBySpot", "GetInvItemList"}) do
+            watch(s.env.session, key)
+        end
+        s.event("EQUIP_ITEM_LIST_GET"); s.event("CHANGE_RESOLUTION"); s.init()
+        s.tick(4)
+        assert(s.bar.visible == 1 and s.bar.children.hp.text:find("HP --%", 1, true))
+        assert(reads == 0 and s.disk["recovery_100.json"] == record)
+        s.event("GAME_START_3SEC"); s.tick()
+        assert(reads > 0 and not codec.decode(s.disk["recovery_100.json"]).active)
+        assert(s.bar.children.hp.text:find("HP 42%", 1, true))
+        reads = 0
+        s.move("field", true); s.tick(3.5)
+        assert(reads == 0 and not s.log and s.bar.children.hp.text:find("HP --%", 1, true))
+        s.event("GAME_START_3SEC"); s.tick()
+        assert(reads > 0 and #s.requests == 0)
+    end
+    do
+        -- The wait starts on the client signal, not the first HUD refresh.
+        local s = start()
+        s.click("neckAuto"); s.move("jsr", true)
+        s.event("ZONE_ENTER_COMPLETE"); s.tick(6)
+        assert(#s.requests == 0)
+        local original = s.env.session.GetInvItemList
+        local probes = 0
+        s.env.session.GetInvItemList = function()
+            probes = probes + 1
+            return nil
+        end
+        s.event("GAME_START_3SEC"); s.tick()
+        s.event("GAME_START_3SEC"); s.tick(0.1)
+        assert(probes == 1 and #s.requests == 0)
+        s.tick(0.11); assert(probes == 2)
+        s.env.session.GetInvItemList = original
+        local equipped = s.env.session.GetEquipItemList
+        s.env.session.GetEquipItemList = function() return {GetGuidList = noop} end
+        s.event("EQUIP_ITEM_LIST_GET"); s.tick(0.21)
+        s.env.session.GetEquipItemList = function() return list({gear("0", "NECK")}) end
+        s.tick(0.21)
+        assert(not s.pending and not s.log)
+        s.env.session.GetEquipItemList = equipped
+        s.tick(0.21); s.complete()
+        s.event("GAME_START_3SEC"); s.tick(6)
+        assert(#s.requests == 2 and s.worn.NECK.id == A)
+        s.move("town", true); s.tick(3)
+        assert(#s.requests == 2)
+        s.event("GAME_START_3SEC"); s.complete()
+        assert(#s.requests == 4 and s.worn.NECK.id == A)
+    end
+    do
+        local s = start()
+        s.click("gearAuto"); s.move("raid", true)
+        local original, probes = s.env.session.GetInvItemList, 0
+        s.env.session.GetInvItemList = function() probes = probes + 1 end
+        s.event("GAME_START_3SEC")
+        for i = 1, 25 do
+            s.tick(i == 1 and 0.01 or 0.201)
+            if i == 20 then s.event("GAME_START_3SEC") end
+        end
+        assert(probes == 25 and #s.requests == 0)
+        s.env.session.GetInvItemList = original
+        s.tick(0.21); s.event("GAME_START_3SEC"); s.tick(5)
+        assert(#s.requests == 0 and not s.log)
+        s.move("town"); s.move("raid", true); s.event("GAME_START_3SEC")
+        s.tick(5.1); assert(#s.requests == 0)
+    end
+    do
+        local s = start()
+        s.click("neckAuto"); s.move("raid", true)
+        s.click("neck"); assert(s.pending)
+        s.complete(); s.event("GAME_START_3SEC"); s.tick(1)
+        assert(#s.requests == 2)
+        s.move("town", true); s.click("neckAuto"); s.click("neckAuto")
+        s.event("GAME_START_3SEC"); s.tick()
+        assert(#s.requests == 2)
+        s.move("raid", true)
+        s.battle = 1
+        local bag = s.bag
+        s.bag = {}
+        s.event("GAME_START_3SEC"); s.tick()
+        s.battle, s.bag = 0, bag
+        s.tick(1); s.result("戦闘中"); assert(#s.requests == 2)
+        s.move("town", true); s.move("field"); s.tick(1)
+        assert(#s.requests == 2)
+    end
+    do
+        local s = start()
+        s.click("neckAuto"); s.event("MOVE_ZONE"); s.map = "raid"
+        local get_class = s.env.GetClass
+        s.env.GetClass = noop
+        s.event("GAME_START_3SEC"); s.tick()
+        assert(not s.pending)
+        s.env.GetClass = get_class
+        s.tick(0.3); s.complete()
+        assert(#s.requests == 2)
+        s.move("field", true)
+        local session = s.env.session
+        local get_session = session.GetMySession
+        session.GetMySession = noop
+        s.event("GAME_START_3SEC"); s.tick(0.3)
+        session.GetMySession = get_session
+        s.tick(0.3); s.complete()
+        assert(#s.requests == 4)
+    end
+    do
+        local s = start()
+        local equipped = s.env.session.GetEquipItemList
+        s.env.session.GetEquipItemList = function() return list({}) end
+        s.move("field")
+        assert(s.bar.children.hp.text:find("ffffff"))
+        s.env.session.GetEquipItemList = equipped
+        s.tick(0.21)
+        assert(s.bar.children.hp.text:find("ff9926") and not s.log)
+    end
+    do
+        -- Log isolated display errors without dropping a gear transaction.
+        local s = start()
+        local stat = s.env.info.GetStat
+        s.env.info.GetStat = function() error("Stat not ready") end
+        for _ = 1, 4 do s.tick(0.25) end
+        assert(s.log:find("VakarineSwitch v1%.%d+%.%d+ map=town event=tick/hp"))
+        assert(select(2, s.log:gsub("Stat not ready", "")) == 1)
+        assert(s.log:find("stack traceback", 1, true) and #s.notices == 0)
+        assert(s.bar.children.hp.text:find("HP --%", 1, true))
+        s.env.info.GetStat = stat
+        s.env.GET_SPECIAL_OPTION_VALUE = function() error("Option unavailable") end
+        s.event("EQUIP_ITEM_LIST_GET"); s.tick(0.3)
+        assert(s.log:find("tick/scan_options", 1, true) and s.log:find("Option unavailable", 1, true))
+        s.click("neck")
+        s.env.info.GetBuff = function() error("Buff not ready") end
+        s.tick(0.25); s.complete()
+        assert(#s.requests == 2 and s.worn.NECK.id == A and s.log:find("Buff not ready", 1, true))
+    end
+    do
+        local s = start()
+        s.env.debug = false
+        s.env.GetClass = function() error("Map lookup failed") end
+        s.event("ZONE_ENTER_COMPLETE")
+        assert(#s.notices == 1 and s.log:find("event=ZONE_ENTER_COMPLETE", 1, true))
+        assert(s.log:find("Map lookup failed", 1, true) and not s.log:find("stack traceback", 1, true))
+        s.env.xpcall, s.readonly = false, true
+        s.event("GAME_START")
+        assert(s.printed:find("event=GAME_START", 1, true) and not s.pending)
+    end
+    do
+        local s = start()
+        s.click("neck")
+        s.env.ITEM_EQUIP = function() error("Equip failed " .. A) end
+        s.ack()
+        assert(s.log:find("tick/gear step=2 slot=NECK", 1, true))
+        assert(s.log:find("Equip failed", 1, true) and not s.log:find(A, 1, true))
+        assert(codec.decode(s.disk["recovery_100.json"]).active and #s.notices == 1)
+        s.tick(1); s.result("アニマス未復帰")
+        assert(#s.requests == 1)
+    end
+    do
+        local s = start()
+        s.worn.NECK = nil
+        s.click("neck"); s.result("アニマスが見つかりません")
+        assert(not s.pending and not s.disk["recovery_100.json"])
+        s.tick(2.2); assert(s.frames.vakarineswitch_notice.visible == 0)
+        s.worn.NECK, s.bag[N] = s.bag[N], nil
+        s.battle = 1; s.click("neck"); s.result("アニマスが見つかりません")
+        s.battle = 0
+        s.bag[A] = gear(A, "NECK", "NECK04_103")
+        s.bag[A].IsPrivate = "YES"
+        s.click("neck"); s.result("アニマスを装着できません")
+        s.bag[A] = nil
+        s.country = "Korean"; s = start(s)
+        s.click("neck"); s.result("Animus not found")
+        assert(#s.requests == 0)
+    end
+    do
+        local s = start()
+        s.worn.NECK = nil
+        local saved = codec.encode({cid = "100", active = true, original = {NECK = "1122"}})
+        s.disk["recovery_100.json"] = saved
+        s = start(s); s.result("装備未復帰")
+        s.click("neck"); s.result("装備未復帰"); s.result("アニマスが見つかりません")
+        s.tick(0.7); s.result("アニマスが見つかりません")
+        s.tick(2); s.result("装備未復帰")
+        assert(not s.frames.vakarineswitch_notice.children.result.text:find("見つかりません"))
+        assert(not s.pending and s.disk["recovery_100.json"] == saved)
+    end
+    do
+        local s = start()
+        local right = s.env.ui.RBUTTONDOWN
+        for _, key in ipairs({"hp", "gear", "neck", "pot", "gearAuto", "neckAuto"}) do
+            s.click(key, nil, right)
+            s.env[s.bar.events[right]](s.bar, s.bar)
+            assert(s.frames.vakarineswitch_options.visible == 1, key)
+            s.tick(0.25)
+            s.env[s.bar.events[right]](s.bar, s.bar)
+            assert(s.frames.vakarineswitch_options.visible == 0)
+            s.tick(0.25)
+        end
+        assert(#s.requests == 0 and not s.disk["settings_100.json"])
+        s.disk["settings_100.json"] = codec.encode({cid = "100", normal = N})
+        s = start(s)
+        s.env.dic.getTranslatedStr = function() error("Translation unavailable") end
+        s.click("neck", nil, right)
+        assert(s.frames.vakarineswitch_options.visible == 1 and not s.pending)
+    end
+    do
+        -- A layout migrates once, without copying a character's switches or gear.
+        local s = start()
+        local old = codec.encode({cid = "100", x = 750, y = 500, lock = true, normal = N, sound = true,
+            gearAuto = true, neckAuto = true, pot = true, skip = {BELT = true}})
+        s.disk["settings_100.json"] = old
+        s.disk["settings_200.json"] = codec.encode({cid = "200", x = 17, y = 18, lock = false})
+        s = start(s)
+        assert(s.bar.x == 576 and s.bar.y == 500 and s.bar.move == 0)
+        local shared = codec.decode(s.disk["layout.json"])
+        assert(shared.x == 576 and shared.y == 500 and shared.lock == true)
+        for key in pairs(shared) do assert(key == "x" or key == "y" or key == "lock") end
+        assert(s.disk["settings_100.json"] == old)
+        s.cid = "200"; s.event("GAME_START")
+        assert(s.bar.x == 576 and s.bar.y == 500 and s.bar.move == 0)
+        assert(s.bar.children.gearAuto.text:find("OFF") and s.bar.children.neckAuto.text:find("OFF"))
+        assert(s.bar.children.slash.visible == 0)
+        s.option("lock")
+        s.option("slots")
+        assert(s.bar.move == 1 and s.frames.vakarineswitch_options.children.BELTCheck.image == "hero_btn_check_on")
+        s.bar:SetPos(219, 144); s.env.VAKARINESWITCH_DRAG_END()
+        s.cid = "100"; s = start(s)
+        assert(s.bar.x == 219 and s.bar.y == 144 and s.bar.move == 1)
+        assert(s.bar.children.gearAuto.text:find("ON") and s.bar.children.neckAuto.text:find("ON"))
+        assert(s.bar.children.slash.visible == 1)
+        s.click("gearAuto")
+        local prefs = codec.decode(s.disk["settings_100.json"])
+        assert(prefs.normal == N and prefs.skip.BELT and prefs.sound)
+        assert(prefs.x == nil and prefs.y == nil and prefs.lock == nil and prefs.cid == "100")
+    end
+    do
+        local s = start()
+        s.bar:SetPos(650, 595); s.env.VAKARINESWITCH_DRAG_END()
+        s.option("lock")
+        assert(s.bar.x == 576 and s.bar.y == 574)
+        s.width, s.height = 0, 0
+        s.event("CHANGE_RESOLUTION"); s.tick(0.6)
+        assert(codec.decode(s.disk["layout.json"]).x == 576)
+        s.width, s.height = 640, 480
+        s.event("CHANGE_RESOLUTION")
+        assert(s.bar.x == 416 and s.bar.y == 454 and s.bar.move == 0)
+        local panel = s.frames.vakarineswitch_options
+        assert(panel.x + panel.w <= 640 and panel.y >= 0 and panel.y + panel.h <= 480)
+        if client then
+            s.scene_width, s.scene_height = 300, 200
+            s.tick(0.6)
+            assert(s.bar.x == 376 and s.bar.y == 374)
+        end
+        local corrected = codec.decode(s.disk["layout.json"])
+        assert(corrected.x == s.bar.x and corrected.y == s.bar.y and corrected.lock)
+        s.bar:SetPos(-500, 3000); s.tick(0.6)
+        assert(s.bar.x == corrected.x and s.bar.y == corrected.y)
+        s.option("lock")
+        s.dragging = true; s.bar:SetPos(90, 80); s.tick(0.6)
+        assert(s.bar.x == 90 and s.bar.y == 80)
+        s.dragging = false; s.env.VAKARINESWITCH_DRAG_END()
+        assert(codec.decode(s.disk["layout.json"]).x == 90)
+    end
+    do
+        local s = start()
+        s.click("neckAuto"); s.move("raid"); s.complete()
+        assert(#s.requests == 2)
+        s.init(); s.event("GAME_START"); s.event("ZONE_ENTER_COMPLETE"); s.tick(0.6)
+        assert(s.bar.visible == 1 and s.bar.children.neckAuto.text:find("ON"))
+        s.bar:ShowWindow(0); s.event("GAME_START_3SEC")
+        assert(s.bar.visible == 1)
+        s.bar:ShowWindow(0); s.tick(0.6)
+        assert(s.bar.visible == 1 and #s.requests == 2)
+        s.click("neck"); s.init(); s.event("GAME_START"); s.complete()
+        assert(#s.requests == 4 and s.worn.NECK.id == A)
+    end
+    -- The server can return both weapons of set two for a single unequip.
+    for _, automatic in ipairs({false, true}) do
+        local s = start()
+        s.line, s.selected, s.linked = 0, 2, true
+        if automatic then s.click("gearAuto"); s.click("neckAuto"); s.move("jsr")
+        else s.click("gear") end
+        s.complete()
+        assert(#s.requests == 25, s.notices[1] or "Expected one removal for the second set")
+        assert(s.requests[10].slot == "RH_SUB" and s.requests[11].slot == "LH")
+        assert(s.requests[23].id == "1003" and s.requests[24].id == "1004")
+        for i = 1, 12 do assert(s.worn[slots[i]].id == tostring(1000 + i)) end
+        assert(s.worn.NECK.id == A and s.selected == 2 and s.line == 0)
+        assert((json or vim.json).decode(s.disk["recovery_100.json"]).active == false)
+        s.result(automatic and "アニマス再装着" or "装備着脱完了")
+    end
+    -- The off-hand can disappear later or reach the bag after the slot clears.
+    local function at_second_set()
+        local s = start()
+        s.click("gear"); s.until_request("RH_SUB", "")
+        assert(#s.requests == 10)
+        return s
+    end
+    for _, delayed in ipairs({false, true}) do
+        local s = at_second_set()
+        s.linked, s.delay_partner = delayed, true
+        s.ack()
+        assert(not s.pending)
+        if not delayed then s.remove("LH_SUB", true) end
+        s.tick(0.3)
+        assert(not s.pending and #s.requests == 10)
+        s.bag[s.delayed.id] = s.delayed
+        s.complete()
+        assert(#s.requests == 25 and s.worn.LH_SUB.id == "1004")
+    end
+    do
+        local s = at_second_set()
+        s.linked, s.delay_partner = true, true
+        s.ack()
+        s.bag[s.delayed.id] = gear("2222", "LH_SUB")
+        s.tick(3.1); s.tick(10)
+        assert(not s.pending and #s.requests == 10)
+        s.result("主武器2 ほか10件")
+        s.country = "Korean"; s = start(s)
+        s.result("Main 2 and 10 more")
+        s.bag[s.delayed.id] = s.delayed
+        s.option("recover"); s.complete()
+        assert(#s.requests == 21 and s.worn.LH_SUB.id == "1004")
+    end
+    do
+        local s = at_second_set()
+        s.worn.LH_SUB = gear("3333", "LH_SUB")
+        s.ack(); s.tick(5)
+        assert(#s.requests == 10 and s.worn.LH_SUB.id == "3333")
+        assert(s.notices[1]:find("補助武器2") and s.notices[1]:find("装備が変わった"))
+        s.option("recover"); s.complete()
+        assert(s.worn.LH_SUB.id == "3333" and s.worn.RH_SUB.id == "1003")
+        s.result("補助武器2")
+        assert(s.frames.vakarineswitch_notice.children.result.text:match("補助武器2$"))
+    end
+    do
+        local s = at_second_set()
+        s.linked, s.battle = true, 1
+        s.ack(); s.battle = 0; s.tick(10)
+        assert(#s.requests == 10 and not s.pending and s.selected == 1)
+        s.result("主武器2 ほか10件")
+    end
+    for _, slot in ipairs({"RH_SUB", "LH_SUB"}) do
+        local s = start()
+        s.option(slot); s.click("gear")
+        s.result("ON/OFF")
+        assert(not s.pending and not s.disk["recovery_100.json"])
+        s.worn[slot] = nil
+        s.click("gear"); s.complete()
+        assert(#s.requests == 24 and s.worn[slot] == nil)
+    end
+    do
+        local s = start()
+        s.worn.LH_SUB = nil
+        s.click("gear")
+        s.worn.LH_SUB = gear("3333", "LH_SUB")
+        s.ack(); s.complete()
+        assert(#s.requests == 1 and s.worn.LH_SUB.id == "3333")
+    end
+    for mask = 0, 7 do
+        local g, n, p = mask % 2 == 1, math.floor(mask / 2) % 2 == 1, mask >= 4
+        local s = start()
+        for key, x in pairs({gear = 72, neck = 135, pot = 198, bottle = 203, slash = 199}) do
+            local pic = s.bar.children[key]
+            assert(pic.left == x and pic.x == x and pic.w + x <= 224 and pic.h + pic.y <= 26)
+        end
+        assert(s.bar.children.gearAuto.text:find("OFF") and s.bar.children.slash.visible == 0)
+        if g then s.click("gearAuto") end
+        if n then s.click("neckAuto") end
+        if p then s.click("pot") end
+        assert(#s.requests == 0)
+        s = start(s)
+        s.buff = 4139
+        s.event("BUFF_ADD", s.buff); s.event("BUFF_UPDATE", s.buff)
+        assert(#s.removed == (p and 2 or 0))
+        s.move("field"); s.move("town"); assert(#s.requests == 0)
+        s.move("jsr"); s.complete()
+        local count = g and 26 or n and 2 or 0
+        assert(#s.requests == count and s.worn.NECK.id == A, mask)
+        if g then
+            assert(s.requests[14].slot == "SHIRT" and s.requests[21].slot == "RING2")
+            for i = 1, 4 do assert(s.requests[21 + i].slot == slots[i]) end
+            for i = 1, 12 do assert(s.worn[slots[i]].id == tostring(1000 + i)) end
+            assert(s.requests[26].id == A and s.line == 1 and s.selected == 1)
+        else
+            assert(not s.selections)
+        end
+        s.event("GAME_START_3SEC"); s.move("raid"); s.move("raid")
+        assert(#s.requests == count)
+        s.move("field"); s.complete()
+        assert(#s.requests == count + (n and 2 or 0))
+    end
+    -- F1 can target either set regardless of the active combat line.
+    for _, line in ipairs({0, 1}) do
+        for _, selected in ipairs({0, 1, 2}) do
+            local run = start()
+            run.line, run.selected = line, selected
+            run.click("gear"); run.complete()
+            assert(run.line == line and run.selected == (selected == 0 and line + 1 or selected))
+            assert(#run.requests == 26 and run.requests[24].selected == 2)
+            run.result("装備着脱完了")
+        end
+    end
+    -- Recovery from a previous build, with set one already restored. A manually
+    -- restored second main hand must be left in place, even after a line change.
+    for _, restored in ipairs({2, 3, 13}) do
+        local run, original = start(), {}
+        for i, slot in ipairs(slots) do
+            local e = run.worn[slot]
+            original[slot] = e.id
+            if i > restored then run.bag[e.id], run.worn[slot] = e, nil end
+        end
+        run.disk["recovery_100.json"] = (json or vim.json).encode({
+            active = true, cid = "100", original = original, line = 0})
+        run = start(run)
+        assert(not run.pending)
+        if restored < 13 then
+            run.result(restored == 2 and "主武器2 ほか10件" or "補助武器2 ほか9件")
+            run.option("recover"); run.complete()
+            assert(run.requests[1].slot == "SHIRT" and run.requests[13 - restored].slot == "NECK")
+            run.result("装備を復元しました")
+        end
+        assert(#run.requests == 13 - restored and run.selected == 1 and run.line == 1)
+        for slot, id in pairs(original) do assert(run.worn[slot].id == id) end
+        assert((json or vim.json).decode(run.disk["recovery_100.json"]).active == false)
+    end
+    local s = start()
+    s.refuse_selection = true
+    s.click("gear")
+    assert(not s.pending and not s.disk["recovery_100.json"] and s.notices[1]:find("武器セット"))
+    s = start(); s.env.DO_WEAPON_SLOT_CHANGE = nil; s.click("gear")
+    assert(not s.pending and not s.disk["recovery_100.json"])
+    for i = 1, 4 do s.option(slots[i]) end
+    s.click("gear"); s.complete()
+    assert(#s.requests == 18 and not s.selections)
+    s = start(); s.click("gear"); s.until_request("RH_SUB", "1003")
+    s.pending = nil; s.tick(3.1); s.tick(10)
+    assert(s.selected == 1 and #s.requests == 24 and s.worn.RING2 and s.worn.SHIRT)
+    s.result("主武器2 ほか2件")
+    assert(s.notices[1]:find("主武器2") and s.notices[1]:find("確認できません"))
+    s.refuse_selection = true
+    s.option("recover"); s.complete()
+    s.result("主武器2 ほか1件")
+    assert(s.worn.NECK.id == A and s.bar.children.alert1.visible == 0 and #s.requests == 25)
+    s.refuse_selection = false
+    s.option("recover"); s.complete()
+    assert(s.selected == 1 and #s.requests == 27 and s.worn.RH_SUB.id == "1003")
+    s = start(); s.click("gear"); s.until_request("RH_SUB", "1003")
+    s.battle = 1; s.ack(); s.battle = 0; s.tick(15)
+    assert(s.selected == 1 and #s.requests == 24 and not s.worn.LH_SUB)
+    s = start(); s.click("gear"); s.until_request("LH", "1002"); s.ack()
+    assert(s.selected == 2 and not s.pending)
+    s.selected = 1; s.tick(0.2); s.tick(3)
+    assert(s.selected == 1 and #s.requests == 23 and not s.worn.RH_SUB)
+    s = start(); s.click("gear"); s.until_request("RH_SUB", "1003")
+    s.move("field"); assert(s.selected == 1)
+    s = start(); s.option("RH"); s.option("LH"); s.click("gear"); s.complete()
+    assert(#s.requests == 22 and s.selected == 1 and s.worn.RH.id == "1001")
+    for _, request in ipairs(s.requests) do assert(request.slot ~= "RH" and request.slot ~= "LH") end
+    s = start()
+    s.option("sound"); s.click("neck")
+    assert(s.pending.id == N)
+    s.click("neck"); s.tick(); s.event("EQUIP_ITEM_LIST_GET"); s.tick()
+    assert(#s.requests == 1 and not s.frames.vakarineswitch_notice)
+    s.ack(); assert(s.pending.id == A); s.ack()
+    s.result("アニマス再装着"); assert(s.sound == 2)
+    s.tick(1.51); assert(s.frames.vakarineswitch_notice.visible == 0)
+    s.option("returnNormal"); s.complete()
+    assert(s.worn.NECK.id == N)
+    s.option("register")
+    s.click("neck"); s.complete(); s.result("アニマス装着")
+    s.bag["333"] = gear("333", "NECK", "Regular")
+    s = start(s); s.click("neck"); assert(s.pending.id == N); s.complete()
+    s.bag[N] = nil
+    s.click("neck"); assert(not s.pending); s.result("登録した")
+    s.option("forget"); s.bag[N] = gear(N, "NECK", "Regular")
+    s.click("neck"); assert(not s.pending); s.result("右クリック")
+    s.bag[N], s.bag["333"] = nil, nil
+    s.click("neck"); assert(not s.pending); s.result("交換用")
+    s = start(); s.bag[A], s.worn.NECK = s.worn.NECK, nil
+    s.click("neck"); s.complete(); assert(#s.requests == 1)
+    s = start(); s.bag["334"] = gear("334", "NECK", "NECK04_103")
+    s.click("neck"); s.complete(); assert(s.worn.NECK.id == A)
+    s.worn.NECK, s.bag[A] = nil, s.worn.NECK
+    s.click("neck"); assert(not s.pending)
+    s = start(); s.option("SHOULDER"); s.option("BELT"); s.click("gear")
+    s.complete(); assert(#s.requests == 22)
+    s = start(); s.option("NECK"); s.click("gearAuto"); s.click("neckAuto")
+    s.move("weekly"); s.complete()
+    assert(#s.requests == 26 and s.requests[25].id == N and s.requests[26].id == A)
+    s.click("neckAuto"); s.move("town"); assert(not s.pending)
+    s = start(); s.battle = 1; s.click("neck"); s.result("戦闘中")
+    s.tick(2.1); assert(s.frames.vakarineswitch_notice.visible == 0)
+    s.click("neckAuto"); s.move("raid"); s.battle = 0; s.tick(15); assert(#s.requests == 0)
+    s.click("neck"); s.pending = nil; s.tick(3.2); s.result("確認できません")
+    assert(s.log:find("gear/stop step=1 slot=NECK", 1, true) and s.log:find("timeout", 1, true))
+    s.tick(12); assert(#s.requests == 1 and s.sound == 0)
+    s.click("neck"); s.battle = 1; s.ack()
+    s.result("アニマス未復帰"); assert(not s.pending and s.bar.children.alert1.visible == 1)
+    s.battle = 0; s.tick(60); s.result("アニマス未復帰"); assert(not s.pending)
+    s = start(s); s.result("アニマス未復帰")
+    s.click("gear"); s.click("neck"); assert(not s.pending)
+    s.option("recover"); s.complete()
+    assert(s.worn.NECK.id == A and s.bar.children.alert1.visible == 0)
+    s = start(); s.click("neck"); s.battle = 1; s.tick(); s.result("戦闘中")
+    s.ack(); s.tick(1); s.result("アニマス未復帰")
+    assert(#s.requests == 1 and s.worn.NECK.id == N)
+    s = start(); s.click("neck"); s.ack(); s.pending = nil; s.tick(4)
+    s.worn.NECK = gear("555", "NECK", "Manual")
+    s.option("recover"); assert(not s.pending and s.worn.NECK.id == "555")
+    s = start(); s.click("gear"); s.ack(); s.ack(); s.pending = nil
+    s.move("field"); assert(not s.pending); s.option("recover"); s.complete()
+    assert(s.worn.NECK.id == A and s.worn.RING2.id == "1012")
+    s = start(); s.env.INV_USER_SLOT_LIMIT = 10; s.click("gear"); assert(not s.pending)
+    s.readonly = true; s.click("neck"); assert(not s.pending)
+    s = start(); s.click("neckAuto"); s.event("MOVE_ZONE"); s.map = "earring"
+    s = start(s); s.tick(0.3); s.complete(); assert(#s.requests == 2)
+    s = start(s); s.tick(1); assert(#s.requests == 2)
+    s.move("town"); s.complete(); s.move("mission"); assert(#s.requests == 4)
+    s = start(); s.click("neckAuto"); s.event("MOVE_ZONE"); s.map = "raid"; s.time = s.time + 130
+    s = start(s); s.tick(2); assert(not s.pending)
+    s = start(); s.click("pot"); s.buff = 4724; s.battle = 1; s.stats.HP = 1
+    s.event("BUFF_ADD", 4724); assert(#s.removed == 1)
+    for _, id in ipairs({4019, 140006, 6006, 6007, 123}) do s.buff = id; s.event("BUFF_ADD", id) end
+    s.event("BUFF_ADD", 4139)
+    s.buff, s.removable = 4139, "NO"; s.event("BUFF_ADD", 4139)
+    s.removable, s.buff_name = "YES", "Unrelated"; s.event("BUFF_UPDATE", 4139)
+    assert(#s.removed == 1)
+    s = start(); s.click("pot")
+    s.env.ADDONS.yomae = {_NEXUS_ADDONS = {settings = {vakarine_equip = {use = 1}}}}
+    s.buff = 4139; s.event("BUFF_ADD", 4139); s.click("neck"); s.click("gear")
+    assert(not s.pending and #s.removed == 0)
+    s = start()
+    s.worn.SHIRT.RandomOption_1 = nil
+    s.event("EQUIP_ITEM_LIST_GET"); s.tick(0.4)
+    assert(s.bar.children.hp.text:find("ff9926"))
+    s.worn.LH_SUB.RandomOption_1 = nil
+    s.event("EQUIP_ITEM_LIST_GET"); s.tick(0.4)
+    assert(s.bar.children.hp.text:find("ffffff"))
+    s.stats.HP = 35; s.tick(0.4); assert(s.bar.children.hp.text:find("ff9926"))
+    s.revenge = 0
+    for _, e in pairs(s.worn) do e.RandomOption_2 = nil end
+    s.event("EQUIP_ITEM_LIST_GET"); s.tick(0.4); assert(s.bar.children.hp.text:find("ffffff"))
+    s.buff, s.buff_name = 552, "RevengeState_buff"
+    s.tick(0.4); assert(s.bar.children.hp.text:find("ff9926"))
+    s = start()
+    for hp, expected in pairs({[0]="0%", [1]="<1%", [450]="45%", [451]=">45%", [1000]="100%"}) do
+        s.stats.HP, s.stats.maxHP = hp, 1000; s.tick(0.3)
+        local label = s.bar.children.hp.text
+        assert(label:find("HP " .. expected, 1, true), label)
+        assert((label:find("ff9926", 1, true) ~= nil) == (hp > 0 and hp <= 450))
+    end
+    s.bar:SetPos(990, -40); s.env.VAKARINESWITCH_DRAG_END()
+    s.click("gearAuto"); s.option("lock"); s = start(s)
+    assert(s.bar.x == 576 and s.bar.y == 0 and s.bar.move == 0)
+    -- A new character can have neither Revenge nor Vakarine bonuses.
+    s.revenge = 0
+    for _, e in pairs(s.worn) do e.RandomOption_1, e.RandomOption_2 = nil, nil end
+    s.cid = "200"; s.event("GAME_START"); s.tick(0.3)
+    assert(s.bar.visible == 1 and s.bar.x == 576 and s.bar.y == 0)
+    assert(s.bar.children.hp.text:find("ffffff"))
+    assert(s.bar.children.gearAuto.text:find("OFF") and s.bar.move == 0)
+    s.country = "Korean"; s = start(s); s.click("neck"); s.complete(); s.result("Animus re-equipped")
+    s.country = "Unknown"; s = start(s); s.battle = 1; s.click("gear"); s.result("in combat")
+    print("PASS VakarineSwitch " .. (client and "with client helpers" or "with simulated session"))
+end
