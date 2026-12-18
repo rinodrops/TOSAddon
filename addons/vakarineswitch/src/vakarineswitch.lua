@@ -1,6 +1,6 @@
 -- VakarineSwitch by rinodrops. Equipment changes are acknowledged by item identity.
 local folder = "../addons/vakarineswitch/"
-local version = "v1.0.7"
+local version = "v1.0.8"
 local notice_name, settings_name = "vakarineswitch_notice", "vakarineswitch_options"
 local animus = "NECK04_103"
 local slots = {"RH", "LH", "RH_SUB", "LH_SUB", "SHIRT", "PANTS", "GLOVES", "BOOTS",
@@ -15,7 +15,7 @@ local names = {
     RH_SUB = {"主武器2", "Main 2"}, LH_SUB = {"補助武器2", "Off-hand 2"},
     SHIRT = {"上半身", "Top"}, PANTS = {"下半身", "Bottom"}, GLOVES = {"手袋", "Gloves"},
     BOOTS = {"靴", "Boots"}, SHOULDER = {"肩防具", "Shoulder"}, BELT = {"ベルト", "Belt"},
-    RING1 = {"腕輪 1", "Bracelet 1"}, RING2 = {"腕輪 2", "Bracelet 2"}, NECK = {"首", "Neck"}
+    RING1 = {"腕輪1", "Bracelet 1"}, RING2 = {"腕輪2", "Bracelet 2"}, NECK = {"ネックレス", "Necklace"}
 }
 local potions = {
     [4011] = "Drug_HealHP_Dot", [4139] = "Drug_Heal100HP_Dot",
@@ -27,7 +27,7 @@ local layout = {x = 16, y = 320, lock = false}
 local notice, next_hp, next_scan, next_check, next_watch = nil, 0, 0, 0, 0
 local set_count, revenge, last_label = 0, 0
 local start_signal, tick_stage
-local last_settings_press
+local last_settings_press, menu
 local leaving, broken, last_conflict, observe_until = false, false, nil, nil
 local function t(ja, en) return jp and ja or en end
 local function now() return imcTime.GetAppTime() end
@@ -162,7 +162,7 @@ end
 
 local function load_character(id)
     cid, auto, job, travel, zone, notice, recovery = id
-    last_settings_press = nil
+    last_settings_press, menu = nil, nil
     leaving, broken, last_conflict, observe_until = false, false, nil, nil
     local settings, bad = read_file("settings")
     load_layout(settings)
@@ -258,33 +258,75 @@ end
 
 local function necklaces(want_animus)
     local result, found = {}, false
-    local list = session.GetInvItemList():GetGuidList()
+    local bag = session.GetInvItemList()
+    local list = bag and bag:GetGuidList()
+    if not list then return end
     for i = 0, list:Count() - 1 do
         local id = tostring(list:Get(i))
         if valid_id(id) then
-            local usable, matches = necklace(session.GetInvItemByGuid(id), want_animus)
+            local e = session.GetInvItemByGuid(id)
+            local usable, matches = necklace(e, want_animus)
             if matches then found = true end
-            if usable then result[#result + 1] = id end
+            if usable then
+                local level = not want_animus and tonumber(prop(object(e), "UseLv", -1)) or -1
+                result[#result + 1] = {id = id, level = level >= 0 and level or nil}
+            end
         end
     end
-    table.sort(result)
     return result, found
 end
 
-local function select_neck(want_animus)
-    if not want_animus and prefs.normal then
-        if necklace(session.GetInvItemByGuid(prefs.normal), false) then return prefs.normal end
-        return nil, t("登録した首飾りが使えません", "Registered necklace unavailable")
+-- Only rank regular necklaces. Never break a level tie with a GUID or item grade.
+-- A registered item is authoritative even if it is currently unavailable.
+local function regular_choice(preview)
+    local choice = {items = {}}
+    local pinned = prefs.normal
+    if pinned then
+        local id, current = worn("NECK")
+        if preview and id == pinned and object(current) and not is_animus(current) then
+            choice.id, choice.equipped = pinned, true
+        elseif necklace(session.GetInvItemByGuid(pinned), false) then
+            choice.id = pinned
+        end
+        choice.mode = choice.id and "manual" or "missing"
+        if not preview then return choice end
     end
-    local ids, found = necklaces(want_animus)
-    if #ids == 1 then return ids[1] end
+    local items = necklaces(false)
+    if not items then return {mode = "loading", items = {}} end
+    choice.items = items
+    table.sort(items, function(a, b)
+        if a.level == b.level then return a.id < b.id end
+        return (a.level or -1) > (b.level or -1)
+    end)
+    if pinned then return choice end
+    if #items == 0 then choice.mode = "none"
+    elseif #items > 1 and not items[#items].level then choice.mode = "unknown"
+    elseif #items > 1 and items[1].level == items[2].level then choice.mode = "tie"
+    else choice.mode, choice.id = "auto", items[1].id end
+    return choice
+end
+
+local function select_neck(want_animus)
+    if not want_animus then
+        local choice = regular_choice(false)
+        if choice.id then return choice.id end
+        if choice.mode == "missing" then
+            return nil, t("登録したネックレスが使えません", "Registered necklace unavailable")
+        elseif choice.mode == "none" then
+            return nil, t("交換用のネックレスがありません", "No alternate necklace")
+        elseif choice.mode ~= "loading" then
+            return nil, t("右クリックで通常のネックレスを登録", "Right-click to register a necklace")
+        end
+        return nil, t("所持品を読み込み中です", "Loading inventory")
+    end
+    local ids, found = necklaces(true)
+    if not ids then return nil, t("所持品を読み込み中です", "Loading inventory") end
+    if #ids == 1 then return ids[1].id end
     if #ids == 0 then
-        if not want_animus then return nil, t("交換用の首飾りがありません", "No alternate necklace") end
         if found then return nil, t("アニマスを装着できません", "Cannot equip Animus") end
         return nil, t("アニマスが見つかりません", "Animus not found")
     end
-    return nil, want_animus and t("使うアニマスを先に装着してください", "Equip the desired Animus first")
-        or t("右クリックで通常の首を登録", "Right-click to select a necklace")
+    return nil, t("使うアニマスを先に装着してください", "Equip the desired Animus first")
 end
 
 local function has_items(ids)
@@ -448,7 +490,7 @@ end
 
 local function position_settings()
     local panel = ui.GetFrame(settings_name)
-    if panel and panel:IsVisible() == 1 then near_bar(panel, bar:GetX(), 336, false) end
+    if panel and panel:IsVisible() == 1 then near_bar(panel, bar:GetX(), panel:GetHeight(), false) end
 end
 
 local function place_settings()
@@ -549,7 +591,7 @@ end
 local function setup_bar()
     local right = ui.RBUTTONDOWN or ui.RBUTTONUP
     local tip = {
-        gear = t("全装備を着直し、首が対象なら最後にアニマスを装着",
+        gear = t("全装備を着直し、ネックレスが対象なら最後にアニマスを装着",
             "Re-equip gear and finish with Animus if the necklace is included"),
         neck = t("アニマスを装着し直す", "Equip or re-equip Animus now"),
         gearAuto = t("全装備の自動着脱（入場後）", "Auto re-equip after entry"),
@@ -577,68 +619,7 @@ local function setup_bar()
     bar:SetEventScript(ui.LBUTTONUP, "VAKARINESWITCH_DRAG_END")
 end
 
-local function registered_name()
-    local id, current = worn("NECK")
-    local e = id == prefs.normal and current or session.GetInvItemByGuid(prefs.normal)
-    local name = prop(object(e), "Name", "")
-    if name == "" then return end
-    return dic.getTranslatedStr(name)
-end
 
-local function show_settings()
-    local panel = surface(settings_name, true)
-    panel:Resize(310, 336)
-    fill(panel, "background", 0, 0, 310, 336, "FF30373D")
-    local function label(name, y, text)
-        local c = control(panel, "richtext", name, 9, y, 292, 22)
-        c:SetText("{ol}{s13}" .. text)
-        c:AdjustFontSizeByWidth(292)
-        c:EnableHitTest(0)
-    end
-    local function button(key, x, y, w, text)
-        local b = control(panel, "button", key, x, y, w, 25)
-        b:SetSkinName("test_gray_button")
-        b:SetText("{ol}{s12}" .. text)
-        b:SetEventScript(ui.LBUTTONUP, "VAKARINESWITCH_OPTION")
-        return b
-    end
-    local function state(on) return on and "{#a2ffbc}ON" or "{#e6e8ea}OFF" end
-    label("header", 8, "VakarineSwitch")
-    button("close", 274, 4, 29, "X")
-    button("lock", 7, 33, 146, t("位置固定 ", "Lock position ") .. state(layout.lock))
-    button("sound", 157, 33, 146, t("成功音 ", "Success sound ") .. state(prefs.sound))
-    local normal = t("自動選択（候補1個）", "Auto (one candidate)")
-    if prefs.normal then
-        local ok, name = protected_call(registered_name)
-        if not ok then log_error("settings/necklace", name) end
-        if not ok or type(name) ~= "string" or name == "" then name = t("不在", "Unavailable") end
-        normal = name .. " [" .. prefs.normal:sub(-5) .. "]"
-    end
-    label("registered", 64, t("通常の首　", "Necklace  ") .. normal)
-    button("register", 7, 86, 146, t("装着中の首を登録", "Register equipped"))
-    button("forget", 157, 86, 146, t("登録解除", "Clear selection"))
-    button("returnNormal", 7, 114, 146, t("通常の首に戻す", "Equip regular necklace"))
-    button("recover", 157, 114, 146, t("未復帰の装備を復元", "Restore missing gear"))
-    label("hint", 146, t("全身着脱の対象（首単独の操作は別）", "Full gear slots (Animus is separate)"))
-    for i, slot in ipairs(slots) do
-        local name = names[slot]
-        button(slot, 7 + (i - 1) % 3 * 100, 168 + math.floor((i - 1) / 3) * 27,
-            96, t(name[1], name[2]) .. " " .. state(not prefs.skip[slot]))
-    end
-    label("footer", 308, t("左端をドラッグで移動　右クリックで設定", "Drag the handle. Right-click for settings."))
-    near_bar(panel, bar:GetX(), 336, false)
-    panel:ShowWindow(1)
-end
-
-function VAKARINESWITCH_SETTINGS()
-    if not prefs or leaving or cid ~= identity() then return end
-    -- A child and the bar can both receive the same right-button press.
-    local time = now()
-    if last_settings_press and time >= last_settings_press and time - last_settings_press < 0.12 then return end
-    last_settings_press = time
-    local panel = ui.GetFrame(settings_name)
-    if panel and panel:IsVisible() == 1 then panel:ShowWindow(0) else show_settings() end
-end
 
 function VAKARINESWITCH_DRAG_END()
     if not prefs or leaving or cid ~= identity() then return end
@@ -782,6 +763,11 @@ local function stop(reason, slot)
     if reason == "combat" then combat_notice() else notify(reason_text(reason)) end
 end
 
+local function play_success()
+    local ok, err = protected_call(function() imcSound.PlaySoundEvent("quest_ui_alarm_2") end)
+    if not ok then log_error("sound/play", err) end
+end
+
 local function success()
     local done = job
     reset_set(done)
@@ -794,9 +780,9 @@ local function success()
             or t("アニマス装着", "Animus equipped")
         if done.manual_gear then text = t("装備着脱完了・", "Gear re-equipped. ") .. text end
         notify(text, "green")
-        if prefs.sound then imcSound.PlaySoundEvent("quest_ui_alarm_2") end
+        if prefs.sound then play_success() end
     elseif done.restore then notify(t("装備を復元しました", "Equipment restored"), "green")
-    elseif done.normal then notify(t("通常の首を装着", "Necklace equipped"), "green")
+    elseif done.normal then notify(t("通常のネックレスを装着", "Necklace equipped"), "green")
     else notify(t("装備着脱完了", "Gear re-equipped"), "green") end
 end
 
@@ -903,7 +889,7 @@ local function plan_restore(regular)
         if id == "" or (slot == "NECK" and (id == recovery.temporary or regular and is_animus(current))) then
             local original = recovery.original[slot]
             if regular and not necklace(session.GetInvItemByGuid(original), false) then
-                return nil, t("登録した首飾りが使えません", "Registered necklace unavailable")
+                return nil, t("登録したネックレスが使えません", "Registered necklace unavailable")
             end
             if can_equip(session.GetInvItemByGuid(original)) then
                 plan.expected[slot] = id
@@ -1035,12 +1021,12 @@ local function begin(full, use_animus, command)
         if recovery and not restore then
             if pending_regular() then
                 if not normal then
-                    ui.SysMsg(t("右クリック → 通常の首に戻す", "Right-click and select Equip regular necklace."))
+                    ui.SysMsg(t("右クリック → 通常のネックレスに戻す", "Right-click and select Equip regular necklace."))
                     return
                 end
                 restore = true
             else
-                ui.SysMsg(t("右クリック → 未復帰の装備を復元", "Right-click and select Restore missing gear."))
+                ui.SysMsg(t("右クリック → 復元する", "Right-click and select Restore gear."))
                 return
             end
         end
@@ -1075,6 +1061,8 @@ local function begin(full, use_animus, command)
         if not save("recovery", plan.record) then return end
         recovery = plan.record
     end
+    hide_surface(settings_name)
+    menu = nil
     plan.index, job = 1, plan
     step()
 end
@@ -1115,10 +1103,302 @@ function VAKARINESWITCH_CLICK(frame, ctrl)
     end
 end
 
+-- Keep only plain values while the panel is open. Item and control objects
+-- may no longer be valid after changing equipment or visiting the barracks.
+local function item_view(e)
+    local obj = object(e)
+    if not obj then return end
+    local name, icon = prop(obj, "Name", ""), prop(obj, "Icon", "")
+    local ok, translated = pcall(function() return dic.getTranslatedStr(name) end)
+    if ok and type(translated) == "string" and translated ~= "" then name = translated end
+    if GET_ITEM_ICON_IMAGE then
+        local read, image_name = pcall(GET_ITEM_ICON_IMAGE, obj)
+        if read and image_name and image_name ~= "" then icon = image_name end
+    end
+    return {name = name ~= "" and name ~= "None" and name or t("名称不明", "Unknown item"),
+        icon = icon ~= "" and icon ~= "None" and icon or "unknown_item"}
+end
+
+local function read_menu()
+    local view = {mode = "loading", items = {}}
+    if not zone or not zone.started or job or leaving or not session.GetEquipItemList() then return view end
+    local id, current = worn("NECK")
+    if not id or id ~= "" and not object(current) then return view end
+    view = regular_choice(true)
+    view.worn = id
+    if id ~= "" then
+        view.current = item_view(current)
+        view.regular = not is_animus(current)
+    end
+    if view.equipped then view.selected = view.current end
+    for _, entry in ipairs(view.items) do
+        entry.item = item_view(session.GetInvItemByGuid(entry.id))
+        if entry.id == view.id then view.selected = entry.item end
+    end
+    if prefs.normal and view.mode == "missing" then
+        view.selected = item_view(session.GetInvItemByGuid(prefs.normal))
+        if view.selected then view.mode = "unusable" end
+    end
+    if recovery then
+        local missing = missing_slots()
+        if #missing > 0 then
+            local first = names[missing[1]]
+            view.missing = t(first[1], first[2])
+            if #missing > 1 then
+                view.missing = view.missing .. string.format(t(" ほか%d件", " + %d more"), #missing - 1)
+            end
+            view.return_only = pending_regular()
+        end
+    end
+    return view
+end
+
+local function update_menu()
+    local ok, view = protected_call(read_menu)
+    if not ok then
+        log_error("settings/necklace", view)
+        view = {mode = "loading", items = {}}
+    end
+    menu.view, menu.page = view, 1
+end
+
+local function menu_controls(panel)
+    -- Reuse existing controls, including the one handling the current click.
+    for i = 0, panel:GetChildCount() - 1 do panel:GetChildByIndex(i):ShowWindow(0) end
+    local c = {}
+    local function make(kind, key, x, y, w, h)
+        local field = control(panel, kind, key, x, y, w, h)
+        place(field, x, y, w, h)
+        field:ShowWindow(1)
+        return field
+    end
+    function c.text(key, x, y, w, text, tone, size)
+        local label = make("richtext", key, x, y, w, 18)
+        label:EnableHitTest(0)
+        label:SetText("{ol}{s" .. (size or 12) .. "}{#" .. (tone or "FFFFFF") .. "}" .. text)
+        label:AdjustFontSizeByWidth(w)
+    end
+    function c.pic(key, x, y, w, h, sprite, tone, hit)
+        local p = make("picture", key, x, y, w, h)
+        image(p, sprite, tone or "FFFFFFFF", hit)
+        place(p, x, y, w, h)
+        if hit then p:SetEventScript(ui.LBUTTONUP, "VAKARINESWITCH_OPTION") end
+        return p
+    end
+    function c.box(key, x, y, w, h, tone, hit)
+        return c.pic(key, x, y, w, h, "fullwhite", tone, hit)
+    end
+    function c.button(key, x, y, w, text, enabled)
+        local b = make("button", key, x, y, w, 25)
+        b:SetSkinName("test_gray_button")
+        b:SetText("{ol}{s12}" .. (enabled and "{#FFFFFF}" or "{#A5ABB2}") .. text)
+        b:SetEnable(enabled and 1 or 0)
+        b:SetEventScript(ui.LBUTTONUP, "VAKARINESWITCH_OPTION")
+        menu.enabled[key] = enabled
+    end
+    function c.icon(key, x, y, size, item)
+        c.box(key .. "Bg", x, y, size, size, item and "FFE7E1D1" or "FF4B5157")
+        c.pic(key, x + 1, y + 1, size - 2, size - 2, item and item.icon or "unknown_item")
+    end
+    function c.section(key, y, h)
+        local opened = menu.section == key
+        local button = c.box(key, 7, y, 306, h, opened and "FF46545D" or "FF38434B", true)
+        c.pic(key .. "Arrow", 293, y + math.floor((h - 12) / 2), 12, 12,
+            opened and "guild_arrow_down" or "grey_arrow_right")
+        return button
+    end
+    function c.switch(key, x, y, caption, on, tip)
+        c.box(key, x, y, 150, 26, "FF303A41", true):SetTextTooltip(tip)
+        c.text(key .. "Label", x + 7, y + 5, 94, caption)
+        c.box(key .. "Track", x + 103, y + 3, 43, 20, on and "FF246249" or "FF4A535B")
+        c.text(key .. "State", x + 112, y + 5, 32, on and "ON" or "OFF", on and "ADFFCE" or "E6E8EA")
+    end
+    return c
+end
+
+local function draw_necklaces(c, y)
+    local view = menu.view
+    local labels = {
+        none = t("所持品に候補なし", "No candidates in inventory"),
+        tie = t("必要Lvが同じです", "Highest required levels match"),
+        unknown = t("必要Lvを比較できません", "Cannot compare required levels"),
+        missing = t("登録品が見つかりません", "Registered item not found"),
+        loading = t("読み込み中", "Loading")
+    }
+    local title = view.selected and view.selected.name or labels[view.mode] or labels.loading
+    local needs_pin = view.mode == "tie" or view.mode == "unknown"
+    local pinned = prefs.normal ~= nil
+    local method, tone = t("未登録", "Unregistered"), "C5CDD2"
+    if pinned then
+        method, tone = t("手動登録", "Manual"), "FFDA89"
+        if view.mode == "unusable" then method = t("使用不可", "Unavailable") end
+    elseif view.mode == "auto" then method, tone = t("自動選択", "Auto"), "86E8EF"
+    elseif needs_pin then method, tone = t("要登録", "Register"), "FFBA89" end
+    c.section("necklaces", y, 43):SetTextTooltip(title)
+    c.icon("registeredIcon", 13, y + 6, 30, view.selected)
+    c.text("regularLabel", 49, y + 3, 105, t("通常のネックレス", "Regular necklace"), "D8E0E6")
+    if pinned then
+        c.box("bookmark", 158, y + 6, 9, 10, "FFFFDA89")
+        c.box("bookmarkL", 158, y + 16, 3, 2, "FFFFDA89")
+        c.box("bookmarkR", 164, y + 16, 3, 2, "FFFFDA89")
+    elseif view.mode == "auto" then
+        c.pic("automatic", 155, y + 4, 14, 14, "ps_icon_refresh", "FF86E8EF")
+    end
+    c.text("method", 171, y + 3, 68, method, tone)
+    local count = #view.items
+    if count > 1 then
+        c.text("count", 240, y + 3, 51, string.format(t("候補%d個", "%d items"), count), "D0D9E0", 11)
+    end
+    c.text("registered", 49, y + 20, 239, title, view.selected and "FFFFFF" or "D0D9E0", 13)
+    y = y + 46
+    if menu.section ~= "necklaces" then return y end
+    local per_page = 4
+    local first = (menu.page - 1) * per_page + 1
+    for i = first, math.min(count, first + per_page - 1) do
+        local entry, key = view.items[i], "candidate" .. (i - first + 1)
+        local picked = entry.id == view.id
+        if picked then c.pic(key .. "Check", 12, y + 4, 16, 16, "f1_settings_check") end
+        c.icon(key .. "Icon", 33, y + 1, 21, entry.item)
+        c.text(key, 60, y + 3, 165, entry.item and entry.item.name or labels.loading)
+        c.text(key .. "Level", 230, y + 3, 80, t("必要Lv ", "Req. Lv ") .. (entry.level or "?"), "CBD6DC")
+        y = y + 24
+    end
+    local pages = math.ceil(count / per_page)
+    if pages > 1 then
+        c.button("prev", 84, y, 40, "<", menu.page > 1)
+        c.text("page", 143, y + 4, 54, menu.page .. " / " .. pages)
+        c.button("next", 196, y, 40, ">", menu.page < pages)
+        y = y + 27
+    end
+    c.button("register", 8, y, 196, t("装着中のネックレスを登録", "Register equipped necklace"),
+        view.regular and view.worn ~= prefs.normal and not view.return_only)
+    c.button("forget", 208, y, 104, t("登録解除", "Unregister"), pinned and not view.return_only)
+    return y + 30
+end
+
+local function draw_slots(c, y)
+    local count = 0
+    for _, slot in ipairs(slots) do if not prefs.skip[slot] then count = count + 1 end end
+    c.section("slots", y, 29):SetTextTooltip(t("チェックした部位を着脱します", "Checked slots are re-equipped"))
+    c.text("slotLabel", 15, y + 6, 192, t("全身着脱の対象", "Full gear slots"), "FFFFFF", 13)
+    c.text("slotCount", 231, y + 6, 56, count .. " / " .. #slots, "D8E0E6")
+    y = y + 32
+    if menu.section ~= "slots" then return y end
+    for _, group in ipairs({{t("武器", "Weapons"), 1, 4}, {t("防具", "Armor"), 5, 10},
+        {t("装飾品", "Accessories"), 11, 13}}) do
+        c.text("group" .. group[2], 13, y, 160, group[1], "A4BBCB")
+        y = y + 18
+        -- Keep the main and off-hand members of each weapon set side by side.
+        local cols = group[2] == 1 and 2 or 3
+        local stride = math.floor(303 / cols)
+        for i = group[2], group[3] do
+            local slot, name = slots[i], names[slots[i]]
+            local col = (i - group[2]) % cols
+            local x = 9 + col * stride
+            local on = not prefs.skip[slot]
+            c.box(slot, x, y, stride - 1, 23, "FF2C343A", true)
+            c.pic(slot .. "Check", x + 3, y + 3, 17, 17, on and "hero_btn_check_on" or "hero_btn_check_off")
+            c.text(slot .. "Label", x + 23, y + 3, stride - 25, t(name[1], name[2]), on and "FFFFFF" or "ADB3B8")
+            if col == cols - 1 or i == group[3] then y = y + 24 end
+        end
+        y = y + 3
+    end
+    return y
+end
+
+local function show_settings()
+    local panel = surface(settings_name, true)
+    local c, view = menu_controls(panel), menu.view
+    menu.enabled = {}
+    local bg = c.box("background", 0, 0, 320, 170, "FF222A30")
+    c.text("header", 10, 6, 258, "VakarineSwitch  " .. version, "F2EFE6", 13)
+    c.button("close", 285, 2, 28, "X", true)
+    local y = 30
+    if view.missing then
+        c.box("warningBg", 7, y, 306, 29, "FF792729")
+        c.text("warning", 12, y + 6, 176, t("未復帰　", "Missing  ") .. view.missing)
+        c.button("recover", 191, y + 2, 120, t("復元する", "Restore gear"), not view.return_only)
+        y = y + 32
+    end
+    local current = view.current and view.current.name
+        or (view.worn == "" and t("未装着", "Empty") or t("読み込み中", "Loading"))
+    local wide = #current - select(2, current:gsub("[\128-\191]", "")) > (jp and 8 or 15)
+    c.icon("currentIcon", 13, y + 4, 30, view.current)
+    c.text("wornLabel", 49, y + 1, 104, t("装着中", "Equipped"), "C5CDD2")
+    c.text("current", 49, y + 18, wide and 260 or 109, current, "FFFFFF", 13)
+    local can_return = view.id and view.selected and not view.regular and (not view.missing or view.return_only) and not broken
+    c.button("returnNormal", wide and 8 or 161, y + (wide and 38 or 6), wide and 304 or 151,
+        view.regular and t("通常のネックレス装着中", "Regular equipped")
+            or t("通常のネックレスに戻す", "Equip regular necklace"), can_return)
+    y = draw_necklaces(c, y + (wide and 67 or 41))
+    y = draw_slots(c, y)
+    c.switch("lock", 7, y, t("位置固定", "Lock position"), layout.lock,
+        t("全キャラクター共通", "Shared by all characters"))
+    c.switch("sound", 163, y, t("成功音", "Success sound"), prefs.sound,
+        t("ON にすると成功音を1回再生します", "Turn on to preview the sound once"))
+    local h = y + 33
+    panel:Resize(320, h)
+    place(bg, 0, 0, 320, h)
+    near_bar(panel, bar:GetX(), h, false)
+    panel:ShowWindow(1)
+end
+
+local function refresh_settings()
+    if not menu then return end
+    local ok, err = protected_call(function()
+        update_menu()
+        show_settings()
+    end)
+    if not ok then
+        log_error("settings/draw", err)
+        hide_surface(settings_name)
+        menu = nil
+    end
+end
+
+function VAKARINESWITCH_SETTINGS()
+    if not prefs or leaving or cid ~= identity() then return end
+    -- A child and the bar can both receive the same right-button press.
+    local time = now()
+    if last_settings_press and time >= last_settings_press and time - last_settings_press < 0.12 then return end
+    last_settings_press = time
+    local panel = ui.GetFrame(settings_name)
+    if panel and panel:IsVisible() == 1 then
+        menu = nil
+        hide_surface(settings_name)
+    elseif not job then
+        menu = {}
+        refresh_settings()
+    end
+end
+
 local function option_action(key)
-    if key == "close" then hide_surface(settings_name); return end
+    if not menu then return end
+    if key == "close" then menu = nil; hide_surface(settings_name); return end
     if job then return end
-    if key == "returnNormal" or key == "recover" then
+    if key == "necklaces" or key == "slots" then
+        if menu.section == key then menu.section = nil else menu.section = key end
+        menu.page = 1
+        show_settings()
+        return
+    elseif key == "prev" or key == "next" then
+        if not menu.enabled[key] then return end
+        menu.page = menu.page + (key == "next" and 1 or -1)
+        show_settings()
+        return
+    elseif key == "returnNormal" or key == "recover" then
+        if not menu.enabled[key] then return end
+        if key == "returnNormal" then
+            local shown = menu.view
+            update_menu()
+            if not menu.view.selected or menu.view.id ~= shown.id or menu.view.worn ~= shown.worn then
+                show_settings()
+                ui.SysMsg(t("ネックレスの候補が変わりました。再確認してください。",
+                    "Necklace selection changed. Check the updated list."))
+                return
+            end
+        end
+        menu = nil
         hide_surface(settings_name)
         begin(false, false, key)
         return
@@ -1128,20 +1408,33 @@ local function option_action(key)
         paint_bar()
         show_settings()
         return
-    elseif key == "sound" then
-        prefs.sound = not prefs.sound
-    elseif key == "register" then
-        local id, e = worn("NECK")
-        if not valid_id(id) or is_animus(e) or not object(e) then
-            ui.SysMsg(t("アニマス以外の首飾りを先に装着してください。", "Equip a necklace other than Animus first."))
-            return
+    end
+    local target, field, value
+    if key == "sound" then
+        target, field, value = prefs, "sound", not prefs.sound
+    elseif key == "register" or key == "forget" then
+        if not menu.enabled[key] then return end
+        target, field = prefs, "normal"
+        if key == "register" then
+            local id, e = worn("NECK")
+            if not valid_id(id) or id ~= menu.view.worn or is_animus(e) or not object(e) then
+                ui.SysMsg(t("装着中のネックレスを確認してください。", "Check the equipped necklace."))
+                refresh_settings()
+                return
+            end
+            value = id
         end
-        prefs.normal = id
-    elseif key == "forget" then prefs.normal = nil
-    elseif names[key] then prefs.skip[key] = not prefs.skip[key]
+    elseif names[key] and menu.section == "slots" then
+        target, field, value = prefs.skip, key, not prefs.skip[key]
     else return end
-    save("settings", prefs)
-    paint_bar()
+    local old = target[field]
+    target[field] = value
+    if not save("settings", prefs) then
+        target[field] = old
+    elseif key == "sound" and value then
+        play_success()
+    end
+    if field == "normal" then update_menu() end
     show_settings()
 end
 
@@ -1149,7 +1442,10 @@ function VAKARINESWITCH_OPTION(frame, ctrl)
     if not prefs or cid ~= identity() or leaving then return end
     local key = ctrl:GetName()
     local ok, err = protected_call(function() option_action(key) end)
-    if not ok then report_error("option/" .. key, err) end
+    if not ok then
+        if key == "returnNormal" or key == "recover" then report_error("option/" .. key, err)
+        else log_error("option/" .. key, err) end
+    end
 end
 
 -- Use map metadata, never a hard-coded map number or a per-raid policy.
@@ -1174,7 +1470,7 @@ local function map_info()
 end
 
 local function depart()
-    start_signal = nil
+    start_signal, menu = nil, nil
     if not zone or leaving then return end
     reset_set(job)
     auto, job, leaving = nil, nil, true
@@ -1210,7 +1506,7 @@ local function enter_zone(destination)
         if age < 0 or age > 90 or elapsed < 0 or elapsed > 95 then previous = nil end
         if not save("travel", {consumed = true}) then previous = nil end
     end
-    zone, travel, leaving, auto, job = destination, nil, false, nil, nil
+    zone, travel, leaving, auto, job, menu = destination, nil, false, nil, nil, nil
     set_count, revenge = 0, 0
     hide_surface(settings_name)
     clear_notice()
@@ -1248,6 +1544,7 @@ local function arrive(msg)
             and (not map or map == "" or map == "None" or map == zone.map) then
             zone.started = signal.at
             next_check, next_hp, next_scan = 0, 0, 0
+            refresh_settings()
         end
     end
 end
@@ -1350,6 +1647,7 @@ end
 local function on_event(msg)
     if msg == "EQUIP_ITEM_LIST_GET" then
         next_scan, next_check = 0, 0
+        if menu and not job and not leaving and cid == identity() then refresh_settings() end
         return
     end
     if msg == "CHANGE_RESOLUTION" then

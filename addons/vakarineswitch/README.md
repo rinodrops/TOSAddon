@@ -8,49 +8,59 @@
 
 1. New Nexus Addons の設定で **Vakarine Equip 本体を OFF** にします。右クリックで自動着脱だけを切ると、バフの処理が残ることがあります。Auto Keeper の装備着脱とポーション解除も無効にします。
 2. ゲームを終了します。旧 Vakarine Helper と旧版の `_vakarineswitch-💧-*.ipf` は `data/` の外に退避し、テスト版 ZIP 内の `data/` と `addons/` をゲームの同名フォルダーに統合します。設定と復元記録は残してください。
-3. `data/_vakarineswitch-💧-v1.0.7.ipf` と **`addons/vakarineswitch/`** を確認し、ゲームを起動します。空フォルダーが展開されなかった場合は手動で作成してください。前提アドオンはありません。
+3. `data/_vakarineswitch-💧-v1.0.8.ipf` と **`addons/vakarineswitch/`** を確認し、ゲームを起動します。空フォルダーが展開されなかった場合は手動で作成してください。前提アドオンはありません。
 
 ## バーの操作
 
-**バーの位置と位置固定は、同じゲームフォルダーを使う全キャラクターで共通です。** 3つのスイッチ、対象部位、通常の首の登録、成功音、復元記録はキャラクター別です。復讐やヴァカリネの恩恵がないキャラクターにもバーが表示されます。
+**バーの位置と位置固定は、同じゲームフォルダーを使う全キャラクターで共通です。** 3つのスイッチ、対象部位、通常のネックレスの登録、成功音、復元記録はキャラクター別です。復讐やヴァカリネの恩恵がないキャラクターにもバーが表示されます。
 
 新規導入時は画面左端から16、上から320の位置に表示されます。旧版から更新すると、共通設定がない場合に最初に読み込んだ保存済みの位置と固定状態を引き継ぎます。位置は左端の二本線で変更できます。画面の再初期化後はバーを再表示し、解像度が変わってはみ出した場合は、固定中でも画面内に戻します。
 
 | 操作 | 動作 |
 | --- | --- |
 | 左端の二本線をドラッグ | バーを移動 |
-| 鎧をクリック | 全身着脱を1回実行し、首が対象なら最後にアニマスを装着。右の ON/OFF はレイド入場後の自動着脱 |
-| 首飾りをクリック | アニマスを装着または付け直し。右の ON/OFF は入場後と退場後の自動実行 |
+| 鎧をクリック | 全身着脱を1回実行し、ネックレスが対象なら最後にアニマスを装着。右の ON/OFF はレイド入場後の自動着脱 |
+| ネックレスをクリック | アニマスを装着または付け直し。右の ON/OFF は入場後と退場後の自動実行 |
 | 白い小瓶をクリック | 黄色い斜線がある間、HP ポーションの継続回復を付与・更新時に解除 |
-| バーを右クリック | 通常の首の登録・解除、通常の首に戻す、復元、対象部位、位置固定、成功音 |
+| バーを右クリック | 通常のネックレスの登録・解除、通常のネックレスに戻す、復元、対象部位、位置固定、成功音 |
 
-**鎧ボタンで手動着脱する場合**は、全身着脱で下げた HP 率を保つため、自動スイッチが両方 OFF でも最後にアニマスを着けます。通常の首飾りからは直接アニマスに替え、アニマスを装着中なら同じ個体を付け直します。装着できるアニマスがない場合や候補が複数ある場合は元の首飾りを戻して理由を表示します。首を対象から外すと、鎧ボタンでは首飾りを変更しません。
+**鎧ボタンで手動着脱する場合**は、全身着脱で下げた HP 率を保つため、自動スイッチが両方 OFF でも最後にアニマスを着けます。通常のネックレスからは直接アニマスに替え、アニマスを装着中なら同じ個体を付け直します。装着できるアニマスがない場合や候補が複数ある場合は元のネックレスを戻して理由を表示します。ネックレスを対象から外すと、鎧ボタンではネックレスを変更しません。
 
-**JSR で首だけを替える場合**は、鎧 OFF・首飾り ON にします。町で親善試合を終えた後や女神像・アンビリカルコードの効果を受けた後は、必要に応じて手動で首飾りを押します。入場後と町・フィールドへの退場後は自動で付け直します。レイドの判定にはマップ情報を使い、通常の移動では操作しません。
+**JSR でネックレスだけを替える場合**は、鎧 OFF・ネックレス ON にします。町で親善試合を終えた後や女神像・アンビリカルコードの効果を受けた後は、必要に応じて手動でネックレスを押します。入場後と町・フィールドへの退場後は自動で付け直します。レイドの判定にはマップ情報を使い、通常の移動では操作しません。
 
 マップ移動直後はバーに `HP --%` と表示します。ゲームの `GAME_START_3SEC` 通知を受けてから HP と装備の確認を始めます。自動着脱はその後、装備と所持品が揃い次第1回だけ行います。準備確認は0.2秒間隔で最大25回、最長5秒です。時間切れ、戦闘中、または待機中に手動で着脱した場合は、その回の自動着脱を見送ります。
 
-- アニマスを装着中は、別の首飾りを一度着けてから元のアニマスに戻します。交換用が1個なら自動で選びます。複数ある場合は希望の品を装着し、右クリック → **装着中の首を登録** で指定します。登録した品が使えないときは停止します。アニマス自体が複数ある場合は使う品を先に装着してください。
-- 首飾りボタンを押すと、装備中の首と所持品を確認します。アニマスがなければ「アニマスが見つかりません」、所持していても使えなければ「アニマスを装着できません」と2秒間表示します。どちらの場合も装備は変更しません。
-- 全身着脱は武器2セット、防具、肩、ベルト、腕輪2個、首の計13枠が対象です。空き枠と設定で除外した部位は飛ばします。所持品に空きを確保してください。両方 ON のときは、入場後の全身着脱の最後にアニマスを着けます。全身の対象から首を外しても首単独の操作は有効です。
+- ネックレスボタンでアニマスを付け直すときは、通常のネックレスを一度着けてから元のアニマスに戻します。アニマスを複数持っている場合は、使う品を先に装着してください。
+- ネックレスボタンを押すと、装備中のネックレスと所持品を確認します。アニマスがなければ「アニマスが見つかりません」、所持していても使えなければ「アニマスを装着できません」と2秒間表示します。どちらの場合も装備は変更しません。
+- 全身着脱は武器2セット、防具、肩、ベルト、腕輪2個、ネックレスの計13枠が対象です。空き枠と設定で除外した部位は飛ばします。所持品に空きを確保してください。両方 ON のときは、入場後の全身着脱の最後にアニマスを着けます。全身の対象からネックレスを外してもネックレス単独の操作は有効です。
 - **斜線ありの間は低 HP でも継続回復を止めます。** 飲んだ瞬間の回復や既に起きた回復は残るため、HP が必ず45%以下に収まる保証はありません。HP・SP 複合回復、リバイブ、ヒールは対象外です。ポーションを自動で使用する機能はありません。
 - HP のオレンジは復讐の目安です。状態バフを取得できない場合は復讐の数値と HP 比率で判定します。通常は35%以下、ヴァカリネの恩恵が4つ以上なら45%以下です。
+
+## 右クリック設定
+
+バーを右クリックすると、装着中の品と**通常のネックレス**のアイコンと名前が表示されます。設定を開くだけでは装備は変わりません。見出しを押すと、候補の名前と装備に必要なレベルを4件ずつ確認できます。
+
+- **自動選択**（水色）では、所持品にある装着可能な通常のネックレスから、必要レベルが最も高い品を選びます。候補が複数あるときは、折りたたんだ状態でも個数を表示します。最高レベルが同じ品が複数ある場合や、必要レベルを比較できない場合は「要登録」と表示し、選択を保留します。
+- **手動登録**（金色）を使うには、希望の品を装着し、**通常のネックレス → 装着中のネックレスを登録** を押します。手動登録が最優先です。登録品が使えないときは他の品に切り替えません。**登録解除** で自動選択に戻ります。登録・解除だけでは着脱しません。
+- **通常のネックレスに戻す** で表示中の品に替えます。所持品が変わって別の品が選ばれた場合は、表示を確認してからもう一度押してください。
+- **全身着脱の対象** では、チェックした部位を着脱します。**位置固定** は全キャラクター共通です。
+- **成功音** を OFF から ON にすると、保存後に1回試聴できます。以後はアニマスの装着を確認したときに鳴ります。
 
 ## 中断と復元
 
 全身着脱の前に、対象の武器セットを装備画面で選べるか確認します。防具と腕輪を先に戻し、武器は1番、2番の順に装備先を選んで主武器と補助武器を戻します。終了時には元の選択に戻します。処理中は装備やセットを手動で変更しないでください。
 
-2番セットは主武器と補助武器が一緒に外れることがあります。両方装着している場合、対象部位の「主武器2」「補助武器2」は両方 ON または両方 OFF にしてください。設定が異なると、除外した品を外さないよう全身着脱を開始しません。
+2番セットは主武器と補助武器が一緒に外れることがあります。両方装着している場合、対象部位の「主武器2」「補助武器2」は両方にチェックを入れるか、両方のチェックを外してください。設定が異なると、除外した品を外さないよう全身着脱を開始しません。
 
-緑の装着通知は対象のアニマスが新たに装着されたことを示します。戦闘中は着脱せず、戦闘終了後の自動再試行もしません。**赤い未復帰警告が残ったら、戦闘を離れて装備を確認し、右クリック → 未復帰の装備を復元** を選びます。自分で別の品を着けた部位は上書きしません。復元できない場合は元の品を手動で装着してください。
+緑の装着通知は対象のアニマスが新たに装着されたことを示します。戦闘中は着脱せず、戦闘終了後の自動再試行もしません。**赤い未復帰警告が残ったら、戦闘を離れて装備を確認し、右クリック → 復元する** を選びます。自分で別の品を着けた部位は上書きしません。復元できない場合は元の品を手動で装着してください。
 
-旧版で通常の首飾りからアニマスへの交換が中断し、**「装備未復帰　首」** が残ることがあります。アニマスを装着中で、記録が登録済みの通常ネックレス1点だけなら、右クリック → **通常の首に戻す** を選べます。元の首飾りの装着が確認されると警告が消えます。その後、首飾りアイコンでアニマスを装着できます。設定ファイルの削除は不要です。
+旧版で通常のネックレスからアニマスへの交換が中断し、**「装備未復帰　ネックレス」** が残ることがあります。アニマスを装着中で、記録が登録済みの通常のネックレス1点だけなら、右クリック → **通常のネックレスに戻す** を選べます。元のネックレスの装着が確認されると警告が消えます。その後、ネックレスアイコンでアニマスを装着できます。設定ファイルの削除は不要です。
 
 「装備未復帰　主武器2 ほか10件」は、主武器2を含む計11枠が元に戻っていないことを示します。`addons/vakarineswitch/` の `layout.json` に共通の位置と固定状態を、それ以外の JSON ファイルにキャラクター別の設定と復元記録を保存します。書き込みができない場合は装備を外す前に停止します。復元が終わるまで記録を削除しないでください。
 
 Lua エラーや装備変更のタイムアウトが起きると、`addons/vakarineswitch/errors.log` に日時、バージョン、マップ、処理名、原因を追記します。着脱中は手順と部位も記録します。マップ切り替え時に中断が再発したら、設定は消さずに発生時刻付近のログを確認してください。
 
-テストでは、町での首替え、全身着脱後の武器2セットと左右の腕輪、入退場ごとの動作、通知、再起動後の設定を確認してください。不具合は、発生場面、3つのスイッチの状態、通知内容を添えてお知らせください。
+テストでは、町でのネックレスの付け替え、全身着脱後の武器2セットと左右の腕輪、入退場ごとの動作、通知、再起動後の設定を確認してください。不具合は、発生場面、3つのスイッチの状態、通知内容を添えてお知らせください。
 
 ## English
 
@@ -60,7 +70,7 @@ VakarineSwitch is a team test build for Revenge users. All three switches start 
 
 1. Disable **Vakarine Equip itself** in New Nexus Addons. Disabling only its automatic gear changes can leave buff handling active. Disable overlapping gear and potion features in Auto Keeper.
 2. Close the game. Move Vakarine Helper and any older `_vakarineswitch-💧-*.ipf` outside `data/`. Merge the ZIP's `data/` and `addons/` directories into the game directory. Keep your settings and recovery files.
-3. Check for `data/_vakarineswitch-💧-v1.0.7.ipf` and **`addons/vakarineswitch/`**. Create the settings directory if your ZIP tool skipped it. Start the game. No other addon is required.
+3. Check for `data/_vakarineswitch-💧-v1.0.8.ipf` and **`addons/vakarineswitch/`**. Create the settings directory if your ZIP tool skipped it. Start the game. No other addon is required.
 
 ### Controls
 
@@ -72,12 +82,22 @@ New installations start 16 pixels from the left and 320 pixels from the top. On 
 - Click the armor to re-equip gear once. To help keep your HP percentage low, this manual action equips Animus last even with both automatic switches off. It goes straight from a regular necklace to Animus or re-equips the same Animus you were wearing. If no single usable Animus can be selected, it restores the original necklace and explains why. Excluding the necklace leaves it untouched.
 - The switch next to the armor controls automatic gear changes after raid entry. Turn on both switches to finish that automatic swap with Animus. The 13 slots include both weapon sets, armor, shoulder, belt, both bracelets and the necklace. Leave inventory space for all selected items.
 - Click the necklace to equip or refresh Animus. Its switch runs after raid entry and after returning to town or the field. For necklace-only JSR runs, use armor OFF and necklace ON. Refresh manually after a duel, statue buff or Lifeline as needed. Both switches ON combine the entry actions. Excluding the necklace from full gear does not disable the separate Animus action.
-- If wearing Animus, keep one usable alternative necklace in your inventory. If you have several, equip the preferred one and select **Register equipped**. If you own multiple copies of Animus, equip the one you want first.
+- Keep a usable regular necklace in your inventory to refresh Animus. The addon briefly equips that necklace before putting the same Animus back on. If you own multiple copies of Animus, equip the one you want first.
 - Clicking the necklace checks your equipped necklace and inventory. The bar shows **Animus not found** if you have no Animus or **Cannot equip Animus** if you have one but cannot use it. Both messages last two seconds and leave your gear unchanged.
 - Click the white bottle to toggle cancellation. **A yellow slash cancels HP potion regeneration even at low HP.** The initial heal remains. Combined HP/SP effects, Revive and Heal are excluded. No items are consumed automatically. HP can exceed 45%.
 - Orange HP indicates likely Revenge activation. If the state buff is unavailable, the addon checks the Revenge stat and the HP threshold of 35%, or 45% with at least four Vakarine bonuses.
 
 After a map change, the bar shows `HP --%` until the game sends `GAME_START_3SEC`. HP and gear checks begin then. Automatic swaps run once when equipment and inventory are ready. The addon checks every 0.2 seconds, up to 25 times over five seconds. A timeout, combat or a manual swap while waiting cancels that automatic swap.
+
+### Right-click settings
+
+Right-click the bar to see the equipped item and the **Regular necklace** by name and icon. Opening settings leaves your gear unchanged. Expand **Regular necklace** to see candidates and their required levels, four per page.
+
+- **Auto** (light blue) picks the usable regular necklace with the highest required level in your inventory. The collapsed row shows the number of candidates when there are several. If the highest level is tied or levels cannot be compared, the panel shows **Register** and waits for a manual choice.
+- For **Manual** (gold), equip your preferred item, then select **Regular necklace → Register equipped necklace**. Registration takes priority. If that item is unavailable, the addon stops. **Unregister** restores automatic selection. Neither action changes your gear.
+- **Equip regular necklace** equips the displayed item. If your inventory changes and a different item is selected, check the updated selection before clicking again.
+- Expand **Full gear slots** and check the slots to re-equip. **Lock position** applies to all characters.
+- Turn **Success sound** from OFF to ON to hear a single preview after the setting is saved. The sound then plays when an Animus equip is confirmed.
 
 ### Recovery and testing
 
@@ -85,11 +105,11 @@ After a map change, the bar shows `HP --%` until the game sends `GAME_START_3SEC
 
 Before removing gear, the addon checks that it can select each required weapon set in the equipment window. It restores armor and bracelets first, then the main and off-hand items in each weapon set. It returns to the original selection when finished. Avoid switching sets or changing gear during the operation.
 
-The game may remove both weapons in set two together. If both slots are occupied, set **Main 2** and **Off-hand 2** both ON or both OFF. With mixed settings, the addon stops before removing any gear to protect the excluded item.
+The game may remove both weapons in set two together. If both slots are occupied, check or clear **Main 2** and **Off-hand 2** together. With mixed settings, the addon stops before removing any gear to protect the excluded item.
 
-Green confirms a new Animus equip. Combat stops gear changes without automatic retries. If a red warning persists, leave combat, inspect your equipment and right-click the bar to **Restore missing gear**. Manual replacements are preserved. Re-equip the original items yourself if necessary. Keep the recovery files in `addons/vakarineswitch/` until the warning clears.
+Green confirms a new Animus equip. Combat stops gear changes without automatic retries. If a red warning persists, leave combat, inspect your equipment and right-click the bar to **Restore gear**. Manual replacements are preserved. Re-equip the original items yourself if necessary. Keep the recovery files in `addons/vakarineswitch/` until the warning clears.
 
-An interrupted swap to Animus in an older version may leave a **Missing gear  Neck** warning. If you are wearing Animus and the recovery record contains only your registered regular necklace, right-click the bar and select **Equip regular necklace**. Once the original necklace is back on, the warning clears. Click the necklace icon to equip Animus again. Keep your settings files.
+An interrupted swap to Animus in an older version may leave a **Missing gear  Necklace** warning. If you are wearing Animus and the recovery record contains only your registered regular necklace, right-click the bar and select **Equip regular necklace**. Once the original necklace is back on, the warning clears. Click the necklace icon to equip Animus again. Keep your settings files.
 
 Lua errors and gear change timeouts are recorded in `addons/vakarineswitch/errors.log`. Entries include the time, version, map, operation and cause, plus the step and slot during a swap. If an interruption occurs during a map change, keep your settings and check the log around the time of the interruption.
 

@@ -10,16 +10,28 @@ local function gear(id, slot, cls)
 end
 
 local function window(name)
-    local f = {name = name, children = {}, visible = 1, x = 0, y = 0, events = {}}
+    local f = {name = name, children = {}, order = {}, visible = 1, x = 0, y = 0, events = {}}
     function f:GetChild(key) return self.children[key] end
-    function f:CreateOrGetControl(_, key)
-        self.children[key] = self.children[key] or window(key)
+    function f:GetChildCount() return #self.order end
+    function f:GetChildByIndex(i) return self.order[i + 1] end
+    function f:CreateOrGetControl(kind, key)
+        if not self.children[key] then
+            self.children[key] = window(key)
+            self.children[key].kind = kind
+            self.order[#self.order + 1] = self.children[key]
+        end
+        assert(self.children[key].kind == kind, key)
         return self.children[key]
     end
     function f:GetName() return self.name end
     function f:SetEventScript(ev, fn) self.events[ev] = fn end
     function f:SetText(v) self.text = v end
     function f:GetWidth() return self.w end
+    function f:GetHeight() return self.h end
+    function f:SetImage(key) self.image = key end
+    function f:SetEnable(value) self.enabled = value end
+    function f:EnableHitTest(value) self.hit = value end
+    function f:SetTextTooltip(value) self.tooltip = value end
     function f:Resize(w, h) self.w, self.h = w, h end
     function f:SetMargin(x, y) self.left, self.top = x, y end
     function f:SetOffset(x, y) self.x, self.y = x, y end
@@ -32,7 +44,7 @@ local function window(name)
     function f:SetUpdateScript(v) self.update = v end
     function f:EnableHideUpdate(v) self.update_hidden = v end
     for _, k in ipairs({"SetSkinName","SetTitleBarSkin","SetLayerLevel","SetGravity","EnableHittestFrame",
-        "SetImage","SetEnableStretch","SetColorTone","EnableHitTest","SetTextTooltip","Start","AdjustFontSizeByWidth"}) do
+        "SetEnableStretch","SetColorTone","Start","AdjustFontSizeByWidth"}) do
         f[k] = noop
     end
     return f
@@ -91,7 +103,10 @@ local function mock(source, names, json, client, saved)
     env.require = function(key) assert(key == "json_imc"); return json or vim.json end
     env.os = {time = function() return math.floor(s.time) end}
     env.imcTime = {GetAppTime = function() return s.time end}
-    env.imcSound = {PlaySoundEvent = function() s.sound = s.sound + 1 end}
+    env.imcSound = {PlaySoundEvent = function(event)
+        assert(event == "quest_ui_alarm_2")
+        s.sound = s.sound + 1
+    end}
     env.option = {GetCurrentCountry = function() return s.country or "Japanese" end}
     env.mouse = {IsLBtnPressed = function() return s.dragging and 1 or 0 end}
     env.ui = {LBUTTONUP = 1, RBUTTONUP = 2, RBUTTONDOWN = 3, GetClientInitialWidth = function() return s.width or 800 end,
@@ -234,15 +249,31 @@ local function mock(source, names, json, client, saved)
     function s.click(name, frame, event)
         local f = frame or bar
         local c = assert(f.children[name], name)
+        if frame then
+            assert(f.visible == 1 and c.visible == 1 and c.hit ~= 0, name)
+            if c.enabled == 0 then return end
+        end
         env[assert(c.events[event or 1])](f, c)
     end
-    function s.option(key)
+    function s.panel()
         local p = frames.vakarineswitch_options
         if not p or p.visible == 0 then
             s.time = s.time + 0.2
             s.click("hp", nil, env.ui.RBUTTONDOWN)
         end
-        s.click(key, frames.vakarineswitch_options)
+        p = assert(frames.vakarineswitch_options, s.log)
+        assert(p.visible == 1, s.log)
+        return p
+    end
+    function s.option(key)
+        local p = s.panel()
+        if not p.children[key] or p.children[key].visible == 0 then
+            if key == "register" or key == "forget" then s.click("necklaces", p)
+            else
+                for _, name in ipairs(slots) do if key == name then s.click("slots", p) end end
+            end
+        end
+        s.click(key, p)
     end
     function s.move(map, defer)
         s.event("MOVE_ZONE")
@@ -270,6 +301,185 @@ return function(source, names, json, client)
         local s = start()
         s.worn.NECK, s.bag[A], s.bag[N] = s.bag[N], s.worn.NECK, nil
         return s
+    end
+    -- The folded preview, return action and Animus refresh use the same level order.
+    local function alternatives(s)
+        s.bag[N].UseLv, s.bag[N].ItemGrade = 480, 9
+        s.bag[N].Icon = "chain"
+        local high = gear("333", "NECK", "Drop")
+        high.UseLv, high.ItemGrade, high.Icon, high.ItemType = "540", 1, "blue", "Equip"
+        s.bag["333"] = high
+        local blocked = gear("334", "NECK", "Bound")
+        blocked.UseLv, blocked.EquipActionType = 600, "EquipCharacterBelonging"
+        s.bag["334"] = blocked
+        s.bag["335"] = gear("335", "BELT", "Belt")
+        s.bag["335"].UseLv = 700
+        s.env.dic.getTranslatedStr = function(name) return name == "Drop" and "青いしずく" or name end
+    end
+    local function in_bounds(p, width, height)
+        assert(p.x >= 0 and p.y >= 0 and p.x + p.w <= width and p.y + p.h <= height)
+        for _, child in ipairs(p.order) do
+            if child.visible == 1 then
+                assert(child.x >= 0 and child.y >= 0 and child.x + child.w <= p.w
+                    and child.y + child.h <= p.h, child.name)
+            end
+        end
+    end
+    do
+        local s, scans = start(), 0
+        alternatives(s)
+        local read = s.env.session.GetInvItemList
+        s.env.session.GetInvItemList = function()
+            scans = scans + 1
+            return read()
+        end
+        local p = s.panel()
+        local c, h = p.children, p.h
+        assert(c.current.text:find("NECK04_103") and c.registered.text:find("{#FFFFFF}青いしずく", 1, true))
+        assert(c.registeredIcon.image == "blue" and c.method.text:find("自動選択") and c.count.text:find("2個"))
+        assert(c.returnNormal.enabled == 1 and not c.recover and not c.register and not c.NECK)
+        s.option("necklaces")
+        assert(p.h > h and c.register.enabled == 0 and c.forget.enabled == 0)
+        assert(c.candidate1.text:find("青いしずく") and c.candidate1Level.text:find("540"))
+        assert(c.candidate1Check.visible == 1 and c.candidate2Level.text:find("480"))
+        s.option("slots")
+        assert(c.register.visible == 0 and c.candidate1.visible == 0 and c.NECKLabel.text:find("ネックレス"))
+        assert(c.RH.y == c.LH.y and c.RH_SUB.y == c.LH_SUB.y and c.RH_SUB.y > c.RH.y)
+        assert(c.NECKCheck.image == "hero_btn_check_on" and c.slotCount.text:find("13 / 13"))
+        s.option("slots")
+        assert(p.h == h and c.NECK.visible == 0)
+        s.tick(10)
+        s.option("close")
+        assert(scans == 1 and #s.requests == 0 and not next(s.disk) and not s.log)
+        s.option("returnNormal")
+        assert(s.pending.id == "333"); s.complete()
+        assert(s.worn.NECK.id == "333" and not s.disk["settings_100.json"])
+        s = start(); alternatives(s); s.click("neck")
+        assert(s.pending.id == "333"); s.complete()
+        assert(#s.requests == 2 and s.worn.NECK.id == A and not s.log)
+        s.click("neckAuto"); s.move("jsr"); s.complete()
+        assert(s.requests[3].id == "333" and s.requests[4].id == A)
+    end
+    do
+        local s = start()
+        alternatives(s)
+        for _, value in ipairs({540, "None", -1}) do
+            s.bag[N].UseLv = value
+            local c = s.panel().children
+            assert(c.returnNormal.enabled == 0 and c.method.text:find("要登録") and c.count.text:find("2個"))
+            assert(c.registered.text:find(value == 540 and "同じ" or "比較"))
+            s.option("returnNormal"); s.option("close")
+            s.click("neck"); s.result("右クリック")
+            assert(not s.pending and #s.requests == 0 and not next(s.disk))
+        end
+        s.bag[N], s.bag["333"] = nil, nil
+        local c = s.panel().children
+        assert(c.method.text:find("未登録") and c.registeredIcon.image == "unknown_item")
+        assert(c.registered.text:find("候補なし") and c.count.visible == 0 and c.returnNormal.enabled == 0)
+        s.option("close")
+        s.bag[N] = gear(N, "NECK", "Single")
+        assert(s.panel().children.registered.text:find("Single"))
+        s.option("returnNormal"); s.complete()
+        assert(s.worn.NECK.id == N)
+    end
+    do
+        local s = start()
+        alternatives(s)
+        local p = s.panel()
+        s.bag["333"] = nil
+        s.option("returnNormal")
+        assert(not s.pending and p.visible == 1 and p.children.registered.text:find("Regular"))
+        s.option("returnNormal"); s.complete(); assert(s.worn.NECK.id == N)
+        s.option("register")
+        local c = p.children
+        assert(c.method.text:find("手動登録") and c.registeredIcon.image == "chain")
+        assert(c.returnNormal.enabled == 0 and c.register.enabled == 0 and c.forget.enabled == 1)
+        assert(not c.registered.text:find(N:sub(-5)) and codec.decode(s.disk["settings_100.json"]).normal == N)
+        s.click("neck"); s.complete()
+        alternatives(s)
+        s.option("necklaces")
+        assert(c.method.text:find("手動登録") and c.registered.text:find("Regular") and c.count.text:find("2個"))
+        assert(c.candidate2Check.visible == 1)
+        s.click("neck"); assert(s.pending.id == N); s.complete()
+        local regular = s.bag[N]
+        s.bag[N] = nil
+        assert(s.panel().children.registered.text:find("登録品が見つかりません"))
+        assert(c.returnNormal.enabled == 0)
+        s.bag[N] = regular; regular.invIndex = nil
+        s.event("EQUIP_ITEM_LIST_GET")
+        assert(c.method.text:find("使用不可") and c.returnNormal.enabled == 0)
+        regular.invIndex = 922
+        local n = #s.requests
+        s.option("forget")
+        assert(c.method.text:find("自動選択") and c.registeredIcon.image == "blue" and c.candidate2Check.visible == 0)
+        assert(#s.requests == n and not codec.decode(s.disk["settings_100.json"]).normal and not s.log)
+    end
+    do
+        local s = start()
+        s.width, s.height = 640, 480
+        s.country = "Korean"
+        s.init()
+        s.worn.NECK.Name = string.rep("Long name ", 6)
+        for i = 1, 9 do
+            local id = tostring(400 + i)
+            s.bag[id] = gear(id, "NECK", "Candidate " .. i)
+            s.bag[id].UseLv = 400 + i
+        end
+        s.bag[N].UseLv = 480
+        s.bar:SetPos(416, 454); s.env.VAKARINESWITCH_DRAG_END()
+        local p = s.panel()
+        local c = p.children
+        assert(c.method.text:find("Auto") and c.count.text:find("10 items"))
+        assert(c.current.text:find(s.worn.NECK.Name, 1, true) and c.returnNormal.y > c.current.y)
+        in_bounds(p, 640, 480)
+        s.option("necklaces"); in_bounds(p, 640, 480)
+        assert(c.page.text:find("1 / 3") and c.prev.enabled == 0 and c.candidate1Level.text:find("480"))
+        s.option("next"); s.option("next")
+        assert(c.page.text:find("3 / 3") and c.next.enabled == 0 and c.candidate3.visible == 0)
+        assert(c.candidate2.text:find("Candidate 1") and c.candidate1Check.visible == 0)
+        s.option("prev"); s.option("slots"); in_bounds(p, 640, 480)
+        assert(c.NECKLabel.text:find("Necklace") and c.next.visible == 0)
+        s.option("BELT")
+        assert(c.BELTCheck.image == "hero_btn_check_off" and c.slotCount.text:find("12 / 13"))
+        s.cid = "200"; s.event("GAME_START")
+        assert(p.visible == 0)
+        s.panel()
+        assert(c.registered.text:find("Loading") and c.returnNormal.enabled == 0)
+        s.event("GAME_START_3SEC")
+        assert(c.registered.text:find("Regular") and c.slotCount.text:find("13 / 13"))
+        assert(not s.log and #s.requests == 0)
+    end
+    do
+        local s = start()
+        s.defer_start = true
+        s = start(s)
+        local read, count = s.env.session.GetInvItemList, 0
+        s.env.session.GetInvItemList = function() count = count + 1 end
+        local c = s.panel().children
+        assert(count == 0 and c.registered.text:find("読み込み中"))
+        s.event("GAME_START_3SEC")
+        assert(count == 1 and c.registered.text:find("読み込み中") and c.returnNormal.enabled == 0)
+        s.env.session.GetInvItemList = read
+        s.event("EQUIP_ITEM_LIST_GET")
+        assert(c.registered.text:find("Regular") and not s.log and not next(s.disk))
+    end
+    do
+        local s = start()
+        local c = s.panel().children
+        assert(s.sound == 0 and c.soundState.text:find("OFF"))
+        s.option("sound")
+        assert(s.sound == 1 and c.soundState.text:find("ON") and #s.requests == 0)
+        s.option("close"); s = start(s); s.panel()
+        assert(s.sound == 1)
+        s.option("sound"); assert(s.sound == 1)
+        s.readonly = true; s.option("sound")
+        assert(s.sound == 1 and s.panel().children.soundState.text:find("OFF"))
+        s.readonly = false
+        s.env.imcSound.PlaySoundEvent = function() error("Audio unavailable") end
+        s.option("sound")
+        assert(s.log:find("sound/play") and #s.requests == 0)
+        s.click("neck"); s.complete(); s.result("アニマス再装着")
+        assert(s.worn.NECK.id == A and #s.requests == 2 and not codec.decode(s.disk["recovery_100.json"]).active)
     end
     -- A manual full swap must finish directly on Animus regardless of auto switches.
     for mask = 0, 7 do
@@ -327,7 +537,7 @@ return function(source, names, json, client)
             elseif scenario == "unusable" then s.bag[A].invIndex = nil
             else s.bag["333"] = gear("333", "NECK", "NECK04_103") end
             s.option("sound"); s.click("gear"); s.complete()
-            assert(s.worn.NECK.id == N and #s.requests == 26 and not s.log and s.sound == 0)
+            assert(s.worn.NECK.id == N and #s.requests == 26 and not s.log and s.sound == 1)
             s.result(({missing = "見つかりません", unusable = "装着できません", ambiguous = "先に装着"})[scenario])
         end
         local s = wearing_regular()
@@ -345,13 +555,17 @@ return function(source, names, json, client)
         s = start(s)
         s.result("装備未復帰")
         s.move("jsr"); s.tick(1); s.click("neck")
-        assert(#s.requests == 0 and s.notices[1]:find("通常の首に戻す"))
+        assert(#s.requests == 0 and s.notices[1]:find("通常のネックレスに戻す"))
+        local controls = s.panel().children
+        assert(controls.warning.text:find("ネックレス") and controls.recover.enabled == 0)
+        assert(controls.returnNormal.enabled == 1)
         s.option("recover"); assert(not s.pending)
         s.battle = 1; s.option("returnNormal"); assert(not s.pending)
         s.battle = 0; s.option("returnNormal")
         assert(s.pending.id == N and s.disk["recovery_100.json"] == record)
         s.complete()
         assert(s.worn.NECK.id == N and not codec.decode(s.disk["recovery_100.json"]).active)
+        assert(s.panel().children.recover.visible == 0 and controls.warning.visible == 0)
         s.click("neck"); s.complete(); s.click("neck"); s.complete()
         assert(s.worn.NECK.id == A and #s.requests == 4 and not s.log)
         s.result("アニマス再装着")
@@ -679,7 +893,8 @@ return function(source, names, json, client)
         assert(s.bar.children.gearAuto.text:find("OFF") and s.bar.children.neckAuto.text:find("OFF"))
         assert(s.bar.children.slash.visible == 0)
         s.option("lock")
-        assert(s.bar.move == 1 and s.frames.vakarineswitch_options.children.BELT.text:find("ON"))
+        s.option("slots")
+        assert(s.bar.move == 1 and s.frames.vakarineswitch_options.children.BELTCheck.image == "hero_btn_check_on")
         s.bar:SetPos(219, 144); s.env.VAKARINESWITCH_DRAG_END()
         s.cid = "100"; s = start(s)
         assert(s.bar.x == 219 and s.bar.y == 144 and s.bar.move == 1)
@@ -920,7 +1135,7 @@ return function(source, names, json, client)
     s.click("neck"); s.tick(); s.event("EQUIP_ITEM_LIST_GET"); s.tick()
     assert(#s.requests == 1 and not s.frames.vakarineswitch_notice)
     s.ack(); assert(s.pending.id == A); s.ack()
-    s.result("アニマス再装着"); assert(s.sound == 1)
+    s.result("アニマス再装着"); assert(s.sound == 2)
     s.tick(1.51); assert(s.frames.vakarineswitch_notice.visible == 0)
     s.option("returnNormal"); s.complete()
     assert(s.worn.NECK.id == N)
