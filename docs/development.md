@@ -55,6 +55,18 @@ node addons/cloverfinder_rd/tests/test.cjs "C:\Program Files (x86)\Steam\steamap
 
 実機では旧版の IPF を外してから `/clover test` と `/clover status` を確認します。実際の検出は対象のいるフィールドで別途確認します。ZIP の `source/` 直下から `node tools/build.cjs cloverfinder_rd` で IPF を再作成できます。
 
+## Popup Quest Warp RD のビルドとテスト
+
+```powershell
+node addons/popupquestwarp_rd/tests/test.cjs
+node addons/popupquestwarp_rd/tests/test.cjs "C:\Program Files (x86)\Steam\steamapps\common\Tree of Savior (Japanese Ver.)"
+./tools/manual.ps1 popupquestwarp_rd
+```
+
+生成済み IPF の Lua に模擬セッションを接続し、残数の変化、複数の束、ロック・期限切れ、マップ移動、行き先の変更、操作の重複、旧設定の読み込みを検証します。ゲームのパスを付けるとパッチ 417421 と 417723 のクエスト判定、確認画面、アイテム使用処理もテストします。移動と消費の要求は模擬環境内で記録します。
+
+実機では矢印にカーソルを合わせ、標準のクエスト表示と一覧、所持品と残数を照合します。星、街の展開、右クリック、再起動後の設定も確認します。手動導入用 ZIP の `source/` には対象アドオンだけのカタログを収録し、その直下で `node tools/build.cjs popupquestwarp_rd` を実行すると IPF を再作成できます。
+
 ## SkipSwitch のビルドとテスト
 
 ```powershell

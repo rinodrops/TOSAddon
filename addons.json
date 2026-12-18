@@ -20,6 +20,16 @@
     "tags": ["cloverfinder", "clover", "monster", "buff", "rinodrops"]
   },
   {
+    "name": "Popup Quest Warp RD",
+    "file": "popupquestwarp_rd",
+    "extension": "ipf",
+    "fileVersion": "v1.0.1",
+    "releaseTag": "popupquestwarp_rd-v1.0.1",
+    "unicode": "💧",
+    "description": "クエストのワープ先と街の帰還石・スクロールをまとめて表示します。Toukibi さんの Popup Quest Warp v1.0.1 をもとにした非公式の派生版です。旧 IPF を外し、初回起動まで旧設定フォルダーを残してください。<br><br>Lists quest destinations, town return stones and warp scrolls. Unofficial fork of Popup Quest Warp v1.0.1 by Toukibi. Remove the original IPF and keep its settings folder until the first launch.",
+    "tags": ["popupquestwarp", "quest", "warp", "scroll", "rinodrops"]
+  },
+  {
     "name": "SkipSwitch",
     "file": "skipswitch",
     "extension": "ipf",
