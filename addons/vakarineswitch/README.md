@@ -8,7 +8,7 @@
 
 1. New Nexus Addons の設定で **Vakarine Equip 本体を OFF** にします。右クリックで自動着脱だけを切ると、バフの処理が残ることがあります。Auto Keeper の装備着脱とポーション解除も無効にします。
 2. ゲームを終了します。旧 Vakarine Helper と旧版の `_vakarineswitch-💧-*.ipf` は `data/` の外に退避し、テスト版 ZIP 内の `data/` と `addons/` をゲームの同名フォルダーに統合します。設定と復元記録は残してください。
-3. `data/_vakarineswitch-💧-v1.0.10.ipf` と **`addons/vakarineswitch/`** を確認し、ゲームを起動します。空フォルダーが展開されなかった場合は手動で作成してください。前提アドオンはありません。
+3. `data/_vakarineswitch-💧-v1.0.11.ipf` と **`addons/vakarineswitch/`** を確認し、ゲームを起動します。空フォルダーが展開されなかった場合は手動で作成してください。前提アドオンはありません。
 
 ## バーの操作
 
@@ -54,7 +54,9 @@
 
 2番セットは主武器と補助武器が一緒に外れることがあります。両方装着している場合、対象部位の「主武器2」「補助武器2」は両方にチェックを入れるか、両方のチェックを外してください。設定が異なると、除外した品を外さないよう全身着脱を開始しません。
 
-緑の装着通知は対象のアニマスが新たに装着されたことを示します。戦闘中は着脱せず、戦闘終了後の自動再試行もしません。**赤い未復帰警告が残ったら、戦闘を離れて装備を確認し、右クリック → 復元する** を選びます。自分で別の品を着けた部位は上書きしません。復元できない場合は元の品を手動で装着してください。
+**ネックレスアイコンを手動で押した場合**は、戦闘中の表示が出ていても、ゲームが許可すればアニマスを付け替えられます。アンビリカルコードを受けた直後も同じ操作です。鎧ボタン、自動着脱、右クリックでの装備変更は戦闘中に停止します。
+
+アニマスの装着を確認すると緑の通知が出ます。変更を確認できなかった場合は自動で再試行しません。**赤い未復帰警告が残ったら、戦闘を離れて装備を確認し、右クリック → 復元する** を選びます。自分で別の品を着けた部位は上書きしません。復元できない場合は元の品を手動で装着してください。
 
 旧版で通常のネックレスからアニマスへの交換が中断し、**「装備未復帰　ネックレス」** が残ることがあります。アニマスを装着中で、記録が登録済みの通常のネックレス1点だけなら、右クリック → **通常のネックレスに戻す** を選べます。元のネックレスの装着が確認されると警告が消えます。その後、ネックレスアイコンでアニマスを装着できます。設定ファイルの削除は不要です。
 
@@ -72,7 +74,7 @@ VakarineSwitch is a team test build for Revenge users. All three switches start 
 
 1. Disable **Vakarine Equip itself** in New Nexus Addons. Disabling only its automatic gear changes can leave buff handling active. Disable overlapping gear and potion features in Auto Keeper.
 2. Close the game. Move Vakarine Helper and any older `_vakarineswitch-💧-*.ipf` outside `data/`. Merge the ZIP's `data/` and `addons/` directories into the game directory. Keep your settings and recovery files.
-3. Check for `data/_vakarineswitch-💧-v1.0.10.ipf` and **`addons/vakarineswitch/`**. Create the settings directory if your ZIP tool skipped it. Start the game. No other addon is required.
+3. Check for `data/_vakarineswitch-💧-v1.0.11.ipf` and **`addons/vakarineswitch/`**. Create the settings directory if your ZIP tool skipped it. Start the game. No other addon is required.
 
 ### Controls
 
@@ -111,7 +113,9 @@ Before removing gear, the addon checks that it can select each required weapon s
 
 The game may remove both weapons in set two together. If both slots are occupied, check or clear **Main 2** and **Off-hand 2** together. With mixed settings, the addon stops before removing any gear to protect the excluded item.
 
-Green confirms a new Animus equip. Combat stops gear changes without automatic retries. If a red warning persists, leave combat, inspect your equipment and right-click the bar to **Restore gear**. Manual replacements are preserved. Re-equip the original items yourself if necessary. Keep the recovery files in `addons/vakarineswitch/` until the warning clears.
+**Click the necklace icon** to equip or refresh Animus whenever the game permits it, even if the combat indicator is active. This also applies immediately after receiving Lifeline. Combat still stops the armor button, automatic swaps and equipment changes from the right-click menu.
+
+Green confirms that Animus is equipped. The addon never retries an unconfirmed change automatically. If a red warning persists, leave combat, inspect your equipment and right-click the bar to **Restore gear**. Manual replacements are preserved. Re-equip the original items yourself if necessary. Keep the recovery files in `addons/vakarineswitch/` until the warning clears.
 
 An interrupted swap to Animus in an older version may leave a **Missing gear  Necklace** warning. If you are wearing Animus and the recovery record contains only your registered regular necklace, right-click the bar and select **Equip regular necklace**. Once the original necklace is back on, the warning clears. Click the necklace icon to equip Animus again. Keep your settings files.
 

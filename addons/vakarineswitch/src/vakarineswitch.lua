@@ -1,6 +1,6 @@
 -- VakarineSwitch by rinodrops. Equipment changes are acknowledged by item identity.
 local folder = "../addons/vakarineswitch/"
-local version = "v1.0.10"
+local version = "v1.0.11"
 local notice_name, settings_name = "vakarineswitch_notice", "vakarineswitch_options"
 local animus = "NECK04_103"
 local slots = {"RH", "LH", "RH_SUB", "LH_SUB", "SHIRT", "PANTS", "GLOVES", "BOOTS",
@@ -630,14 +630,15 @@ function VAKARINESWITCH_DRAG_END()
 end
 
 -- Each operation has one request in flight. Only a matching update advances it.
-local function state_error()
+local function state_error(manual_neck)
     if leaving or cid ~= identity() or not zone or zone.map ~= session.GetMapName() then return "zone" end
     local pc = GetMyPCObject()
     if not pc then return "wait" end
     if not IsBattleState then return "unknown" end
     local fighting = tonumber(IsBattleState(pc))
-    if fighting == 1 then return "combat" end
-    if fighting ~= 0 then return "unknown" end
+    if fighting ~= 0 and fighting ~= 1 then return "unknown" end
+    -- Only the necklace button defers combat eligibility to the game's equip request.
+    if fighting == 1 and not manual_neck then return "combat" end
     if BEING_TRADING_STATE and BEING_TRADING_STATE() == true then return "busy" end
     if conflict(false) then return "conflict" end
     local handle = session.GetMyHandle()
@@ -943,7 +944,7 @@ local function step()
             action = plan.steps[plan.index]
         elseif now() >= plan.deadline then stop("timeout"); return
         else
-            local reason = state_error()
+            local reason = state_error(plan.manual_neck)
             if reason then stop(reason) end
             return
         end
@@ -962,7 +963,7 @@ local function step()
         success()
         return
     end
-    local reason = state_error()
+    local reason = state_error(plan.manual_neck)
     if reason then stop(reason); return end
     if plan.expected[action.slot] == action.target then stop("changed"); return end
     if action.set then
@@ -996,7 +997,8 @@ local function begin(full, use_animus, command)
     if job then return end
     auto = nil
     local normal, restore = command == "returnNormal", command == "recover"
-    local reason = state_error()
+    local manual_neck = command == "neck" and use_animus and not full
+    local reason = state_error(manual_neck)
     local selected_animus
     if use_animus and not full and (not reason or reason == "combat" or reason == "conflict") then
         local id, current = worn("NECK")
@@ -1039,6 +1041,7 @@ local function begin(full, use_animus, command)
         plan, err = plan_swap(full, use_animus, command, selected_animus)
     end
     if not plan then notify(err); return end
+    plan.manual_neck = manual_neck
     -- A saved recovery can belong to an earlier session with another active line.
     plan.line = quickslot.GetActiveWeaponLine()
     if plan.sets then

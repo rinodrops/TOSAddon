@@ -181,11 +181,13 @@ local function mock(source, names, json, client, saved)
         GetEquipItemBySpot = function(index) return s.worn[slots[index]] end}
     local function request(slot, id)
         assert(not s.pending, "Overlapping requests")
-        assert(s.battle == 0, "Changed gear in combat")
+        assert(s.battle == 0 or (s.manual_neck and slot == "NECK" and id ~= ""),
+            "Unexpected equipment request while the battle flag was set")
         local set = ({RH = 1, LH = 1, RH_SUB = 2, LH_SUB = 2})[slot]
         if set then assert(s.selected == set, "Wrong weapon target for " .. slot) end
-        s.pending = {slot = slot, id = id, selected = s.selected}
-        s.requests[#s.requests + 1] = s.pending
+        local op = {slot = slot, id = id, selected = s.selected}
+        s.requests[#s.requests + 1] = op
+        if id ~= s.reject then s.pending = op end
     end
     env.item = {GetEquipSpotNum = function(slot)
         for index, name in ipairs(slots) do if name == slot then return index end end
@@ -307,6 +309,62 @@ return function(source, names, json, client)
         local s = start()
         s.worn.NECK, s.bag[A], s.bag[N] = s.bag[N], s.worn.NECK, nil
         return s
+    end
+    -- IsBattleState and the game's acceptance of an equip request are independent.
+    do
+        local s = wearing_regular()
+        s.move("raid")
+        s.battle, s.manual_neck = 1, true
+        s.click("neck")
+        assert(s.pending and s.pending.id == A, "Manual Animus equip was blocked by the battle flag")
+        s.complete(); s.result("アニマス装着")
+        assert(#s.requests == 1 and s.worn.NECK.id == A)
+        s.click("neck")
+        assert(s.pending.id == N)
+        s.tick(1); s.click("neck"); s.tick(1)
+        assert(#s.requests == 2 and s.worn.NECK.id == A)
+        s.ack()
+        assert(s.pending.id == A and s.worn.NECK.id == N)
+        s.tick(1); assert(#s.requests == 3 and s.worn.NECK.id == N)
+        s.ack(); s.result("アニマス再装着")
+        assert(s.worn.NECK.id == A and not codec.decode(s.disk["recovery_100.json"]).active)
+        assert(not s.log and #s.notices == 0)
+    end
+    do
+        local s = start()
+        s.move("jsr")
+        s.click("neck")
+        s.battle, s.manual_neck = 1, true
+        s.tick(0.4); s.ack()
+        assert(s.pending and s.pending.id == A and s.worn.NECK.id == N)
+        s.tick(0.4); s.ack(); s.result("アニマス再装着")
+        assert(#s.requests == 2 and s.worn.NECK.id == A)
+    end
+    do
+        local s = start()
+        s.battle, s.manual_neck, s.reject = 1, true, N
+        s.click("neck"); s.tick(3.2); s.result("確認できません")
+        assert(#s.requests == 1 and s.requests[1].id == N and not s.pending)
+        s.battle = 0; s.tick(16)
+        assert(s.worn.NECK.id == A and #s.requests == 1 and s.sound == 0)
+        assert(not codec.decode(s.disk["recovery_100.json"]).active)
+    end
+    do
+        -- A manual click still respects every other precondition.
+        local s = start()
+        s.battle = 1
+        s.env.BEING_TRADING_STATE = function() return true end
+        s.click("neck"); s.result("取引中")
+        s.env.BEING_TRADING_STATE = function() return false end
+        s.stats.HP = 0; s.click("neck"); s.stats.HP = 42
+        s.env.ADDONS.Rakka = {VAKARINE_HELPER = {}}
+        s.click("neck"); s.result("重複機能")
+        s.env.ADDONS.Rakka = nil
+        s.env.CHECK_EQUIPABLE = function() return "NOEQUIP" end
+        s.click("neck")
+        s.env.CHECK_EQUIPABLE = function() return "OK" end
+        s.battle = 2; s.click("neck"); s.result("条件を確認")
+        assert(#s.requests == 0 and not s.disk["recovery_100.json"])
     end
     -- The folded preview, return action and Animus refresh use the same level order.
     local function alternatives(s)
@@ -654,7 +712,8 @@ return function(source, names, json, client)
         s.destroy("vakarineswitch_options")
         s.cid = "200"; s.event("GAME_START"); s.event("GAME_START_3SEC"); s.tick()
         assert(not s.log and #s.notices == 0)
-        s.click("neck"); s.battle = 1; s.ack()
+        s.click("neckAuto"); s.move("raid"); assert(s.pending and s.pending.id == N)
+        s.battle = 1; s.ack()
         s.result("アニマス未復帰")
         local record = s.disk["recovery_200.json"]
         s.destroy("vakarineswitch_notice"); s.init(); s.tick(0.6)
@@ -681,7 +740,7 @@ return function(source, names, json, client)
     do
         -- A display failure while a request is in flight must not cancel it.
         local s = start()
-        s.battle = 1; s.click("neck"); s.battle = 0
+        s.battle = 1; s.click("gear"); s.battle = 0
         s.click("neck"); assert(s.pending)
         s.destroy("vakarineswitch_notice")
         local create = s.env.ui.CreateNewFrame
@@ -1199,20 +1258,26 @@ return function(source, names, json, client)
     s.move("weekly"); s.complete()
     assert(#s.requests == 26 and s.requests[25].id == N and s.requests[26].id == A)
     s.click("neckAuto"); s.move("town"); assert(not s.pending)
-    s = start(); s.battle = 1; s.click("neck"); s.result("戦闘中")
+    s = start(); s.battle = 1; s.click("gear"); s.result("戦闘中")
     s.tick(2.1); assert(s.frames.vakarineswitch_notice.visible == 0)
     s.click("neckAuto"); s.move("raid"); s.battle = 0; s.tick(15); assert(#s.requests == 0)
     s.click("neck"); s.pending = nil; s.tick(3.2); s.result("確認できません")
     assert(s.log:find("gear/stop step=1 slot=NECK", 1, true) and s.log:find("timeout", 1, true))
     s.tick(12); assert(#s.requests == 1 and s.sound == 0)
-    s.click("neck"); s.battle = 1; s.ack()
+    s.manual_neck, s.battle, s.reject = true, 1, A
+    s.click("neck"); s.ack(); s.tick(3.2)
     s.result("アニマス未復帰"); assert(not s.pending and s.bar.children.alert1.visible == 1)
+    assert(#s.requests == 3 and s.worn.NECK.id == N and s.requests[3].id == A)
+    assert(codec.decode(s.disk["recovery_100.json"]).active)
+    s.reject, s.manual_neck = nil, false
+    s.option("recover"); assert(#s.requests == 3 and not s.pending)
     s.battle = 0; s.tick(60); s.result("アニマス未復帰"); assert(not s.pending)
+    assert(#s.requests == 3 and s.sound == 0)
     s = start(s); s.result("アニマス未復帰")
     s.click("gear"); s.click("neck"); assert(not s.pending)
     s.option("recover"); s.complete()
     assert(s.worn.NECK.id == A and s.bar.children.alert1.visible == 0)
-    s = start(); s.click("neck"); s.battle = 1; s.tick(); s.result("戦闘中")
+    s = start(); s.click("neck"); s.battle = 1; s.tick(3.2); s.result("確認できません")
     s.ack(); s.tick(1); s.result("アニマス未復帰")
     assert(#s.requests == 1 and s.worn.NECK.id == N)
     s = start(); s.click("neck"); s.ack(); s.pending = nil; s.tick(4)

@@ -53,8 +53,8 @@
     "name": "VakarineSwitch",
     "file": "vakarineswitch",
     "extension": "ipf",
-    "fileVersion": "v1.0.10",
-    "releaseTag": "vakarineswitch-v1.0.10",
+    "fileVersion": "v1.0.11",
+    "releaseTag": "vakarineswitch-v1.0.11",
     "unicode": "💧",
     "description": "復讐用の装備着脱、アニマスの付け替え、HP ポーションの継続回復解除を個別に操作します。初回はすべて OFF。バーの位置と位置固定は共通、スイッチと装備設定はキャラクター別です。New Nexus Addons の Vakarine Equip 本体は OFF にし、旧 Vakarine Helper と併用しないでください。設定保存には addons/vakarineswitch/ が必要です。<br><br>Re-equip gear, refresh Animus and cancel HP potion regeneration independently. All switches start off. Characters share the bar position and position lock and keep separate switches and gear settings. Disable Vakarine Equip in New Nexus Addons and remove Vakarine Helper. Create addons/vakarineswitch/ to store settings and recovery data.",
     "tags": ["vakarineswitch", "vakarine", "revenge", "animus", "rinodrops"]
