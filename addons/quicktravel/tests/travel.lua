@@ -1,0 +1,708 @@
+-- Drive the packaged callbacks, using network and game objects confined to this fixture.
+local K,O,F="c_Klaipe","c_orsha","c_fedimian"
+local function noop() end
+local function yes() return true end
+local function no() return false end
+local function zero() return 0 end
+local function one() return 1 end
+local function identity(v) return v end
+local function widget()
+    local c={children={},order={},visible=0,x=0,y=0,w=10,h=10,actions={}}
+    function c:GetChild(key) return self.children[key] end
+    function c:GetChildCount() return #self.order end
+    function c:GetChildByIndex(i) return self.order[i+1] end
+    function c:CreateOrGetControl(_,key)
+        if not self.children[key] then
+            self.children[key]=widget()
+            table.insert(self.order,self.children[key])
+        end
+        return self.children[key]
+    end
+    function c:ShowWindow(n) self.visible=n end
+    function c:IsVisible() return self.visible end
+    function c:SetPos(x,y) self.x,self.y=x,y end
+    function c:Resize(w,h) self.w,self.h=w,h end
+    function c:GetWidth() return self.w end
+    function c:GetHeight() return self.h end
+    function c:GetX() return self.x end
+    function c:GetY() return self.y end
+    function c:SetUserValue(key,v) self[key]=v end
+    function c:GetUserValue(key) return rawget(self,key) or "None" end
+    function c:SetText(text) self.text=text end
+    function c:SetEventScriptArgString(ev,arg) self.actions[ev]=arg end
+    function c:GetUserConfig() return 10 end
+    function c:RunUpdateScript(name) self.update=name end
+    return setmetatable(c,{__index=function(_,key)
+        if key:match("^Set") or key:match("^Enable") or key=="AdjustFontSizeByWidth" or key=="Start" then return noop end
+    end})
+end
+local function quest(id,map,state)
+    return {ClassID=id,ClassName="Q"..id,Name="Quest "..id,state=state or "SUCCESS",
+        SUCC_WARP="YES",EndMap=map,EndNPC="npc"..id,ProgNPC="None",StartNPC="None"}
+end
+local function fixture(mode,english)
+    local w={map=K,ch=0,cid="123456789012345",clock=1,fight=0,dist=400,actions={},bag={},items={},docs={},
+        quests={quest(1,O),quest(2,"field"),quest(3,F,"COMPLETE")},slots={},closed=false}
+    local q=w.quests
+    q[3].QuestName1="Q1"
+    local g={settings={instant_cc={use=mode or 0}},instant_cc={layer=2},
+        instant_cc_settings={characters={{cid=w.cid,layer=2}}}}
+    w.nx=g
+    local function action(name) table.insert(w.actions,name) end
+    local f={quicktravel=widget(),expireditem_alert=widget(),gameexitpopup=widget(),barrack_gamestart=widget()}
+    local a,exit=f.expireditem_alert,f.gameexitpopup
+    w.f=f
+    local props={Type="Field",Keyword="None"}
+    local function class(name,key)
+        if name=="Map" then return props end
+        if name=="QuestProgressCheck" then return q[tonumber(tostring(key):match("%d+"))] end
+    end
+    local function pc(id) return {GetCID=function() return id end,GetApc=yes} end
+    local list={{ClassID=502,TabIndex=2,StartMap="meeting",GuildLv=3},{TabIndex=1,GuildLv=10}}
+    local env={
+        io={open=function(file,mode)
+            if w.unwritable then return nil end
+            if mode=="r" and not w.docs[file] then return nil end
+            return {close=yes,read=function() return w.docs[file] end,write=function(_,value)
+                w.docs[file]=(mode=="a" and w.docs[file] or "")..value
+                return true
+            end}
+        end},
+        require=function() return codec or {encode=vim.json.encode,decode=vim.json.decode} end,
+        ADDONS=mode and {yomae={_NEXUS_ADDONS=g}} or {},current_layer=2,g=g,
+        imcTime={GetAppTime=function()return w.clock end},option={GetCurrentCountry=function()return english and "English" or "Japanese" end},
+        ui={CheckHoldedUI=function()return w.held end,GetClientInitialWidth=function()return 1920 end,
+            GetClientInitialHeight=function()return 1080 end,GetRatioWidth=one,GetRatioHeight=one,
+            MOUSEON=1,LBUTTONUP=2,RBUTTONDOWN=3,GetFrame=function(k)return f[k]end,
+            CreateNewFrame=function(_,k) f[k]=widget() return f[k] end,SysMsg=noop,
+            MsgBox=function(_,yes) w.prompt=yes action("channel") end},
+        mouse={GetX=zero,GetY=zero,IsLBtnPressed=zero},AUTO_CAST=noop,GET_CHILD=function(p,k)return p:CreateOrGetControl("",k)end,
+        dictionary={ReplaceDicIDInCompStr=identity},ScpArgMsg=identity,ClMsg=identity,
+        GetClass=class,GetClassByType=class,GetClassByNameFromList=class,
+        GetClassList=function(name)
+            if name=="GuildEvent" then return list,#list end
+            if name=="Map" then return "Map" end
+            return q,#q
+        end,
+        GetClassByIndexFromList=function(rows,i)return rows[i+1] end,
+        GetMyPCObject=yes,GetSessionObject=yes,GetIES=identity,GetLayer=zero,world={GetLayer=zero},
+        TryGetProp=function(c,k,d)if c and c[k]~=nil then return c[k] end return d end,
+        SCR_QUEST_CHECK_C=function(_,key)return class("QuestProgressCheck",key).state end,
+        SCR_MAIN_QUEST_WARP_CHECK=function()return "NO" end,GET_QUESTINFO_PC_FID=zero,
+        GET_QUEST_LOCATION=function(row)return row.EndMap end,GetExProp=zero,IsInstrumentState=no,
+        ENABLE_WARP_CHECK=function()return not w.ban_items end,IsBuffApplied=no,
+        geMapTable={GetMapProp=function(map)
+            return {GetClassName=function()return map end,GetNPCPropByDialog=function()
+                return {GenList={Count=one,Element=function()return {x=1,y=2,z=3} end}}
+            end}
+        end},
+        session={GetMySession=function()return pc(w.cid)end,GetMapName=function()return w.map end,
+            GetMyHandle=one,loginInfo={GetChannel=function()return w.ch end},
+            IsMissionMap=function()return w.map=="raid"end,
+            GetSessionObject=function()return nil end,IsSoloChallengeMap=no,IsAutoChallengeMap=no,
+            IsWarpDisabledRaidMap=function()return w.restricted==true end,colonywar={GetIsColonyWarMap=no},
+            GetInvItemList=function()return {GetGuidList=function()return {
+                Count=function()return #w.items end,Get=function(_,i)return w.items[i+1]end} end}end,
+            GetInvItemByGuid=function(key)return w.bag[key]end,
+            barrack={GetMyAccount=function()return {GetPCCount=one,GetPCByIndex=function()return pc(w.cid)end}end},
+            serverState={GetMap=function()return {pcCount=1}end,GetZoneInst=function(i)return {pcCount=w.closed and -1 or 4,channel=i}end}},
+        control={IsRestSit=function()return w.sitting==true end,CustomCommand=function(_,id)action("guild"..id)end},
+        item={GetCoolDown=function()return w.cooldown or 0 end,UseByGUID=function(id)action(id)end},
+        info={GetStat=function()return {HP=100}end,GetDestPosDistance=function()return w.dist end},
+        movie={QuestWarp=function(_,cmd)action("quest"..cmd:match("%d+"))end},packet={ClientDirect=noop},
+        RUN_CLIENT_SCP=no,IsBattleState=function()return w.fight end,
+        IS_ARCHEOLOGY_DUNGEON_BUFF_APPLIED=zero,IS_BOUNTY_BATTLE_BUFF_APPLIED=zero,IS_JUMP_MAP_BUFF_APPLIED=zero,
+        GetMyGuildObject=function()return {Level=w.guild or 4}end,
+        StringSplit=function(s)return {s} end,QUICKSLOT_RETURN_ALL_SKILL=noop,
+        GAME_TO_BARRACK=function()action("leave")end,
+        RunGameExitTimer=function(kind)
+            action(kind)
+            if w.early then w.fire("GAMEEXIT_TIMER_START","InBattle",4) end
+        end,
+        GET_SCHEDULED_TO_EXPIRED_ITEM_LIST=function()return w.alert and {1} or {}end,
+        IS_NEED_TO_ALERT_TOKEN_EXPIRATION=no,Indun_list_viewer_CHECK_ALERT=no,
+        addon={BroadMsg=function(_,kind)a.TimerType=kind a:ShowWindow(1)end},
+        BARRACK_START_FRAME_OPEN=function()f.barrack_gamestart:ShowWindow(1) end,
+        BARRACK_TO_GAME=function()action("play")end,
+        barrack={SelectBarrackLayer=function(layer)action("floor"..layer)end,GetBarrackPCInfoByCID=pc,
+            SelectCharacterByCID=function(id)assert(id==w.cid)action("select")end,
+            GetGameStartAccount=function()return pc(w.wrong and "11" or w.cid)end}
+    }
+    env._G=env
+    setmetatable(env,{__index=_G})
+    local function run(code) return setfenv(assert(loadstring(code)),env)() end
+    env.SCR_QUEST_CHECK_Q=env.SCR_QUEST_CHECK_C
+    env.GET_QUEST_NPC_STATE=function(_,state)if state=="SUCCESS" then return "End" end end
+    env.QUESTION_QUEST_WARP=function(_,_,_,id)action("quest"..id)end
+    env.INV_ICON_USE=function(inv)action(inv:GetIESID())end
+    env.MOVE_GUILD_EVENT_RUN=function(id)action("guild"..id)end
+    env.SELECT_ZONE_MOVE_CHANNEL=function()action("channel")end
+    env.RUN_GAMEEXIT_TIMER=function(kind)env.RunGameExitTimer(kind) exit.EXIT_TYPE=kind end
+    env.APPS_TRY_LEAVE=function(kind)
+        if w.alert then env.addon.BroadMsg("",kind) else env.RUN_GAMEEXIT_TIMER(kind) end
+    end
+    env.APPS_TRY_MOVE_BARRACK=function()env.APPS_TRY_LEAVE("Barrack")end
+    env.GAMEEXIT_TIMER_CANCEL=function()exit.EXIT_TYPE="" exit:ShowWindow(0)end
+    env.EXPIREDITEM_ALERT_CANCEL_BTN=function()a:ShowWindow(0)end
+    env.EXPIREDITEM_ALERT_OK_BTN=function()env.RUN_GAMEEXIT_TIMER(a.TimerType) a:ShowWindow(0)end
+    env.ON_GAMEEXIT_TIMER_END=function()if exit.EXIT_TYPE=="Barrack" then env.GAME_TO_BARRACK()end end
+    if native then run(native) end
+    if mode==1 then
+        if nexus then run(nexus) else
+            env.Instant_cc_do_cc=function(cid,layer)
+                g.instant_cc.do_cc={cid=cid,layer=layer}
+                env.APPS_TRY_LEAVE("Barrack")
+            end
+        end
+        env.INSTANTCC_DO_CC=env.Instant_cc_do_cc
+    end
+    w.env=env
+    local reg={RegisterMsg=function(_,event,fn)w.slots[event]=fn end}
+    function w.load()
+        w.state=run(source..[[
+return function() return trip, cache, prefs, menu, notice, previous end
+]])
+        env.QUICKTRAVEL_ON_INIT(reg,f.quicktravel)
+    end
+    local function ok()
+        local _,_,_,_,msg=w.state()
+        if msg and msg.text:find("%d+$") and (msg.text:find("line") or msg.text:find("行 ")) then
+            error(msg.text)
+        end
+    end
+    function w.fire(msg,...)
+        env[assert(w.slots[msg],msg)](f.quicktravel,msg,...)
+        ok()
+    end
+    function w.tick(n)
+        w.clock=w.clock+(n or 0.1)
+        env.QUICKTRAVEL_TICK()
+        ok()
+    end
+    function w.enter(map,ch)
+        w.fire("MOVE_ZONE")
+        w.map,w.ch=map,ch or 0
+        w.fire("GAME_START")
+        w.fire("ZONE_ENTER_COMPLETE")
+        w.tick()
+        w.fire("GAME_START_3SEC")
+        w.tick()
+    end
+    function w.click(act,rapid)
+        w.clock=w.clock+(rapid and 0.01 or 0.2)
+        env.QUICKTRAVEL_CLICK(nil,nil,act)
+        ok()
+    end
+    function w.check(expected)
+        local actual=table.concat(w.actions,",")
+        local _,_,_,_,n=w.state()
+        assert(actual==expected,actual.." expected "..expected.." "..(n and n.text or ""))
+    end
+    function w.add(key)
+        local obj={Name=key,ClassName=key}
+        table.insert(w.items,key)
+        w.bag[key]={count=3,type=1,GetObject=function()return obj end,GetIESID=function()return key end}
+        w.fire("INV_ITEM_ADD")
+        w.tick()
+    end
+    function w.wait(n)
+        exit:ShowWindow(1)
+        w.fire("GAMEEXIT_TIMER_UPDATE","InBattle",n)
+    end
+    function w.finish()
+        w.fire("GAMEEXIT_TIMER_END")
+        env.ON_GAMEEXIT_TIMER_END(exit)
+        exit:ShowWindow(0)
+    end
+    function w.open()
+        w.fire("MOVE_ZONE")
+        env.BARRACK_START_FRAME_OPEN(f.barrack_gamestart)
+        for i=1,5 do env.QUICKTRAVEL_SELECT() end
+    end
+    w.load()
+    w.enter(K)
+    return w
+end
+
+local count=0
+local function test(name,fn)
+    local ok,why=pcall(fn)
+    assert(ok,name.." / "..tostring(why))
+    count=count+1
+end
+local function raid(mode)
+    local w=fixture(mode)
+    w.restricted=true
+    w.enter("raid")
+    return w
+end
+local function pin(w)
+    w.click("settings")
+    w.click("pins")
+    w.click("pin:q2")
+    w.click("main:q2")
+    w.click("close")
+end
+local function orsha(w)
+    w.click("settings")
+    w.click("homes")
+    w.click("main:"..O)
+    w.click("close")
+end
+local stone,scroll="EscapeStone_Klaipeda","Scroll_Warp_Klaipe"
+local back="Barrack,leave,floor2,select,play"
+test("hover, drag, resize and layout",function()
+    local w=fixture(nil,true)
+    w.env.QUICKTRAVEL_HOVER(nil,nil,"city")
+    w.tick()
+    assert(w.f.quicktravel_menu:GetChild("go1").text:find("c_Klaipe"))
+    w.f.quicktravel:SetPos(9999,9999)
+    w.env.QUICKTRAVEL_DRAG()
+    w.tick()
+    assert(w.f.quicktravel.x+ w.f.quicktravel.w<=1920)
+    w.tick(1)
+    w.check("")
+end)
+test("pin, save and travel during a scan",function()
+    local w=fixture()
+    pin(w)
+    for i=4,3706 do w.quests[i]=quest(i,F,"COMPLETE") end
+    w.load()
+    w.tick()
+    local _,c,p=w.state()
+    assert(not c.complete and p.default=="q2" and c.rows.q2)
+    w.click("star")
+    w.click("star",true)
+    w.click("star")
+    w.check("quest2")
+    w.dist=1
+    w.enter("field")
+    assert(not w.state())
+    w.click("star")
+    w.check("quest2")
+end)
+test("same map needs point arrival",function()
+    local w=fixture()
+    pin(w)
+    w.enter("field")
+    w.click("star")
+    w.check("quest2")
+    w.dist=15
+    w.tick()
+    assert(not w.state())
+end)
+test("quest target changed",function()
+    local w=fixture()
+    pin(w)
+    w.quests[2].EndNPC="changed"
+    w.click("star")
+    w.check("")
+    w.click("settings")
+    w.click("pins")
+    w.click("review:q2")
+    w.click("close")
+    w.click("star")
+    w.check("quest2")
+end)
+test("incremental updates match full scan",function()
+    local w=fixture()
+    w.quests[1].state,w.quests[3].state="COMPLETE","SUCCESS"
+    w.fire("QUEST_UPDATE_","",1)
+    w.tick()
+    local _,c=w.state()
+    assert(c.rows.q3 and not c.rows.q1 and c.rows.q2 and not next(c.cities[O]))
+    w.fire("QUEST_DELETED")
+    w.tick(1)
+    assert(c.rows.q3 and not c.rows.q1 and c.rows.q2)
+    w.quests[2].state="COMPLETE"
+    w.fire("QUEST_ABANDON_CONFIRM","",2)
+    w.tick(1)
+    assert(not c.rows.q2)
+end)
+test("free quest before scroll in combat",function()
+    local w=fixture()
+    w.fight=1
+    orsha(w)
+    w.add("Scroll_Warp_Orsha")
+    w.click("city")
+    w.check("quest1")
+    w.enter(O)
+    w.click("city")
+    w.check("quest1")
+end)
+test("stone first, no repeated use",function()
+    local w=fixture()
+    w.enter("field")
+    w.add(scroll)
+    w.add(stone)
+    w.click("city")
+    w.click("city")
+    w.check(stone)
+end)
+for _,choice in ipairs({"spend","cancel","barrack","changed","locked","cooldown","timeout"}) do
+    test("scroll "..choice,function()
+        local w=fixture()
+        w.enter("raid")
+        w.fight=1
+        w.add(scroll)
+        w.click("city")
+        w.check("")
+        assert(w.state().phase=="scroll")
+        if choice=="changed" then w.bag[scroll].count=2 end
+        if choice=="locked" then w.bag[scroll].isLockState=true end
+        if choice=="cooldown" then w.cooldown=2 end
+        if choice=="timeout" then w.tick(37) end
+        w.click(choice=="cancel" and "cancel" or choice=="barrack" and "barrack" or "spend")
+        w.click("spend")
+        w.check(choice=="spend" and scroll or choice=="barrack" and "Barrack" or "")
+    end)
+end
+test("Dark Uriel and repeated hits",function()
+    local w=raid(0)
+    w.fight=1
+    w.click("settings")
+    w.click("toggle:log")
+    w.click("close")
+    w.clock=15.937
+    w.tick(3.532)
+    w.clock=20.888
+    w.click("city",true)
+    w.fire("GAMEEXIT_TIMER_START","InBattle",6)
+    for _,n in ipairs({3,10,8,10}) do
+        w.wait(n)
+        local _,_,_,_,note=w.state()
+        assert(note.text:find(n.."秒"))
+    end
+    w.clock=25.939
+    w.finish()
+    w.fire("GAMEEXIT_TIMER_END")
+    w.clock=25.988
+    w.open()
+    w.check(back)
+    w.enter(K)
+    w.check(back)
+    assert(not w.state())
+    local log=w.docs["../addons/quicktravel/travel.log"]
+    assert(log:find("exit_end [^\n]+type=Barrack battle=1") and not log:find(w.cid),log)
+end)
+test("Zmei diagnostic and ordinary exit are never trips",function()
+    local w=fixture()
+    w.fight=1
+    w.env.RUN_GAMEEXIT_TIMER("")
+    w.fire("GAMEEXIT_TIMER_START","InBattle",3)
+    w.finish()
+    w.tick(4.919)
+    w.fight=0
+    w.env.APPS_TRY_MOVE_BARRACK()
+    w.finish()
+    w.open()
+    w.check(",Barrack,leave")
+end)
+test("immediate end, one onward trip",function()
+    local w=fixture()
+    orsha(w)
+    w.enter("raid")
+    w.restricted=true
+    w.click("city")
+    w.finish()
+    w.open()
+    w.restricted=false
+    w.enter(K)
+    w.check(back..",quest1")
+    assert(w.state() and w.state().phase=="direct")
+    w.enter(O)
+    assert(not w.state())
+    w.check(back..",quest1")
+end)
+test("recovery in unknown map",function()
+    local w=raid()
+    w.click("city")
+    w.finish()
+    w.open()
+    w.enter("unexpected")
+    w.check(back)
+    assert(not w.state())
+end)
+test("timer canceled with late end",function()
+    local w=raid(0)
+    local original=w.env.RUN_GAMEEXIT_TIMER
+    w.fight=1
+    w.click("city")
+    w.wait(7)
+    w.env.GAMEEXIT_TIMER_CANCEL(w.f.gameexitpopup)
+    w.fire("GAMEEXIT_TIMER_UPDATE","InBattle",2)
+    w.finish()
+    assert(w.env.RUN_GAMEEXIT_TIMER==original and not w.state())
+    w.fight=0
+    w.tick()
+    w.env.APPS_TRY_MOVE_BARRACK()
+    w.finish()
+    w.open()
+    w.check("Barrack,Barrack,leave")
+end)
+test("timer before exit type and missing seconds",function()
+    local w=raid()
+    w.early=true
+    w.click("city")
+    local _,_,_,_,n=w.state()
+    assert(n.text:find("4秒"))
+    w.fire("GAMEEXIT_TIMER_UPDATE","WeeklyBoss")
+    _,_,_,_,n=w.state()
+    assert(n.text=="退場待ち")
+    w.finish()
+    w.open()
+    w.check(back)
+end)
+test("warning cancel or accept",function()
+    for _,ok in ipairs({true,false}) do
+        local w=raid()
+        w.alert=true
+        w.click("city")
+        w.check("")
+        if ok then w.env.EXPIREDITEM_ALERT_OK_BTN(w.f.expireditem_alert)
+        else w.env.EXPIREDITEM_ALERT_CANCEL_BTN(w.f.expireditem_alert) end
+        w.finish()
+        w.open()
+        w.check(ok and back or "")
+    end
+end)
+test("changed selection",function()
+    local w=raid()
+    w.wrong=true
+    w.click("city")
+    w.finish()
+    w.open()
+    w.check("Barrack,leave,floor2,select")
+end)
+test("new timer invalidates earlier request",function()
+    local w=raid()
+    w.click("city")
+    w.env.RUN_GAMEEXIT_TIMER("Barrack")
+    w.finish()
+    w.open()
+    w.check("Barrack,Barrack,leave")
+end)
+test("Instant CC owns selection",function()
+    local w=raid(1)
+    w.click("city")
+    w.finish()
+    w.open()
+    w.check("Barrack,leave")
+    assert(w.state().phase=="return")
+    w.nx.instant_cc.do_cc=nil
+    w.enter(K)
+    assert(not w.state())
+end)
+test("Instant CC pending after cancel",function()
+    local w=raid(1)
+    w.click("city")
+    w.env.GAMEEXIT_TIMER_CANCEL(w.f.gameexitpopup)
+    w.click("city")
+    w.check("Barrack")
+    assert(w.nx.instant_cc.do_cc and not w.state())
+end)
+test("different character and reload",function()
+    local w=raid()
+    w.click("city")
+    w.finish()
+    w.open()
+    w.cid="2222222"
+    w.enter(K)
+    w.load()
+    w.tick()
+    w.check(back)
+    assert(not w.state())
+end)
+test("channel on final arrival only",function()
+    for _,case in ipairs({"ok","closed","battle","same","off"}) do
+        local w=fixture()
+        if case~="off" then
+            w.click("settings")
+            w.click("homes")
+            w.click("up:"..K)
+            w.click("close")
+        end
+        w.enter("field")
+        w.add(stone)
+        w.click("city")
+        w.check(stone)
+        w.closed=case=="closed"
+        w.fight=case=="battle" and 1 or 0
+        w.enter(K,case=="same" and 0 or 1)
+        w.check(case=="ok" and stone..",channel" or stone)
+    end
+end)
+test("guild confirmation and explicit channel",function()
+    local w=fixture()
+    w.click("settings")
+    w.click("toggle:guild")
+    w.click("close")
+    w.click("guild")
+    w.click("go:g502")
+    w.check("")
+    w.click("meeting")
+    w.check("guild502")
+    w.enter("meeting",2)
+    w.check("guild502")
+    w.click("channel")
+    w.check("guild502,channel")
+end)
+test("UI reinit, missing storage, and clean log",function()
+    local w=fixture()
+    w.unwritable=true
+    w.click("settings")
+    w.click("toggle:log")
+    w.click("close")
+    w.env.QUICKTRAVEL_ON_INIT({RegisterMsg=noop},w.f.quicktravel)
+    w.tick()
+    w.click("city")
+    w.tick()
+    w.check("")
+end)
+test("ordinary field does not initiate a pointless exit",function()
+    local w=fixture()
+    w.enter("field")
+    w.click("city")
+    w.check("")
+    assert(not w.state())
+    w.click("settings")
+    w.click("diag")
+    w.click("via:"..K)
+    w.check("Barrack")
+end)
+test("unrelated barrack command during warning",function()
+    local w=raid()
+    w.alert=true
+    w.click("city")
+    w.env.RUN_GAMEEXIT_TIMER("Barrack")
+    w.finish()
+    w.open()
+    w.check("Barrack,leave")
+    assert(not w.state())
+end)
+test("unannounced quest completion prevents stale warp",function()
+    local w=fixture()
+    orsha(w)
+    w.quests[1].state="COMPLETE"
+    w.click("city")
+    w.check("")
+    local _,cache=w.state()
+    assert(not cache.rows.q1)
+    w.quests[1].state="SUCCESS"
+    w.fire("GET_NEW_QUEST","",1)
+    w.tick()
+    assert(cache.rows.q1)
+end)
+test("no channel at intermediate town",function()
+    local w=fixture()
+    orsha(w)
+    w.click("settings")
+    w.click("homes")
+    w.click("up:"..O)
+    w.click("close")
+    w.enter("raid")
+    w.restricted=true
+    w.click("city")
+    w.finish()
+    w.open()
+    w.restricted=false
+    w.enter(K,1)
+    w.tick()
+    w.check(back..",quest1")
+    w.enter(O,1)
+    w.check(back..",quest1,channel")
+end)
+test("incomplete travel data never spends or exits",function()
+    local w=fixture()
+    w.add(scroll)
+    for i=4,70 do w.quests[i]=quest(i,F,"COMPLETE") end
+    w.load()
+    w.tick()
+    w.enter("raid")
+    w.load()
+    w.tick()
+    local _,c=w.state()
+    assert(not c.complete)
+    w.fight=1
+    w.click("city")
+    assert(not w.state())
+    w.check("")
+    w.enter("raid")
+    w.held=true
+    w.click("city")
+    w.check("")
+end)
+test("live request lost on reload",function()
+    local w=raid()
+    local timer=w.env.RUN_GAMEEXIT_TIMER
+    w.click("city")
+    w.wait(5)
+    w.tick()
+    w.load()
+    w.tick()
+    assert(w.env.RUN_GAMEEXIT_TIMER==timer and not w.state())
+    w.finish()
+    w.open()
+    w.enter("unexpected")
+    w.check("Barrack,leave")
+end)
+test("controller changed before second stage",function()
+    local w=raid(0)
+    w.click("city")
+    w.finish()
+    w.open()
+    w.nx.settings.instant_cc.use=1
+    w.enter(K)
+    assert(not w.state())
+    w.check(back)
+end)
+test("different map selected during an active request",function()
+    local w=fixture()
+    w.enter("raid")
+    w.add(scroll)
+    w.fight=1
+    w.click("city")
+    w.enter("unexpected")
+    w.click("spend")
+    w.check("")
+end)
+test("quest completion while scanning",function()
+    local w=fixture()
+    for i=4,180 do w.quests[i]=quest(i,F,"COMPLETE") end
+    w.load()
+    w.tick()
+    w.quests[1].state="COMPLETE"
+    w.fire("QUEST_UPDATE","",1)
+    for _=1,12 do w.tick() end
+    local _,c=w.state()
+    assert(c.complete and not c.rows.q1 and c.rows.q2)
+end)
+test("thumb controls and default persist for one character only",function()
+    local w=fixture()
+    pin(w)
+    w.click("settings")
+    w.click("toggle:lock")
+    w.click("pins")
+    w.click("up:q2")
+    w.click("close")
+    w.cid="987654"
+    w.enter(K)
+    w.click("star")
+    local _,_,p,m=w.state()
+    assert(not p.default and not p.channels.q2 and m.kind=="star")
+    w.cid="123456789012345"
+    w.enter(K)
+    _,_,p=w.state()
+    assert(p.default=="q2" and p.channels.q2==1)
+    w.check("")
+end)
+test("an expired exit cannot arm a later selection",function()
+    local w=raid()
+    w.click("city")
+    w.wait(6)
+    w.tick(36)
+    w.finish()
+    w.open()
+    w.check("Barrack,leave")
+end)
+print("PASS QuickTravel "..count.." cases • "..(native and "client Lua" or "mock")..(nexus and " + Instant CC" or ""))
