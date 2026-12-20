@@ -9,7 +9,7 @@ const { open } = require('../../../tools/ipf.cjs');
 
 const id = 'mini_addons_rd';
 const { files, prefix, manual } = build(id);
-assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.1.0.ipf');
+assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.2.0.ipf');
 assert.equal(files.size, 2);
 const source = files.get(prefix + id + '.lua')().toString();
 const xml = files.get(prefix + id + '.xml')().toString();
@@ -31,11 +31,16 @@ function fixtures(base) {
   if (fs.existsSync(path.join(base, 'client.json.gz'))) return [read('client'), read('addons')];
   const data = {}, addons = {};
   const wanted = {
+    367699: ['addon.ipf/restart_contents/restart_contents.xml'],
     378067: ['addon.ipf/charbaseinfo1_my/charbaseinfo1_my.xml'],
     389073: ['shared.ipf/script/shared_item_relic.lua'],
-    417421: ['addon.ipf/questinfoset_2/questinfoset_2.lua', 'addon.ipf/buff_separatedlist/buff_separatedlist.xml'],
-    417551: ['ui.ipf/uiscp/lib_ui.lua'],
-    417723: ['addon.ipf/partyinfo/partyinfo.lua', 'ui.ipf/uixml/controlset.xml']
+    417421: ['addon.ipf/questinfoset_2/questinfoset_2.lua', 'addon.ipf/buff_separatedlist/buff_separatedlist.xml',
+      'addon.ipf/restart/restart.lua', 'addon.ipf/headsupdisplay/headsupdisplay.lua',
+      'addon.ipf/raid_record/raid_record.xml'],
+    417551: ['ui.ipf/uiscp/lib_ui.lua', 'addon.ipf/sysmenu/sysmenu.xml'],
+    417723: ['addon.ipf/partyinfo/partyinfo.lua', 'ui.ipf/uixml/controlset.xml',
+      'addon.ipf/channel/channel.lua', 'addon.ipf/systemoption/systemoption.lua', 'addon.ipf/sysmenu/sysmenu.lua',
+      'addon.ipf/petcommand/petcommand.lua']
   };
   for (const [rev, names] of Object.entries(wanted)) {
     const archive = open(path.join(base, 'patch', rev + '_001001.ipf')).files;
@@ -60,6 +65,21 @@ if (process.argv[2]) {
   const lib = data['ui.ipf/uiscp/lib_ui.lua'].src;
   const relic = data['shared.ipf/script/shared_item_relic.lua'].src;
   const tracker = data['addon.ipf/questinfoset_2/questinfoset_2.lua'].src;
+  const menu = data['addon.ipf/sysmenu/sysmenu.xml'].src;
+  const actions = data['addon.ipf/sysmenu/sysmenu.lua'].src;
+  assert(menu.includes('name="hudMenuDock"'));
+  assert(data['addon.ipf/restart_contents/restart_contents.xml'].src.includes('name="btn_restart_1"'));
+  assert(data['addon.ipf/petcommand/petcommand.lua'].src.includes('ringCmdType == "COMPANION"'));
+  assert(data['addon.ipf/headsupdisplay/headsupdisplay.lua'].src.includes("nameRichText:SetText('{@st41}'..CharName)"));
+  const record = data['addon.ipf/raid_record/raid_record.xml'].src;
+  assert.match(record, /name="raid_record"[^>]*width="700" height="500"/);
+  assert.match(record, /name="gboxRecordList"[^>]*rect="0 0 520 80"/);
+  assert.match(record, /name="gboxRecordList2"[^>]*rect="0 0 520 140"/);
+  for (const [name, fn] of [['market', 'MARKET'], ['pvpShop', 'PVPMINE_SHOP'], ['certificateShop', 'CERTIFICATE_SHOP']]) {
+    const label = menu.split('\n').find(line => line.includes('name="hudLabel_' + name + '"'));
+    assert.match(label, /\{img \w+ /);
+    assert(actions.includes(name + ' = { script = "MINIMIZED_' + fn + '_BUTTON_CLICK()"'));
+  }
   for (const name of ['_Q_', 'MON_', 'groupQuest_title', 'QUESTINFOMAP']) assert(tracker.includes(name), name);
   assert.match(data['addon.ipf/partyinfo/partyinfo.lua'].src, /"PTINFO_" \.\. aid/);
   assert.match(data['ui.ipf/uixml/controlset.xml'].src, /name="partyinfo"[^>]*width="456" height="78"/);
@@ -76,6 +96,16 @@ if (process.argv[2]) {
     select(lib, /^function AUTO_CAST\([^]*?^end\b/m),
     select(relic, /^shared_item_relic\.get_rp = function\([^]*?^end\b/m)
   ];
+  const settings = data['addon.ipf/systemoption/systemoption.lua'].src;
+  const builtins = [
+    select(settings, /^local function get_system_option_pc_settings\([^]*?^end\b/m),
+    select(settings, /^local EFFECT_TRANSPARENCY_KEY [^]*?^function APPLY_EFFECT_TRANSPARENCY_OPTION\([^]*?^end\b/m),
+    ...['MY_EFFECT', 'OTHER_EFFECT', 'BOSSMON_EFECT'].map(name =>
+      select(settings, new RegExp('^function CONFIG_' + name + '_TRANSPARENCY\\([^]*?^end\\b', 'm'))),
+    select(data['addon.ipf/channel/channel.lua'].src, /^function UPDATE_CURRENT_CHANNEL_TRAFFIC\([^]*?^end\b/m),
+    select(data['addon.ipf/restart/restart.lua'].src, /^function COLONY_WAR_RESTART_UPDATE\([^]*?^end\b/m)
+  ];
+  script[0] += "\nlocal standard = dofile('standard.lua')\nstandard(" + quote(builtins.join('\n')) + ')';
   script.push('test(source, ' + quote(helpers.join('\n')) + ', assert(loadstring(' + quote(lua) + '))())');
   const nexus = Object.entries(addons).find(([k]) => k.endsWith('/_nexus_addons.lua'));
   if (nexus) {

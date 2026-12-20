@@ -196,6 +196,8 @@ return function(source, helpers, codec, integration, nexus_first)
     local row = frame("partyinfo"):add("PTINFO_B")
     local player_name = row:add("name_text", "Player")
     row:add("lvbox").x = 76
+    local sp = row:add("sp")
+    sp.y, sp.height = 43, 22
     row:add("buffList").x = 232
     members = {remote}
     local box = frame("buff_separatedlist"):add("gbox")
@@ -209,6 +211,19 @@ return function(source, helpers, codec, integration, nexus_first)
     assert(row.children.rd_location.text:find("CH 2  Area") and player_name.text == "Player")
     assert(box.skin == "None" and hud.children.rd_relic.rp == 760)
     assert(hud.children.rd_relic.maximum == 1000)
+    assert(row.children.rd_location.y == 65 and row.children.rd_location.height == 13)
+    local offline = row:add("offline", "Offline")
+    local title = hud:add("name", "Visible")
+    title.y, title.height = 56, 24
+    tick()
+    assert(row.children.rd_location.visible == 0 and hud.children.rd_relic.props.MINI_RD_POS == "132/32")
+    offline.visible, title.visible = 0, 0
+    local other_gauge = hud:add("pcRelicGauge")
+    tick()
+    assert(row.children.rd_location.visible == 1 and hud.children.rd_relic.visible == 0)
+    other_gauge.visible = 0
+    tick()
+    assert(hud.children.rd_relic.props.MINI_RD_POS == "0/58" and hud.children.rd_relic.visible == 1)
     account.RP = 210
     q.children.MON_1.text = "No progress"
     q.children.QUESTINFOMAP.text = "Single-line zone"
@@ -276,6 +291,231 @@ return function(source, helpers, codec, integration, nexus_first)
     press("apply")
     assert(daily().visible == 0 and box.skin == "chat_window")
     assert(disk[pfile] == pjson and disk[legacy] == originals)
+
+    -- Only the selected page should import its switches from previous versions.
+    local oldsettings = '{"version":1,"paused":false,"daily_quest":true,"pt_info":false,"relic_gauge":false,"separated_buff":false}'
+    disk[saved] = oldsettings
+    disk[legacy] = '{"auto_zoom":{"use":1,"zoom":450},"pc_name":1,"quest_hide":1,"party_info":1,"pet_ring":1,"coin_use":1}'
+    local function wait_map()
+        for _ = 1, 8 do tick() end
+    end
+    local zoom, zoom_calls = 0, 0
+    local cast, cid = 0, "991"
+    env.config = {
+        GetEnableAutoCasting = function() return cast end,
+        SetEnableAutoCasting = function(v) cast = v end
+    }
+    env.session.GetMySession = function()
+        return {GetCID = function() return cid end, GetPCApc = function()
+            return {GetName = function() return "Character" end} end}
+    end
+    env.session.GetMyHandle = zero
+    env.info = {GetFamilyName = function() return "Family" end}
+    env.camera = {CustomZoom = function(n) zoom = n zoom_calls = zoom_calls + 1 end}
+    env.GetClass = function(_, name) return {MapType = name == "Town" and "City" or "Instance"} end
+    local name = frame("headsupdisplay"):add("name_text", "{@st41}Family")
+    local party = frames.partyinfo
+    party.width, party.height = 468, 130
+    party.GetOriginalWidth = function() return 468 end
+    party.GetChildCount = function() return 1 end
+    party.GetChildByIndex = function() return row end
+    row.children.buffList.width = 90
+    local pet = frame("petcommand")
+    pet:SetUserValue("RINGCMD_TYPE", "COMPANION")
+    init()
+    wait_map()
+    assert(daily().visible == 1 and zoom_calls == 0)
+    panel()
+    press("middle")
+    press("left")
+    assert(ui.children.options.children.apply.visible == 0)
+    press("right")
+    press("page_2")
+    assert(ui.children.options.children.switch_daily_quest.visible == 0)
+    press("middle")
+    press("left")
+    press("apply")
+    tick()
+    assert(name.text == "{@st41}Character" and zoom == 450 and zoom_calls == 1)
+    assert(frames.questinfoset_2.visible == 0 and daily().visible == 1)
+    assert(party.width == 334 and party.height == 130)
+    assert(pet.visible == 1 and not disk[saved]:find("coin_use"))
+    press("plus")
+    assert(zoom == 460)
+    press("minus")
+    assert(zoom == 450)
+    zoom = 313
+    tick()
+    assert(zoom == 313 and zoom_calls == 3)
+    press("left")
+    assert(name.text == "{@st41}Family" and party.width == 468 and frames.questinfoset_2.visible == 1)
+    press("left")
+    press("page_3")
+    local cluster = frame("openingameshopbtn")
+    local closed = frame("minimized_tp_button")
+    closed.visible = 0
+    local cupole = frame("cupole_external_addon")
+    local shop = frame("minimized_market_button")
+    local fold = frame("minimized_folding_button")
+    frame("minimized_total_shop_button")
+    frame("minimized_pvpmine_shop_button")
+    frame("minimized_certificate_shop_button")
+    local shop_calls = 0
+    env.MINIMIZED_TOTAL_SHOP_BUTTON_CLICK = function()
+        shop_calls = shop_calls + 1
+        shop.visible, fold.visible = 1 - shop.visible, 1 - fold.visible
+    end
+    shop.visible, fold.visible = 0, 0
+    for _, k in ipairs({"mini_btn","market_display","cupole_portion","pet_ring"}) do
+        press("switch_" .. k)
+    end
+    assert(shop_calls == 0 and cluster.visible == 0 and cupole.visible == 0 and pet.visible == 0)
+    pet:SetUserValue("RINGCMD_TYPE", "OTHER")
+    pet:ShowWindow(1)
+    tick()
+    assert(pet.visible == 1)
+    zone = "Town"
+    init()
+    wait_map()
+    assert(cluster.visible == 1 and closed.visible == 0 and shop_calls == 1 and shop.visible == 1)
+    shop.visible, fold.visible = 0, 0
+    tick()
+    assert(shop_calls == 1)
+    panel()
+    press("page_3")
+    shop.visible, fold.visible = 1, 1
+    press("switch_market_display")
+    assert(shop_calls == 1 and shop.visible == 1)
+    press("switch_cupole_portion")
+    assert(cupole.visible == 1)
+
+    local raid_name, notices = "Goddess_Raid_Laimara_Party", 0
+    env.session.mgame = {GetCurrentMGameName = function() return raid_name end}
+    env.session.GetInvItemByType = function(n) if n == 11200434 then return {count = 1} end end
+    env.ui.SysMsg = function() notices = notices + 1 end
+    local record = frame("raid_record")
+    record:Resize(700, 500)
+    local a, b = record:add("gboxRecordList"), record:add("gboxRecordList2")
+    a.y, b.y, a.height, b.height = 170, 260, 80, 140
+    for _, c in ipairs({a, b}) do
+        c.GetMargin = function(self) return {left = 0, top = self.y, right = 0, bottom = 0} end
+        c.SetMargin = function(self, x, y) self.x, self.y = x, y end
+    end
+    local restart = frame("restart_contents")
+    restart.move = 0
+    restart.IsMoveable = function(self) return self.move end
+    restart.EnableMove = function(self, v) self.move = v end
+    local moved = 0
+    env.IsJoyStickMode = zero
+    env.GET_SCREEN_XY = function(obj)
+        assert(obj == restart.children.btn_restart_1)
+        return 500, 310
+    end
+    env.mouse = {SetPos = function(x, y)
+        assert(x == 500 and y == 310)
+        moved = moved + 1
+    end}
+    press("page_4")
+    for _, k in ipairs({"multiple_item", "raid_record", "restart_move", "auto_cast"}) do
+        press("switch_" .. k)
+    end
+    assert(record.width == 550 and record.height == 260 and a.y == 12 and b.y == 102)
+    assert(restart.move == 1 and moved == 0)
+    restart:add("btn_restart_1")
+    for _ = 1, 3 do env[events.REQ_PLAYER_CONTENTS_RECORD]() tick() end
+    assert(moved == 1 and notices == 1)
+    restart.visible = 0
+    tick()
+    restart.visible = 1
+    env.IsJoyStickMode = function() return 1 end
+    tick()
+    env.IsJoyStickMode = zero
+    tick()
+    assert(moved == 1)
+    press("switch_restart_move")
+    press("switch_raid_record")
+    assert(restart.move == 0 and record.width == 700 and a.y == 170 and b.y == 260)
+    raid_name = "Unlisted"
+    cid, cast = "992", 1
+    init()
+    wait_map()
+    assert(cast == 1 and notices == 1)
+    cid = "991"
+    init()
+    wait_map()
+    assert(cast == 0 and notices == 1 and #errors == 1, errors[2])
+    panel()
+    press("page_4")
+    press("switch_auto_cast")
+    assert(cast == 1)
+    press("switch_auto_cast")
+    assert(cast == 0)
+    cid = "993"
+    init()
+    wait_map()
+    assert(cast == 0)
+    assert(not next(denied))
+
+    -- The modern HUD disables the legacy frames. Entry must never open a shop.
+    local menu = frame("sysmenu")
+    menu:add("hudMenuDock")
+    local labels = menu:add("hudMenuLabels")
+    labels:add("hudLabel_market", "{img market_shortcut_btn02 24 28} Market")
+    labels:add("hudLabel_pvpShop", "{img pvpmine_shop_btn_total 24 28} PvP")
+    local calls, integrated = {}, false
+    env.MINIMIZED_MARKET_BUTTON_CLICK = function() calls[#calls + 1] = 1 end
+    env.MINIMIZED_PVPMINE_SHOP_BUTTON_CLICK = function() calls[#calls + 1] = 2 end
+    env.MINIMIZED_CERTIFICATE_SHOP_BUTTON_CLICK = function() calls[#calls + 1] = 3 end
+    env.UI_CHECK_LEGACY_HUD_SHORTCUT = zero
+    env.session.GetCurrentMapProp = function() return {type = 99} end
+    env.session.world = {IsIntegrateServer = function() return integrated end}
+    local lookup, by_type = env.GetClass, env.GetClassByType
+    env.GetClass = function(kind, k)
+        if kind ~= "Housing_Place" then return lookup(kind, k) end
+    end
+    env.GetClassByType = function(kind, k)
+        if k == 99 then return {ClassName = zone, MapType = lookup(kind, zone).MapType} end
+        return by_type(kind, k)
+    end
+    panel()
+    press("page_3")
+    press("switch_market_display")
+    panel()
+    tick()
+    assert(not ui.children.shop_1 and #calls == 0)
+    labels:add("hudLabel_certificateShop", "{img goddess6_shop_btn 24 28} Certificate")
+    tick()
+    assert(ui.children.shop_1.visible == 1 and #calls == 0 and shop_calls == 1)
+    local function shortcut(key)
+        local c = ui.children["shop_" .. key]
+        env[c.events[1]](ui, c, c.args[1])
+    end
+    for i = 1, 3 do shortcut(i) assert(#calls == i and calls[i] == i) end
+    integrated = true
+    shortcut(1)
+    tick()
+    assert(ui.children.shop_1.visible == 0 and #calls == 3)
+    integrated = false
+    tick()
+    panel()
+    assert(ui.children.shop_1.visible == 0)
+    panel()
+    shortcut("close")
+    wait_map()
+    assert(ui.children.shop_1.visible == 0 and ui.width == 94)
+    init()
+    wait_map()
+    assert(ui.children.shop_1.visible == 1 and #calls == 3)
+    zone = "Field"
+    tick()
+    assert(ui.children.shop_1.visible == 0 and #calls == 3)
+    zone = "Town"
+
+    disk[legacy] = originals
+    disk[saved] = oldsettings
+    init()
+    panel()
+    press("switch_daily_quest")
     local kept = disk[saved]
     failed_rename = true
     press("switch_daily_quest")
@@ -316,6 +556,60 @@ return function(source, helpers, codec, integration, nexus_first)
     panel()
     press("switch_pt_info")
     assert(disk[root .. "456.json"] == originals .. "{}")
+
+    -- Exercise a dense, synthetic configuration without shipping any player settings.
+    local fields = {
+        "event_shout", "multiple_item", "keep_first", "auto_craft", "boss_rank", "enchant_tooltip",
+        "pt_info", "chat_new_btn", "hair_enchant", "reroll_option", "inventory_mod", "auto_zoom",
+        "restart_colony", "under_staff", "party_buff", "channel_display", "coin_count", "bgm",
+        "icor_status_search", "velnice", "memberinfo", "chat_system", "group_chat", "baubas_call",
+        "chat_recv", "chat_frame", "my_effect", "other_effect", "boss_effect", "auto_cast",
+        "pc_name", "relic_gauge", "equip_info", "vakarine", "skill_cool_sound", "raid_record",
+        "mini_btn", "market_display", "restart_move", "automatch_layer", "quest_hide", "channel_info",
+        "auto_gacha", "party_info", "cupole_portion", "separated_buff", "pet_ring", "daily_quest",
+        "coin_use", "skill_enchant", "weekly_boss_reward", "solodun_reward", "status_upgrade", "dialog_ctrl",
+        "goodbye_ragana", "rp_charge",
+    }
+    local allowed = {
+        daily_quest = true, pt_info = true, relic_gauge = true, separated_buff = true,
+        auto_zoom = true, pc_name = true, quest_hide = true, party_info = true,
+        mini_btn = true, market_display = true, cupole_portion = true, pet_ring = true,
+        multiple_item = true, raid_record = true, restart_move = true, auto_cast = true,
+    }
+    local sample, on = {}, 0
+    for i, key in ipairs(fields) do
+        sample[key] = (i - 1) % 4 == 0 and 0 or 1
+        on = on + sample[key]
+    end
+    assert(#fields == 56 and on == 42)
+    sample.auto_zoom = {use = sample.auto_zoom, zoom = 390}
+    local json = vim.json.encode(sample)
+    aid = "789"
+    local sources = {"../addons/mini_addons/789_1.json", "../addons/_nexus_addons_p/789/mini_addons.json"}
+    for _, path in ipairs(sources) do disk[path] = json end
+    init()
+    panel()
+    press("left")
+    for page = 1, 4 do
+        press("page_" .. page)
+        press("middle")
+        press(page % 2 == 0 and "middle" or "left")
+        press("apply")
+    end
+    local migrated = vim.json.decode(disk[root .. "789.json"])
+    assert(migrated.paused and migrated.zoom == 390)
+    for _, k in ipairs(fields) do
+        if allowed[k] then
+            local v = type(sample[k]) == "table" and sample[k].use or sample[k]
+            assert(migrated[k] == (v == 1), k)
+        else
+            assert(migrated[k] == nil, k)
+        end
+    end
+    press("left")
+    wait_map()
+    for _, path in ipairs(sources) do assert(disk[path] == json) end
+    assert(panel_settings.always_open == 0 and panel_settings.scale_pct == 85)
     assert(#denied == 0 and #errors == 1)
     print("PASS Mini Addons RD " .. (integration and (nexus_first and "Nexus first" or "RD first")
         or helpers and "client helpers" or "standalone"))
