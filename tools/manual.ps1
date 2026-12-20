@@ -14,7 +14,7 @@ $archive = Join-Path $dist ($addon.releaseTag + '-manual.zip')
 $data = "data/$name"
 $settings = "addons/$Id/"
 $files = [ordered]@{ $data = $source }
-if ($Id -in @('cloverfinder_rd', 'popupquestwarp_rd')) {
+if ($Id -in @('cloverfinder_rd', 'popupquestwarp_rd', 'mini_addons_rd')) {
     # Keep the license and corresponding source outside the game directories.
     foreach ($file in @('LICENSE', 'README.md', "src/$Id.lua", "src/$Id.xml")) {
         $files["source/addons/$Id/$file"] = Join-Path $root "addons/$Id/$file"
@@ -27,6 +27,9 @@ if ($Id -in @('cloverfinder_rd', 'popupquestwarp_rd')) {
     $json = ConvertTo-Json -InputObject @($addon) -Depth 16
     [IO.File]::WriteAllText($single, $json, [Text.UTF8Encoding]::new($false))
     $files['source/addons.json'] = $single
+    if ($Id -eq 'mini_addons_rd') {
+        $files['source/NOTICE.md'] = Join-Path $root 'NOTICE.md'
+    }
 }
 
 # Preserve the Unicode filename and create an empty directory for first-run settings.

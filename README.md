@@ -11,6 +11,7 @@
 | アドオン | 主な機能 | 必要なもの | 手動導入用 ZIP |
 | --- | --- | --- | --- |
 | [CloverFinder RD](addons/cloverfinder_rd/README.md) | 特別な敵をマークと音で通知 | `acutil.lua`、`json.lua` | `cloverfinder_rd-v1.0.0-manual.zip` |
+| [Mini Addons RD](addons/mini_addons_rd/README.md)（試用版） | デイリー別窓、PT の場所、レリック RP、分離バフの背景 | Nexus 不要 | `mini_addons_rd-v0.1.0-manual.zip` |
 | [Popup Quest Warp RD](addons/popupquestwarp_rd/README.md) | クエストの行き先、街の帰還石・スクロール、お気に入りを一覧表示 | コマンドのみ `acutil.lua` | `popupquestwarp_rd-v1.0.1-manual.zip` |
 | [SkipSwitch](addons/skipswitch/README.md) | NPC の会話送りとカードブックの確認省略を個別に切り替え | なし | `skipswitch-v1.1.0-manual.zip` |
 | [tpJoyExt RD](addons/tpjoyext_rd/README.md) | ゲームパッド用の40枠を上下2段に表示 | `tpUtil`（別途導入） | `tpjoyext_rd-v1.0.0-manual.zip` |
@@ -30,6 +31,10 @@
 CloverFinder RD には、Addon Manager が導入する `release/lua/acutil.lua` と `release/lua/json.lua` が必要です。
 
 ## リリースノート
+
+### Mini Addons RD
+
+**v0.1.0 試用版**　原版のうち表示 4 項目を単独で使用できます。従来の Mini Addons と Nexus Addons P の IPF は外し、旧設定は移行用に残してください。New Nexus Addons はそのまま使えます。4 項目とも模擬試験済み、実機未確認です。[操作と移行](addons/mini_addons_rd/README.md) ・ [出典](NOTICE.md#mini-addons-rd)
 
 ### CloverFinder RD
 
@@ -96,6 +101,7 @@ Select an addon name to open its English guide.
 | Addon | What it does | Requires | Manual ZIP |
 | --- | --- | --- | --- |
 | [CloverFinder RD](addons/cloverfinder_rd/README.md#english) | Marks special enemies and plays a sound | `acutil.lua` and `json.lua` | `cloverfinder_rd-v1.0.0-manual.zip` |
+| [Mini Addons RD](addons/mini_addons_rd/README.md#english) (preview) | Daily quest, party locations, relic RP and separated buff background | No Nexus dependency | `mini_addons_rd-v0.1.0-manual.zip` |
 | [Popup Quest Warp RD](addons/popupquestwarp_rd/README.md#english) | Lists quest destinations, town stones, scrolls and favorite maps | `acutil.lua` for commands only | `popupquestwarp_rd-v1.0.1-manual.zip` |
 | [SkipSwitch](addons/skipswitch/README.md#english) | Toggles NPC dialogue advancement and card book prompts independently | None | `skipswitch-v1.1.0-manual.zip` |
 | [tpJoyExt RD](addons/tpjoyext_rd/README.md#english) | Displays 40 gamepad quickslots in two rows | `tpUtil` (install separately) | `tpjoyext_rd-v1.0.0-manual.zip` |
@@ -115,6 +121,10 @@ Close the game first. If you use an older addon, check the [release notes](#rele
 CloverFinder RD requires `release/lua/acutil.lua` and `release/lua/json.lua`. Addon Manager supplies both files.
 
 ### Release notes
+
+#### Mini Addons RD
+
+**v0.1.0 preview** includes four independent display options. Remove the original Mini Addons and Nexus Addons P IPFs, but keep their settings for import. New Nexus Addons can stay installed. Simulation coverage only. [Installation and settings](addons/mini_addons_rd/README.md#english)
 
 #### CloverFinder RD for special enemies
 

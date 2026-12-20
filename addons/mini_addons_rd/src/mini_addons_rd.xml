@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<uiframe name="mini_addons_rd" x="16" y="490" width="94" height="28" create="open">
+    <frame layout_gravity="left top" margin="16 490 0 0"/>
+    <input moveable="true" moveintitlebar="false" hittestframe="true" hittest="true"/>
+    <layer layerlevel="101"/>
+    <draw drawframe="false" drawtitlebarframe="false" drawtitlebar="false"/>
+    <skin frameskin="chat_window"/>
+    <option visible="true" alwaysVisible="true" closebutton="false" hideable="false"/>
+    <controls>
+        <richtext name="grip" rect="0 0 14 28" hittest="false" resizebytext="false" textalign="center center" caption="{ol}{s13}{#9adffd}||"/>
+        <button name="open" rect="14 1 78 26" skin="test_gray_button" caption="Mini RD" LBtnUpScp="MINI_ADDONS_RD_PANEL"/>
+        <timer name="refresh" rect="0 0 10 10"/>
+    </controls>
+</uiframe>
