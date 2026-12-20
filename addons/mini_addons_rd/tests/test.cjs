@@ -9,10 +9,11 @@ const { open } = require('../../../tools/ipf.cjs');
 
 const id = 'mini_addons_rd';
 const { files, prefix, manual } = build(id);
-assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.2.1.ipf');
+assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.3.0.ipf');
 assert.equal(files.size, 2);
 const source = files.get(prefix + id + '.lua')().toString();
 const xml = files.get(prefix + id + '.xml')().toString();
+assert.match(xml, /<richtext name="grip"/);
 assert.match(xml, /<timer name="refresh"/);
 assert.match(xml, /LBtnUpScp="MINI_ADDONS_RD_PANEL"/);
 const license = fs.readFileSync(path.join(__dirname, '../LICENSE'), 'utf8');

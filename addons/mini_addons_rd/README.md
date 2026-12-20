@@ -1,6 +1,6 @@
 # Mini Addons RD
 
-**v0.2.1 試用版** · [English](#english)
+**v0.3.0 試用版** · [English](#english)
 
 Tree of Savior の画面表示と操作を 4 つのタブから選べます。New Nexus Addons と Nexus Addons P は不要です。設定の保存にはクライアント付属の `json_imc.lua` を使います。
 
@@ -8,9 +8,23 @@ Tree of Savior の画面表示と操作を 4 つのタブから選べます。Ne
 
 1. ゲームを終了します。従来の Mini Addons、Nexus Addons P、以前の RD の IPF があれば `data/` の外に退避します。設定フォルダーは残してください。New Nexus Addons の IPF と設定はそのままで構いません。
 2. 手動導入用 ZIP の `data/` と `addons/` をゲームの同名フォルダーに統合します。`source/` は開発用です。IPF だけで導入するときは空の `addons/mini_addons_rd/` も用意します。
-3. ログイン後、画面左の **Mini RD** を押します。新規導入時は全項目 OFF です。使いたい行の OFF を押してください。左端の二本線をドラッグするとボタンを移動できます。
+3. ログイン後、**Mini RD**（初期位置は画面左） を押します。新規導入時は全項目 OFF です。使いたい行の OFF を押してください。左端の二本線をドラッグするとボタンを移動できます。
 
 **Mini !** と表示された場合、旧版または P 版の読み込みを検出して RD を停止しています。ゲームを終了し、重複する IPF を確認してください。
+
+## 表示倍率を試す
+
+**Mini RD** を開き、下段の **表示倍率** で **100%・115%・130%** のいずれかを押します。緑色の角括弧が現在の倍率です。画面を開いたまま何度でも変更できます。倍率はアカウントごとに保存され、初期値は従来と同じ 100% です。
+
+| 表示倍率 | 設定画面の幅 × 高さ | デイリー別窓の幅 × 高さ | 主な文字サイズの指定 |
+| --- | --- | --- | --- |
+| 100% | 352 × 280 | 258 × 62 | 14 |
+| 115% | 405 × 322 | 297 × 71 | 16 |
+| 130% | 458 × 364 | 335 × 81 | 18 |
+
+設定画面、Mini RD ボタン、商店ボタン、デイリー別窓の文字やボタンが一緒に拡大します。画面端で拡大した場合は表示位置を内側に調整します。倍率を戻すと、ドラッグして保存した位置に戻ります。カメラのズーム、レイド記録、RP ゲージ、標準の PT 欄、他のアドオンの倍率は変わりません。
+
+**一括停止** 中も倍率を変更できます。旧設定の取り込み中は下段に確認操作が表示されます。倍率を変えるときは取り込みを完了するか **戻る** を押してください。
 
 ## 16 項目の動作と制限
 
@@ -39,14 +53,14 @@ Tree of Savior の画面表示と操作を 4 つのタブから選べます。Ne
 
 ## 設定の引き継ぎと復帰
 
-移行したいタブで **旧設定を選択** → **単体版** または **Nexus P** を押すと、現在の値と取込後の値が並びます。**4 項目を適用**でそのタブだけを確定します。**戻る**で取り消します。必要なタブごとに繰り返してください。旧設定がなくても手動で設定できます。RD v0.1.0 の 4 項目および v0.2.0 の設定は自動で引き継ぎます。
+移行したいタブで **旧設定を選択** → **単体版** または **Nexus P** を押すと、現在の値と取込後の値が並びます。**4 項目を適用**でそのタブだけを確定します。**戻る**で取り消します。必要なタブごとに繰り返してください。旧設定がなくても手動で設定できます。RD v0.1.0 の 4 項目および v0.2.x の設定は自動で引き継ぎます。
 
 - RD の保存先は `addons/mini_addons_rd/<AID>.json` です。旧設定と他アドオンの設定は変更しません。設定を読めないときは上書きを止めます。ゲーム終了後にファイルを退避し、必要に応じて同名の `.bak` から復元してください。
-- 以前の環境に戻すときは、ゲームを終了して `_mini_addons_rd-💧-v0.2.1.ipf` を `data/` の外に移します。元の IPF は利用するクライアントへの対応を確認してから戻してください。
+- 以前の環境に戻すときは、ゲームを終了して `_mini_addons_rd-💧-v0.3.0.ipf` を `data/` の外に移します。元の IPF は利用するクライアントへの対応を確認してから戻してください。
 
 ## 確認状況
 
-原版 56 項目のうち、上の **16 項目は配布 IPF から読み戻した Lua で模擬試験済み**です。v0.2.0 の実機で判明したレイド記録の重なりと RP ゲージの右寄りを修正しました。v0.2.1 の実機での再確認はこれからです。日本語版の UI 定義・標準関数を照合し、New Nexus Addons v1.3.7 の Indun Panel と Separate Buff Custom の関連関数を前後両方の順で読み込んで試験しました。実際の配置や表示の重なり、他アドオンとの同時動作は確認が必要です。
+原版 56 項目のうち、上の **16 項目は配布 IPF から読み戻した Lua で模擬試験済み**です。v0.2.0 の実機で判明したレイド記録の重なりと RP ゲージの右寄りを修正しました。v0.3.0 では 3 段階の倍率で画面端の位置補正、ボタン同士の重なり、設定の保存と復元も模擬試験しました。実機での描画は未確認です。日本語版の UI 定義・標準関数を照合し、New Nexus Addons v1.3.7 の Indun Panel と Separate Buff Custom の関連関数を前後両方の順で読み込んで試験しました。実際の配置や表示の重なり、他アドオンとの同時動作は確認が必要です。
 
 別の 5 項目には標準 UI で使える機能があります。自分・他キャラクター・ボスのエフェクト濃度の個別保存、CH 名と混雑度の表示、コロニーの復活タイマーです。標準 Lua で模擬確認し、RD には重ねて実装していません。残る 35 項目は未収録です。この版には、所持品の自動使用、報酬受領、装備操作、会話選択、チャット送信の処理はありません。
 
@@ -56,7 +70,9 @@ Tree of Savior の画面表示と操作を 4 つのタブから選べます。Ne
 
 ## English
 
-Mini Addons RD v0.2.1 runs without either Nexus edition. Exit the game, move any original Mini Addons, Nexus Addons P and older RD IPFs out of `data/` and keep their settings. New Nexus Addons can stay installed. Merge the manual ZIP's `data/` and `addons/` directories into the game directory. **Mini !** means RD detected the original or P and stopped.
+Mini Addons RD v0.3.0 runs without either Nexus edition. Exit the game, move any original Mini Addons, Nexus Addons P and older RD IPFs out of `data/` and keep their settings. New Nexus Addons can stay installed. Merge the manual ZIP's `data/` and `addons/` directories into the game directory. **Mini !** means RD detected the original or P and stopped.
+
+Click **Mini RD** and select **100%, 115% or 130%** under **UI size** at the bottom. Green brackets mark the current size. Changes apply immediately and are saved per account. The default is 100%. This scales the panel, launcher, shop buttons and daily quest window. Camera zoom, raid records, the RP gauge, party rows and other add-ons retain their own sizes. You can change the size while paused. Finish or cancel an import to see the size buttons again.
 
 Click **Mini RD** to choose options. All 16 start off on a fresh install. Drag the left edge to move the button. **Pause all** stops updates. **Reset position** resets the RD button, daily quest window and raid record. Hover over an amber **ON** switch to see why a feature is waiting or suspended. Clicking it turns the option off.
 

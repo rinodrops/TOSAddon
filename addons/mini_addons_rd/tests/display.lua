@@ -1,6 +1,26 @@
 local function noop() end
 local function identity(x) return x end
 local function zero() return 0 end
+
+-- Verify hit boxes independently of the text. Hidden controls can keep their
+-- previous dimensions until their tab is shown again.
+local function check_layout(parent)
+    local visible = {}
+    for _, c in pairs(parent.children) do
+        if c.visible == 1 and c.name ~= "refresh" then
+            assert(c.x >= 0 and c.y >= 0 and c.x + c.width <= parent.width
+                and c.y + c.height <= parent.height, c.name .. " is outside " .. parent.name)
+            for _, other in ipairs(visible) do
+                assert(c.x + c.width <= other.x or other.x + other.width <= c.x
+                    or c.y + c.height <= other.y or other.y + other.height <= c.y,
+                    c.name .. " overlaps " .. other.name)
+            end
+            visible[#visible + 1] = c
+            check_layout(c)
+        end
+    end
+end
+
 local function widget(name)
     local w = {name = name, children = {}, props = {}, events = {}, args = {}, visible = 1,
         x = 0, y = 0, width = 456, height = 78, skin = "None", text = ""}
@@ -159,6 +179,7 @@ return function(source, helpers, codec, integration, nexus_first)
     local events = {}
     local addon = {RegisterMsg = function(_, msg, fn) events[msg] = fn end}
     local ui = frame("mini_addons_rd")
+    ui:add("grip")
     local timer, open = ui:add("refresh"), ui:add("open")
     local function init()
         env.MINI_ADDONS_RD_ON_INIT(addon, ui)
@@ -241,6 +262,89 @@ return function(source, helpers, codec, integration, nexus_first)
     local rp = hud.children.rd_relic
     assert(rp.width == 104 and rp.height == 11 and rp.x == -1 and rp.y == 54)
     assert(rp.horizontal == env.ui.CENTER_HORZ and rp.vertical == env.ui.TOP)
+    do
+        local dims = {
+            [100] = {352, 280, 14, 258, 62, 94, 28},
+            [115] = {405, 322, 16, 297, 71, 108, 32},
+            [130] = {458, 364, 18, 335, 81, 122, 36}
+        }
+        local controls = ui.children.options.children
+        assert(ui.width == 352 and controls.scale_100.text:find("[100%]", 1, true))
+        local pt = row.children.rd_location
+        local pt_width, pt_height, pt_text = pt.width, pt.height, pt.text
+        local rp_reader = env.shared_item_relic.get_rp
+        env.shared_item_relic.get_rp = forbid
+        ui:SetPos(1568, 800)
+        env.MINI_ADDONS_RD_MOVED(ui)
+        daily():SetPos(1662, 1018)
+        env.MINI_ADDONS_RD_DAILY_MOVED(daily())
+        for _, pct in ipairs({115, 130, 100, 130, 115, 100}) do
+            press("scale_" .. pct)
+            local d = dims[pct]
+            assert(ui.width == d[1] and ui.height == d[2])
+            assert(ui.x + ui.width == 1920 and ui.y + ui.height == 1080)
+            assert(daily().width == d[4] and daily().height == d[5])
+            assert(daily().x + d[4] == 1920 and daily().y + d[5] == 1080)
+            local size = "{s" .. d[3] .. "}"
+            assert(open.text:find(size, 1, true) and daily().children.rd_area.text:find(size, 1, true))
+            for i = 1, 4 do
+                press("page_" .. i)
+                check_layout(ui)
+                assert(controls["page_" .. i].text:find(size, 1, true))
+                for n in pairs(dims) do
+                    local c = controls["scale_" .. n]
+                    assert(c.visible == 1 and (c.text:find("[", 1, true) ~= nil) == (n == pct))
+                end
+            end
+            press("page_1")
+            check_layout(daily())
+            env.MINI_ADDONS_RD_MOVED(ui)
+            env.MINI_ADDONS_RD_DAILY_MOVED(daily())
+            local settings = vim.json.decode(disk[saved])
+            assert(settings.ui_scale == pct and settings.x == 1568 and settings.y == 800)
+            assert(settings.daily_x == 1662 and settings.daily_y == 1018)
+            assert(pt.width == pt_width and pt.height == pt_height and pt.text == pt_text)
+            assert(rp.width == 104 and rp.height == 11 and rp.x == -1 and rp.y == 54)
+            assert(panel_settings.scale_pct == 100 and panel_settings.always_open == 1)
+            panel()
+            assert(ui.width == d[6] and ui.height == d[7])
+            check_layout(ui)
+            panel()
+        end
+        env.shared_item_relic.get_rp = rp_reader
+        press("scale_130")
+        init()
+        assert(ui.width == 122 and daily().width == 335)
+        panel()
+        press("middle")
+        press("left")
+        check_layout(ui)
+        assert(controls.scale_100.visible == 0 and controls.apply.visible == 1)
+        env.MINI_ADDONS_RD_ACTION(nil, nil, "scale_100")
+        assert(ui.width == 458)
+        press("right")
+        assert(controls.scale_100.visible == 1 and controls.apply.visible == 0)
+        check_layout(ui)
+        env.MINI_ADDONS_RD_ACTION(nil, nil, "scale_999")
+        assert(ui.width == 458)
+        press("right")
+        assert(ui.x == 16 and ui.y == 490 and daily().x == 1920 - 359)
+        press("scale_100")
+        assert(daily().x == 1920 - 276)
+        local legacy_rd = vim.json.decode(disk[saved])
+        for _, unexpected in ipairs({999, "130", false}) do
+            legacy_rd.ui_scale = unexpected
+            disk[saved] = vim.json.encode(legacy_rd)
+            init()
+            panel()
+            assert(ui.width == 352 and daily().width == 258)
+        end
+        legacy_rd.ui_scale = nil
+        disk[saved] = vim.json.encode(legacy_rd)
+        init()
+        panel()
+        assert(ui.width == 352 and daily().visible == 1)
+    end
     assert(row.children.rd_location.y == 65 and row.children.rd_location.height == 13)
     local offline = row:add("offline", "Offline")
     local title = hud:add("name", "Visible")
@@ -268,6 +372,9 @@ return function(source, helpers, codec, integration, nexus_first)
     tick()
     assert(daily().visible == 0 and hud.children.rd_relic.visible == 0)
     local colony_hint = check_switch("relic_gauge", "ON", true)
+    press("scale_130")
+    assert(check_switch("relic_gauge", "ON", true):find("{s18}", 1, true))
+    press("scale_100")
     env.HEADSUPDISPLAY_OPTION.relic_equip = 0
     zone = "Field"
     tick()
@@ -388,6 +495,8 @@ return function(source, helpers, codec, integration, nexus_first)
     press("minus")
     assert(zoom == 450)
     zoom = 313
+    press("scale_115")
+    press("scale_100")
     tick()
     assert(zoom == 313 and zoom_calls == 3)
     press("left")
@@ -511,6 +620,10 @@ return function(source, helpers, codec, integration, nexus_first)
     check_switch("raid_record", "ON")
     assert(record.width == 550 and record.height == 260 and a.y == 170 and b.y == 260)
     assert(record.skin == "shadow_box" and record.layer == 5 and b.visible == 0)
+    press("scale_130")
+    assert(record.width == 550 and record.height == 260 and a.y == 170)
+    assert(vim.json.decode(disk[saved]).cast_991 == 0 and cast == 0)
+    press("scale_100")
     assert(record.x == 960 and record.y == 144 and record.events[1] == "ExistingHandler")
     assert(personal.children.name.font == "white_16_ol" and personal.children.time.font == "white_16_ol")
     assert(a.y >= ribbon.y + ribbon.height and a.y >= banner.y + banner.height)
@@ -637,6 +750,16 @@ return function(source, helpers, codec, integration, nexus_first)
     labels:add("hudLabel_certificateShop", "{img goddess6_shop_btn 24 28} Certificate")
     tick()
     assert(ui.children.shop_1.visible == 1 and #calls == 0 and shop_calls == 1)
+    panel()
+    press("scale_130")
+    panel()
+    assert(ui.width == 159 and ui.height == 77 and #calls == 0)
+    assert(ui.children.shop_1.text:find("27 31}", 1, true) and ui.children.shop_1.width == 51)
+    check_layout(ui)
+    panel()
+    press("scale_100")
+    panel()
+    assert(ui.children.shop_1.text:find("21 24}", 1, true) and ui.children.shop_1.width == 39)
     local function shortcut(key)
         local c = ui.children["shop_" .. key]
         env[c.events[1]](ui, c, c.args[1])
@@ -741,14 +864,17 @@ return function(source, helpers, codec, integration, nexus_first)
     init()
     panel()
     press("left")
+    press("scale_115")
+    assert(ui.width == 405)
     for page = 1, 4 do
         press("page_" .. page)
         press("middle")
         press(page % 2 == 0 and "middle" or "left")
+        check_layout(ui)
         press("apply")
     end
     local migrated = vim.json.decode(disk[root .. "789.json"])
-    assert(migrated.paused and migrated.zoom == 390)
+    assert(migrated.paused and migrated.zoom == 390 and migrated.ui_scale == 115)
     for _, k in ipairs(fields) do
         if allowed[k] then
             local v = type(sample[k]) == "table" and sample[k].use or sample[k]
@@ -762,6 +888,6 @@ return function(source, helpers, codec, integration, nexus_first)
     for _, path in ipairs(sources) do assert(disk[path] == json) end
     assert(panel_settings.always_open == 0 and panel_settings.scale_pct == 85)
     assert(#denied == 0 and #errors == 1)
-    print("PASS Mini Addons RD " .. (integration and (nexus_first and "Nexus first" or "RD first")
+    print("PASS Mini Addons RD including 100%, 115%, 130% UI scale: " .. (integration and (nexus_first and "Nexus first" or "RD first")
         or helpers and "client helpers" or "standalone"))
 end

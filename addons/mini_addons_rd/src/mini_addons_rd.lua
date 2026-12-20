@@ -39,6 +39,7 @@ for _, page in ipairs(pages) do
 end
 local messages = {
     display = {"表示", "Display", "표시"},
+    ui_scale = {"表示倍率", "UI size", "UI 크기"},
     hud = {"画面", "HUD", "화면"},
     buttons = {"ボタン", "Buttons", "버튼"},
     content = {"戦闘", "Battle", "전투"},
@@ -95,8 +96,16 @@ local messages = {
 }
 local language = 2
 local function tr(key) return messages[key][language] end
+local scales = {100, 115, 130}
+local function valid_scale(value)
+    for _, percent in ipairs(scales) do
+        if percent == value then return true end
+    end
+    return false
+end
+
 local function defaults()
-    local options = {version = 2, paused = false, zoom = 336}
+    local options = {version = 2, paused = false, zoom = 336, ui_scale = 100}
     for _, key in ipairs(keys) do options[key] = false end
     return options
 end
@@ -125,6 +134,32 @@ local function label(parent, name, x, y, w, h, caption)
     return c
 end
 
+-- Only RD-owned windows use these helpers. Recalculate from the original
+-- coordinates, including controls that CreateOrGetControl has already created.
+local function px(value)
+    return math.floor((value * prefs.ui_scale + 50) / 100)
+end
+
+local function font(size)
+    return "{ol}{s" .. px(size) .. "}"
+end
+
+local function fit(c, x, y, w, h)
+    if c:GetWidth() ~= w or c:GetHeight() ~= h then c:Resize(w, h) end
+    if c:GetX() ~= x or c:GetY() ~= y then c:SetOffset(x, y) end
+    return c
+end
+
+local function rd_control(parent, kind, name, x, y, w, h)
+    x, y, w, h = px(x), px(y), px(w), px(h)
+    return fit(control(parent, kind, name, x, y, w, h), x, y, w, h)
+end
+
+local function rd_label(parent, name, x, y, w, h, size, text)
+    x, y, w, h = px(x), px(y), px(w), px(h)
+    return fit(label(parent, name, x, y, w, h, font(size) .. text), x, y, w, h)
+end
+
 local function clamp(x, max)
     return math.max(0, math.min(math.floor(x), max))
 end
@@ -132,6 +167,13 @@ end
 local function place(frame, x, y)
     local w, h = ui.GetClientInitialWidth(), ui.GetClientInitialHeight()
     frame:SetPos(clamp(x, w - frame:GetWidth()), clamp(y, h - frame:GetHeight()))
+end
+
+-- Clamping a larger window near a screen edge must not overwrite the
+-- preferred position when a child button sends a mouse-up to its parent.
+local function place_window(frame, x, y, prefix)
+    place(frame, x, y)
+    state[prefix .. "x"], state[prefix .. "y"] = frame:GetX(), frame:GetY()
 end
 
 -- The stock codec accepts trailing input. Reject a damaged root object before loading.
@@ -163,6 +205,7 @@ local function load_prefs()
     end
     if (data.version ~= 1 and data.version ~= 2) or type(data.paused) ~= "boolean" then return false end
     local valid = defaults()
+    if valid_scale(data.ui_scale) then valid.ui_scale = data.ui_scale end
     for i, key in ipairs(keys) do
         if i <= 4 or data.version == 2 then
             if type(data[key]) ~= "boolean" then return false end
@@ -261,11 +304,19 @@ local function hide_daily()
     if f then f:ShowWindow(0) end
 end
 
+local function save_drag(frame, prefix)
+    local xkey, ykey = prefix .. "x", prefix .. "y"
+    local old_x, old_y = state[xkey], state[ykey]
+    place_window(frame, frame:GetX(), frame:GetY(), prefix)
+    if old_x == state[xkey] and old_y == state[ykey] then return end
+    if old_x ~= state[xkey] then prefs[xkey] = state[xkey] end
+    if old_y ~= state[ykey] then prefs[ykey] = state[ykey] end
+    save()
+end
+
 function MINI_ADDONS_RD_DAILY_MOVED(frame)
     if not state.active or not prefs.daily_quest then return end
-    place(frame, frame:GetX(), frame:GetY())
-    prefs.daily_x, prefs.daily_y = frame:GetX(), frame:GetY()
-    save()
+    save_drag(frame, "daily_")
 end
 
 local function show_daily()
@@ -282,7 +333,6 @@ local function show_daily()
         frame = ui.CreateNewFrame("notice_on_pc", daily_id, 0, 0, 0, 0)
         if not frame then return "wait_ui" end
         AUTO_CAST(frame)
-        frame:Resize(258, 62)
         frame:SetSkinName("chat_window")
         frame:SetLayerLevel(92)
         frame:EnableMove(1)
@@ -290,14 +340,16 @@ local function show_daily()
         frame:SetEventScript(ui.LBUTTONUP, "MINI_ADDONS_RD_DAILY_MOVED")
         state.daily_placed = false
     end
-    if not state.daily_placed then
+    if not state.daily_placed or state.daily_scale ~= prefs.ui_scale then
         local w, h = ui.GetClientInitialWidth(), ui.GetClientInitialHeight()
-        place(frame, prefs.daily_x or w - 276, prefs.daily_y or h * 0.39)
+        frame:Resize(px(258), px(62))
+        place_window(frame, prefs.daily_x or w - px(276), prefs.daily_y or h * 0.39, "daily_")
+        state.daily_scale = prefs.ui_scale
         state.daily_placed = true
     end
-    label(frame, "rd_title", 10, 7, 238, 22, "{ol}{s15}{#ffe599}" .. title)
-    label(frame, "rd_area", 10, 32, 162, 22, "{ol}{s14}" .. map)
-    label(frame, "rd_count", 174, 32, 80, 22, "{ol}{s14}{#90e4d1}" .. (progress or "—"))
+    rd_label(frame, "rd_title", 10, 7, 238, 22, 15, "{#ffe599}" .. title)
+    rd_label(frame, "rd_area", 10, 32, 162, 22, 14, map)
+    rd_label(frame, "rd_count", 174, 32, 80, 22, 14, "{#90e4d1}" .. (progress or "—"))
     frame:ShowWindow(1)
 end
 features.daily_quest = {update = show_daily, stop = hide_daily}
@@ -882,10 +934,10 @@ local function stop_all()
     for _, key in ipairs(keys) do stop(key) end
 end
 
-local function refresh()
+local function refresh(selection)
     local changed = false
     state.active = state.ready and not state.duplicate and not prefs.paused
-    for _, key in ipairs(keys) do
+    for _, key in ipairs(selection or keys) do
         local old = status[key]
         if not state.active or not prefs[key] then
             stop(key)
@@ -906,9 +958,9 @@ local function refresh()
 end
 
 local function button(box, name, x, y, w, caption, action, arg)
-    local c = control(box, "button", name, x, y, w, 28)
+    local c = rd_control(box, "button", name, x, y, w, 28)
     c:SetSkinName("test_gray_button")
-    c:SetText("{ol}{s14}" .. caption)
+    c:SetText(font(14) .. caption)
     c:SetEventScript(ui.LBUTTONUP, action)
     c:SetEventScriptArgString(ui.LBUTTONUP, arg or "")
     c:ShowWindow(1)
@@ -929,22 +981,45 @@ local function switch_tip(key)
     return tr("waiting") .. "  " .. tr(key) .. "{nl}" .. tr(reason)
 end
 
+local function render_footer(panel, mutable)
+    if state.importing then
+        for _, pct in ipairs(scales) do hide(panel, "scale_" .. pct) end
+        local from = state.source and (state.source == "p" and "P" or tr("original")) .. "   " or ""
+        rd_label(panel, "hint", 12, 222, 204, 22, 12, "{#c7d3df}" .. from .. tr("preview"))
+        local apply = button(panel, "apply", 219, 216, 123, tr("apply"), "MINI_ADDONS_RD_ACTION", "apply")
+        apply:ShowWindow(state.candidate and 1 or 0)
+        return
+    end
+    hide(panel, "apply")
+    rd_label(panel, "hint", 12, 222, 96, 22, 14, "{#c7d3df}" .. tr("ui_scale"))
+    for i, pct in ipairs(scales) do
+        local name = "scale_" .. pct
+        local caption = pct .. "%"
+        if pct == prefs.ui_scale then caption = "{#99edb4}[" .. caption .. "]{/}" end
+        local c = button(panel, name, 112 + (i - 1) * 78, 216, 74, caption, "MINI_ADDONS_RD_ACTION", name)
+        c:SetEnable(mutable and 1 or 0)
+    end
+end
+
 local function render()
     local frame = ui.GetFrame(id)
     if not frame then return end
     state.redraw = nil
     local expanded = state.expanded
-    local open = frame:GetChild("open")
-    open:SetText("{ol}{s14}" .. (state.duplicate and "Mini !" or prefs.paused and "Mini II" or "Mini RD"))
-    open:SetTextTooltip(tr("drag"))
     local show_shops = state.shop_icons and not expanded and state.active
-    frame:Resize(expanded and 352 or show_shops and 122 or 94, expanded and 280 or show_shops and 59 or 28)
-    place(frame, prefs.x or 16, prefs.y or 490)
+    frame:Resize(px(expanded and 352 or show_shops and 122 or 94), px(expanded and 280 or show_shops and 59 or 28))
+    place_window(frame, prefs.x or 16, prefs.y or 490, "")
+    local grip = fit(frame:GetChild("grip"), 0, 0, px(14), px(28))
+    grip:SetText(font(13) .. "{#9adffd}||")
+    local open = fit(frame:GetChild("open"), px(14), px(1), px(78), px(26))
+    open:SetText(font(14) .. (state.duplicate and "Mini !" or prefs.paused and "Mini II" or "Mini RD"))
+    open:SetTextTooltip(font(14) .. tr("drag"))
     if show_shops then
         for i, entry in ipairs(state.shop_icons) do
-            local b = button(frame, "shop_" .. i, 1 + (i - 1) * 40, 30, 39, "{img " .. entry.icon .. " 21 24}",
+            local icon = "{img " .. entry.icon .. " " .. px(21) .. " " .. px(24) .. "}"
+            local b = button(frame, "shop_" .. i, 1 + (i - 1) * 40, 30, 39, icon,
                 "MINI_ADDONS_RD_SHOP", tostring(i))
-            b:SetTextTooltip(entry.tooltip)
+            b:SetTextTooltip(font(14) .. entry.tooltip)
         end
         button(frame, "shop_close", 94, 0, 27, "×", "MINI_ADDONS_RD_SHOP", "close")
     else
@@ -956,15 +1031,15 @@ local function render()
         if panel then panel:ShowWindow(0) end
         return
     end
-    panel = control(frame, "groupbox", "options", 0, 29, 352, 250)
+    panel = rd_control(frame, "groupbox", "options", 0, 29, 352, 250)
     panel:SetSkinName("blackbox_op_80")
     panel:EnableScrollBar(0)
     panel:ShowWindow(1)
     local reason = state.duplicate and "duplicate" or not state.ready and "loading"
         or state.read_only and "invalid" or state.unsaved and "unsaved"
         or state.no_import and "missing" or prefs.paused and "paused"
-    label(frame, "headline", 101, 6, 246, 21, "{ol}{s13}" ..
-        (reason and "{#ffce87}" .. tr(reason) or "{#b9d9ef}Mini Addons RD   v0.2.1"))
+    rd_label(frame, "headline", 101, 6, 246, 21, 13,
+        reason and "{#ffce87}" .. tr(reason) or "{#b9d9ef}Mini Addons RD   v0.3.0")
     local importing = state.importing
     local cand = state.candidate
     local mutable = state.ready and not state.duplicate
@@ -986,7 +1061,8 @@ local function render()
             text = text .. "  " .. prefs.zoom
             if cand and cand.zoom then text = text .. " → " .. cand.zoom end
         end
-        label(panel, "name_" .. key, 12, y + 5, 214, 24, "{ol}{s14}" .. text)
+        local width = key == "auto_zoom" and not importing and 132 or 214
+        rd_label(panel, "name_" .. key, 12, y + 5, width, 24, 14, text)
         local tip = switch_tip(key)
         local value = on_off(prefs[key])
         if importing and cand then
@@ -995,7 +1071,7 @@ local function render()
             value = "{#ffce87}ON{/}"
         end
         local b = button(panel, "switch_" .. key, 230, y, 112, value, "MINI_ADDONS_RD_ACTION", key)
-        b:SetTextTooltip(tip)
+        b:SetTextTooltip(tip ~= "" and font(14) .. tip or "")
         b:SetEnable(mutable and not importing and 1 or 0)
     end
     for i, arg in ipairs({"minus", "plus"}) do
@@ -1012,11 +1088,7 @@ local function render()
         local c = button(panel, action[1], 9 + (i - 1) * 113, 183, 108, action[2], "MINI_ADDONS_RD_ACTION", action[3])
         c:SetEnable(mutable and 1 or 0)
     end
-    local hint = importing and (state.source and (state.source == "p" and "P   " or tr("original") .. "   ") or "") ..
-        tr("preview") or tr("drag")
-    label(panel, "hint", 12, 222, 204, 22, "{ol}{s12}{#c7d3df}" .. hint)
-    local apply = button(panel, "apply", 219, 216, 123, tr("apply"), "MINI_ADDONS_RD_ACTION", "apply")
-    apply:ShowWindow(cand and 1 or 0)
+    render_footer(panel, mutable)
 end
 
 function MINI_ADDONS_RD_SHOP(_, ctrl, arg)
@@ -1045,17 +1117,13 @@ end
 
 function MINI_ADDONS_RD_MOVED(frame)
     if not state.ready or state.duplicate then return end
-    place(frame, frame:GetX(), frame:GetY())
-    local x, y = frame:GetX(), frame:GetY()
-    if prefs.x ~= x or prefs.y ~= y then
-        prefs.x, prefs.y = x, y
-        save()
-    end
+    save_drag(frame, "")
 end
 
 function MINI_ADDONS_RD_ACTION(_, ctrl, arg)
     if not state.ready or state.duplicate then return end
     local tab = tonumber(arg:match("^tab(%d+)$"))
+    local scale = tonumber(arg:match("^scale_(%d+)$"))
     if tab and pages[tab] and not state.importing then
         state.tab = tab
         return render()
@@ -1080,6 +1148,9 @@ function MINI_ADDONS_RD_ACTION(_, ctrl, arg)
         end
         if page[1] == "hud" then prefs.zoom = state.candidate.zoom or prefs.zoom end
         cancel_import()
+    elseif scale then
+        if not valid_scale(scale) or scale == prefs.ui_scale then return end
+        prefs.ui_scale = scale
     elseif arg == "pause" then
         prefs.paused = not prefs.paused
     elseif arg == "reset" then
@@ -1098,7 +1169,8 @@ function MINI_ADDONS_RD_ACTION(_, ctrl, arg)
         return
     end
     save()
-    refresh()
+    -- A scale preview only needs the separate daily window and the RD panel.
+    refresh(scale and {"daily_quest"} or nil)
     render()
 end
 
