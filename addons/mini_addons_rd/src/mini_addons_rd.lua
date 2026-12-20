@@ -71,8 +71,23 @@ local messages = {
     missing = {"取込可能な設定がありません", "No compatible settings found", "가져올 설정 없음"},
     duplicate = {"旧版または P 版と重複のため停止", "Original or P detected. RD paused.", "원본 또는 P 감지. RD 중지"},
     waiting = {"待機", "Waiting", "대기"},
-    held = {"競合回避", "Conflict", "충돌"},
-    failed = {"利用不可", "Unavailable", "사용 불가"},
+    wait_ui = {"必要な画面部品の準備を待っています。", "Waiting for the required UI controls.", "필요한 UI가 준비될 때까지 기다립니다."},
+    wait_entry = {"マップ入場後、約3秒で適用します。", "Applies about three seconds after entering the map.", "맵 입장 약 3초 후에 적용됩니다."},
+    wait_quest = {"クエスト欄に対象デイリーの名前と地域が揃うと表示します。", "The daily quest needs a title and an area in the tracker.", "퀘스트 목록에 일일 퀘스트 이름과 지역이 필요합니다."},
+    wait_party = {"PT欄にメンバーが表示されると適用します。", "Waiting for a party member to appear in the party panel.", "파티 창에 파티원이 표시되면 적용됩니다."},
+    wait_location = {"表示できるPTメンバーのマップとCH情報がありません。", "No party member location and channel are available to display.", "표시할 파티원의 맵과 채널 정보가 없습니다."},
+    wait_colony = {"コロニーではRPを表示しません。", "The RP gauge is hidden in colony maps.", "콜로니에서는 RP를 표시하지 않습니다."},
+    wait_relic = {"レリックを装備すると表示します。", "Equip a relic to show the gauge.", "렐릭을 장착하면 표시됩니다."},
+    wait_rp = {"レリックの現在RPと上限値を取得中です。", "Waiting for current and maximum RP.", "현재 RP와 최대 RP를 불러오는 중입니다."},
+    wait_instance = {"インスタンスマップに入ると適用します。", "Applies on instance maps.", "인스턴스 맵에서 적용됩니다."},
+    wait_shops = {"商店を利用できる街に入ると表示します。", "Enter a town where shop shortcuts are available.", "상점을 이용할 수 있는 마을에서 표시됩니다."},
+    wait_raid = {"対象のハードレイドに入ると追加報酬券を確認します。", "Tickets are checked when you enter a supported hard raid.", "대상 하드 레이드에 입장하면 추가 보상권을 확인합니다."},
+    wait_record = {"レイド記録のウィンドウが開くと適用します。", "Applies when the raid record window opens.", "레이드 기록 창이 열리면 적용됩니다."},
+    wait_revive = {"復活の選択肢が表示されると適用します。", "Applies when the revive window opens.", "부활 창이 열리면 적용됩니다."},
+    wait_character = {"キャラクター情報の取得を待っています。", "Waiting for character information.", "캐릭터 정보를 기다리고 있습니다."},
+    wait_cast = {"標準のオートキャスト設定を取得中です。", "Waiting for the game's auto-cast setting.", "게임의 자동 시전 설정을 불러오는 중입니다."},
+    held = {"競合回避のため既存の表示を優先しています。", "The existing layout takes priority.", "충돌 방지를 위해 기존 표시를 유지합니다."},
+    failed = {"利用不可。OFF → ON で再試行できます。", "Unavailable. Turn off and on to retry.", "사용 불가. 껐다가 다시 켜서 재시도하세요."},
     loading = {"起動待ち", "Starting", "시작 중"},
     paused = {"一括停止中", "Paused", "중지됨"},
     drag = {"左端をドラッグして移動", "Drag the left edge to move", "왼쪽 끝을 드래그하여 이동"},
@@ -163,7 +178,7 @@ local function load_prefs()
             if key:match("^cast_%d+$") and (v == 0 or v == 1) then valid[key] = v end
         end
     end
-    for _, key in ipairs({"x", "y", "daily_x", "daily_y"}) do
+    for _, key in ipairs({"x", "y", "daily_x", "daily_y", "record_x", "record_y"}) do
         if data[key] ~= nil then
             if type(data[key]) ~= "number" or data[key] % 1 ~= 0 then return false end
             valid[key] = data[key]
@@ -260,12 +275,12 @@ local function show_daily()
     local progress = plain_text(child(quest, "MON_1")):match("(%d+%s*/%s*%d+)")
     if not map or title == "" then
         hide_daily()
-        return "waiting"
+        return "wait_quest"
     end
     local frame = ui.GetFrame(daily_id)
     if not frame then
         frame = ui.CreateNewFrame("notice_on_pc", daily_id, 0, 0, 0, 0)
-        if not frame then return "waiting" end
+        if not frame then return "wait_ui" end
         AUTO_CAST(frame)
         frame:Resize(258, 62)
         frame:SetSkinName("chat_window")
@@ -304,7 +319,7 @@ local function show_party()
     local list = session.party.GetPartyMemberList(PARTY_NORMAL)
     if not frame or not list then
         clear_party()
-        return "waiting"
+        return "wait_party"
     end
     local current = {}
     for i = 0, list:Count() - 1 do
@@ -332,7 +347,7 @@ local function show_party()
         end
     end
     clear_party(current)
-    if not next(current) then return "waiting" end
+    if not next(current) then return list:Count() == 0 and "wait_party" or "wait_location" end
 end
 features.pt_info = {update = show_party, stop = clear_party}
 
@@ -340,31 +355,20 @@ local function hide_relic()
     hide(ui.GetFrame("charbaseinfo1_my"), "rd_relic")
 end
 
-local function place_relic(frame, gauge)
-    local stamina = frame:GetChild("pcStaGauge")
-    local x, y = 0, stamina and stamina:GetY() + stamina:GetHeight() or 58
-    for _, key in ipairs({"name", "guildName", "familyName", "givenName", "achieveName"}) do
-        local c = frame:GetChild(key)
-        if c and c:IsVisible() == 1 and c:GetY() < y + 12 and c:GetY() + c:GetHeight() > y
-            and plain_text(c) ~= "" then
-            x, y = 132, 32
-            break
-        end
-    end
-    local pos = x .. "/" .. y
-    if gauge:GetUserValue("MINI_RD_POS") ~= pos then
-        gauge:SetMargin(x, y, 0, 0)
-        gauge:SetUserValue("MINI_RD_POS", pos)
-    end
-end
-
 local function show_relic()
     local frame = ui.GetFrame("charbaseinfo1_my")
     local map_name = session.GetMapName()
-    if not frame or not HEADSUPDISPLAY_OPTION or HEADSUPDISPLAY_OPTION.relic_equip ~= 1
-        or not map_name or map_name:find("GuildColony_", 1, true) then
+    if not frame or not HEADSUPDISPLAY_OPTION or not map_name then
         hide_relic()
-        return "waiting"
+        return "wait_ui"
+    end
+    if map_name:find("GuildColony_", 1, true) then
+        hide_relic()
+        return "wait_colony"
+    end
+    if HEADSUPDISPLAY_OPTION.relic_equip ~= 1 then
+        hide_relic()
+        return "wait_relic"
     end
     local other = frame:GetChild("pcRelicGauge")
     if other and other:IsVisible() == 1 then
@@ -374,17 +378,18 @@ local function show_relic()
     local current, maximum = shared_item_relic.get_rp(GetMyPCObject())
     if not current or not maximum or maximum <= 0 then
         hide_relic()
-        return "waiting"
+        return "wait_rp"
     end
     local gauge = child(frame, "rd_relic")
     if not gauge then
-        gauge = control(frame, "gauge", "rd_relic", 0, 58, 104, 12)
+        -- Match Mini Addons: stay directly below the character's HP and SP bars.
+        gauge = control(frame, "gauge", "rd_relic", -1, 54, 104, 11)
         gauge:SetGravity(ui.CENTER_HORZ, ui.TOP)
+        gauge:SetMargin(-1, 54, 0, 0)
         gauge:EnableHitTest(0)
         gauge:SetSkinName("pcinfo_gauge_rp_relic")
         gauge:StopTimeProcess()
     end
-    place_relic(frame, gauge)
     gauge:SetPoint(current, maximum)
     local value = label(gauge, "rd_amount", 0, 0, 104, 16, "{ol}{s12}" .. current)
     value:SetGravity(ui.CENTER_HORZ, ui.CENTER_VERT)
@@ -411,7 +416,7 @@ end
 
 local function hide_background()
     local box = buff_box()
-    if not box then return "waiting" end
+    if not box then return "wait_ui" end
     local skin, previous = box:GetSkinName(), box:GetUserValue(skin_key)
     if string.lower(skin or "") == "none" then return end
     if previous and previous ~= "None" and previous ~= "" then return "held" end
@@ -433,7 +438,7 @@ end
 
 features.auto_zoom = {
     update = function()
-        if not zone_ready() then return "waiting" end
+        if not zone_ready() then return "wait_entry" end
         if state.zoom ~= prefs.zoom then
             camera.CustomZoom(prefs.zoom)
             state.zoom = prefs.zoom
@@ -447,7 +452,8 @@ features.pc_name = {
         local c = child(ui.GetFrame("headsupdisplay"), "name_text")
         local player = session.GetMySession()
         local pc = player and player:GetPCApc()
-        if not c or not pc then return "waiting" end
+        if not c then return "wait_ui" end
+        if not pc then return "wait_character" end
         local original = c:GetText()
         local name = "{@st41}" .. pc:GetName()
         if original ~= name then
@@ -475,7 +481,7 @@ local function hide_frames(names, allowed)
     end
     return {
         update = function()
-            if allowed and not allowed() then return "waiting" end
+            if allowed and not allowed() then return zone_ready() and "wait_instance" or "wait_entry" end
             local found = false
             for _, name in ipairs(names) do
                 local f = ui.GetFrame(name)
@@ -487,7 +493,7 @@ local function hide_frames(names, allowed)
                     end
                 end
             end
-            if not found then return "waiting" end
+            if not found then return "wait_ui" end
         end,
         stop = restore
     }
@@ -503,7 +509,7 @@ features.mini_btn = hide_frames({
 features.pet_ring = {
     update = function()
         local f = ui.GetFrame("petcommand")
-        if not f then return "waiting" end
+        if not f then return "wait_ui" end
         if f:IsVisible() == 1 and f:GetUserValue("RINGCMD_TYPE") == "COMPANION" then f:ShowWindow(0) end
     end,
     -- A previously closed pet menu may no longer have a valid target.
@@ -539,7 +545,7 @@ end
 local function modern_shops(menu)
     if not shops_allowed() then
         clear_shops()
-        return "waiting"
+        return "wait_shops"
     end
     if state.shop_icons or state.dismissed_shops then return end
     local icons = {}
@@ -547,7 +553,7 @@ local function modern_shops(menu)
         local c = child(menu, "hudLabel_" .. shop[1])
         local text = c and c:GetText()
         local icon = text and text:match("{img%s+([%w_]+)%s+")
-        if not icon or type(_G[shop[2]]) ~= "function" then return "waiting" end
+        if not icon or type(_G[shop[2]]) ~= "function" then return "wait_ui" end
         icons[i] = {icon = icon, tooltip = text}
     end
     state.shop_icons, state.redraw = icons, true
@@ -555,15 +561,15 @@ end
 
 features.market_display = {
     update = function()
-        if not zone_ready() then return "waiting" end
+        if not zone_ready() then return "wait_entry" end
         local menu = shop_menu()
         if menu then return modern_shops(menu) end
         clear_shops()
         if type(UI_CHECK_LEGACY_HUD_SHORTCUT) == "function" and UI_CHECK_LEGACY_HUD_SHORTCUT() == 0 then
-            return "waiting"
+            return "wait_ui"
         end
         if state.shops_checked and not state.opened_shops then return end
-        if map_type() ~= "City" then return "waiting" end
+        if map_type() ~= "City" then return "wait_shops" end
         local fold = ui.GetFrame("minimized_folding_button")
         if state.shops_checked then
             if not fold or fold:IsVisible() == 0 then state.opened_shops = nil end
@@ -573,7 +579,7 @@ features.market_display = {
         local button = ui.GetFrame("minimized_total_shop_button")
         if not fold or not market or not button or button:IsVisible() == 0 or
             not ui.GetFrame("minimized_pvpmine_shop_button") or
-            not ui.GetFrame("minimized_certificate_shop_button") then return "waiting" end
+            not ui.GetFrame("minimized_certificate_shop_button") then return "wait_ui" end
         state.shops_checked = true
         if fold:IsVisible() == 0 and market:IsVisible() == 0 then
             MINIMIZED_TOTAL_SHOP_BUTTON_CLICK()
@@ -594,7 +600,7 @@ features.market_display = {
 -- Respect the client's variable row heights. Only shrink the empty right margin.
 local function fit_party()
     local frame = ui.GetFrame("partyinfo")
-    if not frame then return "waiting" end
+    if not frame then return "wait_ui" end
     local full = frame:GetOriginalWidth()
     if frame:GetWidth() ~= full and frame:GetWidth() ~= state.party_width then return "held" end
     local required, found = 248, false
@@ -613,7 +619,7 @@ local function fit_party()
     local width = found and math.min(full, required) or full
     if frame:GetWidth() ~= width then frame:Resize(width, frame:GetHeight()) end
     state.party_width = width
-    if not found then return "waiting" end
+    if not found then return "wait_party" end
 end
 
 features.party_info = {
@@ -639,10 +645,10 @@ local tickets = {
 }
 local function ticket_notice()
     if state.ticket_shown then return end
-    if not zone_ready() then return "waiting" end
+    if not zone_ready() then return "wait_entry" end
     local raid = session.mgame.GetCurrentMGameName()
     local pair = tickets[raid]
-    if not pair then return "waiting" end
+    if not pair then return "wait_raid" end
     if state.ticket_checked and not state.check_ticket then return end
     state.ticket_checked, state.check_ticket = true, false
     for _, class_id in ipairs(pair) do
@@ -660,43 +666,124 @@ function MINI_ADDONS_RD_RECORD()
 end
 features.multiple_item = {update = ticket_notice, stop = function() state.ticket_checked = nil end}
 
-local function restore_record()
-    local f = ui.GetFrame("raid_record")
-    local old = state.record
-    if old and f and f:GetWidth() == 550 and f:GetHeight() == 260 then
-        f:Resize(old.w, old.h)
-        for i, key in ipairs({"gboxRecordList", "gboxRecordList2"}) do
-            local c = f:GetChild(key)
-            if c and c:GetY() == old[i].applied then
-                c:SetMargin(old[i].left, old[i].top, old[i].right, old[i].bottom)
-            end
+-- Preserve the stock header, ribbon and result callbacks. The original Mini layout
+-- leaves the first 170 pixels for the header and the next 90 for the personal best.
+local function record_fonts(frame, font)
+    for _, name in ipairs({"myInfo", "friendInfo1", "friendInfo2", "friendInfo3"}) do
+        local row = child(frame, name)
+        for _, key in ipairs({"name", "time"}) do
+            local c = child(row, key)
+            if c then c:SetFontName(font) end
         end
     end
+end
+
+local function position_record(f, old)
+    place(f, prefs.record_x or 960, prefs.record_y or 144)
+    old.x, old.y = f:GetX(), f:GetY()
+end
+
+-- Some frame bindings expose the control skin only, not the XML frame skin.
+local function record_skin(f)
+    local skin = f.GetSkinName and f:GetSkinName()
+    if skin and skin ~= "None" and skin ~= "" then return skin end
+end
+
+-- Observe completed drags without replacing the client's mouse handlers.
+local function remember_record(f, old)
+    local x, y = f:GetX(), f:GetY()
+    if x == old.x and y == old.y then return end
+    if mouse.IsLBtnPressed() == 1 then return end
+    place(f, x, y)
+    old.x, old.y = f:GetX(), f:GetY()
+    if old.x ~= prefs.record_x or old.y ~= prefs.record_y then
+        prefs.record_x, prefs.record_y = old.x, old.y
+        save()
+    end
+end
+
+local function restore_record()
+    local f, old = ui.GetFrame("raid_record"), state.record
     state.record = nil
+    if not old or not f or f:GetUserValue("MINI_RD_RECORD") ~= "yes" then return end
+    f:SetUserValue("MINI_RD_RECORD", "no")
+    if f:GetWidth() == 550 and f:GetHeight() == old.height then
+        if old.x then remember_record(f, old) end
+        f:Resize(old.w, old.h)
+        f:SetPos(old.left, old.top)
+    end
+    local skin = record_skin(f)
+    if not skin or skin == "shadow_box" then f:SetSkinName(old.skin) end
+    if f:GetLayerLevel() == 5 then f:SetLayerLevel(old.layer) end
+    local friends = f:GetChild("gboxRecordList2")
+    if friends and old.hidden then friends:ShowWindow(1) end
+    record_fonts(f, "black_16")
+end
+
+local function has_friend_record(group)
+    for i = 1, 3 do
+        local row = group:GetChild("friendInfo" .. i)
+        if row and row:IsVisible() == 1 then return true end
+    end
+    return false
 end
 
 local function compact_record()
     local f = ui.GetFrame("raid_record")
     if not f or f:IsVisible() == 0 then
         if state.record then restore_record() end
-        return "waiting"
+        return "wait_record"
     end
-    if state.record then return end
-    local a, b = f:GetChild("gboxRecordList"), f:GetChild("gboxRecordList2")
-    if not a or not b then return "waiting" end
-    if f:GetWidth() ~= 700 or f:GetHeight() ~= 500 or a:GetHeight() + b:GetHeight() > 230 then
-        return "held"
+    local mine, friends = f:GetChild("gboxRecordList"), f:GetChild("gboxRecordList2")
+    if not mine or not friends then return "wait_ui" end
+    local old = state.record
+    if old and f:GetUserValue("MINI_RD_RECORD") ~= "yes" then
+        old, state.record = nil, nil
     end
-    local old = {w = f:GetWidth(), h = f:GetHeight()}
-    for i, c in ipairs({a, b}) do
-        local m = c:GetMargin()
-        old[i] = {left = m.left, top = m.top, right = m.right, bottom = m.bottom,
-            applied = i == 1 and 12 or 22 + a:GetHeight()}
+    if not old then
+        local skin = record_skin(f) or "test_pvp_skin"
+        if f:GetWidth() ~= 700 or f:GetHeight() ~= 500 or skin ~= "test_pvp_skin"
+            or mine:GetY() < 170 or friends:GetY() < mine:GetY() + mine:GetHeight() then
+            return "held"
+        end
+        old = {w = f:GetWidth(), h = f:GetHeight(), left = f:GetX(), top = f:GetY(),
+            skin = skin, layer = f:GetLayerLevel()}
+        state.record = old
+        f:SetUserValue("MINI_RD_RECORD", "yes")
+        f:SetSkinName("shadow_box")
+        record_fonts(f, "white_16_ol")
+    else
+        local skin = record_skin(f)
+        if f:GetWidth() ~= 550 or f:GetHeight() ~= old.height or (skin and skin ~= "shadow_box") then
+            restore_record()
+            return "held"
+        end
+        remember_record(f, old)
     end
-    state.record = old
-    f:Resize(550, 260)
-    for i, c in ipairs({a, b}) do
-        c:SetMargin(old[i].left, old[i].applied, old[i].right, old[i].bottom)
+
+    -- The in-dungeon history viewer uses the same frame above its selection panel.
+    local title = f:GetChild("indunRecordTitle")
+    local layer = title and title:IsVisible() == 1 and old.layer or 5
+    if layer ~= old.applied_layer then
+        f:SetLayerLevel(layer)
+        old.applied_layer = layer
+    end
+
+    -- Friend rows arrive asynchronously. Only change the outer height and visibility.
+    local present = has_friend_record(friends)
+    if not present and friends:IsVisible() == 1 then
+        friends:ShowWindow(0)
+        old.hidden = true
+    elseif present and old.hidden then
+        friends:ShowWindow(1)
+        old.hidden = false
+    end
+    local last = present and friends or mine
+    local height = last:GetY() + last:GetHeight() + 10
+    if old.height ~= height then
+        old.height = height
+        f:Resize(550, height)
+        position_record(f, old)
     end
 end
 features.raid_record = {update = compact_record, stop = restore_record}
@@ -737,19 +824,19 @@ local function move_restart()
         end
     end
     if not content then state.cursor_moved = nil end
-    if not shown then return "waiting" end
+    if not shown then return "wait_revive" end
 end
 features.restart_move = {update = move_restart, stop = reset_restart}
 
 -- Capture the user's normal setting on first use. A new character has no forced default.
 local function character_cast()
-    if not zone_ready() then return "waiting" end
+    if not zone_ready() then return "wait_entry" end
     local player = session.GetMySession()
     local cid = player and tostring(player:GetCID())
-    if not cid or not cid:match("^%d+$") or cid == "0" then return "waiting" end
+    if not cid or not cid:match("^%d+$") or cid == "0" then return "wait_character" end
     local key = "cast_" .. cid
     local value = config.GetEnableAutoCasting()
-    if value ~= 0 and value ~= 1 then return "waiting" end
+    if value ~= 0 and value ~= 1 then return "wait_cast" end
     if state.cast_key ~= key then
         state.cast_key, state.cast_base, state.cast_applied = key, value, nil
         local saved = prefs[key]
@@ -833,6 +920,15 @@ local function on_off(enabled)
     return "{#d6dde1}OFF{/}"
 end
 
+local function switch_tip(key)
+    if not prefs[key] or state.importing then return "" end
+    if prefs.paused then return tr("paused") end
+    local reason = status[key]
+    if not reason then return "" end
+    if reason == "held" or reason == "failed" then return tr(reason) end
+    return tr("waiting") .. "  " .. tr(key) .. "{nl}" .. tr(reason)
+end
+
 local function render()
     local frame = ui.GetFrame(id)
     if not frame then return end
@@ -868,7 +964,7 @@ local function render()
         or state.read_only and "invalid" or state.unsaved and "unsaved"
         or state.no_import and "missing" or prefs.paused and "paused"
     label(frame, "headline", 101, 6, 246, 21, "{ol}{s13}" ..
-        (reason and "{#ffce87}" .. tr(reason) or "{#b9d9ef}Mini Addons RD   v0.2.0"))
+        (reason and "{#ffce87}" .. tr(reason) or "{#b9d9ef}Mini Addons RD   v0.2.1"))
     local importing = state.importing
     local cand = state.candidate
     local mutable = state.ready and not state.duplicate
@@ -891,13 +987,15 @@ local function render()
             if cand and cand.zoom then text = text .. " → " .. cand.zoom end
         end
         label(panel, "name_" .. key, 12, y + 5, 214, 24, "{ol}{s14}" .. text)
+        local tip = switch_tip(key)
         local value = on_off(prefs[key])
         if importing and cand then
             value = value .. " → " .. on_off(cand[key])
-        elseif status[key] then
-            value = "{#ffce87}" .. tr(status[key])
+        elseif tip ~= "" then
+            value = "{#ffce87}ON{/}"
         end
         local b = button(panel, "switch_" .. key, 230, y, 112, value, "MINI_ADDONS_RD_ACTION", key)
+        b:SetTextTooltip(tip)
         b:SetEnable(mutable and not importing and 1 or 0)
     end
     for i, arg in ipairs({"minus", "plus"}) do
@@ -987,6 +1085,11 @@ function MINI_ADDONS_RD_ACTION(_, ctrl, arg)
     elseif arg == "reset" then
         prefs.x, prefs.y, prefs.daily_x, prefs.daily_y = nil, nil, nil, nil
         state.daily_placed = false
+        prefs.record_x, prefs.record_y = nil, nil
+        local record = ui.GetFrame("raid_record")
+        if state.record and record and record:GetUserValue("MINI_RD_RECORD") == "yes" then
+            position_record(record, state.record)
+        end
     elseif arg == "minus" or arg == "plus" then
         prefs.zoom = math.max(1, math.min(700, prefs.zoom + (arg == "minus" and -10 or 10)))
     elseif features[arg] then

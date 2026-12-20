@@ -1,6 +1,6 @@
 # Mini Addons RD
 
-**v0.2.0 試用版** · [English](#english)
+**v0.2.1 試用版** · [English](#english)
 
 Tree of Savior の画面表示と操作を 4 つのタブから選べます。New Nexus Addons と Nexus Addons P は不要です。設定の保存にはクライアント付属の `json_imc.lua` を使います。
 
@@ -18,7 +18,7 @@ Tree of Savior の画面表示と操作を 4 つのタブから選べます。Ne
 | --- | --- | --- |
 | 表示 | デイリークエストの別窓 | 標準クエスト欄にある対象デイリーを別窓に表示します。ドラッグで移動できます。進捗を読めないときは「—」を表示します。 |
 | 表示 | PT メンバーのマップと CH | 自分以外のオンラインメンバーの PT 欄にチャンネルと場所を表示します。 |
-| 表示 | レリックの RP ゲージ | レリック装備時に頭上のゲージの下に RP を表示します。名前などに重なる場合は右側に移します。コロニーでは非表示です。補充はしません。 |
+| 表示 | レリックの RP ゲージ | レリック装備時に自キャラの HP・SP ゲージの直下に RP を中央揃えで表示します。コロニーでは非表示です。補充はしません。 |
 | 表示 | 分離バフの背景を隠す | 標準の背景を透明にします。別のスキンに変更された場合はそちらを維持します。 |
 | 画面 | 入場時ズーム | マップに入った後に一度適用します。初期値は 336、− と ＋ で 10 ずつ変更できます。手動ズームは次の入場まで維持できます。 |
 | 画面 | 左上にキャラクター名 | 標準のチーム名をキャラクター名に置き換えます。 |
@@ -29,22 +29,24 @@ Tree of Savior の画面表示と操作を 4 つのタブから選べます。Ne
 | ボタン | クポルポーション欄を隠す | 表示を隠します。位置の記憶には未対応です。 |
 | ボタン | ペットメニューを隠す | コンパニオン用のリングメニューを閉じます。 |
 | 戦闘 | 追加報酬券のお知らせ | 原版の対象 6 レイド・12 種類の券に限定し、所持時に画面内で一度通知します。券は使いません。 |
-| 戦闘 | レイド記録をコンパクトに | 標準サイズで内容が収まる場合に縮小します。位置の記憶には未対応です。 |
+| 戦闘 | レイド記録をコンパクトに | 従来版の半透明の背景で、クリアタイムの下に個人記録を表示します。フレンド記録がある場合は下に広がります。ドラッグした位置を記憶します。 |
 | 戦闘 | 復活窓を移動・カーソル合わせ | 窓をドラッグ可能にします。コンテンツ復活窓ではマウス操作時に先頭ボタンへ一度カーソルを移動します。クリックはしません。 |
-| 戦闘 | キャラ別オートキャスト | ゲームのオートキャスト設定をキャラクターごとに記録し、次の入場時に復元します。初回は現在値を使います。 |
+| 戦闘 | キャラ別オートキャスト | ゲームのオートキャスト設定をキャラクターごとに記録し、次の入場時に復元します。初回は現在値を使います。全キャラクターで同じ設定を使う場合は、この項目を OFF にできます。 |
 
-**一括停止**で各機能の処理を止め、**再開**で選択した機能だけを再開します。移動済みのカーソルやカメラ、閉じたペットメニューは元に戻りません。**位置を戻す**は RD ボタンとデイリー別窓を初期位置に戻します。「待機」は対象が出ていない状態、「競合回避」はほかの表示を優先している状態です。「利用不可」の行は OFF → ON で再試行できます。
+ボタンには設定の **ON／OFF** が表示されます。オレンジ色の **ON** にカーソルを合わせると、待機の理由や競合・停止の状態を確認できます。たとえばレイド記録の窓が閉じているときは、開くと適用される旨が表示されます。待機中もクリックすると OFF になります。
+
+**一括停止**で各機能の処理を止め、**再開**で選択した機能だけを再開します。移動済みのカーソルやカメラ、閉じたペットメニューは元に戻りません。**位置を戻す**は RD ボタン、デイリー別窓、レイド記録を初期位置に戻します。「利用不可」の行は OFF → ON で再試行できます。
 
 ## 設定の引き継ぎと復帰
 
-移行したいタブで **旧設定を選択** → **単体版** または **Nexus P** を押すと、現在の値と取込後の値が並びます。**4 項目を適用**でそのタブだけを確定します。**戻る**で取り消します。必要なタブごとに繰り返してください。旧設定がなくても手動で設定できます。RD v0.1.0 の 4 項目は自動で引き継ぎます。
+移行したいタブで **旧設定を選択** → **単体版** または **Nexus P** を押すと、現在の値と取込後の値が並びます。**4 項目を適用**でそのタブだけを確定します。**戻る**で取り消します。必要なタブごとに繰り返してください。旧設定がなくても手動で設定できます。RD v0.1.0 の 4 項目および v0.2.0 の設定は自動で引き継ぎます。
 
 - RD の保存先は `addons/mini_addons_rd/<AID>.json` です。旧設定と他アドオンの設定は変更しません。設定を読めないときは上書きを止めます。ゲーム終了後にファイルを退避し、必要に応じて同名の `.bak` から復元してください。
-- 以前の環境に戻すときは、ゲームを終了して `_mini_addons_rd-💧-v0.2.0.ipf` を `data/` の外に移します。元の IPF は利用するクライアントへの対応を確認してから戻してください。
+- 以前の環境に戻すときは、ゲームを終了して `_mini_addons_rd-💧-v0.2.1.ipf` を `data/` の外に移します。元の IPF は利用するクライアントへの対応を確認してから戻してください。
 
 ## 確認状況
 
-原版 56 項目のうち、上の **16 項目は配布 IPF から読み戻した Lua で模擬試験済み**です。ゲーム内の描画と操作は未確認です。日本語版の UI 定義・標準関数を照合し、New Nexus Addons v1.3.7 の Indun Panel と Separate Buff Custom の関連関数を前後両方の順で読み込んで試験しました。実際の配置や表示の重なり、他アドオンとの同時動作は確認が必要です。
+原版 56 項目のうち、上の **16 項目は配布 IPF から読み戻した Lua で模擬試験済み**です。v0.2.0 の実機で判明したレイド記録の重なりと RP ゲージの右寄りを修正しました。v0.2.1 の実機での再確認はこれからです。日本語版の UI 定義・標準関数を照合し、New Nexus Addons v1.3.7 の Indun Panel と Separate Buff Custom の関連関数を前後両方の順で読み込んで試験しました。実際の配置や表示の重なり、他アドオンとの同時動作は確認が必要です。
 
 別の 5 項目には標準 UI で使える機能があります。自分・他キャラクター・ボスのエフェクト濃度の個別保存、CH 名と混雑度の表示、コロニーの復活タイマーです。標準 Lua で模擬確認し、RD には重ねて実装していません。残る 35 項目は未収録です。この版には、所持品の自動使用、報酬受領、装備操作、会話選択、チャット送信の処理はありません。
 
@@ -54,16 +56,16 @@ Tree of Savior の画面表示と操作を 4 つのタブから選べます。Ne
 
 ## English
 
-Mini Addons RD v0.2.0 runs without either Nexus edition. Exit the game, move any original Mini Addons, Nexus Addons P and older RD IPFs out of `data/` and keep their settings. New Nexus Addons can stay installed. Merge the manual ZIP's `data/` and `addons/` directories into the game directory. **Mini !** means RD detected the original or P and stopped.
+Mini Addons RD v0.2.1 runs without either Nexus edition. Exit the game, move any original Mini Addons, Nexus Addons P and older RD IPFs out of `data/` and keep their settings. New Nexus Addons can stay installed. Merge the manual ZIP's `data/` and `addons/` directories into the game directory. **Mini !** means RD detected the original or P and stopped.
 
-Click **Mini RD** to choose options. All 16 start off on a fresh install. Drag the left edge to move the button. **Pause all** stops updates. **Reset position** moves the RD button and daily quest window back to their starting positions.
+Click **Mini RD** to choose options. All 16 start off on a fresh install. Drag the left edge to move the button. **Pause all** stops updates. **Reset position** resets the RD button, daily quest window and raid record. Hover over an amber **ON** switch to see why a feature is waiting or suspended. Clicking it turns the option off.
 
 | Tab | Options |
 | --- | --- |
-| Display | Daily quest window, party locations, relic RP gauge, transparent background for separated buffs. |
+| Display | Daily quest window, party locations, relic RP centered under HP and SP, transparent background for separated buffs. |
 | HUD | Zoom once on map entry, character name, hide quest list, trim party panel width. |
 | Buttons | Hide up to eight instance buttons, show three shop shortcuts below the collapsed RD button in town, hide Kupole potions or the companion menu. |
-| Battle | Local ticket alert for six raids, compact raid records, movable revive window with one-time cursor positioning in mouse mode, per-character auto-cast preference. |
+| Battle | Local ticket alert for six raids, translucent raid records with saved positioning and space for friends, movable revive window with one-time cursor positioning in mouse mode, per-character auto-cast preference. |
 
 **Import settings** previews the current tab from **Original** or **Nexus P**. Choose **Apply 4 options** or **Back**. Repeat for other tabs. RD only writes to its own settings directory. It never clicks a revive button, uses tickets or items, equips gear, collects rewards, chooses dialog responses or sends chat. Exit the game and remove the RD IPF to uninstall.
 

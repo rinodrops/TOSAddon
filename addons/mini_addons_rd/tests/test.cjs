@@ -9,7 +9,7 @@ const { open } = require('../../../tools/ipf.cjs');
 
 const id = 'mini_addons_rd';
 const { files, prefix, manual } = build(id);
-assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.2.0.ipf');
+assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.2.1.ipf');
 assert.equal(files.size, 2);
 const source = files.get(prefix + id + '.lua')().toString();
 const xml = files.get(prefix + id + '.xml')().toString();
@@ -36,7 +36,7 @@ function fixtures(base) {
     389073: ['shared.ipf/script/shared_item_relic.lua'],
     417421: ['addon.ipf/questinfoset_2/questinfoset_2.lua', 'addon.ipf/buff_separatedlist/buff_separatedlist.xml',
       'addon.ipf/restart/restart.lua', 'addon.ipf/headsupdisplay/headsupdisplay.lua',
-      'addon.ipf/raid_record/raid_record.xml'],
+      'addon.ipf/raid_record/raid_record.xml', 'addon.ipf/raid_record/raid_record.lua'],
     417551: ['ui.ipf/uiscp/lib_ui.lua', 'addon.ipf/sysmenu/sysmenu.xml'],
     417723: ['addon.ipf/partyinfo/partyinfo.lua', 'ui.ipf/uixml/controlset.xml',
       'addon.ipf/channel/channel.lua', 'addon.ipf/systemoption/systemoption.lua', 'addon.ipf/sysmenu/sysmenu.lua',
@@ -73,8 +73,13 @@ if (process.argv[2]) {
   assert(data['addon.ipf/headsupdisplay/headsupdisplay.lua'].src.includes("nameRichText:SetText('{@st41}'..CharName)"));
   const record = data['addon.ipf/raid_record/raid_record.xml'].src;
   assert.match(record, /name="raid_record"[^>]*width="700" height="500"/);
-  assert.match(record, /name="gboxRecordList"[^>]*rect="0 0 520 80"/);
-  assert.match(record, /name="gboxRecordList2"[^>]*rect="0 0 520 140"/);
+  assert.match(record, /frameskin="test_pvp_skin"/);
+  assert.match(record, /moveable="true"/);
+  assert.match(record, /name="gboxRecordList"[^>]*rect="0 0 520 80" margin="0 170 0 0"/);
+  assert.match(record, /name="gboxRecordList2"[^>]*rect="0 0 520 140" margin="0 260 0 0"/);
+  assert.match(record, /name="bgIndunClear" rect="0 0 550 104" margin="0 65 0 0"/);
+  assert.match(record, /name="picribbon" rect="0 0 112 164" margin="35 6 0 0"/);
+  assert.equal((record.match(/name="(?:name|time)"[^>]*fontname="black_16"/g) || []).length, 8);
   for (const [name, fn] of [['market', 'MARKET'], ['pvpShop', 'PVPMINE_SHOP'], ['certificateShop', 'CERTIFICATE_SHOP']]) {
     const label = menu.split('\n').find(line => line.includes('name="hudLabel_' + name + '"'));
     assert.match(label, /\{img \w+ /);
@@ -91,6 +96,10 @@ if (process.argv[2]) {
     return match[0];
   };
   const helpers = [
+    select(data['addon.ipf/raid_record/raid_record.lua'].src,
+      /^local function sort_by_value\([^]*?^function RAID_RECORD_SET_DATA\([^]*?^end\b/m),
+    select(data['addon.ipf/raid_record/raid_record.lua'].src,
+      /^function RAID_RECORD_INIT\([^]*?^function REQ_PLAYER_CONTENTS_RECORD\([^]*?^end\b/m),
     select(lib, /^function GET_CHILD\([^]*?^end\b/m),
     select(lib, /^local inventoryEquipSlots = [^]*?^function GET_CHILD_RECURSIVELY\([^]*?^end\b/m),
     select(lib, /^function AUTO_CAST\([^]*?^end\b/m),

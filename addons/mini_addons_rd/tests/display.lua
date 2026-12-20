@@ -42,6 +42,13 @@ local function widget(name)
     function w:ShowWindow(x) self.visible = x end
     function w:IsVisible() return self.visible end
     function w:GetText() return self.text end
+    function w:SetTextByKey(_, text) self.text = text end
+    function w:SetTextTooltip(value) self.tip = value end
+    function w:SetFontName(value) self.font = value end
+    function w:SetLayerLevel(value) self.layer = value end
+    function w:GetLayerLevel() return self.layer end
+    function w:SetGravity(x, y) self.horizontal, self.vertical = x, y end
+    function w:SetMargin(x, y) self.x, self.y = x, y end
     function w:SetText(x) self.text = x end
     function w:SetPoint(n, m) self.rp, self.maximum = n, m end
     function w:SetSkinName(x) self.skin = x end
@@ -52,8 +59,8 @@ local function widget(name)
     function w:SetUpdateScript(s) self.callback = s end
     function w:Start(t) assert(not self.timer) self.timer = t end
     function w:Stop() self.timer = nil end
-    for _, m in ipairs({"EnableHitTest","EnableTextOmitByWidth","SetTextTooltip","SetTextAlign","SetGravity",
-        "SetLayerLevel","EnableMove","EnableHittestFrame","SetMargin","StopTimeProcess","EnableScrollBar",
+    for _, m in ipairs({"EnableHitTest","EnableTextOmitByWidth","SetTextAlign",
+        "EnableMove","EnableHittestFrame","StopTimeProcess","EnableScrollBar",
         "EnableHideUpdate"}) do w[m] = noop end
     return w
 end
@@ -165,6 +172,18 @@ return function(source, helpers, codec, integration, nexus_first)
         env[b.events[1]](ui, b, b.args[1])
     end
     local function panel() env.MINI_ADDONS_RD_PANEL() end
+    local function check_switch(key, value, hint)
+        local c = ui.children.options.children["switch_" .. key]
+        assert(c.visible == 1 and c.text:gsub("{[^}]*}", "") == value, key .. ": " .. c.text)
+        if hint == true then
+            assert(c.tip and c.tip:find("{nl}", 1, true), key)
+        elseif hint then
+            assert(c.tip and c.tip:find(hint, 1, true), key .. ": " .. tostring(c.tip))
+        else
+            assert(c.tip == "", key)
+        end
+        return c.tip
+    end
     local function daily() return frames.mini_addons_rd_daily end
     local function mkquest()
         local q = frame("questinfoset_2"):add("wrapper"):add("_Q_7")
@@ -192,6 +211,12 @@ return function(source, helpers, codec, integration, nexus_first)
     press("left")
     press("apply")
     assert(disk[saved] and not disk[saved]:find("coin_use") and not daily())
+    local wait_daily = check_switch("daily_quest", "ON", true)
+    assert(check_switch("pt_info", "ON", true) ~= wait_daily)
+    press("switch_daily_quest")
+    check_switch("daily_quest", "OFF")
+    press("switch_daily_quest")
+    assert(check_switch("daily_quest", "ON", true) == wait_daily)
     local q = mkquest()
     local row = frame("partyinfo"):add("PTINFO_B")
     local player_name = row:add("name_text", "Player")
@@ -211,19 +236,25 @@ return function(source, helpers, codec, integration, nexus_first)
     assert(row.children.rd_location.text:find("CH 2  Area") and player_name.text == "Player")
     assert(box.skin == "None" and hud.children.rd_relic.rp == 760)
     assert(hud.children.rd_relic.maximum == 1000)
+    check_switch("daily_quest", "ON")
+    check_switch("pt_info", "ON")
+    local rp = hud.children.rd_relic
+    assert(rp.width == 104 and rp.height == 11 and rp.x == -1 and rp.y == 54)
+    assert(rp.horizontal == env.ui.CENTER_HORZ and rp.vertical == env.ui.TOP)
     assert(row.children.rd_location.y == 65 and row.children.rd_location.height == 13)
     local offline = row:add("offline", "Offline")
     local title = hud:add("name", "Visible")
     title.y, title.height = 56, 24
     tick()
-    assert(row.children.rd_location.visible == 0 and hud.children.rd_relic.props.MINI_RD_POS == "132/32")
+    assert(row.children.rd_location.visible == 0 and rp.x == -1 and rp.y == 54)
     offline.visible, title.visible = 0, 0
     local other_gauge = hud:add("pcRelicGauge")
     tick()
     assert(row.children.rd_location.visible == 1 and hud.children.rd_relic.visible == 0)
     other_gauge.visible = 0
     tick()
-    assert(hud.children.rd_relic.props.MINI_RD_POS == "0/58" and hud.children.rd_relic.visible == 1)
+    assert(rp.x == -1 and rp.y == 54 and rp.visible == 1)
+    check_switch("relic_gauge", "ON")
     account.RP = 210
     q.children.MON_1.text = "No progress"
     q.children.QUESTINFOMAP.text = "Single-line zone"
@@ -236,6 +267,12 @@ return function(source, helpers, codec, integration, nexus_first)
     q.children.QUESTINFOMAP = nil
     tick()
     assert(daily().visible == 0 and hud.children.rd_relic.visible == 0)
+    local colony_hint = check_switch("relic_gauge", "ON", true)
+    env.HEADSUPDISPLAY_OPTION.relic_equip = 0
+    zone = "Field"
+    tick()
+    assert(check_switch("relic_gauge", "ON", true) ~= colony_hint)
+    env.HEADSUPDISPLAY_OPTION.relic_equip = 1
     q = mkquest()
     zone = "Field"
     tick()
@@ -258,12 +295,16 @@ return function(source, helpers, codec, integration, nexus_first)
         assert(frames.buff_separatedlist.x == 129 and frames.buff_separatedlist.y == 85)
         assert(frames.buff_separatedlist.events[1] == "Separate_buff_custom_end_drag")
     end
+    local localized = {}
     for _, country in ipairs({"Japanese", "kr", "English"}) do
         locale = country
         init()
         tick()
         assert(daily().x == 0 and daily().y == 1018)
         panel()
+        local hint = check_switch("pt_info", "ON", true)
+        assert(not localized[hint])
+        localized[hint] = true
         assert(hud.children.rd_relic.visible == 1)
         assert(env.CHAT_SYSTEM == forbid and env.ICON_USE == forbid)
         if integration then assert(env.DRAW_CHAT_MSG == forbid) end
@@ -280,11 +321,13 @@ return function(source, helpers, codec, integration, nexus_first)
     tick()
     tick()
     assert(#errors == 1 and daily().visible == 1 and box.skin == "None")
+    check_switch("relic_gauge", "ON", "Unavailable")
     assert(hud.children.rd_relic.visible == 0)
     env.shared_item_relic.get_rp = old
     press("switch_relic_gauge")
     press("switch_relic_gauge")
     assert(hud.children.rd_relic.visible == 1)
+    check_switch("relic_gauge", "ON")
     press("middle")
     press("middle")
     assert(daily().visible == 1)
@@ -395,23 +438,66 @@ return function(source, helpers, codec, integration, nexus_first)
     env.ui.SysMsg = function() notices = notices + 1 end
     local record = frame("raid_record")
     record:Resize(700, 500)
+    record.skin, record.layer, record.visible = "test_pvp_skin", 102, 0
+    record:SetPos(230, 290)
+    record:SetEventScript(env.ui.LBUTTONUP, "ExistingHandler")
     local a, b = record:add("gboxRecordList"), record:add("gboxRecordList2")
     a.y, b.y, a.height, b.height = 170, 260, 80, 140
-    for _, c in ipairs({a, b}) do
-        c.GetMargin = function(self) return {left = 0, top = self.y, right = 0, bottom = 0} end
-        c.SetMargin = function(self, x, y) self.x, self.y = x, y end
+    local ribbon, banner = record:add("picribbon"), record:add("bgIndunClear")
+    ribbon.y, ribbon.height, banner.y, banner.height = 6, 164, 65, 104
+    record:add("indunRecordTitle").visible = 0
+    local clear, best = banner:add("textRecord"), banner:add("textNewRecord")
+    local personal = a:add("myInfo")
+    local function record_row(c)
+        c:add("name").font = "black_16"
+        c:add("time").font = "black_16"
+    end
+    record_row(personal)
+    for i = 1, 3 do
+        local row = b:add("friendInfo" .. i)
+        row.visible = 0
+        record_row(row)
+    end
+    local function result(friends)
+        if env.RAID_RECORD_SET_DATA then
+            env.RAID_RECORD_SET_DATA(friends)
+        else
+            record.visible = 1
+            for i = 1, 3 do b.children["friendInfo" .. i].visible = friends[i] and 1 or 0 end
+        end
+        tick()
+    end
+    local effects, requests = 0, 0
+    if helpers then
+        env.GetMyEtcObject = function() return {RepresentationClassID = 1} end
+        env.info.GetJob = zero
+        local by_type = env.GetClassByType
+        env.GetClassByType = function(kind, key)
+            if kind == "Job" then return {Icon = "mock"} end
+            return by_type(kind, key)
+        end
+        env.StringSplit = function() return {"raid", "older", "latest"} end
+        env.RAID_NEWRECORD_EFFECT = function() effects = effects + 1 end
+        env.GetPlayerRecord = function() requests = requests + 1 end
+        env.GetTimeRecodeFormat = tostring
+        env.ui.CaptureModelHeadImage_IconInfo = noop
+        local friend = {GetFamilyName = function() return "Friend" end,
+            GetIconInfo = function() return {job = 1} end}
+        env.session.friends = {GetFriendByAID = function()
+            return {GetInfo = function() return friend end}
+        end}
     end
     local restart = frame("restart_contents")
     restart.move = 0
     restart.IsMoveable = function(self) return self.move end
     restart.EnableMove = function(self, v) self.move = v end
-    local moved = 0
+    local moved, held = 0, 0
     env.IsJoyStickMode = zero
     env.GET_SCREEN_XY = function(obj)
         assert(obj == restart.children.btn_restart_1)
         return 500, 310
     end
-    env.mouse = {SetPos = function(x, y)
+    env.mouse = {IsLBtnPressed = function() return held end, SetPos = function(x, y)
         assert(x == 500 and y == 310)
         moved = moved + 1
     end}
@@ -419,7 +505,45 @@ return function(source, helpers, codec, integration, nexus_first)
     for _, k in ipairs({"multiple_item", "raid_record", "restart_move", "auto_cast"}) do
         press("switch_" .. k)
     end
-    assert(record.width == 550 and record.height == 260 and a.y == 12 and b.y == 102)
+    check_switch("raid_record", "ON", "raid record window")
+    if helpers then env.REQ_PLAYER_CONTENTS_RECORD(record, nil, nil, 1) end
+    result({})
+    check_switch("raid_record", "ON")
+    assert(record.width == 550 and record.height == 260 and a.y == 170 and b.y == 260)
+    assert(record.skin == "shadow_box" and record.layer == 5 and b.visible == 0)
+    assert(record.x == 960 and record.y == 144 and record.events[1] == "ExistingHandler")
+    assert(personal.children.name.font == "white_16_ol" and personal.children.time.font == "white_16_ol")
+    assert(a.y >= ribbon.y + ribbon.height and a.y >= banner.y + banner.height)
+    assert(a.y + a.height <= record.height)
+    held = 1
+    record:SetPos(800, 230)
+    tick()
+    assert(not vim.json.decode(disk[saved]).record_x)
+    held = 0
+    record:SetPos(830, 240)
+    tick()
+    assert(vim.json.decode(disk[saved]).record_x == 830 and vim.json.decode(disk[saved]).record_y == 240)
+    result({90, 70, 80})
+    assert(b.visible == 1 and b.y >= a.y + a.height and b.y + b.height <= record.height)
+    assert(record.height == 410 and record.x == 830 and record.y == 240)
+    if helpers then
+        assert(effects == 1 and requests == 1 and best.visible == 1 and clear.text == "latest")
+        assert(personal.children.time.text == "latest" and b.children.friendInfo1.children.time.text == "70")
+    end
+    result({})
+    assert(record.height == 260 and b.visible == 0)
+    record:ShowWindow(0)
+    tick()
+    assert(record.width == 700 and record.height == 500 and record.skin == "test_pvp_skin")
+    assert(record.x == 230 and record.y == 290 and record.layer == 102 and b.visible == 1)
+    assert(personal.children.name.font == "black_16" and record.events[1] == "ExistingHandler")
+    check_switch("raid_record", "ON", "raid record window")
+    record.children.indunRecordTitle.visible = 1
+    result({12})
+    assert(record.x == 830 and record.y == 240 and record.layer == 102)
+    record.children.indunRecordTitle.visible = 0
+    tick()
+    assert(record.layer == 5)
     assert(restart.move == 1 and moved == 0)
     restart:add("btn_restart_1")
     for _ = 1, 3 do env[events.REQ_PLAYER_CONTENTS_RECORD]() tick() end
@@ -435,6 +559,8 @@ return function(source, helpers, codec, integration, nexus_first)
     press("switch_restart_move")
     press("switch_raid_record")
     assert(restart.move == 0 and record.width == 700 and a.y == 170 and b.y == 260)
+    assert(record.height == 500 and record.layer == 102 and record.skin == "test_pvp_skin")
+    check_switch("raid_record", "OFF")
     raid_name = "Unlisted"
     cid, cast = "992", 1
     init()
@@ -446,6 +572,31 @@ return function(source, helpers, codec, integration, nexus_first)
     assert(cast == 0 and notices == 1 and #errors == 1, errors[2])
     panel()
     press("page_4")
+    press("switch_raid_record")
+    assert(record.x == 830 and record.y == 240)
+    press("right")
+    assert(record.x == 960 and record.y == 144 and not vim.json.decode(disk[saved]).record_x)
+    record:SetPos(801, 190)
+    record:ShowWindow(0)
+    tick()
+    assert(vim.json.decode(disk[saved]).record_x == 801)
+    record.skin = "another_layout"
+    record:ShowWindow(1)
+    tick()
+    assert(record.width == 700 and record.skin == "another_layout")
+    check_switch("raid_record", "ON", "priority")
+    record.skin = "test_pvp_skin"
+    tick()
+    assert(record.x == 801 and record.y == 190)
+    record:SetPos(1995, 1095)
+    tick()
+    assert(record.x + record.width == 1920 and record.y + record.height == 1080)
+    press("left")
+    assert(record.skin == "test_pvp_skin" and record.width == 700)
+    check_switch("raid_record", "ON", "Paused")
+    press("left")
+    assert(record.skin == "shadow_box" and record.width == 550)
+    press("switch_raid_record")
     press("switch_auto_cast")
     assert(cast == 1)
     press("switch_auto_cast")
