@@ -1,3 +1,4 @@
+local xml = ...
 local function noop() end
 local function identity(x) return x end
 local function zero() return 0 end
@@ -64,6 +65,7 @@ local function widget(name)
     function w:GetText() return self.text end
     function w:SetTextByKey(_, text) self.text = text end
     function w:SetTextTooltip(value) self.tip = value end
+    function w:SetCheck(value) self.checked = value end
     function w:SetFontName(value) self.font = value end
     function w:SetLayerLevel(value) self.layer = value end
     function w:GetLayerLevel() return self.layer end
@@ -180,6 +182,13 @@ return function(source, helpers, codec, integration, nexus_first)
     local addon = {RegisterMsg = function(_, msg, fn) events[msg] = fn end}
     local ui = frame("mini_addons_rd")
     ui:add("grip")
+    local options = ui:add("options")
+    options.visible = 0
+    for name in xml:gmatch('<checkbox name="(toggle_%d+_%d)"') do
+        local toggle = options:add(name)
+        toggle.visible = 0
+        toggle.skin = "skillability_trait_switch"
+    end
     local timer, open = ui:add("refresh"), ui:add("open")
     local function init()
         env.MINI_ADDONS_RD_ON_INIT(addon, ui)
@@ -187,14 +196,29 @@ return function(source, helpers, codec, integration, nexus_first)
         env[events.GAME_START]()
     end
     local function tick() env[timer.callback]() end
+    local function switch(key)
+        local found
+        for _, c in pairs(options.children) do
+            if c.visible == 1 and c.args[1] == key then
+                assert(not found, "Duplicate switch " .. key)
+                found = c
+            end
+        end
+        return found
+    end
     local function press(k)
-        local b = assert(ui.children.options.children[k], k)
+        local key = k:match("^switch_(.+)$")
+        local b = assert(key and switch(key) or options.children[k], k)
         assert(b.visible == 1 and b.enabled ~= 0, k)
+        local previous = b.checked
+        if previous then b.checked = 1 - previous end
         env[b.events[1]](ui, b, b.args[1])
+        if previous then assert(b.checked == 1 - previous, "Expected one toggle for " .. k) end
     end
     local function panel() env.MINI_ADDONS_RD_PANEL() end
     local function check_switch(key, value, hint)
-        local c = ui.children.options.children["switch_" .. key]
+        local c = assert(switch(key), key)
+        assert(c.checked == (value == "ON" and 1 or 0) and c.skin == "skillability_trait_switch")
         assert(c.visible == 1 and c.text:gsub("{[^}]*}", "") == value, key .. ": " .. c.text)
         if hint == true then
             assert(c.tip and c.tip:find("{nl}", 1, true), key)
@@ -250,6 +274,7 @@ return function(source, helpers, codec, integration, nexus_first)
     box.skin = "blackbox_op_80"
     if integration then env.Separate_buff_custom_frame_move() end
     local hud = frame("charbaseinfo1_my")
+    hud:Resize(700, 200)
     tick()
     assert(daily().children.rd_title.text:find("Daily"))
     assert(daily().children.rd_count.text:find("34/150"))
@@ -264,17 +289,17 @@ return function(source, helpers, codec, integration, nexus_first)
     assert(rp.horizontal == env.ui.CENTER_HORZ and rp.vertical == env.ui.TOP)
     do
         local dims = {
-            [100] = {352, 280, 14, 258, 62, 94, 28},
-            [115] = {405, 322, 16, 297, 71, 108, 32},
-            [130] = {458, 364, 18, 335, 81, 122, 36}
+            [100] = {318, 240, 14, 258, 62, 94, 28},
+            [115] = {366, 276, 16, 297, 71, 108, 32},
+            [130] = {413, 312, 18, 335, 81, 122, 36}
         }
         local controls = ui.children.options.children
-        assert(ui.width == 352 and controls.scale_100.text:find("[100%]", 1, true))
+        assert(ui.width == 318 and controls.scale_100.text:find("[100%]", 1, true))
         local pt = row.children.rd_location
         local pt_width, pt_height, pt_text = pt.width, pt.height, pt.text
         local rp_reader = env.shared_item_relic.get_rp
         env.shared_item_relic.get_rp = forbid
-        ui:SetPos(1568, 800)
+        ui:SetPos(1602, 840)
         env.MINI_ADDONS_RD_MOVED(ui)
         daily():SetPos(1662, 1018)
         env.MINI_ADDONS_RD_DAILY_MOVED(daily())
@@ -291,6 +316,16 @@ return function(source, helpers, codec, integration, nexus_first)
                 press("page_" .. i)
                 check_layout(ui)
                 assert(controls["page_" .. i].text:find(size, 1, true))
+                local shown = 0
+                for k, c in pairs(controls) do
+                    if c.visible == 1 and k:match("^toggle_") then
+                        shown = shown + 1
+                        assert(k:match("^toggle_" .. pct .. "_"))
+                        assert(c.width == controls.scale_115.width and c.text:find(size, 1, true))
+                        if pct == 115 then assert(c.width == 85 and c.height == 26) end
+                    end
+                end
+                assert(shown == 4)
                 for n in pairs(dims) do
                     local c = controls["scale_" .. n]
                     assert(c.visible == 1 and (c.text:find("[", 1, true) ~= nil) == (n == pct))
@@ -301,7 +336,7 @@ return function(source, helpers, codec, integration, nexus_first)
             env.MINI_ADDONS_RD_MOVED(ui)
             env.MINI_ADDONS_RD_DAILY_MOVED(daily())
             local settings = vim.json.decode(disk[saved])
-            assert(settings.ui_scale == pct and settings.x == 1568 and settings.y == 800)
+            assert(settings.ui_scale == pct and settings.x == 1602 and settings.y == 840)
             assert(settings.daily_x == 1662 and settings.daily_y == 1018)
             assert(pt.width == pt_width and pt.height == pt_height and pt.text == pt_text)
             assert(rp.width == 104 and rp.height == 11 and rp.x == -1 and rp.y == 54)
@@ -321,12 +356,12 @@ return function(source, helpers, codec, integration, nexus_first)
         check_layout(ui)
         assert(controls.scale_100.visible == 0 and controls.apply.visible == 1)
         env.MINI_ADDONS_RD_ACTION(nil, nil, "scale_100")
-        assert(ui.width == 458)
+        assert(ui.width == 413 and not switch("daily_quest") and controls.compare_1.visible == 1)
         press("right")
         assert(controls.scale_100.visible == 1 and controls.apply.visible == 0)
         check_layout(ui)
         env.MINI_ADDONS_RD_ACTION(nil, nil, "scale_999")
-        assert(ui.width == 458)
+        assert(ui.width == 413)
         press("right")
         assert(ui.x == 16 and ui.y == 490 and daily().x == 1920 - 359)
         press("scale_100")
@@ -337,21 +372,58 @@ return function(source, helpers, codec, integration, nexus_first)
             disk[saved] = vim.json.encode(legacy_rd)
             init()
             panel()
-            assert(ui.width == 352 and daily().width == 258)
+            assert(ui.width == 318 and daily().width == 258)
         end
         legacy_rd.ui_scale = nil
         disk[saved] = vim.json.encode(legacy_rd)
         init()
         panel()
-        assert(ui.width == 352 and daily().visible == 1)
+        assert(ui.width == 318 and daily().visible == 1)
     end
     assert(row.children.rd_location.y == 65 and row.children.rd_location.height == 13)
     local offline = row:add("offline", "Offline")
     local title = hud:add("name", "Visible")
     title.y, title.height = 56, 24
     tick()
-    assert(row.children.rd_location.visible == 0 and rp.x == -1 and rp.y == 54)
+    assert(row.children.rd_location.visible == 0 and rp.x == -1 and rp.y == 85)
     offline.visible, title.visible = 0, 0
+    do
+        local function overhead(key, y, h)
+            local c = hud:add(key, key)
+            c.y, c.height = y, h
+            return c
+        end
+        local spbar = overhead("pcSpGauge", 39, 8)
+        local sta = overhead("pcStaGauge", 47, 11)
+        tick()
+        assert(rp.y == 63 and rp.visible == 1)
+        local sptext = overhead("sptext", spbar.y + 19, spbar.height)
+        tick()
+        assert(rp.y == 79 and rp.x == -1 and sptext.y == 58)
+        title.visible = 1
+        tick()
+        assert(rp.y == 85 and title.y == 56 and title.height == 24)
+        local guild = overhead("guildName", 109, 24)
+        local badge = overhead("achieveImg", 78, 34)
+        local family = overhead("familyName", 56, 24)
+        tick()
+        assert(rp.y == 138 and rp.visible == 1 and rp.x == -1)
+        assert(badge.y == 78 and guild.y == 109 and family.y == 56)
+        badge.visible = 0
+        tick()
+        assert(rp.y == 85 and rp.y + 16 <= guild.y)
+        badge.visible = 1
+        hud:Resize(700, 140)
+        tick()
+        assert(rp.visible == 0)
+        check_switch("relic_gauge", "ON", true)
+        hud:Resize(700, 200)
+        tick()
+        assert(rp.visible == 1 and rp.y == 138)
+        for _, c in ipairs({title, spbar, sta, sptext, badge, guild, family}) do c.visible = 0 end
+        tick()
+        assert(rp.y == 54 and rp.visible == 1 and rp.x == -1)
+    end
     local other_gauge = hud:add("pcRelicGauge")
     tick()
     assert(row.children.rd_location.visible == 1 and hud.children.rd_relic.visible == 0)
@@ -481,7 +553,7 @@ return function(source, helpers, codec, integration, nexus_first)
     assert(ui.children.options.children.apply.visible == 0)
     press("right")
     press("page_2")
-    assert(ui.children.options.children.switch_daily_quest.visible == 0)
+    assert(not switch("daily_quest") and switch("auto_zoom"))
     press("middle")
     press("left")
     press("apply")
@@ -865,7 +937,7 @@ return function(source, helpers, codec, integration, nexus_first)
     panel()
     press("left")
     press("scale_115")
-    assert(ui.width == 405)
+    assert(ui.width == 366)
     for page = 1, 4 do
         press("page_" .. page)
         press("middle")
@@ -888,6 +960,6 @@ return function(source, helpers, codec, integration, nexus_first)
     for _, path in ipairs(sources) do assert(disk[path] == json) end
     assert(panel_settings.always_open == 0 and panel_settings.scale_pct == 85)
     assert(#denied == 0 and #errors == 1)
-    print("PASS Mini Addons RD including 100%, 115%, 130% UI scale: " .. (integration and (nexus_first and "Nexus first" or "RD first")
+    print("PASS Mini Addons RD switches, RP clearance, 100%, 115%, 130% UI scale: " .. (integration and (nexus_first and "Nexus first" or "RD first")
         or helpers and "client helpers" or "standalone"))
 end

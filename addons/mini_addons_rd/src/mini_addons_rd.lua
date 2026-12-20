@@ -80,6 +80,7 @@ local messages = {
     wait_colony = {"コロニーではRPを表示しません。", "The RP gauge is hidden in colony maps.", "콜로니에서는 RP를 표시하지 않습니다."},
     wait_relic = {"レリックを装備すると表示します。", "Equip a relic to show the gauge.", "렐릭을 장착하면 표시됩니다."},
     wait_rp = {"レリックの現在RPと上限値を取得中です。", "Waiting for current and maximum RP.", "현재 RP와 최대 RP를 불러오는 중입니다."},
+    wait_rp_space = {"名前や称号の下にRPを表示する空きがありません。", "There is no room below the name or title for RP.", "이름이나 칭호 아래에 RP를 표시할 공간이 없습니다."},
     wait_instance = {"インスタンスマップに入ると適用します。", "Applies on instance maps.", "인스턴스 맵에서 적용됩니다."},
     wait_shops = {"商店を利用できる街に入ると表示します。", "Enter a town where shop shortcuts are available.", "상점을 이용할 수 있는 마을에서 표시됩니다."},
     wait_raid = {"対象のハードレイドに入ると追加報酬券を確認します。", "Tickets are checked when you enter a supported hard raid.", "대상 하드 레이드에 입장하면 추가 보상권을 확인합니다."},
@@ -407,6 +408,40 @@ local function hide_relic()
     hide(ui.GetFrame("charbaseinfo1_my"), "rd_relic")
 end
 
+local gauge_rows = {"pcHpGauge", "pcSpGauge", "pcStaGauge"}
+local name_rows = {"name", "givenName", "familyName", "guildName", "achieveName",
+    "achieveImg", "guildEmblem", "guildEmblem_edge", "rankEmblem"}
+
+-- The 16-pixel number extends a few pixels beyond the 11-pixel gauge.
+-- Leave the stock nameplate and other add-ons' controls in their own positions.
+local function relic_top(frame)
+    local y = 54
+    for _, key in ipairs(gauge_rows) do
+        local bar = frame:GetChild(key)
+        if bar and bar:IsVisible() == 1 then y = math.max(y, bar:GetY() + bar:GetHeight() + 5) end
+    end
+    -- MiniGaugeText's SP label can be taller than its eight-pixel control.
+    local sp = frame:GetChild("sptext")
+    if sp and sp:IsVisible() == 1 then
+        y = math.max(y, sp:GetY() + math.max(16, sp:GetHeight()) + 5)
+    end
+    local rows = {}
+    for _, key in ipairs(name_rows) do
+        local c = frame:GetChild(key)
+        if c and c:IsVisible() == 1 and c:GetHeight() > 0 then
+            local top = c:GetY()
+            rows[#rows + 1] = {top = top, bottom = top + c:GetHeight()}
+        end
+    end
+    -- A title can sit above the name or below it. Take the first free band.
+    table.sort(rows, function(a, b) return a.top < b.top end)
+    for _, row in ipairs(rows) do
+        if y + 16 <= row.top then break end
+        y = math.max(y, row.bottom + 5)
+    end
+    if y + 14 <= frame:GetHeight() then return y end
+end
+
 local function show_relic()
     local frame = ui.GetFrame("charbaseinfo1_my")
     local map_name = session.GetMapName()
@@ -432,15 +467,21 @@ local function show_relic()
         hide_relic()
         return "wait_rp"
     end
+    local y = relic_top(frame)
+    if not y then
+        hide_relic()
+        return "wait_rp_space"
+    end
     local gauge = child(frame, "rd_relic")
     if not gauge then
-        -- Match Mini Addons: stay directly below the character's HP and SP bars.
-        gauge = control(frame, "gauge", "rd_relic", -1, 54, 104, 11)
+        gauge = control(frame, "gauge", "rd_relic", -1, y, 104, 11)
         gauge:SetGravity(ui.CENTER_HORZ, ui.TOP)
-        gauge:SetMargin(-1, 54, 0, 0)
+        gauge:SetMargin(-1, y, 0, 0)
         gauge:EnableHitTest(0)
         gauge:SetSkinName("pcinfo_gauge_rp_relic")
         gauge:StopTimeProcess()
+    elseif gauge:GetY() ~= y then
+        gauge:SetMargin(-1, y, 0, 0)
     end
     gauge:SetPoint(current, maximum)
     local value = label(gauge, "rd_amount", 0, 0, 104, 16, "{ol}{s12}" .. current)
@@ -957,8 +998,8 @@ local function refresh(selection)
     return changed
 end
 
-local function button(box, name, x, y, w, caption, action, arg)
-    local c = rd_control(box, "button", name, x, y, w, 28)
+local function button(box, name, x, y, w, caption, action, arg, h)
+    local c = rd_control(box, "button", name, x, y, w, h or 28)
     c:SetSkinName("test_gray_button")
     c:SetText(font(14) .. caption)
     c:SetEventScript(ui.LBUTTONUP, action)
@@ -981,22 +1022,61 @@ local function switch_tip(key)
     return tr("waiting") .. "  " .. tr(key) .. "{nl}" .. tr(reason)
 end
 
+local function render_switch(panel, row, y, key, mutable)
+    local active
+    for _, scale in ipairs(scales) do
+        local c = child(panel, "toggle_" .. scale .. "_" .. row)
+        if c then
+            if scale == prefs.ui_scale and not state.importing then
+                active = c
+            else
+                c:ShowWindow(0)
+            end
+        end
+    end
+    local preview_name, fallback = "compare_" .. row, "plain_" .. row
+    local value = on_off(prefs[key])
+    if state.importing then
+        hide(panel, fallback)
+        if state.candidate then value = value .. " → " .. on_off(state.candidate[key]) end
+        rd_label(panel, preview_name, 220, y + 1, 92, 22, 14, value)
+        return
+    end
+    hide(panel, preview_name)
+    local tip = switch_tip(key)
+    if tip ~= "" then value = "{#ffce87}ON{/}" end
+    if active then
+        hide(panel, fallback)
+        fit(active, px(234), px(y), px(74), px(23))
+        active:SetCheck(prefs[key] and 1 or 0)
+        active:SetText(font(14) .. value)
+        active:SetEventScript(ui.LBUTTONUP, "MINI_ADDONS_RD_ACTION")
+        active:SetEventScriptArgString(ui.LBUTTONUP, key)
+        active:ShowWindow(1)
+    else
+        -- Keep the controls usable if an older frame lacks the checkboxes.
+        active = button(panel, fallback, 234, y, 74, value, "MINI_ADDONS_RD_ACTION", key, 23)
+    end
+    active:SetTextTooltip(tip ~= "" and font(14) .. tip or "")
+    active:SetEnable(mutable and 1 or 0)
+end
+
 local function render_footer(panel, mutable)
     if state.importing then
         for _, pct in ipairs(scales) do hide(panel, "scale_" .. pct) end
         local from = state.source and (state.source == "p" and "P" or tr("original")) .. "   " or ""
-        rd_label(panel, "hint", 12, 222, 204, 22, 12, "{#c7d3df}" .. from .. tr("preview"))
-        local apply = button(panel, "apply", 219, 216, 123, tr("apply"), "MINI_ADDONS_RD_ACTION", "apply")
+        rd_label(panel, "hint", 10, 181, 170, 22, 12, "{#c7d3df}" .. from .. tr("preview"))
+        local apply = button(panel, "apply", 185, 176, 123, tr("apply"), "MINI_ADDONS_RD_ACTION", "apply")
         apply:ShowWindow(state.candidate and 1 or 0)
         return
     end
     hide(panel, "apply")
-    rd_label(panel, "hint", 12, 222, 96, 22, 14, "{#c7d3df}" .. tr("ui_scale"))
+    rd_label(panel, "hint", 10, 181, 64, 22, 14, "{#c7d3df}" .. tr("ui_scale"))
     for i, pct in ipairs(scales) do
         local name = "scale_" .. pct
         local caption = pct .. "%"
         if pct == prefs.ui_scale then caption = "{#99edb4}[" .. caption .. "]{/}" end
-        local c = button(panel, name, 112 + (i - 1) * 78, 216, 74, caption, "MINI_ADDONS_RD_ACTION", name)
+        local c = button(panel, name, 78 + (i - 1) * 78, 176, 74, caption, "MINI_ADDONS_RD_ACTION", name)
         c:SetEnable(mutable and 1 or 0)
     end
 end
@@ -1007,7 +1087,7 @@ local function render()
     state.redraw = nil
     local expanded = state.expanded
     local show_shops = state.shop_icons and not expanded and state.active
-    frame:Resize(px(expanded and 352 or show_shops and 122 or 94), px(expanded and 280 or show_shops and 59 or 28))
+    frame:Resize(px(expanded and 318 or show_shops and 122 or 94), px(expanded and 240 or show_shops and 59 or 28))
     place_window(frame, prefs.x or 16, prefs.y or 490, "")
     local grip = fit(frame:GetChild("grip"), 0, 0, px(14), px(28))
     grip:SetText(font(13) .. "{#9adffd}||")
@@ -1031,52 +1111,42 @@ local function render()
         if panel then panel:ShowWindow(0) end
         return
     end
-    panel = rd_control(frame, "groupbox", "options", 0, 29, 352, 250)
+    panel = rd_control(frame, "groupbox", "options", 0, 29, 318, 210)
     panel:SetSkinName("blackbox_op_80")
     panel:EnableScrollBar(0)
     panel:ShowWindow(1)
     local reason = state.duplicate and "duplicate" or not state.ready and "loading"
         or state.read_only and "invalid" or state.unsaved and "unsaved"
         or state.no_import and "missing" or prefs.paused and "paused"
-    rd_label(frame, "headline", 101, 6, 246, 21, 13,
-        reason and "{#ffce87}" .. tr(reason) or "{#b9d9ef}Mini Addons RD   v0.3.0")
+    rd_label(frame, "headline", 101, 6, 210, 21, reason and 12 or 13,
+        reason and "{#ffce87}" .. tr(reason) or "{#b9d9ef}Mini Addons RD   v0.3.1")
     local importing = state.importing
     local cand = state.candidate
     local mutable = state.ready and not state.duplicate
     local page = pages[state.tab or 1]
     for i, p in ipairs(pages) do
         local caption = (p == page and "{#a6f5cf}" or "") .. tr(p[1])
-        local tab = button(panel, "page_" .. i, 8 + (i - 1) * 85, 6, 81, caption, "MINI_ADDONS_RD_ACTION", "tab" .. i)
+        local tab = button(panel, "page_" .. i, 8 + (i - 1) * 77, 3, 71, caption, "MINI_ADDONS_RD_ACTION", "tab" .. i)
         tab:SetEnable(importing and 0 or 1)
     end
     for _, key in ipairs(keys) do
         hide(panel, "name_" .. key)
-        hide(panel, "switch_" .. key)
     end
     for i = 2, #page do
         local key = page[i]
-        local y = 43 + (i - 2) * 34
+        local y = 34 + (i - 2) * 26
         local text = tr(key)
         if key == "auto_zoom" then
             text = text .. "  " .. prefs.zoom
             if cand and cand.zoom then text = text .. " → " .. cand.zoom end
         end
-        local width = key == "auto_zoom" and not importing and 132 or 214
-        rd_label(panel, "name_" .. key, 12, y + 5, width, 24, 14, text)
-        local tip = switch_tip(key)
-        local value = on_off(prefs[key])
-        if importing and cand then
-            value = value .. " → " .. on_off(cand[key])
-        elseif tip ~= "" then
-            value = "{#ffce87}ON{/}"
-        end
-        local b = button(panel, "switch_" .. key, 230, y, 112, value, "MINI_ADDONS_RD_ACTION", key)
-        b:SetTextTooltip(tip ~= "" and font(14) .. tip or "")
-        b:SetEnable(mutable and not importing and 1 or 0)
+        local width = importing and 205 or key == "auto_zoom" and 132 or 218
+        rd_label(panel, "name_" .. key, 10, y + 1, width, 22, 14, text)
+        render_switch(panel, i - 1, y, key, mutable)
     end
     for i, arg in ipairs({"minus", "plus"}) do
-        local c = button(panel, arg, 148 + (i - 1) * 40, 43, 38, i == 1 and "-" or "+",
-            "MINI_ADDONS_RD_ACTION", arg)
+        local c = button(panel, arg, 148 + (i - 1) * 40, 34, 38, i == 1 and "-" or "+",
+            "MINI_ADDONS_RD_ACTION", arg, 23)
         c:ShowWindow(page[1] == "hud" and not importing and 1 or 0)
     end
     local actions = {
@@ -1085,7 +1155,7 @@ local function render()
         {"right", importing and tr("cancel") or tr("reset"), importing and "cancel" or "reset"}
     }
     for i, action in ipairs(actions) do
-        local c = button(panel, action[1], 9 + (i - 1) * 113, 183, 108, action[2], "MINI_ADDONS_RD_ACTION", action[3])
+        local c = button(panel, action[1], 8 + (i - 1) * 102, 141, 98, action[2], "MINI_ADDONS_RD_ACTION", action[3])
         c:SetEnable(mutable and 1 or 0)
     end
     render_footer(panel, mutable)

@@ -9,6 +9,20 @@
     <controls>
         <richtext name="grip" rect="0 0 14 28" hittest="false" resizebytext="false" textalign="center center" caption="{ol}{s13}{#9adffd}||"/>
         <button name="open" rect="14 1 78 26" skin="test_gray_button" caption="Mini RD" LBtnUpScp="MINI_ADDONS_RD_PANEL"/>
+        <groupbox name="options" rect="0 29 318 210" skin="blackbox_op_80" scrollbar="false" visible="false"/>
+        <!-- Checkbox image dimensions are set by XML. Each scale reuses four rows across tabs. -->
+        <checkbox name="toggle_100_1" parent="options" rect="0 0 74 23" imagesize="38 22" resizebytext="false" skin="skillability_trait_switch" visible="false" clicksound="button_click" oversound="button_over"/>
+        <checkbox name="toggle_100_2" parent="options" rect="0 0 74 23" imagesize="38 22" resizebytext="false" skin="skillability_trait_switch" visible="false" clicksound="button_click" oversound="button_over"/>
+        <checkbox name="toggle_100_3" parent="options" rect="0 0 74 23" imagesize="38 22" resizebytext="false" skin="skillability_trait_switch" visible="false" clicksound="button_click" oversound="button_over"/>
+        <checkbox name="toggle_100_4" parent="options" rect="0 0 74 23" imagesize="38 22" resizebytext="false" skin="skillability_trait_switch" visible="false" clicksound="button_click" oversound="button_over"/>
+        <checkbox name="toggle_115_1" parent="options" rect="0 0 85 26" imagesize="44 26" resizebytext="false" skin="skillability_trait_switch" visible="false" clicksound="button_click" oversound="button_over"/>
+        <checkbox name="toggle_115_2" parent="options" rect="0 0 85 26" imagesize="44 26" resizebytext="false" skin="skillability_trait_switch" visible="false" clicksound="button_click" oversound="button_over"/>
+        <checkbox name="toggle_115_3" parent="options" rect="0 0 85 26" imagesize="44 26" resizebytext="false" skin="skillability_trait_switch" visible="false" clicksound="button_click" oversound="button_over"/>
+        <checkbox name="toggle_115_4" parent="options" rect="0 0 85 26" imagesize="44 26" resizebytext="false" skin="skillability_trait_switch" visible="false" clicksound="button_click" oversound="button_over"/>
+        <checkbox name="toggle_130_1" parent="options" rect="0 0 96 30" imagesize="50 29" resizebytext="false" skin="skillability_trait_switch" visible="false" clicksound="button_click" oversound="button_over"/>
+        <checkbox name="toggle_130_2" parent="options" rect="0 0 96 30" imagesize="50 29" resizebytext="false" skin="skillability_trait_switch" visible="false" clicksound="button_click" oversound="button_over"/>
+        <checkbox name="toggle_130_3" parent="options" rect="0 0 96 30" imagesize="50 29" resizebytext="false" skin="skillability_trait_switch" visible="false" clicksound="button_click" oversound="button_over"/>
+        <checkbox name="toggle_130_4" parent="options" rect="0 0 96 30" imagesize="50 29" resizebytext="false" skin="skillability_trait_switch" visible="false" clicksound="button_click" oversound="button_over"/>
         <timer name="refresh" rect="0 0 10 10"/>
     </controls>
 </uiframe>

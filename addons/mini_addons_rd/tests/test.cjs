@@ -9,13 +9,22 @@ const { open } = require('../../../tools/ipf.cjs');
 
 const id = 'mini_addons_rd';
 const { files, prefix, manual } = build(id);
-assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.3.0.ipf');
+assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.3.1.ipf');
 assert.equal(files.size, 2);
 const source = files.get(prefix + id + '.lua')().toString();
 const xml = files.get(prefix + id + '.xml')().toString();
 assert.match(xml, /<richtext name="grip"/);
 assert.match(xml, /<timer name="refresh"/);
 assert.match(xml, /LBtnUpScp="MINI_ADDONS_RD_PANEL"/);
+assert.match(xml, /<groupbox name="options"/);
+const switches = [...xml.matchAll(/<checkbox name="toggle_(\d+)_(\d)"[^>]+\/>/g)];
+assert.equal(new Set(switches.map(m => m[1] + '_' + m[2])).size, 12);
+for (const [tag, pct] of switches) {
+  assert(tag.includes('parent="options"') && tag.includes('skin="skillability_trait_switch"'));
+  assert(tag.includes('visible="false"') && tag.includes('resizebytext="false"'));
+  assert(tag.includes('imagesize="' + {100: '38 22', 115: '44 26', 130: '50 29'}[pct] + '"'));
+  assert.doesNotMatch(tag, /LBtn(Down|Up)Scp=/);
+}
 const license = fs.readFileSync(path.join(__dirname, '../LICENSE'), 'utf8');
 assert(source.includes(license.replace(/\r\n/g, '\n').trim()));
 assert.doesNotMatch(source, /Indun_panel_|INVENTORY_TOTAL_LIST_GET|ICON_USE|UseByGUID|DialogTransaction|BroadMsg|inventory_accpropinv|g_invenTypeStrList|ui\.Chat\(|loadstring|dofile\(/i);
@@ -24,7 +33,7 @@ const quote = text => {
   assert(!text.includes(']======]'));
   return '[======[' + text.replace(/^\uFEFF/, '') + ']======]';
 };
-const script = ["local test = dofile('display.lua')", 'local source = ' + quote(source), 'test(source)'];
+const script = ["local test = assert(loadfile('display.lua'))(" + quote(xml) + ")", 'local source = ' + quote(source), 'test(source)'];
 
 // The optional client argument also accepts an offline copy of the relevant entries.
 function fixtures(base) {
@@ -37,7 +46,8 @@ function fixtures(base) {
     389073: ['shared.ipf/script/shared_item_relic.lua'],
     417421: ['addon.ipf/questinfoset_2/questinfoset_2.lua', 'addon.ipf/buff_separatedlist/buff_separatedlist.xml',
       'addon.ipf/restart/restart.lua', 'addon.ipf/headsupdisplay/headsupdisplay.lua',
-      'addon.ipf/raid_record/raid_record.xml', 'addon.ipf/raid_record/raid_record.lua'],
+      'addon.ipf/raid_record/raid_record.xml', 'addon.ipf/raid_record/raid_record.lua',
+      'ui.ipf/baseskinset/skillability_trait_controls.xml'],
     417551: ['ui.ipf/uiscp/lib_ui.lua', 'addon.ipf/sysmenu/sysmenu.xml'],
     417723: ['addon.ipf/partyinfo/partyinfo.lua', 'ui.ipf/uixml/controlset.xml',
       'addon.ipf/channel/channel.lua', 'addon.ipf/systemoption/systemoption.lua', 'addon.ipf/sysmenu/sysmenu.lua',
@@ -51,10 +61,10 @@ function fixtures(base) {
     }
   }
   addons['release/lua/json_imc.lua'] = {src: fs.readFileSync(path.join(base, 'release/lua/json_imc.lua'), 'utf8')};
-  const file = fs.readdirSync(path.join(base, 'data')).find(name => /^_new_nexus_addons-.*\.ipf$/i.test(name));
-  if (file) {
+  const files = fs.readdirSync(path.join(base, 'data')).filter(name => /^_(?:new_nexus_addons|minigaugetext)-.*\.ipf$/i.test(name));
+  for (const file of files) {
     for (const [key, bytes] of open(path.join(base, 'data', file)).files) {
-      if (key.endsWith('/_nexus_addons.lua')) addons[key] = {src: bytes().toString()};
+      if (/\/(?:_nexus_addons|minigaugetext)\.lua$/.test(key)) addons[key] = {src: bytes().toString()};
     }
   }
   return [data, addons];
@@ -89,6 +99,17 @@ if (process.argv[2]) {
   for (const name of ['_Q_', 'MON_', 'groupQuest_title', 'QUESTINFOMAP']) assert(tracker.includes(name), name);
   assert.match(data['addon.ipf/partyinfo/partyinfo.lua'].src, /"PTINFO_" \.\. aid/);
   assert.match(data['ui.ipf/uixml/controlset.xml'].src, /name="partyinfo"[^>]*width="456" height="78"/);
+  assert.match(data['ui.ipf/uixml/controlset.xml'].src, /<checkbox name="toggle"[^>]*imagesize="44 26"[^>]*skin="skillability_trait_switch"/);
+  const skin = data['ui.ipf/baseskinset/skillability_trait_controls.xml'].src;
+  assert.match(skin, /<skin name="skillability_trait_switch"[^]*?<img name="on" imgrect="0 76 44 26"[^]*?<img name="off" imgrect="48 76 44 26"/);
+  const overhead = data['addon.ipf/charbaseinfo1_my/charbaseinfo1_my.xml'].src;
+  assert.match(overhead, /name="name" rect="0 0 400 24" margin="0 56 0 0"/);
+  assert.match(overhead, /name="pcStaGauge" rect="0 0 104 11" margin="0 47 0 0"/);
+  const miniGauge = Object.entries(addons).find(([k]) => k.endsWith('/minigaugetext.lua'));
+  if (miniGauge) {
+    assert(miniGauge[1].src.includes('sptext:SetOffset(sp:GetX(), sp:GetY() + 19)'));
+    console.log('PASS MiniGaugeText SP anchor');
+  }
   assert.match(data['addon.ipf/charbaseinfo1_my/charbaseinfo1_my.xml'].src, /name="pcStaGauge"/);
   assert.match(data['addon.ipf/buff_separatedlist/buff_separatedlist.xml'].src, /name="gbox"[^>]*skin="blackbox_op_80"/);
   const select = (s, re) => {
