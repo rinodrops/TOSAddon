@@ -32,6 +32,18 @@ local function widget(name)
     function w:GetClassString() return "ui::CControl" end
     function w:GetName() return name end
     function w:GetChild(k) return self.children[k] end
+    function w:GetChildCount()
+        local count = 0
+        for _ in pairs(self.children) do count = count + 1 end
+        return count
+    end
+    function w:GetIcon() return self.icon end
+    function w:CreateOrGetControlSet(kind, k)
+        assert(kind == "partyinfo_buff_stack")
+        local stack = self:add(k)
+        stack:add("stack")
+        return stack
+    end
     function w:GetChildRecursivelyCast(k)
         if self.children[k] then return self.children[k] end
         for _, c in pairs(self.children) do
@@ -94,7 +106,7 @@ local function widget(name)
     function w:RemoveAllChild() self.children = {} end
     for _, m in ipairs({"EnableTextColorTone","EnableTextOmitByWidth","SetTextAlign",
         "EnableMove","EnableHittestFrame","StopTimeProcess","SetScrollBarSkinName","UpdateData",
-        "EnableHideUpdate"}) do w[m] = noop end
+        "EnableHideUpdate","SetMaxLen","EnablePop","EnableDrop","SetKeyboardSelectable"}) do w[m] = noop end
     return w
 end
 
@@ -160,7 +172,7 @@ return function(source, helpers, codec, integration, nexus_first)
         HEADSUPDISPLAY_OPTION = {relic_equip = 1}, GetMyPCObject = function() return {} end,
         RELIC_MAX_RP = 1000, IsServerSection = zero, GetMyAccountObj = function() return account end,
         TryGetProp = function(o, k) return o[k] end,
-        ui = {LBUTTONUP = 1, CENTER_HORZ = 2, CENTER_VERT = 3, TOP = 4,
+        ui = {LBUTTONUP = 1, ENTERKEY = 5, CENTER_HORZ = 2, CENTER_VERT = 3, TOP = 4,
             GetClientInitialHeight = function() return 1080 end, GetClientInitialWidth = function() return 1920 end,
             GetFrame = function(k) return frames[k] end, CreateNewFrame = function(_, k) return frame(k) end}
     }
@@ -221,7 +233,7 @@ return function(source, helpers, codec, integration, nexus_first)
     local function press(k)
         local key = k:match("^switch_(.+)$")
         local b = key and switch(key) or ui.children[k]
-        for _, group in ipairs({"options", "settings", "review", "prompt"}) do
+        for _, group in ipairs({"options", "settings", "review", "prompt", "buffs"}) do
             local parent = ui.children[group]
             if parent and parent.visible == 1 then b = b or parent.children[k] end
         end
@@ -311,7 +323,7 @@ return function(source, helpers, codec, integration, nexus_first)
     assert(ui.children.headline.text:find("保存失敗"))
     failed_rename = false
     press("apply")
-    assert(ui.width == 366 and ui.height == 198)
+    assert(ui.width == 366 and ui.height == 228)
     assert(ui.children.gear.text:find("option_icon 21 21"))
     assert(ui.children.gear.tip:find("Mini RD の共通設定"))
     check_layout(ui)
@@ -351,17 +363,17 @@ return function(source, helpers, codec, integration, nexus_first)
     assert(rp.horizontal == env.ui.CENTER_HORZ and rp.vertical == env.ui.TOP)
     do
         local dims = {
-            [100] = {318, 172, 14, 258, 62, 94, 28},
-            [115] = {366, 198, 16, 297, 71, 108, 32},
-            [130] = {413, 224, 18, 335, 81, 122, 36}
+            [100] = {318, 198, 14, 258, 62, 94, 28},
+            [115] = {366, 228, 16, 297, 71, 108, 32},
+            [130] = {413, 257, 18, 335, 81, 122, 36}
         }
         local controls = ui.children.options.children
-        assert(ui.width == 318 and ui.height == 172 and not controls.scale_100)
+        assert(ui.width == 318 and ui.height == 198 and not controls.scale_100)
         local pt = row.children.rd_location
         local pt_width, pt_height, pt_text = pt.width, pt.height, pt.text
         local rp_reader = env.shared_item_relic.get_rp
         env.shared_item_relic.get_rp = forbid
-        ui:SetPos(1602, 908)
+        ui:SetPos(1602, 882)
         env.MINI_ADDONS_RD_MOVED(ui)
         daily():SetPos(1662, 1018)
         env.MINI_ADDONS_RD_DAILY_MOVED(daily())
@@ -387,7 +399,8 @@ return function(source, helpers, codec, integration, nexus_first)
                         if pct == 115 then assert(c.width == 85 and c.height == 26) end
                     end
                 end
-                assert(shown == 4)
+                assert(shown == (i == 1 and 5 or 4))
+                assert(controls.buff_details.visible == (i == 1 and 1 or 0))
                 local tab = controls["page_" .. i]
                 assert(tab.skin == "None" and tab.text:find("#ffe198"))
                 assert(controls.tab_line.x > tab.x and controls.tab_line.x + controls.tab_line.width < tab.x + tab.width)
@@ -402,7 +415,7 @@ return function(source, helpers, codec, integration, nexus_first)
             env.MINI_ADDONS_RD_MOVED(ui)
             env.MINI_ADDONS_RD_DAILY_MOVED(daily())
             local settings = vim.json.decode(disk[saved])
-            assert(settings.ui_scale == pct and settings.x == 1602 and settings.y == 908)
+            assert(settings.ui_scale == pct and settings.x == 1602 and settings.y == 882)
             assert(settings.daily_x == 1662 and settings.daily_y == 1018)
             assert(pt.width == pt_width and pt.height == pt_height and pt.text == pt_text)
             assert(rp.width == 104 and rp.height == 11 and rp.x == -1 and rp.y == 54)
@@ -1026,6 +1039,8 @@ return function(source, helpers, codec, integration, nexus_first)
     check_size(115)
     press("import")
     press("second")
+    assert(ui.children.review.children.apply.visible == 0)
+    press("buff_everything")
     check_layout(ui)
     local changes = ui.children.review.children.changes
     assert(changes.scroll == 1 and changes.children.diff_7)
@@ -1033,7 +1048,9 @@ return function(source, helpers, codec, integration, nexus_first)
     local migrated = vim.json.decode(disk[root .. "789.json"])
     assert(migrated.paused and migrated.zoom == 390 and migrated.ui_scale == 115)
     for _, k in ipairs(fields) do
-        if allowed[k] then
+        if k == "party_buff" then
+            assert(migrated[k] == false and migrated.party_ids == "")
+        elseif allowed[k] then
             local v = type(sample[k]) == "table" and sample[k].use or sample[k]
             assert(migrated[k] == (v == 1), k)
         else
@@ -1157,7 +1174,15 @@ return function(source, helpers, codec, integration, nexus_first)
     wait_map()
     for _, path in ipairs(sources) do assert(disk[path] == json) end
     assert(panel_settings.always_open == 0 and panel_settings.scale_pct == 85)
-    assert(#denied == 0 and #errors == 1)
+    dofile("party_buffs.lua")({
+        env = env, disk = disk, frames = frames, widget = widget, frameset = frame,
+        events = events, ui = ui, init = init, panel = panel, tick = tick, press = press, pause = pause,
+        check_switch = check_switch, layout = check_layout, root = root, allowed = allowed,
+        login = function(a, country) aid, locale = a, country end,
+        set_members = function(list) members = list end,
+        fail = function(value) failed_rename = value end,
+    })
+    assert(#denied == 0 and #errors == 1, errors[2])
     print("PASS Mini Addons RD gear, tabs, all-tab import, switches, RP clearance, 100%, 115%, 130% UI scale: " .. (integration and (nexus_first and "Nexus first" or "RD first")
         or helpers and "client helpers" or "standalone"))
 end

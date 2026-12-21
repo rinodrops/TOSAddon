@@ -9,7 +9,7 @@ const { open } = require('../../../tools/ipf.cjs');
 
 const id = 'mini_addons_rd';
 const { files, prefix, manual } = build(id);
-assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.4.1.ipf');
+assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.5.0.ipf');
 assert.equal(files.size, 2);
 const source = files.get(prefix + id + '.lua')().toString();
 const xml = files.get(prefix + id + '.xml')().toString();
@@ -18,7 +18,7 @@ assert.match(xml, /<timer name="refresh"/);
 assert.match(xml, /LBtnUpScp="MINI_ADDONS_RD_PANEL"/);
 assert.match(xml, /<groupbox name="options"/);
 const switches = [...xml.matchAll(/<checkbox name="toggle_(\d+)_(\d)"[^>]+\/>/g)];
-assert.equal(new Set(switches.map(m => m[1] + '_' + m[2])).size, 12);
+assert.equal(new Set(switches.map(m => m[1] + '_' + m[2])).size, 15);
 for (const [tag, pct] of switches) {
   assert(tag.includes('parent="options"') && tag.includes('skin="skillability_trait_switch"'));
   assert(tag.includes('visible="false"') && tag.includes('resizebytext="false"'));
@@ -123,7 +123,12 @@ if (process.argv[2]) {
     assert(match, String(re));
     return match[0];
   };
+  const party = data['addon.ipf/partyinfo/partyinfo.lua'].src;
+  assert.match(party, /addon:RegisterMsg\("PARTY_BUFFLIST_UPDATE", "ON_PARTYINFO_BUFFLIST_UPDATE"\)/);
+  assert.doesNotMatch(source, /function (?:ON_PARTYINFO_|IS_PARTY_INFO_SHOWICON)|(?:loadfile|loadstring)\s*\(/);
   const helpers = [
+    select(party, /^function IS_PARTY_INFO_SHOWICON\([^]*?^local function PARTYINFO_DRAW_MEMBER_BUFF\([^]*?^end\b/m)
+      + '\nTEST_STOCK_PARTY_BUFFS = PARTYINFO_DRAW_MEMBER_BUFF',
     select(data['addon.ipf/raid_record/raid_record.lua'].src,
       /^local function sort_by_value\([^]*?^function RAID_RECORD_SET_DATA\([^]*?^end\b/m),
     select(data['addon.ipf/raid_record/raid_record.lua'].src,

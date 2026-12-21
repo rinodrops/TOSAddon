@@ -1,6 +1,6 @@
 # Mini Addons RD
 
-**v0.4.1 試用版** · [English](#english)
+**v0.5.0 試用版** · [English](#english)
 
 Tree of Savior の画面表示と操作を 4 つのタブから選べます。New Nexus Addons と Nexus Addons P は不要です。設定の保存にはクライアント付属の `json_imc.lua` を使います。
 
@@ -26,7 +26,15 @@ Tree of Savior の画面表示と操作を 4 つのタブから選べます。Ne
 
 **位置を戻す** を押し、確認画面で確定すると、Mini RD ボタン、デイリー別窓、レイド記録を初期位置に戻します。各機能の設定と表示サイズは維持します。
 
-## 16 項目の動作と制限
+## PT バフの絞り込み
+
+**表示** タブの **PT バフの絞り込み ›** を押すと、一覧が開きます。名前の一部や ID を入力して **検索** または Enter を押します。行を押して表示したいバフを ON にします。**選択中** には選んだ件数が表示され、押すと選択済みのバフを確認できます。検索を解除するには入力欄を空にして再検索します。
+
+**戻る** で表示タブに戻り、行の右端のスイッチを ON にすると、ほかの PT メンバーの通常バフのうち選んだものだけが表示されます。デバフ、自分のバフ、分離バフはそのままです。標準欄の枠数を上限に左から詰めます。選択が空のとき、OFF にしたとき、一括停止中は標準表示に戻ります。
+
+以前の選択を引き継ぐ場合は、**歯車 → 旧設定を引き継ぐ** で移行元を選び、**PT バフのみ** を選択して **バフのみ適用** を押します。既存の 16 項目は変わりません。取り込み前の件数は、旧版で選んだバフのうち現行の PT 欄で使えるものと対象外のものです。使えるバフがない場合や一覧を読めない場合は、PT バフの選択とスイッチを変更しません。
+
+## 17 項目の動作と制限
 
 | タブ | スイッチ | 動作 |
 | --- | --- | --- |
@@ -34,6 +42,7 @@ Tree of Savior の画面表示と操作を 4 つのタブから選べます。Ne
 | 表示 | PT メンバーのマップと CH | 自分以外のオンラインメンバーの PT 欄にチャンネルと場所を表示します。 |
 | 表示 | レリックの RP ゲージ | 自キャラのゲージの下に RP を中央揃えで表示します。名前、称号、ギルド表示や MiniGaugeText の SP 数値と重なる場合は下の空きに移します。空きがない間やコロニーでは非表示です。補充はしません。 |
 | 表示 | 分離バフの背景を隠す | 標準の背景を透明にします。別のスキンに変更された場合はそちらを維持します。 |
+| 表示 | PT バフの絞り込み | 項目名で一覧を開きます。右のスイッチで絞り込みを切り替えます。 |
 | 画面 | 入場時ズーム | マップに入った後に一度適用します。初期値は 336、− と ＋ で 10 ずつ変更できます。手動ズームは次の入場まで維持できます。 |
 | 画面 | 左上にキャラクター名 | 標準のチーム名をキャラクター名に置き換えます。 |
 | 画面 | クエスト欄を隠す | 標準クエスト欄を隠します。デイリー別窓は独立して切り替えられます。 |
@@ -56,19 +65,19 @@ Tree of Savior の画面表示と操作を 4 つのタブから選べます。Ne
 RD を初めて使うアカウントで利用できる旧設定があれば、最初に **Mini RD** を開いたときに案内します。**新規で始める** と全項目 OFF で始められます。すでに RD を使っている場合は現在の設定が優先されます。手動で取り込むときは **歯車** → **旧設定を引き継ぐ** を押してください。
 
 1. 単体版と Nexus P の両方があるときは、どちらか一方を選びます。片方ならそのまま変更点が表示されます。
-2. **現在 → 引き継ぎ後** の一覧で、ON から OFF になる項目も確認してください。変更点が多い場合は一覧をスクロールできます。
+2. 全タブを取り込む場合は、範囲の選択肢があれば **全項目** を選びます。**現在 → 引き継ぎ後** の一覧で、ON から OFF になる項目も確認してください。変更点が多い場合は一覧をスクロールできます。
 3. **まとめて適用** で全タブの変更を一度に保存します。**キャンセル** や画面を閉じる操作では取り込みません。変更がない場合は適用ボタンを表示しません。保存失敗時は既存の設定を維持します。
 
-対象は RD が対応する 16 機能の ON／OFF と入場時ズーム値です。旧設定にない値や無効な値は取り込みません。RD の表示サイズ、位置、一括停止状態、キャラクター別のオートキャスト記録はそのまま残ります。
+対象は RD が対応する 17 機能の ON／OFF、入場時ズーム値、PT バフの選択です。旧設定にない値や無効な値は取り込みません。RD の表示サイズ、位置、一括停止状態、キャラクター別のオートキャスト記録はそのまま残ります。
 
 - RD の保存先は `addons/mini_addons_rd/<AID>.json` です。旧設定と他アドオンの設定は変更しません。設定を読めないときは上書きを止めます。ゲーム終了後にファイルを退避し、必要に応じて同名の `.bak` から復元してください。
-- 以前の環境に戻すときは、ゲームを終了して `_mini_addons_rd-💧-v0.4.1.ipf` を `data/` の外に移します。元の IPF は利用するクライアントへの対応を確認してから戻してください。
+- 以前の環境に戻すときは、ゲームを終了して `_mini_addons_rd-💧-v0.5.0.ipf` を `data/` の外に移します。元の IPF は利用するクライアントへの対応を確認してから戻してください。
 
 ## 確認状況
 
-原版 56 項目のうち、上の **16 項目は配布 IPF から読み戻した Lua で模擬試験済み**です。v0.2.0 の実機で判明したレイド記録の重なりと RP ゲージの右寄りを修正しました。v0.3.0 でレイド記録の表示が改善したことを実機で確認しました。v0.3.1 でスイッチと RP の位置を調整しました。v0.4.1 では、日本語・英語・韓国語で表示サイズの選択と保存、初回の既定値、更新時の引き継ぎ、全タブの設定取り込みを模擬試験しました。新しいサイズ表記は実機未確認です。日本語版の UI 定義・標準関数を照合し、New Nexus Addons v1.3.7 の Indun Panel と Separate Buff Custom の関連関数を前後両方の順で読み込んで試験しました。実際の配置や表示の重なり、他アドオンとの同時動作は確認が必要です。
+原版 56 項目のうち、上の **17 項目は配布 IPF から読み戻した Lua で模擬試験済み**です。v0.2.0 の実機で判明したレイド記録の重なりと RP ゲージの右寄りを修正しました。v0.3.0 でレイド記録の表示が改善したことを実機で確認しました。v0.3.1 でスイッチと RP の位置を調整しました。v0.4.1 の表示サイズは実機で確認しました。v0.5.0 の PT バフは、3 言語・3 サイズで一覧と取り込みを模擬試験しました。実際の戦闘中の表示や操作は実機未確認です。日本語版の UI 定義・標準関数を照合し、New Nexus Addons v1.3.7 の Indun Panel と Separate Buff Custom の関連関数を前後両方の順で読み込んで試験しました。実際の配置や表示の重なり、他アドオンとの同時動作は確認が必要です。
 
-別の 5 項目には標準 UI で使える機能があります。自分・他キャラクター・ボスのエフェクト濃度の個別保存、CH 名と混雑度の表示、コロニーの復活タイマーです。標準 Lua で模擬確認し、RD には重ねて実装していません。残る 35 項目は未収録です。この版には、所持品の自動使用、報酬受領、装備操作、会話選択、チャット送信の処理はありません。
+別の 5 項目には標準 UI で使える機能があります。自分・他キャラクター・ボスのエフェクト濃度の個別保存、CH 名と混雑度の表示、コロニーの復活タイマーです。標準 Lua で模擬確認し、RD には重ねて実装していません。残る 34 項目は未収録です。この版には、所持品の自動使用、報酬受領、装備操作、会話選択、チャット送信の処理はありません。
 
 [不具合の報告先](https://github.com/rinodrops/TOSAddon/issues)には、RD とクライアントのバージョン、併用アドオン、対象機能、再現操作、期待した結果と実際の結果をお知らせください。アカウント ID やキャラクター名は伏せてください。
 
@@ -76,23 +85,27 @@ RD を初めて使うアカウントで利用できる旧設定があれば、�
 
 ## English
 
-Mini Addons RD v0.4.1 runs without either Nexus edition. Exit the game, move any original Mini Addons, Nexus Addons P and older RD IPFs out of `data/` and keep their settings. New Nexus Addons can stay installed. Merge the manual ZIP's `data/` and `addons/` directories into the game directory. **Mini !** means RD detected the original or P and stopped.
+Mini Addons RD v0.5.0 runs without either Nexus edition. Exit the game, move any original Mini Addons, Nexus Addons P and older RD IPFs out of `data/` and keep their settings. New Nexus Addons can stay installed. Merge the manual ZIP's `data/` and `addons/` directories into the game directory. **Mini !** means RD detected the original or P and stopped.
 
 Open **Mini RD**. The underline marks the active tab. Click the gear at the top right for **General settings**. Under **UI size**, select **Small**, **Standard** or **Large**. The lighter segment shows the current size. The panel, launcher, shop buttons and daily quest window resize immediately. Use **Back** to return to the previous tab.
 
 New accounts start at **Standard**. RD saves your choice per account and keeps it when you update. If your version predates the size setting, **Small** preserves your previous layout.
 
-Click the switch next to an option to toggle it. The knob moves left for OFF and right for ON. All 16 start off on a fresh install. Drag the left edge to move the button. Under the gear, **Pause all** stops updates without clearing any switches. While paused, **Resume** is also available above the tabs. Confirm **Reset position** to reset the RD button, daily quest window and raid record. Hover over an amber **ON** switch to see why a feature is waiting or suspended. Clicking it turns the option off.
+Click the switch next to an option to toggle it. The knob moves left for OFF and right for ON. All 17 start off on a fresh install. Drag the left edge to move the button. Under the gear, **Pause all** stops updates without clearing any switches. While paused, **Resume** is also available above the tabs. Confirm **Reset position** to reset the RD button, daily quest window and raid record. Hover over an amber **ON** switch to see why a feature is waiting or suspended. Clicking it turns the option off.
 
 | Tab | Options |
 | --- | --- |
-| Display | Daily quest window, party locations, relic RP centered below the gauges with clearance for names and MiniGaugeText, transparent background for separated buffs. |
+| Display | Daily quest window, party locations, relic RP centered below the gauges with clearance for names and MiniGaugeText, transparent background for separated buffs and a party buff filter. |
 | HUD | Zoom once on map entry, character name, hide quest list, trim party panel width. |
 | Buttons | Hide up to eight instance buttons, show three shop shortcuts below the collapsed RD button in town, hide Kupole potions or the companion menu. |
 | Battle | Local ticket alert for six raids, translucent raid records with saved positioning and space for friends, movable revive window with one-time cursor positioning in mouse mode, per-character auto-cast preference. |
 
-On first use, RD offers to import compatible settings for this account or **Start fresh**. Existing RD users keep their settings. To import again, use the gear and **Import settings**. Choose **Original** or **Nexus P** if both are available. Review the changes across all four tabs and click **Apply all** once, or **Cancel** to keep the current values. Only the 16 supported switches and the entry zoom level are eligible. Missing or invalid values are skipped. RD keeps its UI size, positions, pause state and individual auto-cast records. A failed save leaves the previous settings active.
+In **Display**, click **Filter party buffs ›** to choose which buffs to show. Search by name or ID and press Enter. Click a row to toggle it. **Selected** shows your choices. Click **Back** and use the switch on the right to enable the filter. Only other members' regular buffs are filtered. Debuffs and your own buffs stay visible. Turning the filter off, clearing the selection or pausing RD restores the standard display.
+
+To keep the other 16 options when upgrading, choose **Import settings** under the gear, select the source, then choose **Party buffs only** and **Apply buffs**. The preview shows how many selected buffs are eligible or skipped. An unreadable or empty list leaves your filter unchanged.
+
+On first use, RD offers to import compatible settings for this account or **Start fresh**. Existing RD users keep their settings. To import again, use the gear and **Import settings**. Choose **Original** or **Nexus P** if both are available. Choose **All settings** if prompted. Review the changes across all four tabs and click **Apply all** once, or **Cancel** to keep the current values. RD can import the 17 supported switches, the entry zoom level and selected party buffs. Missing or invalid values are skipped. RD keeps its UI size, positions, pause state and individual auto-cast records. A failed save leaves the previous settings active.
 
 RD only writes to its own settings directory. It never clicks a revive button, uses tickets or items, equips gear, collects rewards, chooses dialog responses or sends chat. Exit the game and remove the RD IPF to uninstall.
 
-These 16 options have simulation coverage, including selected New Nexus Addons v1.3.7 callbacks in both load orders. The revised raid record was confirmed in game in v0.3.0. The new size labels and first-use default have been tested in simulations only. The Japanese client provides alternatives for five more options, covering three effect opacity settings, channel information and the colony respawn timer. The other 35 original options are absent from this preview. Please include versions and reproduction steps in [reports](https://github.com/rinodrops/TOSAddon/issues).
+These 17 options have simulation coverage, including selected New Nexus Addons v1.3.7 callbacks in both load orders. The revised raid record was confirmed in game in v0.3.0. The size labels were checked in game in v0.4.1. The party buff filter has simulation coverage only. The Japanese client provides alternatives for five more options, covering three effect opacity settings, channel information and the colony respawn timer. The other 34 original options are absent from this preview. Please include versions and reproduction steps in [reports](https://github.com/rinodrops/TOSAddon/issues).

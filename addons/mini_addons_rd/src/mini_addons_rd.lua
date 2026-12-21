@@ -28,7 +28,7 @@ SOFTWARE.
 local id = "mini_addons_rd"
 local daily_id = id .. "_daily"
 local pages = {
-    {"display", "daily_quest", "pt_info", "relic_gauge", "separated_buff"},
+    {"display", "daily_quest", "pt_info", "relic_gauge", "separated_buff", "party_buff"},
     {"hud", "auto_zoom", "pc_name", "quest_hide", "party_info"},
     {"buttons", "mini_btn", "market_display", "cupole_portion", "pet_ring"},
     {"content", "multiple_item", "raid_record", "restart_move", "auto_cast"}
@@ -38,6 +38,21 @@ for _, page in ipairs(pages) do
     for i = 2, #page do keys[#keys + 1] = page[i] end
 end
 local messages = {
+    party_buff = {"PT バフの絞り込み", "Filter party buffs", "파티 버프 필터"},
+    party_ids = {"表示するバフ", "Selected buffs", "표시할 버프"},
+    buff_search = {"検索", "Search", "검색"},
+    buff_all = {"すべて", "All", "전체"},
+    buff_selected = {"選択中", "Selected", "선택됨"},
+    buff_empty = {"該当するバフがありません", "No matching buffs", "일치하는 버프가 없습니다"},
+    apply_buffs = {"バフのみ適用", "Apply buffs", "버프만 적용"},
+    buff_scope = {"PT バフのみ", "Party buffs only", "파티 버프만"},
+    buff_everything = {"全項目", "All settings", "전체 설정"},
+    buff_counts = {"表示 %d 件 ・ 対象外 %d 件", "Show %d · Skipped %d", "표시 %d개 · 제외 %d개"},
+    buff_note = {"ON 時は未選択の通常バフを隠します。", "When on, hide unselected buffs.", "활성화 시 선택 외 일반 버프는 숨깁니다."},
+    buff_none = {"対象のバフがないため変更しません。", "No eligible buffs. No changes.", "대상 버프가 없어 유지합니다."},
+    buff_skip = {"PT バフの一覧を読めないため変更しません。", "Buff list unavailable. Kept current settings.", "버프 목록 오류로 기존 설정을 유지합니다."},
+    wait_buffs = {"項目名を押して表示するバフを選んでください。", "Click the label to choose buffs to show.", "항목을 눌러 표시할 버프를 선택하세요."},
+    wait_catalog = {"バフ情報を取得できないため標準表示を維持します。", "Buff data unavailable. Keeping the game layout.", "버프 정보가 없어 기본 표시를 유지합니다."},
     display = {"表示", "Display", "표시"},
     ui_scale = {"表示サイズ", "UI size", "UI 크기"},
     scale_100 = {"小", "Small", "작게"},
@@ -122,13 +137,97 @@ local function valid_scale(value)
     return false
 end
 
+local state = {}
+
+-- Store only selected IDs in the flat account settings. A missing selection
+-- in an existing v2 file must never change any of its original switches.
+local function pack_ids(set)
+    local ids = {}
+    for n in pairs(set) do ids[#ids + 1] = n end
+    table.sort(ids)
+    return table.concat(ids, ","), #ids
+end
+
+local function unpack_ids(text)
+    local set = {}
+    if type(text) ~= "string" or #text > 262144 then return set end
+    for digits in text:gmatch("%d+") do
+        if #digits > 9 or digits:sub(1, 1) == "0" then return {} end
+        set[tonumber(digits)] = true
+    end
+    if pack_ids(set) ~= text then return {} end
+    return set
+end
+
+local function regular(cls)
+    return cls and cls.Group1 == "Buff" and cls.ClassName ~= "TeamLevel"
+        and IS_PARTY_INFO_SHOWICON(cls.ShowIcon) == true
+end
+
+local function buff_image(cls)
+    local image = GET_BUFF_ICON_NAME and GET_BUFF_ICON_NAME(cls) or "icon_" .. (cls.Icon or "None")
+    if image and image ~= "icon_None" and image ~= "None" and image ~= "" then return image end
+end
+
+local function selectable(cls)
+    return regular(cls) and cls.Name and cls.Name ~= "None" and buff_image(cls)
+end
+
+-- Accept only the numeric map written by the two add-ons. No Lua execution,
+-- duplicate IDs, trailing statements, nested values or implicit conversions.
+local function read_buff_map(path, lua)
+    local f, _, code = io.open(path, "rb")
+    if not f then return nil, code == 2 end
+    local raw = f:read(1048577)
+    f:close()
+    if not raw or #raw > 1048576 then return end
+    raw = raw:gsub("^\239\187\191", "")
+    local start = lua and "^%s*return%s*{%s*()" or "^%s*{%s*()"
+    local entry = lua and '^%[%s*"([1-9]%d*)"%s*%]%s*=%s*([01])%s*()'
+        or '^"([1-9]%d*)"%s*:%s*([01])%s*()'
+    local pos = raw:match(start)
+    if not pos then return end
+    local map = {}
+    while not raw:match("^}%s*$", pos) do
+        local digits, v, after = raw:match(entry, pos)
+        if not digits or #digits > 9 or map[digits] ~= nil then return end
+        map[digits] = v == "1"
+        if raw:match("^}%s*$", after) then break end
+        pos = raw:match("^,%s*()", after)
+        if not pos or (not lua and raw:sub(pos, pos) == "}") then return end
+    end
+    return map
+end
+
+local function buff_preview(source)
+    local map
+    if source == "original" then
+        map = read_buff_map("../addons/mini_addons/buffs.json", false)
+    else
+        local prefix = "../addons/_nexus_addons_p/" .. state.aid .. "/mini_addons_buffs"
+        local missing
+        map, missing = read_buff_map(prefix .. ".lua", true)
+        if missing then map = read_buff_map(prefix .. ".json", false) end
+    end
+    if not map then return end
+    local chosen, skipped = {}, 0
+    for digits, show in pairs(map) do
+        if show then
+            local n = tonumber(digits)
+            if selectable(GetClassByType("Buff", n)) then chosen[n] = true
+            else skipped = skipped + 1 end
+        end
+    end
+    local ids, count = pack_ids(chosen)
+    return {ids = ids, count = count, skipped = skipped}
+end
+
 local function defaults()
-    local options = {version = 2, paused = false, zoom = 336, ui_scale = 115}
+    local options = {version = 2, paused = false, zoom = 336, ui_scale = 115, party_ids = ""}
     for _, key in ipairs(keys) do options[key] = false end
     return options
 end
 local prefs = defaults()
-local state = {}
 local status = {}
 local function child(parent, name)
     return parent and GET_CHILD_RECURSIVELY(parent, name)
@@ -231,7 +330,10 @@ local function load_prefs()
     -- Older RD settings without a valid size used the small layout.
     valid.ui_scale = valid_scale(data.ui_scale) and data.ui_scale or 100
     for i, key in ipairs(keys) do
-        if i <= 4 or data.version == 2 then
+        if key == "party_buff" then
+            valid.party_buff = data.party_buff == true
+            valid.party_ids = pack_ids(unpack_ids(data.party_ids))
+        elseif i <= 4 or data.version == 2 then
             if type(data[key]) ~= "boolean" then return false end
             valid[key] = data[key]
         end
@@ -289,7 +391,7 @@ local import_keys = {
     "daily_quest", "pt_info", "relic_gauge", "separated_buff",
     "auto_zoom", "pc_name", "quest_hide", "party_info",
     "mini_btn", "market_display", "cupole_portion", "pet_ring",
-    "multiple_item", "raid_record", "restart_move", "auto_cast"
+    "multiple_item", "raid_record", "restart_move", "auto_cast", "party_buff"
 }
 
 local function read_source(path)
@@ -317,7 +419,7 @@ local function sources()
     }
 end
 
-local function review(source)
+local function review(source, only)
     local values = state.sources[source]
     if not values then return end
     local changes = {}
@@ -326,9 +428,28 @@ local function review(source)
             changes[#changes + 1] = {key = key, before = prefs[key], after = values[key]}
         end
     end
-    for _, key in ipairs(import_keys) do
-        compare(key)
-        if key == "auto_zoom" then compare("zoom") end
+    if only == nil then
+        state.buff_preview = nil
+        if values.party_buff ~= nil then
+            local ok, preview = pcall(buff_preview, source)
+            state.buff_preview = ok and preview or {}
+        end
+    end
+    local preview = state.buff_preview
+    local ready = preview and preview.count and preview.count > 0
+    state.buff_scope = preview ~= nil and state.origin == "settings"
+    if only == nil then only = state.buff_scope and prefs.party_ids == "" end
+    state.buff_only = only and state.buff_scope
+    if not state.buff_only then
+        for _, key in ipairs(import_keys) do
+            if key ~= "party_buff" then compare(key) end
+            if key == "auto_zoom" then compare("zoom") end
+        end
+    end
+    if ready then
+        values.party_ids = preview.ids
+        compare("party_buff")
+        compare("party_ids")
     end
     state.source, state.changes, state.view = source, changes, "review"
 end
@@ -751,6 +872,154 @@ features.market_display = {
     end
 }
 
+-- Keep the client's slot contents and debuff geometry intact. The stock list
+-- remains current under the RD controls, including while a member changes maps.
+local function restore_buffs(row, empty)
+    if not row then return end
+    local box = row:GetChild("rd_party_buffs")
+    if box then box:ShowWindow(0) end
+    local base = row:GetChild("buffList")
+    if base and base:GetUserValue("MINI_RD_FILTER") == "yes" then
+        local hp = row:GetChild("hp")
+        if not empty and hp and hp:IsVisible() == 1 then base:ShowWindow(1) end
+        base:SetUserValue("MINI_RD_FILTER", "no")
+    end
+end
+
+local function clear_buffs(keep)
+    if not keep and state.buff_pending then
+        local rd = ui.GetFrame(id)
+        if rd then rd:StopUpdateScript("MINI_ADDONS_RD_PARTY_DRAW") end
+        state.buff_pending = nil
+    end
+    local frame = ui.GetFrame("partyinfo")
+    for name in pairs(state.buff_rows or {}) do
+        if not keep or not keep[name] then
+            restore_buffs(frame and frame:GetChild(name))
+            state.buff_rows[name] = nil
+        end
+    end
+end
+
+local function draw_buff(box, slot_index, x, y, size, member, index, handle)
+    local name = "rd_buff_" .. slot_index
+    local slot = fit(control(box, "slot", name, x, y, size, size), x, y, size, size)
+    slot:SetSkinName("slot_empty")
+    slot:EnableDrop(0)
+    slot:EnablePop(0)
+    slot:SetKeyboardSelectable(false)
+    local n = member:GetBuffIDByIndex(index)
+    local icon = slot:GetIcon() or CreateIcon(slot)
+    icon:Set(buff_image(GetClassByType("Buff", n)), "BUFF", n, 0)
+    icon:SetDrawCoolTimeText(math.floor(member:GetBuffTimeByIndex(index) / 1000))
+    icon:SetTooltipType("buff")
+    icon:SetTooltipArg(handle, n, "")
+    local stack = slot:GetChild("partyStack")
+    local count = member:GetBuffOverByIndex(index)
+    if count > 1 then
+        stack = stack or slot:CreateOrGetControlSet("partyinfo_buff_stack", "partyStack", 0, 0)
+        stack:Resize(size, size)
+        local number = GET_CHILD(stack, "stack", "ui::CRichText")
+        number:Resize(size, math.min(18, size))
+        number:SetTextByKey("count", count)
+        stack:ShowWindow(1)
+    elseif stack then
+        stack:ShowWindow(0)
+    end
+    slot:ShowWindow(1)
+end
+
+local function filter_row(row, member, me, selected)
+    local base = GET_CHILD(row, "buffList", "ui::CSlotSet")
+    local hp = row:GetChild("hp")
+    if not base or not hp or hp:IsVisible() == 0 then return end
+    if base:IsVisible() == 0 and base:GetUserValue("MINI_RD_FILTER") ~= "yes" then return end
+    local keep, total = {}, 0
+    local limit = base:GetSlotCount()
+    -- Read the member list, not just the first page of native slots. A selected
+    -- buff can be beyond the last icon the client had room to draw.
+    for i = 0, member:GetBuffCount() - 1 do
+        local n = member:GetBuffIDByIndex(i)
+        local cls = GetClassByType("Buff", n)
+        if regular(cls) then
+            total = total + 1
+            if selected[n] and #keep < limit then keep[#keep + 1] = i end
+        end
+    end
+    if total == 0 then
+        restore_buffs(row, true)
+        return
+    end
+    if total == #keep then return end
+    local cols, size = base:GetCol(), base:GetSlotWidth()
+    if cols <= 0 or size <= 0 or limit <= 0 then return "held" end
+    local dx, dy = size + base:GetSpcX(), size + base:GetSpcY()
+    local x, y = base:GetX(), base:GetY()
+    local w = math.max(0, math.min(cols, #keep) * dx - base:GetSpcX())
+    local h = math.max(0, math.ceil(#keep / cols) * dy - base:GetSpcY())
+    if w > base:GetWidth() or h > base:GetHeight() then return "held" end
+    local box = row:GetChild("rd_party_buffs")
+    if #keep > 0 then
+        box = fit(control(row, "groupbox", "rd_party_buffs", x, y, w, h), x, y, w, h)
+        box:SetSkinName("None")
+        box:EnableScrollBar(0)
+        local handle = "0"
+        if me and me:GetMapID() == member:GetMapID() and me:GetChannel() == member:GetChannel() then
+            handle = tostring(member:GetHandle())
+        end
+        for j, index in ipairs(keep) do
+            draw_buff(box, j, ((j - 1) % cols) * dx, math.floor((j - 1) / cols) * dy, size, member, index, handle)
+        end
+        for j = #keep + 1, box:GetChildCount() do hide(box, "rd_buff_" .. j) end
+    end
+    if box then box:ShowWindow(#keep > 0 and 1 or 0) end
+    if base:IsVisible() == 1 then
+        base:SetUserValue("MINI_RD_FILTER", "yes")
+        base:ShowWindow(0)
+    end
+    return "filtered"
+end
+
+local function filter_party()
+    if state.buff_key ~= prefs.party_ids then
+        local selected = unpack_ids(prefs.party_ids)
+        for n in pairs(selected) do
+            if not selectable(GetClassByType("Buff", n)) then selected[n] = nil end
+        end
+        state.buff_key, state.selected = prefs.party_ids, selected
+    end
+    if not next(state.selected) then
+        clear_buffs()
+        return prefs.party_ids == "" and "wait_buffs" or "wait_catalog"
+    end
+    local frame = ui.GetFrame("partyinfo")
+    local list = session.party.GetPartyMemberList(PARTY_NORMAL)
+    if not frame or not list or list:Count() == 0 or frame:IsVisible() == 0 then
+        clear_buffs()
+        return "wait_party"
+    end
+    local me = session.party.GetMyPartyObj()
+    local current, reason = {}, "wait_party"
+    state.buff_rows = state.buff_rows or {}
+    for i = 0, list:Count() - 1 do
+        local member = list:Element(i)
+        if member and tostring(member:GetAID()) ~= state.aid then
+            local name = "PTINFO_" .. member:GetAID()
+            local row = frame:GetChild(name)
+            if row and row:IsVisible() == 1 then
+                state.buff_rows[name] = true
+                local result = filter_row(row, member, me, state.selected)
+                if result == "filtered" then current[name] = true end
+                if reason == "wait_party" then reason = nil end
+                if result == "held" then reason = "held" end
+            end
+        end
+    end
+    clear_buffs(current)
+    return reason
+end
+features.party_buff = {update = filter_party, stop = clear_buffs}
+
 -- Respect the client's variable row heights. Only shrink the empty right margin.
 local function fit_party()
     local frame = ui.GetFrame("partyinfo")
@@ -762,7 +1031,7 @@ local function fit_party()
         local row = frame:GetChildByIndex(i)
         if row:GetName():sub(1, 7) == "PTINFO_" and row:IsVisible() == 1 then
             found = true
-            for _, name in ipairs({"buffList", "debuffList"}) do
+            for _, name in ipairs({"buffList", "debuffList", "rd_party_buffs"}) do
                 local slots = row:GetChild(name)
                 if slots and slots:IsVisible() == 1 then
                     required = math.max(required, row:GetX() + slots:GetX() + slots:GetWidth() + 12)
@@ -1134,6 +1403,106 @@ local function mark(parent, name, x, y, w, h, tone)
     pic:ShowWindow(1)
 end
 
+local function choice(panel, name, x, y, w, caption, active)
+    mark(panel, name .. "_fill", px(x), px(y), px(w) - 1, px(25), active and "FFC6D6DF" or "FF232B32")
+    local b = action(panel, name, x, y, w, 25, "", name, true)
+    b:SetText("{s" .. px(13) .. "}{b}" .. (active and "{#15232c}" or "{#e3e9ed}") .. caption)
+end
+
+-- Cache plain names and image keys only while browsing. Reuse eight rows
+-- instead of building thousands of controls on each change.
+local function catalog()
+    local list, count = GetClassList("Buff")
+    if not list or not count or count == 0 then return end
+    local entries = {}
+    for i = 0, count - 1 do
+        local cls = GetClassByIndexFromList(list, i)
+        local image = selectable(cls)
+        if image then
+            local title = dictionary.ReplaceDicIDInCompStr(cls.Name)
+            if title and title ~= "" then
+                entries[#entries + 1] = {id = cls.ClassID, name = title, lower = title:lower(), image = image}
+            end
+        end
+    end
+    table.sort(entries, function(a, b)
+        if a.lower == b.lower then return a.id < b.id end
+        return a.lower < b.lower
+    end)
+    if #entries > 0 then return entries end
+end
+
+local function render_buffs(panel)
+    local editor = state.editor
+    local edit = rd_control(panel, "edit", "query", 10, 8, 218, 27)
+    edit:SetSkinName("inventory_serch")
+    edit:SetFontName("white_" .. px(14) .. "_ol")
+    edit:SetTextAlign("left", "center")
+    edit:SetMaxLen(80)
+    edit:SetEventScript(ui.ENTERKEY, "MINI_ADDONS_RD_SEARCH")
+    if not editor.initialized then
+        edit:SetText("")
+        editor.initialized = true
+    end
+    action(panel, "search", 234, 8, 74, 27, tr("buff_search"), "search")
+    local chosen = unpack_ids(prefs.party_ids)
+    local results, selected = {}, 0
+    for _, entry in ipairs(editor.items or {}) do
+        if chosen[entry.id] then selected = selected + 1 end
+        if (not editor.only or chosen[entry.id]) and (entry.lower:find(editor.query, 1, true)
+            or tostring(entry.id):find(editor.query, 1, true)) then
+            results[#results + 1] = entry
+        end
+    end
+    choice(panel, "buff_all", 10, 42, 149, tr("buff_all"), not editor.only)
+    choice(panel, "buff_selected", 159, 42, 149, tr("buff_selected") .. " (" .. selected .. ")", editor.only)
+    local last = math.max(1, math.ceil(#results / 8))
+    editor.page = math.min(last, math.max(1, editor.page))
+    editor.visible = {}
+    hide(panel, "empty")
+    if #results == 0 then
+        rd_label(panel, "empty", 10, 86, 298, 24, 13, tr(editor.items and "buff_empty" or "wait_catalog"))
+    end
+    for i = 1, 8 do
+        local entry = results[(editor.page - 1) * 8 + i]
+        local name = "buff_row_" .. i
+        if entry then
+            editor.visible[entry.id] = true
+            local b = action(panel, name, 10, 72 + (i - 1) * 27, 298, 26, "", "pick_" .. entry.id, true)
+            local size = px(22)
+            local img = "{img " .. entry.image .. " " .. size .. " " .. size .. "}"
+            rd_label(b, "icon", 0, 1, 24, 24, 14, img)
+            rd_label(b, "title", 29, 3, 220, 22, 14, entry.name)
+            rd_label(b, "value", 255, 3, 42, 22, 14, on_off(chosen[entry.id]))
+            b:SetTextTooltip(font(14) .. entry.name .. "  #" .. entry.id)
+        else
+            hide(panel, name)
+        end
+    end
+    action(panel, "prev", 10, 293, 74, 26, "‹", "prev"):SetEnable(editor.page > 1 and 1 or 0)
+    rd_label(panel, "page", 120, 297, 110, 22, 14, editor.page .. " / " .. last)
+    action(panel, "next", 234, 293, 74, 26, "›", "next"):SetEnable(editor.page < last and 1 or 0)
+end
+
+local function edit_buffs(arg)
+    local editor = state.editor
+    local n = tonumber(arg:match("^pick_(%d+)$"))
+    if arg == "search" then
+        local field = GET_CHILD_RECURSIVELY(ui.GetFrame(id), "query")
+        editor.query, editor.page = field:GetText():lower(), 1
+    elseif arg == "buff_selected" or arg == "buff_all" then
+        editor.only, editor.page = arg == "buff_selected", 1
+    elseif arg == "prev" or arg == "next" then
+        editor.page = editor.page + (arg == "next" and 1 or -1)
+    elseif n and editor.visible[n] then
+        local chosen = unpack_ids(prefs.party_ids)
+        if chosen[n] then chosen[n] = nil else chosen[n] = true end
+        prefs.party_ids = pack_ids(chosen)
+        save()
+        refresh({"party_buff", "party_info"})
+    end
+end
+
 local function render_tabs(panel, mutable)
     local page = pages[state.tab or 1]
     local left, right = px(8), px(310)
@@ -1150,12 +1519,24 @@ local function render_tabs(panel, mutable)
         end
     end
     for _, key in ipairs(keys) do hide(panel, "name_" .. key) end
+    hide(panel, "buff_details")
+    for row = #page, #pages[1] - 1 do
+        for _, scale in ipairs(scales) do hide(panel, "toggle_" .. scale .. "_" .. row) end
+        hide(panel, "plain_" .. row)
+    end
     for i = 2, #page do
         local key = page[i]
         local y = 34 + (i - 2) * 26
         local text = tr(key)
         if key == "auto_zoom" then text = text .. "  " .. prefs.zoom end
-        rd_label(panel, "name_" .. key, 10, y + 1, key == "auto_zoom" and 132 or 218, 22, 14, text)
+        if key == "party_buff" then
+            local b = action(panel, "buff_details", 10, y, 218, 23, "", "buff_details", true)
+            rd_label(b, "caption", 0, 1, 190, 22, 14, text)
+            rd_label(b, "arrow", 194, 0, 20, 22, 15, "{#ffe6a1}›")
+            b:SetEnable(mutable and 1 or 0)
+        else
+            rd_label(panel, "name_" .. key, 10, y + 1, key == "auto_zoom" and 132 or 218, 22, 14, text)
+        end
         render_switch(panel, i - 1, y, key, mutable)
     end
     for i, arg in ipairs({"minus", "plus"}) do
@@ -1216,8 +1597,13 @@ local function render_prompt(panel)
     action(panel, "second", 163, 101, 145, 29, "{#fff1be}" .. tr(right[1]), right[2])
 end
 
+local function review_extra()
+    if not state.buff_preview then return 0 end
+    return state.buff_scope and 76 or 46
+end
+
 local function review_height()
-    return math.max(142, 72 + 24 * math.min(#state.changes, 6))
+    return math.max(142, 72 + 24 * math.min(#state.changes, 6)) + review_extra()
 end
 
 local function render_review(panel)
@@ -1226,7 +1612,26 @@ local function render_review(panel)
     local title = tr(state.source) .. "  (" .. count .. ")"
     rd_label(panel, "summary", 10, 8, 124, 22, 14, "{#ffdf96}" .. title)
     rd_label(panel, "preview", 140, 8, 168, 22, 13, tr("preview"))
-    local list = rd_control(panel, "groupbox", "changes", 6, 32, 306, h - 72)
+    local extra, preview = review_extra(), state.buff_preview
+    for _, name in ipairs({"buff_scope", "buff_everything"}) do
+        hide(panel, name)
+        hide(panel, name .. "_fill")
+    end
+    hide(panel, "counts")
+    hide(panel, "note")
+    if state.buff_scope then
+        choice(panel, "buff_everything", 10, 32, 149, tr("buff_everything"), not state.buff_only)
+        choice(panel, "buff_scope", 159, 32, 149, tr("buff_scope"), state.buff_only)
+    end
+    if preview then
+        local text = preview.count and string.format(tr("buff_counts"), preview.count, preview.skipped) or tr("buff_skip")
+        rd_label(panel, "counts", 10, extra - 14, 298, 21, 13, "{#ffdf96}" .. text)
+        if preview.count then
+            rd_label(panel, "note", 10, extra + 8, 298, 21, 13,
+                tr(preview.count > 0 and "buff_note" or "buff_none"))
+        end
+    end
+    local list = rd_control(panel, "groupbox", "changes", 6, 32 + extra, 306, h - 72 - extra)
     -- Keep the scroll position on background status refreshes.
     if state.drawn ~= state.changes then
         list:RemoveAllChild()
@@ -1237,6 +1642,10 @@ local function render_review(panel)
             local zoom = change.key == "zoom"
             local before = zoom and tostring(change.before) or on_off(change.before)
             local after = zoom and tostring(change.after) or on_off(change.after)
+            if change.key == "party_ids" then
+                local _, old_count = pack_ids(unpack_ids(change.before))
+                before, after = tostring(old_count), tostring(preview.count)
+            end
             local y = (i - 1) * 24
             rd_label(list, "key_" .. i, 4, y, 192, 22, 13, tr(zoom and "zoom_value" or change.key))
             rd_label(list, "diff_" .. i, 198, y, 84, 22, 13, before .. " → " .. after)
@@ -1247,13 +1656,14 @@ local function render_review(panel)
         state.drawn = state.changes
     end
     action(panel, "cancel", 10, h - 35, 145, 28, tr("cancel"), "cancel")
-    local apply = action(panel, "apply", 163, h - 35, 145, 28, "{#fff1be}" .. tr("apply"), "apply")
+    local apply = action(panel, "apply", 163, h - 35, 145, 28, "{#fff1be}" .. tr(state.buff_only and "apply_buffs" or "apply"), "apply")
     apply:ShowWindow(count > 0 and 1 or 0)
 end
 
 local function main_view()
     state.view, state.sources, state.origin, state.source = nil, nil, nil, nil
     state.changes, state.drawn, state.retry = nil, nil, nil
+    state.buff_preview, state.buff_scope, state.buff_only, state.editor = nil, nil, nil, nil
 end
 
 local function render_header(frame, mutable)
@@ -1261,7 +1671,8 @@ local function render_header(frame, mutable)
     local reason = state.duplicate and "duplicate" or not state.ready and "loading"
         or state.retry and "retry" or state.read_only and "invalid" or state.unsaved and "unsaved"
         or main and prefs.paused and "paused"
-    local title = main and "Mini Addons RD   v0.4.1" or state.view == "settings" and tr("settings")
+    local title = main and "Mini Addons RD   v0.5.0" or state.view == "buffs" and tr("party_buff")
+        or state.view == "settings" and tr("settings")
         or state.view == "reset" and tr("reset") or tr("import")
     local resume = main and prefs.paused and mutable
     rd_label(frame, "headline", 101, 6, resume and 110 or mutable and 163 or 214, 21, reason and 12 or 13,
@@ -1285,7 +1696,9 @@ local function render()
     state.redraw = nil
     local expanded = state.expanded
     local show_shops = state.shop_icons and not expanded and state.active
-    local height = state.view == "review" and review_height() or 142
+    local page = pages[state.tab or 1]
+    local height = state.view == "review" and review_height() or state.view == "buffs" and 327
+        or state.view and 142 or 38 + 26 * (#page - 1)
     frame:Resize(px(expanded and 318 or show_shops and 122 or 94), px(expanded and (height + 30) or show_shops and 59 or 28))
     place_window(frame, prefs.x or 16, prefs.y or 490, "")
     local grip = fit(frame:GetChild("grip"), 0, 0, px(14), px(28))
@@ -1305,19 +1718,20 @@ local function render()
         for i = 1, #shops do hide(frame, "shop_" .. i) end
         hide(frame, "shop_close")
     end
-    for _, name in ipairs({"headline", "gear", "back", "resume", "options", "settings", "prompt", "review"}) do
+    for _, name in ipairs({"headline", "gear", "back", "resume", "options", "settings", "prompt", "review", "buffs"}) do
         hide(frame, name)
     end
     if not expanded then return end
     local mutable = state.ready and not state.duplicate
     render_header(frame, mutable)
     local view = state.view
-    local name = not view and "options" or view == "settings" and "settings" or view == "review" and "review" or "prompt"
+    local name = not view and "options" or (view == "settings" or view == "review" or view == "buffs") and view or "prompt"
     local panel = rd_control(frame, "groupbox", name, 0, 29, 318, height)
     panel:SetSkinName("blackbox_op_80")
     panel:EnableScrollBar(0)
     panel:ShowWindow(1)
     if not view then render_tabs(panel, mutable)
+    elseif view == "buffs" then render_buffs(panel)
     elseif view == "settings" then render_settings(panel)
     elseif view == "review" then render_review(panel)
     else render_prompt(panel) end
@@ -1394,6 +1808,11 @@ function MINI_ADDONS_RD_ACTION(_, ctrl, arg)
         if tab and pages[tab] then
             state.tab = tab
             return render()
+        elseif arg == "buff_details" and (state.tab or 1) == 1 then
+            local ok, entries = pcall(catalog)
+            state.editor = {items = ok and entries or nil, page = 1, query = ""}
+            state.view = "buffs"
+            return render()
         elseif arg == "gear" then
             state.sources, state.view = sources(), "settings"
             return render()
@@ -1408,6 +1827,13 @@ function MINI_ADDONS_RD_ACTION(_, ctrl, arg)
         end
     elseif arg == "back" or arg == "cancel" then
         go_back(arg == "cancel")
+        return render()
+    elseif view == "buffs" then
+        edit_buffs(arg)
+        return render()
+    elseif view == "review" and state.buff_scope and (arg == "buff_scope" or arg == "buff_everything") then
+        state.retry = nil
+        review(state.source, arg == "buff_scope")
         return render()
     elseif arg == "import" and (view == "welcome" or view == "settings") then
         if not next(state.sources) then return end
@@ -1447,6 +1873,10 @@ function MINI_ADDONS_RD_ACTION(_, ctrl, arg)
     render()
 end
 
+function MINI_ADDONS_RD_SEARCH()
+    if state.view == "buffs" then MINI_ADDONS_RD_ACTION(nil, nil, "search") end
+end
+
 local function duplicate()
     return type(_G.MINI_ADDONS_ON_INIT) == "function"
         or type(_G._NEXUS_ADDONS_P_ON_INIT) == "function"
@@ -1466,6 +1896,27 @@ local function start()
     offer_import()
     refresh()
     render()
+end
+
+-- The HUD may receive a party message after RD. Coalesce bursts into one
+-- pass after the native layout has run, without replacing any party handlers.
+function MINI_ADDONS_RD_PARTY()
+    if state.active and prefs.party_buff and not state.buff_pending then
+        local rd = ui.GetFrame(id)
+        if rd then
+            state.buff_pending = true
+            rd:RunUpdateScript("MINI_ADDONS_RD_PARTY_DRAW", 0.01)
+        end
+    end
+end
+
+function MINI_ADDONS_RD_PARTY_DRAW()
+    local pending = state.buff_pending
+    state.buff_pending = nil
+    if pending and state.active and prefs.party_buff then
+        if refresh({"party_buff", "party_info"}) then state.redraw = true end
+    end
+    return 0
 end
 
 function MINI_ADDONS_RD_TICK()
@@ -1502,6 +1953,9 @@ function MINI_ADDONS_RD_ON_INIT(addon, frame)
     language = country == "Japanese" and 1 or country == "kr" and 3 or 2
     frame:SetEventScript(ui.LBUTTONUP, "MINI_ADDONS_RD_MOVED")
     addon:RegisterMsg("GAME_START", "MINI_ADDONS_RD_START")
+    for _, msg in ipairs({"PARTY_BUFFLIST_UPDATE", "PARTY_INST_UPDATE", "PARTY_UPDATE"}) do
+        addon:RegisterMsg(msg, "MINI_ADDONS_RD_PARTY")
+    end
     addon:RegisterMsg("REQ_PLAYER_CONTENTS_RECORD", "MINI_ADDONS_RD_RECORD")
     local timer = GET_CHILD(frame, "refresh", "ui::CAddOnTimer")
     timer:Stop()
