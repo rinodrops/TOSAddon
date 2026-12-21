@@ -136,6 +136,7 @@ local messages = {
     wait_catalog = {"バフ情報を取得できないため標準表示を維持します。", "Buff data unavailable. Keeping the game layout.", "버프 정보가 없어 기본 표시를 유지합니다."},
     display = {"表示", "View", "표시"},
     ui_scale = {"表示サイズ", "UI size", "UI 크기"},
+    channel_scale = {"CH 窓のサイズ", "CH window size", "채널 창 크기"},
     scale_100 = {"小", "Small", "작게"},
     scale_115 = {"標準", "Standard", "기본"},
     scale_130 = {"大", "Large", "크게"},
@@ -305,7 +306,7 @@ local function buff_preview(source)
 end
 
 local function defaults()
-    local options = {version = 2, paused = false, zoom = 336, ui_scale = 115, party_ids = ""}
+    local options = {version = 2, paused = false, zoom = 336, ui_scale = 115, channel_scale = 115, party_ids = ""}
     for _, key in ipairs(keys) do options[key] = false end
     return options
 end
@@ -335,12 +336,12 @@ end
 
 -- Only RD-owned windows use these helpers. Recalculate from the original
 -- coordinates, including controls that CreateOrGetControl has already created.
-local function px(value)
-    return math.floor((value * prefs.ui_scale + 50) / 100)
+local function px(value, scale)
+    return math.floor((value * (scale or prefs.ui_scale) + 50) / 100)
 end
 
-local function font(size)
-    return "{ol}{s" .. px(size) .. "}"
+local function font(size, scale)
+    return "{ol}{s" .. px(size, scale) .. "}"
 end
 
 local function fit(c, x, y, w, h)
@@ -349,8 +350,8 @@ local function fit(c, x, y, w, h)
     return c
 end
 
-local function rd_control(parent, kind, name, x, y, w, h)
-    x, y, w, h = px(x), px(y), px(w), px(h)
+local function rd_control(parent, kind, name, x, y, w, h, scale)
+    x, y, w, h = px(x, scale), px(y, scale), px(w, scale), px(h, scale)
     return fit(control(parent, kind, name, x, y, w, h), x, y, w, h)
 end
 
@@ -421,6 +422,8 @@ local function load_prefs()
     local valid = defaults()
     -- Older RD settings without a valid size used the small layout.
     valid.ui_scale = valid_scale(data.ui_scale) and data.ui_scale or 100
+    -- Inherit the old window size once, before either setting can change.
+    valid.channel_scale = valid_scale(data.channel_scale) and data.channel_scale or valid.ui_scale
     for i, key in ipairs(keys) do
         if key == "party_buff" then
             valid.party_buff = data.party_buff == true
@@ -2345,20 +2348,20 @@ local function choice(panel, name, x, y, w, caption, active)
 end
 
 -- Set the final bounds before assigning text, including on recycled rows.
-local function fixed_text(c, size, value, align)
+local function fixed_text(c, size, value, align, scale)
     c:EnableHitTest(0)
     c:EnableResizeByText(0)
     c:SetTextFixWidth(1)
     c:SetTextMaxWidth(c:GetWidth())
     c:EnableTextOmitByWidth(0)
     c:SetTextAlign(align or "left", "center")
-    c:SetText(font(size) .. value)
+    c:SetText(font(size, scale) .. value)
     c:ShowWindow(1)
     return c
 end
 
-local function fixed_label(parent, name, x, y, w, h, size, value, align)
-    return fixed_text(rd_control(parent, "richtext", name, x, y, w, h), size, value, align)
+local function fixed_label(parent, name, x, y, w, h, size, value, align, scale)
+    return fixed_text(rd_control(parent, "richtext", name, x, y, w, h, scale), size, value, align, scale)
 end
 
 -- Use pixel edges after scaling. A native button can recenter its own
@@ -2967,6 +2970,8 @@ do
     -- zero-based channel ID can differ, especially on private channels.
     do
         local window = id .. "_channels"
+        local columns, pitch, side = 5, 42, 40
+        local width = 12 + (columns - 1) * pitch + side
         local function hide_channels()
             local f = ui.GetFrame(window)
             if f and f:IsVisible() == 1 then f:ShowWindow(0) end
@@ -2984,10 +2989,24 @@ do
                 and IS_BOUNTY_BATTLE_BUFF_APPLIED(pc) == 0 and IS_JUMP_MAP_BUFF_APPLIED(pc) == 0
         end
 
-        local function draw_slot(f, i, entry, active, stale)
-            local z = entry.zone
-            local x, y = 6 + (i % 4) * 42, 25 + math.floor(i / 4) * 42
-            local b = rd_control(f, "button", "ch_" .. i, x, y, 40, 40)
+        local function place_slot(f, i, entry, active)
+            local x, y = 6 + (i % columns) * pitch, 25 + math.floor(i / columns) * pitch
+            local b = rd_control(f, "button", "ch_" .. i, x, y, side, side, prefs.channel_scale)
+            b:SetSkinName(active and "test_pvp_btn" or "test_gray_button")
+            b:SetEventScript(ui.LBUTTONUP, "MINI_ADDONS_RD_CHANNEL")
+            b:SetEventScriptArgString(ui.LBUTTONUP, entry.token)
+            b:ShowWindow(1)
+            if active then
+                local left, top, size = b:GetX(), b:GetY(), b:GetWidth()
+                mark(f, "gold_top", left, top, size, 2, "FFFFDA80")
+                mark(f, "gold_bottom", left, top + size - 2, size, 2, "FFFFDA80")
+                mark(f, "gold_left", left, top, 2, size, "FFFFDA80")
+                mark(f, "gold_right", left + size - 2, top, 2, size, "FFFFDA80")
+            end
+            return b
+        end
+
+        local function show_population(b, z, active)
             local suffix
             if GET_PRIVATE_CHANNEL_ACTIVE_STATE() == true then
                 suffix = GET_SUFFIX_PRIVATE_CHANNEL(z.mapID, z.channel + 1)
@@ -2996,20 +3015,9 @@ do
             local color = desc:match("{#%x+}") or "{#FFFFFF}"
             local top = active and "{#ffe198}" or "{#dce4ea}"
             local count = z.pcCount < 0 and "–" or tostring(z.pcCount)
-            b:SetSkinName(active and "test_pvp_btn" or "test_gray_button")
-            b:SetText(font(12) .. top .. "CH " .. (z.channel + 1) .. "{/}{nl}" .. font(16) .. color .. count)
+            local scale = prefs.channel_scale
+            b:SetText(font(12, scale) .. top .. "CH " .. (z.channel + 1) .. "{/}{nl}" .. font(16, scale) .. color .. count)
             b:SetTextTooltip(desc .. "{nl}" .. gauge)
-            b:SetEnable((not active and not stale and z.pcCount >= 0) and 1 or 0)
-            b:SetEventScript(ui.LBUTTONUP, "MINI_ADDONS_RD_CHANNEL")
-            b:SetEventScriptArgString(ui.LBUTTONUP, entry.token)
-            b:ShowWindow(1)
-            if active then
-                local left, t, side = px(x), px(y), px(40)
-                mark(f, "gold_top", left, t, side, 2, "FFFFDA80")
-                mark(f, "gold_bottom", left, t + side - 2, side, 2, "FFFFDA80")
-                mark(f, "gold_left", left, t, 2, side, "FFFFDA80")
-                mark(f, "gold_right", left + side - 2, t, 2, side, "FFFFDA80")
-            end
         end
 
         local function draw(entries, current, stale, signature)
@@ -3023,23 +3031,40 @@ do
                 f:EnableMove(1)
                 f:EnableHittestFrame(1)
                 f:SetEventScript(ui.LBUTTONUP, "MINI_ADDONS_RD_CHANNEL_MOVED")
-                state.channel_layout = nil
+                state.channel_layout, state.channels = nil, nil
             end
             local w, h = ui.GetClientInitialWidth(), ui.GetClientInitialHeight()
-            local rows = math.ceil(#entries / 4)
-            local layout = table.concat({prefs.ui_scale, rows, w, h}, "/")
+            local scale = prefs.channel_scale
+            local rows = math.ceil(#entries / columns)
+            local layout = table.concat({scale, rows, w, h}, "/")
             if state.channel_layout ~= layout then
-                f:Resize(px(178), px(29 + rows * 42))
+                f:Resize(px(width, scale), px(29 + rows * pitch, scale))
                 place_window(f, prefs.channel_x or w - f:GetWidth() - 16, prefs.channel_y or 342, "channel_")
                 state.channel_layout = layout
             end
-            if state.channels ~= signature then
-                fixed_label(f, "heading", 6, 0, 94, 25, 13, "{#9adffd}||{/} " .. tr("channels"))
-                fixed_label(f, "current", 100, 0, 72, 25, 12, tr("current") .. " {#ffe198}CH " .. (current + 1), "right")
-                for i, entry in ipairs(entries) do draw_slot(f, i - 1, entry, current == entry.zone.channel, stale) end
+            local cache = state.channels
+            if not cache or cache.signature ~= signature then
+                cache = {signature = signature}
+                fixed_label(f, "heading", 6, 0, width - 102, 25, 13, "{#9adffd}||{/} " .. tr("channels"), "left", scale)
+                fixed_label(f, "current", width - 92, 0, 86, 25, 12, tr("current") .. " {#ffe198}CH " .. (current + 1), "right", scale)
                 local n = #entries
                 while f:GetChild("ch_" .. n) do hide(f, "ch_" .. n) n = n + 1 end
-                state.channels = signature
+                state.channels = cache
+            end
+            -- Traffic updates should leave positions, skins and hover states alone.
+            -- Cache scalar values only. The native zone objects can be replaced.
+            for i, entry in ipairs(entries) do
+                local z, prev = entry.zone, cache[i]
+                local active = current == z.channel
+                local enabled = not active and not stale and z.pcCount >= 0
+                local changed = not prev or prev.count ~= z.pcCount or prev.limit ~= z.maxCount
+                if changed or prev.enabled ~= enabled then
+                    local b = prev and f:GetChild("ch_" .. (i - 1)) or place_slot(f, i - 1, entry, active)
+                    AUTO_CAST(b)
+                    if changed then show_population(b, z, active) end
+                    if not prev or prev.enabled ~= enabled then b:SetEnable(enabled and 1 or 0) end
+                    cache[i] = {count = z.pcCount, limit = z.maxCount, enabled = enabled}
+                end
             end
             if f:IsVisible() == 0 then f:ShowWindow(1) end
             if stale then return "wait_channels" end
@@ -3068,7 +3093,7 @@ do
             local map, current = session.GetMapID(), session.loginInfo.GetChannel()
             if not map or not current then hide_channels() return "wait_channels" end
             local private = GET_PRIVATE_CHANNEL_ACTIVE_STATE() == true
-            local signature = {map, current, prefs.ui_scale, stale and 1 or 0, private and 1 or 0}
+            local signature = {map, current, prefs.channel_scale, private and 1 or 0}
             local entries, seen_ids = {}, {}
             for i = 0, zones:GetZoneInstCount() - 1 do
                 local z = zones:GetZoneInstByIndex(i)
@@ -3079,7 +3104,7 @@ do
                 end
                 seen_ids[z.channel] = true
                 entries[i + 1] = {zone = z, token = token(map, current, i, z.channel)}
-                signature[#signature + 1] = table.concat({z.channel, z.pcCount, z.maxCount or 0}, "/")
+                signature[#signature + 1] = z.channel
             end
             if not seen_ids[current] then hide_channels() return "wait_channels" end
             return draw(entries, current, stale, table.concat(signature, ":"))
@@ -3894,6 +3919,38 @@ local function edit_buffs(arg)
     end
 end
 
+-- Both selectors follow the main panel's geometry, even when the CH window
+-- has a different size. The HUD row is also available while that window is off.
+local function render_size(panel, prefix, value, left, y, mutable)
+    local hint, track = prefix .. "hint", prefix .. "track"
+    if not y then
+        hide(panel, hint)
+        hide(panel, track)
+        for _, pct in ipairs(scales) do
+            local name = prefix .. "scale_" .. pct
+            hide(panel, name)
+            hide(panel, name .. "_fill")
+        end
+        return
+    end
+    rd_label(panel, hint, 10, y + 4, left - 12, 22, 14, tr(prefix == "" and "ui_scale" or "channel_scale"))
+    local x0, right, top, height = px(left), px(308), px(y), px(27)
+    mark(panel, track, x0, top, right - x0, height, "FF727E87")
+    for i, pct in ipairs(scales) do
+        local x = x0 + math.floor((right - x0) * (i - 1) / #scales)
+        local edge = x0 + math.floor((right - x0) * i / #scales)
+        local selected = pct == value
+        local key = "scale_" .. pct
+        local name = prefix .. key
+        mark(panel, name .. "_fill", x + 1, top + 1, edge - x - 1, height - 2,
+            selected and "FFC6D6DF" or "FF232B32")
+        local c = action(panel, name, 0, y, 74, 27, "", name, true)
+        fit(c, x, top, edge - x, height)
+        c:SetEnable(mutable and 1 or 0)
+        c:SetText("{s" .. px(14) .. "}{b}" .. (selected and "{#15232c}" or "{#e3e9ed}") .. tr(key))
+    end
+end
+
 local function render_tabs(panel, mutable)
     local page = pages[state.tab or 1]
     local left, right = px(8), px(310)
@@ -3931,23 +3988,11 @@ local function render_tabs(panel, mutable)
         c:ShowWindow(page[1] == "hud" and 1 or 0)
         c:SetEnable(mutable and 1 or 0)
     end
+    render_size(panel, "channel_", prefs.channel_scale, 122, page[1] == "hud" and 35 + (#page - 1) * 26, mutable)
 end
 
 local function render_settings(panel)
-    rd_label(panel, "hint", 10, 10, 74, 22, 14, tr("ui_scale"))
-    local left, right = px(86), px(308)
-    mark(panel, "track", left, px(6), right - left, px(27), "FF727E87")
-    for i, pct in ipairs(scales) do
-        local x = left + math.floor((right - left) * (i - 1) / #scales)
-        local edge = left + math.floor((right - left) * i / #scales)
-        local selected = pct == prefs.ui_scale
-        local name = "scale_" .. pct
-        mark(panel, name .. "_fill", x + 1, px(6) + 1, edge - x - 1, px(27) - 2,
-            selected and "FFC6D6DF" or "FF232B32")
-        local c = action(panel, name, 0, 6, 74, 27, "", name, true)
-        fit(c, x, px(6), edge - x, px(27))
-        c:SetText("{s" .. px(14) .. "}{b}" .. (selected and "{#15232c}" or "{#e3e9ed}") .. tr(name))
-    end
+    render_size(panel, "", prefs.ui_scale, 86, 6, true)
     for i, arg in ipairs({"reset", "import", "pause"}) do
         local y = 38 + (i - 1) * 33
         local text = arg == "pause" and ("{#ffd9a6}" .. tr(prefs.paused and "resume" or "pause")) or tr(arg)
@@ -4059,7 +4104,7 @@ local function render_header(frame, mutable)
     local reason = state.duplicate and "duplicate" or not state.ready and "loading"
         or state.retry and "retry" or state.read_only and "invalid" or state.unsaved and "unsaved"
         or main and prefs.paused and "paused"
-    local title = main and "Mini Addons RD   v0.10.0"
+    local title = main and "Mini Addons RD   v0.10.1"
         or state.view == "settings" and tr("settings")
         or state.view == "reset" and tr("reset") or tr("import")
     local resume = main and prefs.paused and mutable
@@ -4095,7 +4140,7 @@ local function render()
     local show_shops = state.shop_icons and not expanded and state.active
     local page = pages[state.tab or 1]
     local height = state.view == "review" and review_height()
-        or state.view and 142 or 38 + 26 * (#page - 1)
+        or state.view and 142 or 38 + 26 * (#page - 1) + (page[1] == "hud" and 30 or 0)
     frame:Resize(px(expanded and 318 or show_shops and 122 or 94), px(expanded and (height + 30) or show_shops and 59 or 28))
     place_window(frame, prefs.x or 16, prefs.y or 490, "")
     local grip = fit(frame:GetChild("grip"), 0, 0, px(14), px(28))
@@ -4210,6 +4255,7 @@ function MINI_ADDONS_RD_ACTION(_, ctrl, arg)
     local view = state.view
     local tab = tonumber(arg:match("^tab(%d+)$"))
     local scale = tonumber(arg:match("^scale_(%d+)$"))
+    local channel_scale = tonumber(arg:match("^channel_scale_(%d+)$"))
     if not view then
         if tab and pages[tab] then
             state.tab = tab
@@ -4222,6 +4268,9 @@ function MINI_ADDONS_RD_ACTION(_, ctrl, arg)
             return render()
         elseif arg == "resume" and prefs.paused then
             prefs.paused = false
+        elseif channel_scale and state.tab == 2 then
+            if not valid_scale(channel_scale) or channel_scale == prefs.channel_scale then return end
+            prefs.channel_scale = channel_scale
         elseif (arg == "minus" or arg == "plus") and state.tab == 2 then
             prefs.zoom = math.max(1, math.min(700, prefs.zoom + (arg == "minus" and -10 or 10)))
         elseif features[arg] then
@@ -4273,7 +4322,7 @@ function MINI_ADDONS_RD_ACTION(_, ctrl, arg)
         return
     end
     save()
-    refresh(scale and {"daily_quest", "channel_info"} or nil)
+    refresh(scale and {"daily_quest"} or channel_scale and {"channel_info"} or nil)
     render()
 end
 

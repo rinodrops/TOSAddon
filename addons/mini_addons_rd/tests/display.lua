@@ -379,6 +379,7 @@ return function(source, helpers, codec, integration, nexus_first)
     check_layout(ui)
     assert(disk[saved] and not disk[saved]:find("coin_use") and not daily())
     assert(vim.json.decode(disk[saved]).ui_scale == 115)
+    assert(vim.json.decode(disk[saved]).channel_scale == 115)
     scale(100)
     local wait_daily = check_switch("daily_quest", "ON", true)
     assert(check_switch("pt_info", "ON", true) ~= wait_daily)
@@ -450,6 +451,11 @@ return function(source, helpers, codec, integration, nexus_first)
                     end
                 end
                 assert(shown == ({5, 6, 5, 7, 8, 7})[i])
+                if controls.channel_hint then
+                    for name, c in pairs(controls) do
+                        if name:match("^channel_") then assert(c.visible == (i == 2 and 1 or 0), name) end
+                    end
+                end
                 assert(controls.buff_details.visible == (i == 1 and 1 or 0))
                 local tab = controls["page_" .. i]
                 assert(tab.skin == "None" and controls["caption_page_" .. i].text:find("#ffe198"))
@@ -1169,7 +1175,7 @@ return function(source, helpers, codec, integration, nexus_first)
         aid = "791"
         local path = root .. "791.json"
         local original = "../addons/mini_addons/791_1.json"
-        local all = {coin_use = 1, rp_charge = 1, ui_scale = 100, cast_991 = 0, x = 0, paused = false}
+        local all = {coin_use = 1, rp_charge = 1, ui_scale = 100, channel_scale = 115, cast_991 = 0, x = 0, paused = false}
         local existing = {paused = true, version = 2, zoom = 336, cast_991 = 1, x = 54, y = 52,
             daily_x = 777, daily_y = 660, record_x = 55, record_y = 77}
         for k in pairs(allowed) do all[k], existing[k] = 1, false end
@@ -1180,6 +1186,7 @@ return function(source, helpers, codec, integration, nexus_first)
             locale = country
             for _, pct in ipairs({100, 115, 130}) do
                 existing.ui_scale = pct
+                existing.channel_scale = pct == 100 and 130 or 100
                 disk[path] = vim.json.encode(existing)
                 local before = disk[path]
                 init()

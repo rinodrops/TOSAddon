@@ -11,7 +11,7 @@
 | アドオン | 主な機能 | 必要なもの | 手動導入用 ZIP |
 | --- | --- | --- | --- |
 | [CloverFinder RD](addons/cloverfinder_rd/README.md) | 特別な敵をマークと音で通知 | `acutil.lua`、`json.lua` | `cloverfinder_rd-v1.0.0-manual.zip` |
-| [Mini Addons RD](addons/mini_addons_rd/README.md)（試用版） | PT バフの絞り込み、所持品加工、イコル検索など 38 項目 | Nexus 不要 | `mini_addons_rd-v0.10.0-manual.zip` |
+| [Mini Addons RD](addons/mini_addons_rd/README.md)（試用版） | PT バフの絞り込み、所持品加工、イコル検索など 38 項目 | Nexus 不要 | `mini_addons_rd-v0.10.1-manual.zip` |
 | [Popup Quest Warp RD](addons/popupquestwarp_rd/README.md) | クエストの行き先、街の帰還石・スクロール、お気に入りを一覧表示 | コマンドのみ `acutil.lua` | `popupquestwarp_rd-v1.0.1-manual.zip` |
 | [SkipSwitch](addons/skipswitch/README.md) | NPC の会話送りとカードブックの確認省略を個別に切り替え | なし | `skipswitch-v1.1.0-manual.zip` |
 | [tpJoyExt RD](addons/tpjoyext_rd/README.md) | ゲームパッド用の40枠を上下2段に表示 | `tpUtil`（別途導入） | `tpjoyext_rd-v1.0.0-manual.zip` |
@@ -34,7 +34,9 @@ CloverFinder RD には、Addon Manager が導入する `release/lua/acutil.lua` 
 
 ### Mini Addons RD
 
-**v0.10.0 試用版**　「画面」に4列の CH 切替窓を追加しました。「交流」ではグループチャット切替、一部のシステム通知の非表示、フィールドボス通知、バウバス通知を個別に選べます。v0.9.1 の設定を引き継ぎ、追加した 5 項目はすべて OFF で始まります。通知は自分のチャット欄にだけ表示します。追加分は模擬試験済みで、実機未確認です。[操作・制限と移行](addons/mini_addons_rd/README.md) ・ [出典](NOTICE.md#mini-addons-rd)
+**v0.10.1 試用版**　CH 切替窓を 5 列にし、クラペダの 10 CH を 2 段に収めました。**画面 → CH 窓のサイズ** で本体と別に小・標準・大を選べます。更新時は本体のサイズを引き継ぎます。人数が変わったときは該当する CH の表示だけを更新します。模擬試験済みで、実機未確認です。[操作と設定](addons/mini_addons_rd/README.md#ch-切替の常設窓)
+
+**v0.10.0 試用版**　「画面」に4列の CH 切替窓を追加しました。「交流」ではグループチャット切替、一部のシステム通知の非表示、フィールドボス通知、バウバス通知を個別に選べます。v0.9.1 の設定を引き継ぎ、追加した 5 項目はすべて OFF で始まります。通知は自分のチャット欄にだけ表示します。実機ではクラペダの 10 CH が 3 段になることを確認しました。[操作・制限と移行](addons/mini_addons_rd/README.md) ・ [出典](NOTICE.md#mini-addons-rd)
 
 **v0.9.1 試用版**　チャットのリンクボタンを使うと入力内容が下にずれる問題に対応しました。標準の外枠を保ち、宛先が長く入力欄が狭いときは追加ボタンを一時的に隠します。設定と PT バフ選択のタブは、文字と下線の中心を固定しました。v0.9.0 の設定は引き継がれます。実機試用ではチャット欄とタブに問題は見られませんでした。[操作・制限と移行](addons/mini_addons_rd/README.md) ・ [出典](NOTICE.md#mini-addons-rd)
 
@@ -105,7 +107,7 @@ Select an addon name to open its English guide.
 | Addon | What it does | Requires | Manual ZIP |
 | --- | --- | --- | --- |
 | [CloverFinder RD](addons/cloverfinder_rd/README.md#english) | Marks special enemies and plays a sound | `acutil.lua` and `json.lua` | `cloverfinder_rd-v1.0.0-manual.zip` |
-| [Mini Addons RD](addons/mini_addons_rd/README.md#english) (preview) | 38 options including party buff filtering and ichor search | No Nexus dependency | `mini_addons_rd-v0.10.0-manual.zip` |
+| [Mini Addons RD](addons/mini_addons_rd/README.md#english) (preview) | 38 options including party buff filtering and ichor search | No Nexus dependency | `mini_addons_rd-v0.10.1-manual.zip` |
 | [Popup Quest Warp RD](addons/popupquestwarp_rd/README.md#english) | Lists quest destinations, town stones, scrolls and favorite maps | `acutil.lua` for commands only | `popupquestwarp_rd-v1.0.1-manual.zip` |
 | [SkipSwitch](addons/skipswitch/README.md#english) | Toggles NPC dialogue advancement and card book prompts independently | None | `skipswitch-v1.1.0-manual.zip` |
 | [tpJoyExt RD](addons/tpjoyext_rd/README.md#english) | Displays 40 gamepad quickslots in two rows | `tpUtil` (install separately) | `tpjoyext_rd-v1.0.0-manual.zip` |
@@ -128,7 +130,9 @@ CloverFinder RD requires `release/lua/acutil.lua` and `release/lua/json.lua`. Ad
 
 #### Mini Addons RD
 
-**v0.10.0 preview** adds a four-column channel switcher to HUD. Chat gains group switching, a system message filter and separate local alerts for field bosses and Baubas. Updates preserve v0.9.1 settings. All five additions start off and have simulation coverage only. [Installation and limitations](addons/mini_addons_rd/README.md#english)
+**v0.10.1 preview** fits Klaipeda’s ten channels into two rows of five. Choose **Small**, **Standard** or **Large** under **HUD → CH window size**. The switcher inherits your current UI size on upgrade and saves its own size from then on. Population changes update only the affected entries. These changes have simulation coverage and await in-game testing. [Settings](addons/mini_addons_rd/README.md#english)
+
+**v0.10.0 preview** adds a four-column channel switcher to HUD. Chat gains group switching, a system message filter and separate local alerts for field bosses and Baubas. Updates preserve v0.9.1 settings. All five additions start off. In-game testing showed that the ten channels in Klaipeda took three rows. [Installation and limitations](addons/mini_addons_rd/README.md#english)
 
 **v0.9.1 preview** keeps chat text and links inside the original input bar. The extra buttons hide when a long recipient leaves too little room to type. The settings and party buff tabs now center their labels over the underline independently of mouse state. Existing settings carry over. An in-game check found no further chat alignment or tab movement issues. [Installation and limitations](addons/mini_addons_rd/README.md#english)
 

@@ -1,6 +1,6 @@
 # Mini Addons RD
 
-**v0.10.0 試用版** · [English](#english)
+**v0.10.1 試用版** · [English](#english)
 
 Tree of Savior の画面表示と操作を 6 つのタブから選べます。New Nexus Addons と Nexus Addons P は不要です。設定の保存にはクライアント付属の `json_imc.lua` を使います。
 
@@ -9,6 +9,8 @@ Tree of Savior の画面表示と操作を 6 つのタブから選べます。Ne
 1. ゲームを終了します。従来の Mini Addons、Nexus Addons P、以前の RD の IPF があれば `data/` の外に退避します。設定フォルダーは残してください。New Nexus Addons の IPF と設定はそのままで構いません。
 2. 手動導入用 ZIP の `data/` と `addons/` をゲームの同名フォルダーに統合します。`source/` は開発用です。IPF だけで導入するときは空の `addons/mini_addons_rd/` も用意します。
 3. ログイン後、**Mini RD**（初期位置は画面左） を押します。新規導入時は全項目 OFF です。使いたい行の右にあるスイッチを押してください。左端の二本線をドラッグするとボタンを移動できます。
+
+v0.10.0 から更新すると、CH 切替窓は本体と同じサイズで始まります。その後は別々に変更できます。
 
 v0.9.1 から更新すると、スイッチ、表示サイズ、保存位置、PT バフの選択を引き継ぎます。追加した **画面** の 1 項目と **交流** の 4 項目はすべて OFF で始まります。
 
@@ -24,7 +26,7 @@ v0.8.0 から更新すると、以前の設定と PT バフの選択はそのま
 
 初めて使うときは **標準** です。更新時は前回のサイズを引き継ぎます。サイズを選べなかった旧版からの更新では、従来の大きさに相当する **小** で開きます。
 
-設定画面、Mini RD ボタン、商店ボタン、デイリー別窓、CH 切替窓の大きさが一緒に変わります。画面端で拡大すると、窓が収まるように表示位置を調整します。サイズを元に戻すと、ドラッグして保存した位置に戻ります。カメラのズーム、レイド記録、RP ゲージ、標準の PT 欄、他のアドオンの表示は変わりません。
+設定画面、Mini RD ボタン、商店ボタン、デイリー別窓の大きさが一緒に変わります。CH 切替窓のサイズは「画面」で個別に選びます。画面端で拡大すると、窓が収まるように表示位置を調整します。サイズを元に戻すと、ドラッグして保存した位置に戻ります。カメラのズーム、レイド記録、RP ゲージ、標準の PT 欄、他のアドオンの表示は変わりません。
 
 **一括停止** を押すと、各機能の ON／OFF を保ったまま更新を止めます。停止中は通常画面の上部に **再開** が現れます。停止中も共通設定で表示サイズを変更できます。移動済みのカーソルやカメラ、閉じたペットメニューは元に戻りません。
 
@@ -89,7 +91,9 @@ RD のスイッチは ON のままです。オレンジ色の ON にカーソル
 
 **画面 → CH 切替の常設窓** を ON にすると画面右側に表示されます。上部の二本線をドラッグして移動できます。位置はアカウントごとに保存します。
 
-- 横 4 列で、8 チャンネルのマップでは 2 段です。金枠が現在の CH です。ボタンの上段は CH 番号、下段は人数で、標準の混雑度に合わせて白・黄・赤で表示します。カーソルを合わせると標準の CH 情報が表示されます。
+- **画面 → CH 窓のサイズ** で、本体と別に **小・標準・大** を選べます。常設窓が OFF でも設定できます。新規導入時は標準です。更新時は初回だけ本体のサイズを引き継ぎ、その後はアカウントごとに選んだサイズを保存します。
+- 1 段に最大 5 CH を表示します。クラペダの 10 CH は上段に 1～5 CH、下段に 6～10 CH が並びます。人数だけが変わったときはボタンの位置を保ち、該当する CH の表示だけを更新します。
+- 金枠が現在の CH です。ボタンの上段は CH 番号、下段は人数で、標準の混雑度に合わせて白・黄・赤で表示します。カーソルを合わせると標準の CH 情報が表示されます。
 - 移動したい CH をクリックすると、ゲームの CH 選択処理を呼びます。New Nexus の **No Check** が有効なときは確認なしで移動する場合があります。現在の CH、閉鎖中の CH、情報の更新待ちのときは移動できません。移動制限中は窓を隠します。
 
 ## 38 項目の動作と制限
@@ -106,7 +110,7 @@ RD のスイッチは ON のままです。オレンジ色の ON にカーソル
 | 画面 | クエスト欄を隠す | 標準クエスト欄を隠します。デイリー別窓は独立して切り替えられます。 |
 | 画面 | PT 欄の幅を調整 | 表示中のバフ・デバフ欄を残して右側の余白を縮めます。高さは標準のままです。 |
 | 画面 | 自動マッチ画面を背面に | マッチング中だけ標準の表示順を下げます。終了・停止時に復元します。ほかのアドオンが変更した表示順を優先します。少人数入場には同意しません。 |
-| 画面 | CH 切替の常設窓 | 現在の CH と各 CH の人数を 4 列で表示します。選択したときだけ移動を要求します。 |
+| 画面 | CH 切替の常設窓 | 現在の CH と各 CH の人数を 5 列で表示します。選択したときだけ移動を要求します。 |
 | ボタン | インスタンスの小ボタン非表示 | インスタンス内で既存の小ボタンを隠します。対象は旧配置を含め最大 8 個です。右下の新メニューは残します。 |
 | ボタン | 街で商店ボタンを表示 | 設定を閉じると Mini RD の下にマーケットと商店 2 種のボタンが出ます。押したときだけ標準の処理を呼びます。× で次の入場まで隠せます。 |
 | ボタン | クポルポーション欄を隠す | 表示を隠します。位置の記憶には未対応です。 |
@@ -150,11 +154,11 @@ RD を初めて使うアカウントで利用できる旧設定があれば、�
 対象は RD が対応する 38 機能の ON／OFF、入場時ズーム値、PT バフの選択です。旧設定にない値や無効な値は取り込みません。RD の表示サイズ、位置、一括停止状態、キャラクター別のオートキャスト記録はそのまま残ります。前回のヴェルニケの階層と BGM の選曲は RD で記憶した値を使います。
 
 - RD の保存先は `addons/mini_addons_rd/<AID>.json` です。旧設定と他アドオンの設定は変更しません。設定を読めないときは上書きを止めます。ゲーム終了後にファイルを退避し、必要に応じて同名の `.bak` から復元してください。
-- 以前の環境に戻すときは、ゲームを終了して `_mini_addons_rd-💧-v0.10.0.ipf` を `data/` の外に移します。元の IPF は利用するクライアントへの対応を確認してから戻してください。
+- 以前の環境に戻すときは、ゲームを終了して `_mini_addons_rd-💧-v0.10.1.ipf` を `data/` の外に移します。元の IPF は利用するクライアントへの対応を確認してから戻してください。
 
 ## 確認状況
 
-原版 56 項目のうち、上の **38 項目は配布 IPF から読み戻した Lua で模擬試験済み**です。v0.2.0 の実機で判明したレイド記録の重なりと RP ゲージの右寄りを修正しました。v0.3.0 でレイド記録の表示が改善したことを実機で確認しました。v0.3.1 でスイッチと RP の位置を調整しました。v0.4.1 の表示サイズは実機で確認しました。v0.5.0 でバフ名とページ数の表示が途中で切れたため、v0.6.0 で選択ウィンドウを作り直し、実機で外観を確認しました。3 言語・3 サイズで一覧と取り込みを模擬試験しました。v0.8.0 の実機試用で問題の報告はありませんでした。戦闘中の PT バフの絞り込みと v0.7.0～v0.8.0 各機能の個別確認は未完了です。v0.9.0 の実機で、PT 募集リンクが入力欄の下に表示され、タブの文字がマウス操作で左右にずれる現象が報告されました。v0.9.1 の実機試用でチャット入力欄とタブの修正を確認しました。v0.10.0 の 5 項目は実機未確認です。日本語版の実際のボス通知と告知は、受信形式によって検出できない場合があります。日本語版の UI 定義・標準関数を照合し、New Nexus Addons v1.3.7 の Indun Panel、Quickslot Operate、Separate Buff Custom、Inventory Plus、Archeology Helper、No Check の関連関数を前後両方の順で読み込んで試験しました。実際の配置や表示の重なり、他アドオンとの同時動作は確認が必要です。
+原版 56 項目のうち、上の **38 項目は配布 IPF から読み戻した Lua で模擬試験済み**です。v0.2.0 の実機で判明したレイド記録の重なりと RP ゲージの右寄りを修正しました。v0.3.0 でレイド記録の表示が改善したことを実機で確認しました。v0.3.1 でスイッチと RP の位置を調整しました。v0.4.1 の表示サイズは実機で確認しました。v0.5.0 でバフ名とページ数の表示が途中で切れたため、v0.6.0 で選択ウィンドウを作り直し、実機で外観を確認しました。3 言語・3 サイズで一覧と取り込みを模擬試験しました。v0.8.0 の実機試用で問題の報告はありませんでした。戦闘中の PT バフの絞り込みと v0.7.0～v0.8.0 各機能の個別確認は未完了です。v0.9.0 の実機で、PT 募集リンクが入力欄の下に表示され、タブの文字がマウス操作で左右にずれる現象が報告されました。v0.9.1 の実機試用でチャット入力欄とタブの修正を確認しました。v0.10.0 の実機でクラペダの 10 CH が 3 段になることを確認しました。v0.10.1 の 5 列配置とサイズの独立は模擬試験済みで、実機未確認です。日本語版の実際のボス通知と告知は、受信形式によって検出できない場合があります。日本語版の UI 定義・標準関数を照合し、New Nexus Addons v1.3.7 の Indun Panel、Quickslot Operate、Separate Buff Custom、Inventory Plus、Archeology Helper、No Check の関連関数を前後両方の順で読み込んで試験しました。実際の配置や表示の重なり、他アドオンとの同時動作は確認が必要です。
 
 別の 5 項目には標準 UI で使える機能があります。自分・他キャラクター・ボスのエフェクト濃度の個別保存、CH 名と混雑度の表示、コロニーの復活タイマーです。標準 Lua で模擬確認し、RD には重ねて実装していません。残る 13 項目は未収録です。この版には、所持品の自動使用、報酬受領、装備操作、会話選択、チャット本文の自動送信はありません。
 
@@ -164,9 +168,9 @@ RD を初めて使うアカウントで利用できる旧設定があれば、�
 
 ## English
 
-Mini Addons RD v0.10.0 runs without either Nexus edition. Exit the game, move any original Mini Addons, Nexus Addons P and older RD IPFs out of `data/` and keep their settings. New Nexus Addons can stay installed. Merge the manual ZIP's `data/` and `addons/` directories into the game directory. **Mini !** means RD detected the original or P and stopped.
+Mini Addons RD v0.10.1 runs without either Nexus edition. Exit the game, move any original Mini Addons, Nexus Addons P and older RD IPFs out of `data/` and keep their settings. New Nexus Addons can stay installed. Merge the manual ZIP's `data/` and `addons/` directories into the game directory. **Mini !** means RD detected the original or P and stopped.
 
-Open **Mini RD**. The underline marks the active tab. Click the gear at the top right for **General settings**. Under **UI size**, select **Small**, **Standard** or **Large**. The lighter segment shows the current size. The panel, launcher, shop buttons, daily quest window and channel switcher resize immediately. Use **Back** to return to the previous tab.
+Open **Mini RD**. The underline marks the active tab. Click the gear at the top right for **General settings**. Under **UI size**, select **Small**, **Standard** or **Large**. The lighter segment shows the current size. The panel, launcher, shop buttons and daily quest window resize immediately. The channel switcher has its own size setting. Use **Back** to return to the previous tab.
 
 New accounts start at **Standard**. RD saves your choice per account and keeps it when you update. If your version predates the size setting, **Small** preserves your previous layout.
 
@@ -189,7 +193,9 @@ Click the switch next to an option to toggle it. The knob moves left for OFF and
 
 **Chat** lets you move extra chat windows to the screen edges. Choose **Member info** in a supported chat, party, guild, friend or character menu to run the game's `/memberinfo` command for that team. The chat buttons insert your location or a party invitation at the cursor, or toggle your inventory. The three buttons share the original bar with the input field and hide when a long recipient leaves too little space to type. Allow link joining in your party settings first. Dragging an item from the regular bag while chat is open can insert an item link. RD skips this in Inventory Plus category view and during material selection. Left Ctrl + click remains available. The recipient stays the same and you send the message yourself.
 
-**HUD → Channel switcher** shows four channels per row, so eight channels fit in two rows. Drag the header to reposition the window. The gold border marks your current channel. The number below each channel is its population, colored according to the game's traffic level. Hover for details. A click uses the game's channel selection handler. New Nexus **No Check** may skip confirmation. Your current channel, closed channels and stale entries are unavailable.
+**HUD → CH window size** lets you choose **Small**, **Standard** or **Large** even while the switcher is off. It defaults to **Standard** on a fresh install. On upgrade it inherits your current UI size once. RD then saves the two sizes separately for each account.
+
+**HUD → Channel switcher** shows up to five channels per row. In Klaipeda, channels 1–5 occupy the first row and 6–10 the second. Population changes update only the affected entries and leave the buttons in place. Drag the header to reposition the window. The gold border marks your current channel. The number below each channel is its population, colored according to the game's traffic level. Hover for details. A click uses the game's channel selection handler. New Nexus **No Check** may skip confirmation. Your current channel, closed channels and stale entries are unavailable.
 
 **Chat → Switch group chats** lets you click the group name in the input bar and pick another group. Matching names include the room ID. RD checks the room again before switching. Your draft and links stay in place. Check the recipient and send manually.
 
@@ -215,4 +221,4 @@ On first use, RD offers to import compatible settings for this account or **Star
 
 RD only writes to its own settings directory. It never clicks a revive button, uses tickets or items, equips gear, collects rewards, chooses dialog responses or sends chat messages automatically. Exit the game and remove the RD IPF to uninstall.
 
-These 38 options have simulation coverage, including selected New Nexus Addons v1.3.7 callbacks in both load orders. The revised raid record was confirmed in game in v0.3.0. The size labels were checked in game in v0.4.1. The v0.6.0 picker layout was checked in game. No problems were reported during a v0.8.0 play session. Individual checks of the v0.7.0 and v0.8.0 additions and party buff filtering in combat remain incomplete. In-game feedback on v0.9.0 identified misplaced chat links and shifting tab labels. The v0.9.1 fixes were checked in game. The five v0.10.0 additions have simulation coverage only. Live Japanese boss and system messages may use different formats. The Japanese client provides alternatives for five more options, covering three effect opacity settings, channel information and the colony respawn timer. The other 13 original options are absent from this preview. Please include versions and reproduction steps in [reports](https://github.com/rinodrops/TOSAddon/issues).
+These 38 options have simulation coverage, including selected New Nexus Addons v1.3.7 callbacks in both load orders. The revised raid record was confirmed in game in v0.3.0. The size labels were checked in game in v0.4.1. The v0.6.0 picker layout was checked in game. No problems were reported during a v0.8.0 play session. Individual checks of the v0.7.0 and v0.8.0 additions and party buff filtering in combat remain incomplete. In-game feedback on v0.9.0 identified misplaced chat links and shifting tab labels. The v0.9.1 fixes were checked in game. In v0.10.0, Klaipeda’s ten channels took three rows in game. The five-column layout and independent window size in v0.10.1 have simulation coverage and await in-game testing. Live Japanese boss and system messages may use different formats. The Japanese client provides alternatives for five more options, covering three effect opacity settings, channel information and the colony respawn timer. The other 13 original options are absent from this preview. Please include versions and reproduction steps in [reports](https://github.com/rinodrops/TOSAddon/issues).
