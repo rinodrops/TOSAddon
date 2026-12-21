@@ -41,6 +41,25 @@ for _, page in ipairs(pages) do
     for i = 2, #page do keys[#keys + 1] = page[i] end
 end
 local messages = {
+    rewards = {"週ボス報酬", "Weekly boss rewards", "주간 보스 보상"},
+    weekly_boss_reward = {"自動受領", "Auto-claim", "자동 수령"},
+    reward_week = {"対象週", "Claim for", "대상 주차"},
+    previous = {"先週", "Last week", "지난주"},
+    current_week = {"今週", "This week", "이번 주"},
+    keep_first = {"1段目を残す", "Keep the first tier", "첫 단계 남기기"},
+    claim_later = {"2段目から受領", "Claim tiers 2+", "2단계부터 수령"},
+    claim_manual = {"累積ダメージの報酬画面で使えます。", "Use on the damage rewards screen.", "누적 대미지 보상 창에서 사용하세요."},
+    claim_previous = {"先週の累積ダメージと系統順位が対象です。", "Last week’s damage and base class rank.", "지난주 누적 대미지 및 계열 순위 보상"},
+    claim_current = {"今週の累積ダメージだけが対象です。", "This week’s damage rewards only.", "이번 주 누적 대미지 보상만 해당됩니다."},
+    claim_entry = {"次に街に入ったときに確認します。", "Checks on the next town entry.", "다음 마을 입장 시 확인합니다."},
+    claim_check = {"報酬と受領状況を確認中です。", "Checking reward eligibility.", "보상 수령 여부를 확인 중입니다."},
+    claim_wait = {"受領結果を確認中です。", "Waiting for the claim result.", "수령 결과를 확인 중입니다."},
+    claim_stop = {"受領を保留。標準の報酬画面で確認してください。", "On hold. Check the game’s rewards screen.", "보류 중입니다. 기본 보상 창에서 확인하세요."},
+    claim_done = {"今回の受領確認は終了しました。", "Finished checking this visit.", "이번 입장의 확인을 마쳤습니다."},
+    claim_data = {"週・報酬が未確定です。標準画面で確認を。", "Missing data. Check the rewards screen.", "정보가 부족합니다. 기본 보상 창을 확인하세요."},
+    claim_unknown = {"受領結果が不明です。標準画面で確認を。", "Result unknown. Check the rewards screen.", "결과가 불명확합니다. 기본 보상 창을 확인하세요."},
+    claim_cancelled = {"操作や画面の変更で中断しました。", "Stopped after a screen or input change.", "화면 또는 조작 변경으로 중단했습니다."},
+    claim_keep = {"ON で RD の手動・自動受領から除外します。", "ON skips tier 1 in both RD claim modes.", "켜면 수동 및 자동 수령 시 첫 단계를 남깁니다."},
     social = {"交流", "Chat", "소셜"},
     channel_info = {"CH 切替の常設窓", "Channel switcher", "채널 이동 창"},
     group_chat = {"グループチャット切替", "Switch group chats", "그룹 채팅 전환"},
@@ -307,6 +326,7 @@ end
 
 local function defaults()
     local options = {version = 2, paused = false, zoom = 336, ui_scale = 115, channel_scale = 115, party_ids = ""}
+    options.weekly_boss_reward, options.keep_first, options.reward_week = false, false, "previous"
     for _, key in ipairs(keys) do options[key] = false end
     return options
 end
@@ -417,6 +437,7 @@ local function load_prefs()
             return true
         end
         data = backup
+        state.recovered = true
     end
     if (data.version ~= 1 and data.version ~= 2) or type(data.paused) ~= "boolean" then return false end
     local valid = defaults()
@@ -437,6 +458,20 @@ local function load_prefs()
         end
     end
     if data.version == 2 then
+        -- Only RD can opt in. Incomplete or recovered settings cannot authorize a claim.
+        if data.reward_week == "previous" or data.reward_week == "current" then
+            valid.reward_week = data.reward_week
+            valid.keep_first = data.keep_first == true
+            valid.weekly_boss_reward = not state.recovered and data.weekly_boss_reward == true
+                and type(data.keep_first) == "boolean"
+        end
+        if data.reward_pending ~= nil then
+            if type(data.reward_pending) ~= "string"
+                or not (data.reward_pending:match("^%d+:Damage:%d+$") or data.reward_pending:match("^%d+:Ranking:%d+$")) then
+                return false
+            end
+            valid.reward_pending = data.reward_pending
+        end
         if type(data.zoom) ~= "number" or data.zoom % 1 ~= 0 or data.zoom < 1 or data.zoom > 700 then
             return false
         end
@@ -579,6 +614,7 @@ local function commit_changes(changes)
 end
 
 local features = {}
+local rewards = {}
 local function hide(frame, name)
     local c = child(frame, name)
     if c then c:ShowWindow(0) end
@@ -3559,6 +3595,7 @@ do
     end
 
     function MINI_ADDONS_RD_RANK_RECEIVED(_, _, job, week)
+        rewards.rank(tonumber(job), tonumber(week))
         local b = state.builds
         local scan = b and b.scan
         job, week = tonumber(job), tonumber(week)
@@ -3621,6 +3658,338 @@ do
         if b.open and (b.dirty or b.scale ~= prefs.ui_scale) then draw_builds(b) end
     end
     features.boss_rank = {update = update_builds, stop = stop_builds}
+
+-- The two reward controls share a single, account-scoped claim in flight.
+-- Only a new GAME_START can arm automatic claims. Rendering and saving
+-- preferences never start a request.
+do
+    local window, button_id = "weeklyboss_reward", "rd_keep_first"
+
+    local function note(key)
+        if state.reward_note == key then return end
+        state.reward_note = key
+        if state.view == "rewards" then state.redraw = true end
+    end
+
+    local function finish(reason)
+        state.reward_entry, state.reward_run = nil, nil
+        note(reason)
+    end
+
+    function rewards.cancel(reason)
+        finish(reason)
+        unbind("keep_first")
+        hide(ui.GetFrame(window), button_id)
+    end
+
+    local function decimal(value)
+        if type(value) == "number" and value >= 0 and value < 9007199254740992 and value % 1 == 0 then
+            return string.format("%.0f", value)
+        end
+        if type(value) == "string" and (value == "0" or value:match("^[1-9]%d*$")) then return value end
+    end
+
+    local function identity()
+        local player = session.GetMySession()
+        local cid = player and tostring(player:GetCID())
+        if cid and cid:match("^%d+$") and cid ~= "0" and tostring(session.loginInfo.GetAID()) == state.aid then
+            return cid .. "/" .. session.GetMapName()
+        end
+    end
+
+    local function now_week()
+        local week = session.weeklyboss.GetNowWeekNum()
+        if type(week) == "number" and week > 0 and week % 1 == 0 then return week end
+    end
+
+    local function screen_week(f)
+        if not f or f:IsVisible() ~= 1 or f:GetUserValue("REWARD_TYPE") ~= "Damage" then return end
+        local week = f:GetUserIValue("WEEK_NUM")
+        local info_frame = ui.GetFrame("induninfo")
+        if info_frame and info_frame:IsVisible() == 1 and WEEKLY_BOSS_RANK_WEEKNUM_NUMBER() ~= week then return end
+        if week > 0 and week <= (now_week() or 0) then return week end
+    end
+
+    -- Preserve the first actual threshold, even when that tier is already
+    -- claimed. Reject incomplete lists instead of renumbering the tiers.
+    local function damage(week, manual, f)
+        local api = session.weeklyboss
+        local raw = api.GetAbsolutedSectionToString(week)
+        local amount = decimal(api.GetWeeklyBossAccumulatedDamage(week))
+        if not amount or type(raw) ~= "string" or raw == "" then return end
+        local expected, count = {}, 0
+        for point in raw:gmatch("[^;]+") do
+            if not decimal(point) or expected[point] then return end
+            expected[point], count = true, count + 1
+        end
+        local rows = WEEKLYBOSSREWARD_GET_ABSOLUTED_REWARD_LIST(week)
+        if not rows or #rows ~= count or count == 0 then return end
+        local previous, next_point, states = nil, nil, {}
+        for i, row in ipairs(rows) do
+            local point = decimal(row.point)
+            if not expected[point] or not row.rewardstr or row.rewardstr == ""
+                or (previous and not greater(point, previous)) then return end
+            previous = point
+            local available = api.CanAcceptAbsoluteReward(week, point)
+            if type(available) ~= "boolean" then return end
+            states[#states + 1] = point .. (available and "+" or "-")
+            if (i > 1 or not prefs.keep_first) and available and not greater(point, amount) then
+                if manual then
+                    local r = child(f, "REWARD_" .. i)
+                    local b = r and child(r, "attr_btn")
+                    if not b or b:IsEnable() ~= 1 or b:GetEventScriptArgString(ui.LBUTTONUP) ~= point then return end
+                end
+                next_point = point
+            end
+        end
+        return amount .. "/" .. table.concat(states, ","), next_point, raw
+    end
+
+    -- The native individual ranking button uses base-job rank, not the
+    -- class leaderboard or a fixed top-100 cutoff.
+    local function ranking(week)
+        local api = session.weeklyboss
+        local rank = api.GetMyBaseJobRankInfo(week)
+        local size = api.GetRankingRewardSize(week)
+        local eligible = api.CanAcceptRankingReward(week)
+        if type(rank) ~= "number" or rank < 0 or rank % 1 ~= 0 or not size or size < 1
+            or type(eligible) ~= "boolean" then return end
+        local key = table.concat({rank, size, tostring(eligible)}, "/")
+        if not eligible or rank == 0 or rank > size then return key end
+        local prize = api.GetRankingRewardToString(week, rank)
+        if prize and prize ~= "" then return key, rank end
+    end
+
+    local function received(week, kind, value)
+        if kind == "Damage" then return session.weeklyboss.CanAcceptAbsoluteReward(week, value) == false end
+        return session.weeklyboss.CanAcceptRankingReward(week) == false
+    end
+
+    -- Persist the target before issuing a claim. An uncertain result must
+    -- survive a map change, a pause, a client restart or another button press.
+    local function reconcile(run)
+        if not prefs.reward_pending then return true end
+        local w, kind, value = prefs.reward_pending:match("^(%d+):(%a+):(%d+)$")
+        local week = tonumber(w)
+        if week >= run.current - 1 or week == run.week then
+            if week ~= run.week or not received(week, kind, value) then return false end
+        end
+        prefs.reward_pending = nil
+        save()
+        return not state.unsaved
+    end
+
+    local function send(run, kind, value)
+        local fn = kind == "Damage" and weekly_boss.RequestAcceptAbsoluteReward
+            or kind == "Ranking" and weekly_boss.RequestAccpetRankingReward
+        if not fn or prefs.reward_pending then return finish("claim_stop") end
+        local token = table.concat({run.week, kind, value}, ":")
+        run.sent = run.sent or {}
+        if run.sent[token] then return finish("claim_unknown") end
+        run.sent[token] = true
+        prefs.reward_pending = token
+        save()
+        if state.unsaved then
+            prefs.reward_pending = nil
+            return finish("claim_stop")
+        end
+        run.kind, run.value, run.ack, run.age, run.snapshot = kind, value, false, 0, nil
+        note("claim_wait")
+        if fn(run.week, value) == false then finish("claim_unknown") end
+    end
+
+    function MINI_ADDONS_RD_REWARD_RECEIVED(_, _, kind, week)
+        local run = state.reward_run
+        if run and run.kind == kind and run.week == tonumber(week) then run.ack = true end
+    end
+
+    function rewards.rank(job, week)
+        local run = state.reward_run
+        if run and run.asked and run.job == job and run.week == week then run.ready = true end
+    end
+
+    local function visible(name)
+        local f = ui.GetFrame(name)
+        return f and f:IsVisible() == 1
+    end
+
+    local function town()
+        return map_type() == "City" and shops_allowed()
+    end
+
+    -- Use the client's throttled rank query. It can report an existing
+    -- flight. Only a later reply tagged with both week and job can unlock it.
+    local function query(run)
+        if not run.week then
+            local current = now_week()
+            if not current then
+                if not run.lookup then
+                    run.lookup = true
+                    weekly_boss.RequestWeeklyBossNowWeekNum()
+                end
+                return
+            end
+            local week = current - (prefs.reward_week == "previous" and 1 or 0)
+            if week < 1 then return finish("claim_stop") end
+            local job = info.GetJob(session.GetMyHandle())
+            if not job or job < 1000 then return finish("claim_stop") end
+            run.job = math.floor(job / 1000) * 1000 + 1
+            run.current, run.week = current, week
+            if weekly_boss.RequestWeeklyBossAbsoluteRewardList(week) == false
+                or weekly_boss.RequestGetReceiveAbsoluteReward(week) == false then
+                return finish("claim_data")
+            end
+            if week < current and (weekly_boss.RequestWeeklyBossRankingRewardList(week) == false
+                or weekly_boss.RequestGetReceiveRankingReward(week) == false) then
+                return finish("claim_data")
+            end
+        end
+        if not run.asked then
+            run.asked = INDUNINFO_TRY_COMBAT_WEEKLY_RANK(run.week, run.job) == true
+        end
+    end
+
+    local function advance(run, f)
+        run.age = run.age + 1
+        if run.age > 24 then return finish(run.kind and "claim_unknown" or "claim_data") end
+        if run.owner ~= identity() or (run.current and now_week() ~= run.current) then
+            return finish("claim_cancelled")
+        end
+        if run.manual then
+            if not prefs.keep_first or screen_week(f) ~= run.week then return finish("claim_cancelled") end
+        else
+            if not prefs.weekly_boss_reward or not town() or visible(window) or visible("induninfo")
+                or visible("weeklyboss_reward_class_select") then return finish("claim_cancelled") end
+            if not run.ready then return query(run) end
+        end
+        if run.kind then
+            if not run.ack or not received(run.week, run.kind, run.value) then return end
+            if not reconcile(run) then return finish("claim_stop") end
+            run.kind, run.age = nil, 0
+            note("claim_check")
+            return
+        end
+
+        -- A rank reply alone does not tell us which tiers are unclaimed.
+        -- Require matching, complete eligibility readings on separate ticks.
+        local snapshot, point, thresholds = damage(run.week, run.manual, f)
+        if not snapshot then run.snapshot = nil return end
+        if run.thresholds and run.thresholds ~= thresholds then return finish("claim_data") end
+        run.thresholds = thresholds
+        local rank
+        if not run.manual and run.week < run.current and not point then
+            local rank_state
+            rank_state, rank = ranking(run.week)
+            if not rank_state then run.snapshot = nil return end
+            snapshot = snapshot .. "/" .. rank_state
+        end
+        if snapshot ~= run.snapshot then run.snapshot = snapshot return end
+        if not reconcile(run) then return finish("claim_unknown") end
+        if run.manual and point and child(f, "btn_reward"):IsEnable() ~= 1 then
+            return finish("claim_cancelled")
+        end
+        if point then return send(run, "Damage", point) end
+        if rank then return send(run, "Ranking", rank) end
+        finish("claim_done")
+    end
+
+    -- A click on either built-in button takes priority. Do not change the
+    -- native target, button binding, return values or close action.
+    local function native(before, ...)
+        finish("claim_cancelled")
+        state.reward_native = true
+        hide(ui.GetFrame(window), button_id)
+        return before(...)
+    end
+
+    local function manual_button(f)
+        local week = prefs.keep_first and screen_week(f)
+        if not week then
+            state.reward_native = nil
+            hide(f, button_id)
+            unbind("keep_first")
+            return
+        end
+        if state.reward_native then return end
+        if not bind("keep_first", "WEEKLYBOSSREWARD_REWARD_LIST_CLICK", native)
+            or not bind("keep_first", "WEEKLYBOSS_REWARD_GET_ALL", native) then
+            hide(f, button_id)
+            return finish("claim_stop")
+        end
+        local w, h = f:GetWidth(), f:GetHeight()
+        local all, list = child(f, "btn_reward"), child(f, "rewardgb")
+        local x, y = math.floor(w / 2) + 70, h - 58
+        if not all or not list or x + 154 > w - 6 or y < list:GetY() + list:GetHeight() then
+            hide(f, button_id)
+            return finish("claim_stop")
+        end
+        -- Native reward frames use unscaled coordinates.
+        local b = f:GetChild(button_id)
+        if not b then
+            b = control(f, "button", button_id, x, y, 154, 40)
+            b:SetSkinName("test_gray_button")
+            b:SetEventScript(ui.LBUTTONUP, "MINI_ADDONS_RD_CLAIM")
+        end
+        AUTO_CAST(b)
+        if b:GetX() ~= x or b:GetY() ~= y then fit(b, x, y, 154, 40) end
+        if b:IsVisible() == 0 or b:GetEventScriptArgString(ui.LBUTTONUP) ~= tostring(week) then
+            b:SetEventScriptArgString(ui.LBUTTONUP, tostring(week))
+            b:SetText("{ol}{s15}" .. tr("claim_later"))
+        end
+        local snapshot, point = damage(week, true, f)
+        local busy = state.reward_run ~= nil
+        b:SetEnable(not busy and point and all:IsEnable() == 1 and 1 or 0)
+        local hint = busy and state.reward_note or not snapshot and "claim_data"
+            or prefs.reward_pending and "claim_unknown" or "claim_keep"
+        b:SetTextTooltip("{ol}{s14}" .. tr(hint))
+        b:ShowWindow(1)
+    end
+
+    local function begin(ctrl, arg)
+        local f = ui.GetFrame(window)
+        local week = screen_week(f)
+        if not week or week ~= tonumber(arg) or not ctrl or ctrl:GetName() ~= button_id
+            or ctrl:IsVisible() ~= 1 or ctrl:IsEnable() ~= 1 or child(f, "btn_reward"):IsEnable() ~= 1 then return end
+        local _, point, thresholds = damage(week, true, f)
+        local owner = identity()
+        if not point or not owner then return end
+        state.reward_entry = nil
+        state.reward_run = {owner = owner, manual = true, current = now_week(), week = week,
+            thresholds = thresholds, age = 0}
+        ctrl:SetEnable(0)
+        note("claim_check")
+    end
+
+    function MINI_ADDONS_RD_CLAIM(_, ctrl, arg)
+        if not enabled("keep_first") or state.reward_run or state.reward_native
+            or state.unsaved or state.read_only then return end
+        if not pcall(begin, ctrl, arg) then rewards.cancel("claim_stop") end
+    end
+
+    local function update()
+        if state.reward_entry and zone_ready() then
+            local owner = identity()
+            if not owner then
+                state.reward_delay = (state.reward_delay or 0) + 1
+                if state.reward_delay > 24 then finish("claim_data") end
+                return
+            end
+            if town() then
+                state.reward_run = {owner = owner, age = 0}
+                note("claim_check")
+            end
+            state.reward_entry = nil
+        end
+        local f = ui.GetFrame(window)
+        if state.reward_run then advance(state.reward_run, f) end
+        if prefs.keep_first then manual_button(f) end
+    end
+
+    function rewards.tick()
+        if not state.active or not (prefs.keep_first or state.reward_entry or state.reward_run) then return end
+        if state.unsaved or state.read_only or not pcall(update) then rewards.cancel("claim_stop") end
+    end
+end
 end
 
 -- Session-only history. Member names and member IDs are never recorded.
@@ -3653,6 +4022,7 @@ local function remember_party()
 end
 
 function MINI_ADDONS_RD_CLEAR_SEEN()
+    rewards.cancel()
     seen = {}
     state.left_map, state.bag_checked = true, nil
     stop("inventory_mod")
@@ -3963,6 +4333,13 @@ local function render_tabs(panel, mutable)
     end
     for _, key in ipairs(keys) do hide(panel, "name_" .. key) end
     hide(panel, "buff_details")
+    hide(panel, "reward_details")
+    if page[1] == "content" then
+        local b = action(panel, "reward_details", 10, 34 + (#page - 1) * 26, 298, 23, "", "reward_details", true)
+        rd_label(b, "caption", 0, 1, 265, 22, 14, tr("rewards"))
+        rd_label(b, "arrow", 278, 0, 20, 22, 15, "{#ffe6a1}›")
+        b:SetEnable(mutable and 1 or 0)
+    end
     for row = #page, max_rows do
         for _, scale in ipairs(scales) do hide(panel, "toggle_" .. scale .. "_" .. row) end
         hide(panel, "plain_" .. row)
@@ -3988,6 +4365,33 @@ local function render_tabs(panel, mutable)
         c:SetEnable(mutable and 1 or 0)
     end
     render_size(panel, "channel_", prefs.channel_scale, 122, page[1] == "hud" and 35 + (#page - 1) * 26, mutable)
+end
+
+-- Reuse the same native switch controls as the tabs. Clear the previous
+-- panel contents only when crossing the boundary between these views.
+local function render_options(panel, mutable, detail)
+    if state.reward_panel ~= detail then
+        for i = 0, panel:GetChildCount() - 1 do panel:GetChildByIndex(i):ShowWindow(0) end
+        state.reward_panel = detail
+    end
+    if not detail then return render_tabs(panel, mutable) end
+    local last = prefs.reward_week == "previous"
+    local can_edit = mutable and not state.read_only
+    rd_label(panel, "auto_label", 10, 7, 218, 22, 14, tr("weekly_boss_reward"))
+    render_switch(panel, 1, 6, "weekly_boss_reward", can_edit)
+    rd_label(panel, "week_label", 10, 36, 105, 22, 14, tr("reward_week"))
+    choice(panel, "week_previous", 120, 34, 94, tr("previous"), last)
+    choice(panel, "week_current", 214, 34, 94, tr("current_week"), not last)
+    for _, name in ipairs({"week_previous", "week_current"}) do
+        panel:GetChild(name):SetEnable(can_edit and 1 or 0)
+    end
+    rd_label(panel, "week_hint", 10, 59, 298, 20, 12, "{#b9d9ef}" .. tr(last and "claim_previous" or "claim_current"))
+    rd_label(panel, "keep_label", 10, 82, 218, 22, 14, tr("keep_first"))
+    render_switch(panel, 2, 81, "keep_first", can_edit)
+    rd_label(panel, "keep_hint", 10, 105, 298, 18, 12, "{#b9d9ef}" .. tr("claim_keep"))
+    local message = prefs.paused and "paused" or state.reward_note
+        or (prefs.weekly_boss_reward and "claim_entry" or "claim_manual")
+    rd_label(panel, "reward_status", 10, 124, 298, 20, 12, "{#ffe6a1}" .. tr(message))
 end
 
 local function render_settings(panel)
@@ -4103,7 +4507,8 @@ local function render_header(frame, mutable)
     local reason = state.duplicate and "duplicate" or not state.ready and "loading"
         or state.retry and "retry" or state.read_only and "invalid" or state.unsaved and "unsaved"
         or main and prefs.paused and "paused"
-    local title = main and "Mini Addons RD   v0.10.2"
+    local title = main and "Mini Addons RD   v0.11.0"
+        or state.view == "rewards" and tr("rewards")
         or state.view == "settings" and tr("settings")
         or state.view == "reset" and tr("reset") or tr("import")
     local resume = main and prefs.paused and mutable
@@ -4139,7 +4544,8 @@ local function render()
     local show_shops = state.shop_icons and not expanded and state.active
     local page = pages[state.tab or 1]
     local height = state.view == "review" and review_height()
-        or state.view and 142 or 38 + 26 * (#page - 1) + (page[1] == "hud" and 30 or 0)
+        or state.view == "rewards" and 148 or state.view and 142
+        or 38 + 26 * (#page - 1) + (page[1] == "hud" and 30 or page[1] == "content" and 26 or 0)
     frame:Resize(px(expanded and 318 or show_shops and 122 or 94), px(expanded and (height + 30) or show_shops and 59 or 28))
     place_window(frame, prefs.x or 16, prefs.y or 490, "")
     local grip = fit(frame:GetChild("grip"), 0, 0, px(14), px(28))
@@ -4164,12 +4570,13 @@ local function render()
     local mutable = state.ready and not state.duplicate
     render_header(frame, mutable)
     local view = state.view
-    local name = not view and "options" or (view == "settings" or view == "review") and view or "prompt"
+    local name = (not view or view == "rewards") and "options"
+        or (view == "settings" or view == "review") and view or "prompt"
     local panel = rd_control(frame, "groupbox", name, 0, 29, 318, height)
     panel:SetSkinName("blackbox_op_80")
     panel:EnableScrollBar(0)
     panel:ShowWindow(1)
-    if not view then render_tabs(panel, mutable)
+    if name == "options" then render_options(panel, mutable, view == "rewards")
     elseif view == "settings" then render_settings(panel)
     elseif view == "review" then render_review(panel)
     else render_prompt(panel) end
@@ -4252,6 +4659,9 @@ function MINI_ADDONS_RD_ACTION(_, ctrl, arg)
         if tab and pages[tab] then
             state.tab = tab
             return render()
+        elseif arg == "reward_details" and state.tab == 4 then
+            state.view = "rewards"
+            return render()
         elseif arg == "buff_details" and (state.tab or 1) == 1 then
             open_picker()
             return render()
@@ -4273,6 +4683,17 @@ function MINI_ADDONS_RD_ACTION(_, ctrl, arg)
     elseif arg == "back" or arg == "cancel" then
         go_back(arg == "cancel")
         return render()
+    elseif view == "rewards" and not state.read_only then
+        if arg == "weekly_boss_reward" or arg == "keep_first" then
+            prefs[arg] = not prefs[arg]
+        elseif arg == "week_previous" or arg == "week_current" then
+            local week = arg:sub(6)
+            if prefs.reward_week == week then return end
+            prefs.reward_week = week
+        else
+            return
+        end
+        rewards.cancel()
     elseif view == "buffs" then
         edit_buffs(arg)
         return render()
@@ -4303,6 +4724,7 @@ function MINI_ADDONS_RD_ACTION(_, ctrl, arg)
         prefs.ui_scale = scale
     elseif view == "settings" and arg == "pause" then
         prefs.paused = not prefs.paused
+        rewards.cancel()
         main_view()
     elseif view == "settings" and arg == "reset" then
         state.view = "reset"
@@ -4338,6 +4760,7 @@ local function start()
         state.read_only = not ok or not valid
     end
     state.ready = true
+    state.reward_entry = prefs.weekly_boss_reward and not prefs.paused and not state.read_only
     offer_import()
     refresh()
     pcall(remember_party)
@@ -4375,6 +4798,7 @@ function MINI_ADDONS_RD_TICK()
     if state.duplicate then return end
     if duplicate() then
         state.duplicate = true
+        rewards.cancel()
         main_view()
         stop_all()
         return render()
@@ -4387,11 +4811,13 @@ function MINI_ADDONS_RD_TICK()
     end
     state.ticks = math.min(6, (state.ticks or 0) + 1)
     if prefs.paused then return end
+    rewards.tick()
     local changed = refresh()
     if state.redraw or (changed and state.expanded and not state.view) then render() end
 end
 
 function MINI_ADDONS_RD_START()
+    rewards.cancel()
     hide_picker()
     stop_all()
     local frame = ui.GetFrame(id)
@@ -4402,6 +4828,7 @@ function MINI_ADDONS_RD_START()
 end
 
 function MINI_ADDONS_RD_ON_INIT(addon, frame)
+    rewards.cancel()
     hide_picker()
     seen = {}
     stop_all()
@@ -4423,6 +4850,7 @@ function MINI_ADDONS_RD_ON_INIT(addon, frame)
     end
     addon:RegisterMsg("REQ_PLAYER_CONTENTS_RECORD", "MINI_ADDONS_RD_RECORD")
     addon:RegisterMsg("WEEKLY_BOSS_UI_UPDATE", "MINI_ADDONS_RD_RANK_RECEIVED")
+    addon:RegisterMsg("WEEKLY_BOSS_RECEIVE_REWARD", "MINI_ADDONS_RD_REWARD_RECEIVED")
     addon:RegisterMsg("EQUIP_ITEM_LIST_GET", "MINI_ADDONS_RD_EQUIP_CHANGED")
     for _, msg in ipairs({"INV_REARRANGE_RESULT", "INV_ITEM_POST_REMOVE", "UPDATE_LOCK_STATE",
         "UPDATE_ITEM_REPAIR", "UPDATE_ITEM_APPRAISAL"}) do

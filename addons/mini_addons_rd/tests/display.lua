@@ -134,6 +134,8 @@ local function widget(name)
     function w:SetSkinName(x) self.skin = x end
     function w:GetSkinName() return self.skin end
     function w:SetEnable(v) self.enabled = v end
+    function w:IsEnable() return self.enabled or 1 end
+    function w:GetEventScriptArgString(k) return self.args[k] end
     function w:SetEventScript(k, v) self.events[k] = v end
     function w:SetEventScriptArgString(k, v) self.args[k] = v end
     function w:SetEventScriptArgNumber(k, v) self.numbers = self.numbers or {} self.numbers[k] = v end
@@ -1142,7 +1144,9 @@ return function(source, helpers, codec, integration, nexus_first)
     assert(migrated.paused and migrated.zoom == 390 and migrated.ui_scale == 115)
     assert(migrated.guild_notice == nil and migrated.baubas_call and not migrated.event_shout)
     for _, k in ipairs(fields) do
-        if k == "party_buff" then
+        if k == "weekly_boss_reward" or k == "keep_first" then
+            assert(migrated[k] == false)
+        elseif k == "party_buff" then
             assert(migrated[k] == false and migrated.party_ids == "")
         elseif allowed[k] then
             local v = type(sample[k]) == "table" and sample[k].use or sample[k]
@@ -1295,6 +1299,7 @@ return function(source, helpers, codec, integration, nexus_first)
     dofile("helpers.lua")(test_context)
     dofile("channels.lua")(test_context)
     dofile("notices.lua")(test_context)
+    dofile("rewards.lua")(test_context)
     assert(#denied == 0 and #errors == 1, errors[2])
     print("PASS Mini Addons RD gear, tabs, all-tab import, switches, RP clearance, 100%, 115%, 130% UI scale: " .. (integration and (nexus_first and "Nexus first" or "RD first")
         or helpers and "client helpers" or "standalone"))

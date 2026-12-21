@@ -9,9 +9,10 @@ const { open } = require('../../../tools/ipf.cjs');
 
 const id = 'mini_addons_rd';
 const { files, prefix, manual } = build(id);
-assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.10.2.ipf');
+assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.11.0.ipf');
 assert.equal(files.size, 2);
 const source = files.get(prefix + id + '.lua')().toString();
+assert.doesNotMatch(source, /RequestAcceptAbsoluteRewardAll|RequestAccpetClassRankingReward/);
 const xml = files.get(prefix + id + '.xml')().toString();
 assert.match(xml, /<richtext name="grip"/);
 assert.match(xml, /<timer name="refresh"/);
@@ -54,7 +55,8 @@ function fixtures(base) {
     411371: ['ui.ipf/uiscp/zoneinst_lib.lua'],
     413920: ['addon.ipf/chat_grouplist/chat_grouplist.lua'],
     367699: ['addon.ipf/reroll_item_option/reroll_item_option.lua', 'addon.ipf/restart_contents/restart_contents.xml'],
-    378067: ['addon.ipf/charbaseinfo1_my/charbaseinfo1_my.xml'],
+    378067: ['addon.ipf/charbaseinfo1_my/charbaseinfo1_my.xml', 'addon.ipf/weeklyboss_reward/weeklyboss_reward.xml'],
+    383844: ['addon.ipf/weeklyboss_reward/weeklyboss_reward.lua'],
     389073: ['shared.ipf/script/shared_item_relic.lua'],
     417421: ['addon.ipf/notice/notice.lua', 'addon.ipf/itemcraft/itemCraft.lua', 'addon.ipf/party/party.lua', 'addon.ipf/reroll_item/reroll_item.lua',
       'addon.ipf/induninfo/induninfo.lua', 'addon.ipf/questinfoset_2/questinfoset_2.lua', 'addon.ipf/buff_separatedlist/buff_separatedlist.xml',
@@ -140,6 +142,22 @@ if (process.argv[2]) {
   assert.match(party, /addon:RegisterMsg\("PARTY_BUFFLIST_UPDATE", "ON_PARTYINFO_BUFFLIST_UPDATE"\)/);
   assert.doesNotMatch(source, /function (?:ON_PARTYINFO_|IS_PARTY_INFO_SHOWICON)|(?:loadfile|loadstring)\s*\(/);
   const stock = name => data['addon.ipf/' + name + '/' + name + '.lua'].src;
+  const rewards = stock('weeklyboss_reward');
+  const rewardFrame = data['addon.ipf/weeklyboss_reward/weeklyboss_reward.xml'].src;
+  assert(rewardFrame.includes('width="500" height="714"'));
+  assert(rewardFrame.includes('name="btn_reward" rect="0 0 120 40" margin="0 0 0 18"'));
+  assert(rewardFrame.includes('name="rewardgb" rect="0 0 458 570"'));
+  for (const call of ['GetWeeklyBossAccumulatedDamage', 'GetMyBaseJobRankInfo', 'CanAcceptAbsoluteReward',
+    'CanAcceptRankingReward', 'RequestAcceptAbsoluteReward', 'RequestAccpetRankingReward']) {
+    assert(rewards.includes('.' + call + '('), call);
+  }
+  for (const call of ['RequestWeeklyBossAbsoluteRewardList', 'RequestGetReceiveAbsoluteReward',
+    'RequestWeeklyBossRankingRewardList', 'RequestGetReceiveRankingReward']) {
+    assert(stock('induninfo').includes('.' + call + '(week)'), call);
+  }
+  assert(rewards.includes("RegisterMsg('WEEKLY_BOSS_RECEIVE_REWARD'"));
+  assert(rewards.includes('argStr ~= rewardType') && rewards.includes('week_num ~= argNum'));
+  assert(rewards.includes('SetEventScriptArgString(ui.LBUTTONUP, argNum)'));
   assert.match(stock('indunenter'), /SetUserValue\('AUTOMATCH_MODE', 'YES'\)/);
   assert.match(stock('solo_d_timer'), /SOLO_D_TIMER_TEXT_GAUGE_UPDATE/);
   assert.match(stock('induninfo'), /INDUNINFO_MOVE_TO_SOLO_DUNGEON_PRECHECK/);
@@ -175,6 +193,8 @@ if (process.argv[2]) {
   const functions = (s, ...names) => names.map(name => select(s, new RegExp('^function ' + name + '\\([^]*?^end\\b', 'm')));
   const helpers = [
     'function TEST_HELPERS()',
+    ...functions(rewards, 'WEEKLYBOSSREWARD_GET_ABSOLUTED_REWARD_LIST', 'WEEKLYBOSSREWARD_ITEM_BUTTON_SET',
+      'WEEKLYBOSSREWARD_REWARD_LIST_CLICK', 'WEEKLYBOSS_REWARD_GET_ALL'),
     ...functions(craft, 'CRAFT_RECIPE_FOCUS', 'ITMCRAFT_BUTTON_UP', 'ITEMCRAFT_SET_MATERIAL_REGISTERED'),
     ...functions(recipe, 'GET_MATERIAL_VALIDATION_SCRIPT', 'IS_VALID_RECIPE_MATERIAL_BY_NAME', 'GET_RECIPE_MATERIAL_INFO'),
     select(inv, /^local INV_FIXED_SLOTSET = .*$/m),

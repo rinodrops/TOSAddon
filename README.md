@@ -11,7 +11,7 @@
 | アドオン | 主な機能 | 必要なもの | 手動導入用 ZIP |
 | --- | --- | --- | --- |
 | [CloverFinder RD](addons/cloverfinder_rd/README.md) | 特別な敵をマークと音で通知 | `acutil.lua`、`json.lua` | `cloverfinder_rd-v1.0.0-manual.zip` |
-| [Mini Addons RD](addons/mini_addons_rd/README.md)（試用版） | PT バフの絞り込み、所持品加工、イコル検索など 38 項目 | Nexus 不要 | `mini_addons_rd-v0.10.2-manual.zip` |
+| [Mini Addons RD](addons/mini_addons_rd/README.md)（試用版） | PT バフの絞り込み、所持品加工、週ボス報酬など 40 項目 | Nexus 不要 | `mini_addons_rd-v0.11.0-manual.zip` |
 | [Popup Quest Warp RD](addons/popupquestwarp_rd/README.md) | クエストの行き先、街の帰還石・スクロール、お気に入りを一覧表示 | コマンドのみ `acutil.lua` | `popupquestwarp_rd-v1.0.1-manual.zip` |
 | [SkipSwitch](addons/skipswitch/README.md) | NPC の会話送りとカードブックの確認省略を個別に切り替え | なし | `skipswitch-v1.1.0-manual.zip` |
 | [tpJoyExt RD](addons/tpjoyext_rd/README.md) | ゲームパッド用の40枠を上下2段に表示 | `tpUtil`（別途導入） | `tpjoyext_rd-v1.0.0-manual.zip` |
@@ -33,6 +33,8 @@ CloverFinder RD には、Addon Manager が導入する `release/lua/acutil.lua` 
 ## リリースノート
 
 ### Mini Addons RD
+
+**v0.11.0 試用版**　**戦闘 → 週ボス報酬** に「自動受領」と「1段目を残す」を追加しました。どちらも初期 OFF です。週と受領状況を確認できた報酬だけを 1 件ずつ処理します。受領処理は模擬試験済みで、実機未確認です。[対象と停止方法](addons/mini_addons_rd/README.md#週ボス報酬)
 
 **v0.10.2 試用版**　Mini RD の右横にあった商店ボタンを一時的に隠す × を廃止しました。表示の切り替えは **ボタン → 街で商店ボタンを表示** にまとめました。現在の ON/OFF はそのまま引き継ぎます。模擬試験済みで、実機未確認です。[操作と設定](addons/mini_addons_rd/README.md)
 
@@ -109,7 +111,7 @@ Select an addon name to open its English guide.
 | Addon | What it does | Requires | Manual ZIP |
 | --- | --- | --- | --- |
 | [CloverFinder RD](addons/cloverfinder_rd/README.md#english) | Marks special enemies and plays a sound | `acutil.lua` and `json.lua` | `cloverfinder_rd-v1.0.0-manual.zip` |
-| [Mini Addons RD](addons/mini_addons_rd/README.md#english) (preview) | 38 options including party buff filtering and ichor search | No Nexus dependency | `mini_addons_rd-v0.10.2-manual.zip` |
+| [Mini Addons RD](addons/mini_addons_rd/README.md#english) (preview) | 40 options including party buff filtering and weekly boss rewards | No Nexus dependency | `mini_addons_rd-v0.11.0-manual.zip` |
 | [Popup Quest Warp RD](addons/popupquestwarp_rd/README.md#english) | Lists quest destinations, town stones, scrolls and favorite maps | `acutil.lua` for commands only | `popupquestwarp_rd-v1.0.1-manual.zip` |
 | [SkipSwitch](addons/skipswitch/README.md#english) | Toggles NPC dialogue advancement and card book prompts independently | None | `skipswitch-v1.1.0-manual.zip` |
 | [tpJoyExt RD](addons/tpjoyext_rd/README.md#english) | Displays 40 gamepad quickslots in two rows | `tpUtil` (install separately) | `tpjoyext_rd-v1.0.0-manual.zip` |
@@ -131,6 +133,8 @@ CloverFinder RD requires `release/lua/acutil.lua` and `release/lua/json.lua`. Ad
 ### Release notes
 
 #### Mini Addons RD
+
+**v0.11.0 preview** adds **Auto-claim** and **Keep the first tier** under **Battle → Weekly boss rewards**. Both start off. RD checks the week and eligibility before claiming one reward at a time. The new controls have simulation coverage and await in-game testing. [Scope and controls](addons/mini_addons_rd/README.md#weekly-boss-rewards)
 
 **v0.10.2 preview** removes the × next to Mini RD that temporarily hid the shop shortcuts. Use **Tools → Shop buttons in town** to show or hide them. The update keeps your saved choice. This change has simulation coverage and awaits in-game testing. [Settings](addons/mini_addons_rd/README.md#english)
 
