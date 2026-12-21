@@ -9,7 +9,7 @@ const { open } = require('../../../tools/ipf.cjs');
 
 const id = 'mini_addons_rd';
 const { files, prefix, manual } = build(id);
-assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.3.1.ipf');
+assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.4.0.ipf');
 assert.equal(files.size, 2);
 const source = files.get(prefix + id + '.lua')().toString();
 const xml = files.get(prefix + id + '.xml')().toString();
@@ -48,7 +48,8 @@ function fixtures(base) {
       'addon.ipf/restart/restart.lua', 'addon.ipf/headsupdisplay/headsupdisplay.lua',
       'addon.ipf/raid_record/raid_record.xml', 'addon.ipf/raid_record/raid_record.lua',
       'ui.ipf/baseskinset/skillability_trait_controls.xml'],
-    417551: ['ui.ipf/uiscp/lib_ui.lua', 'addon.ipf/sysmenu/sysmenu.xml'],
+    417551: ['ui.ipf/uiscp/lib_ui.lua', 'addon.ipf/sysmenu/sysmenu.xml', 'ui.ipf/baseskinset/baseskinset.xml'],
+    417731: ['ui.ipf/baseskinset/sacred_frame.xml'],
     417723: ['addon.ipf/partyinfo/partyinfo.lua', 'ui.ipf/uixml/controlset.xml',
       'addon.ipf/channel/channel.lua', 'addon.ipf/systemoption/systemoption.lua', 'addon.ipf/sysmenu/sysmenu.lua',
       'addon.ipf/petcommand/petcommand.lua']
@@ -101,6 +102,11 @@ if (process.argv[2]) {
   assert.match(data['ui.ipf/uixml/controlset.xml'].src, /name="partyinfo"[^>]*width="456" height="78"/);
   assert.match(data['ui.ipf/uixml/controlset.xml'].src, /<checkbox name="toggle"[^>]*imagesize="44 26"[^>]*skin="skillability_trait_switch"/);
   const skin = data['ui.ipf/baseskinset/skillability_trait_controls.xml'].src;
+  const assets = data['ui.ipf/baseskinset/baseskinset.xml'].src;
+  assert.match(assets, /<image name="option_icon"[^>]*imgrect="\d+ \d+ 21 21"/);
+  assert.match(assets, /<image name="fullwhite"/);
+  assert.match(data['ui.ipf/baseskinset/sacred_frame.xml'].src, /<skin name="tos_renewal_vscroll"/);
+  console.log("PASS native gear, selection marks and scrollbar");
   assert.match(skin, /<skin name="skillability_trait_switch"[^]*?<img name="on" imgrect="0 76 44 26"[^]*?<img name="off" imgrect="48 76 44 26"/);
   const overhead = data['addon.ipf/charbaseinfo1_my/charbaseinfo1_my.xml'].src;
   assert.match(overhead, /name="name" rect="0 0 400 24" margin="0 56 0 0"/);

@@ -1,6 +1,6 @@
 # Mini Addons RD
 
-**v0.3.1 試用版** · [English](#english)
+**v0.4.0 試用版** · [English](#english)
 
 Tree of Savior の画面表示と操作を 4 つのタブから選べます。New Nexus Addons と Nexus Addons P は不要です。設定の保存にはクライアント付属の `json_imc.lua` を使います。
 
@@ -12,19 +12,23 @@ Tree of Savior の画面表示と操作を 4 つのタブから選べます。Ne
 
 **Mini !** と表示された場合、旧版または P 版の読み込みを検出して RD を停止しています。ゲームを終了し、重複する IPF を確認してください。
 
-## 表示倍率を試す
+## 共通設定と表示倍率
 
-**Mini RD** を開き、下段の **表示倍率** で **100%・115%・130%** のいずれかを押します。緑色の角括弧が現在の倍率です。画面を開いたまま何度でも変更できます。倍率はアカウントごとに保存され、初期値は従来と同じ 100% です。
+**Mini RD** を開くと、選択したタブに下線が付きます。右上の **歯車** にカーソルを合わせると「Mini RD の共通設定」と表示されます。クリックすると **共通設定** に切り替わり、**戻る** で元のタブに戻ります。
+
+**表示倍率** は **100%・115%・130%** のいずれかを選びます。明るい背景が現在の倍率です。変更はすぐに反映され、アカウントごとに保存されます。新規導入時は 100% です。
 
 | 表示倍率 | 設定画面の幅 × 高さ | デイリー別窓の幅 × 高さ | 主な文字サイズの指定 |
 | --- | --- | --- | --- |
-| 100% | 318 × 240 | 258 × 62 | 14 |
-| 115% | 366 × 276 | 297 × 71 | 16 |
-| 130% | 413 × 312 | 335 × 81 | 18 |
+| 100% | 318 × 172 | 258 × 62 | 14 |
+| 115% | 366 × 198 | 297 × 71 | 16 |
+| 130% | 413 × 224 | 335 × 81 | 18 |
 
 設定画面、Mini RD ボタン、商店ボタン、デイリー別窓の文字やボタンが一緒に拡大します。画面端で拡大した場合は表示位置を内側に調整します。倍率を戻すと、ドラッグして保存した位置に戻ります。カメラのズーム、レイド記録、RP ゲージ、標準の PT 欄、他のアドオンの倍率は変わりません。
 
-**一括停止** 中も倍率を変更できます。旧設定の取り込み中は下段に確認操作が表示されます。倍率を変えるときは取り込みを完了するか **戻る** を押してください。
+**一括停止** を押すと、各機能の ON／OFF を保ったまま更新を止めます。停止中は通常画面の上部に **再開** が現れます。停止中も共通設定で倍率を変更できます。移動済みのカーソルやカメラ、閉じたペットメニューは元に戻りません。
+
+**位置を戻す** を押し、確認画面で確定すると、Mini RD ボタン、デイリー別窓、レイド記録を初期位置に戻します。各機能の設定と倍率は維持します。
 
 ## 16 項目の動作と制限
 
@@ -49,18 +53,24 @@ Tree of Savior の画面表示と操作を 4 つのタブから選べます。Ne
 
 各行のスイッチはクリックで切り替えます。つまみが左なら **OFF**、右なら **ON** です。オレンジ色の **ON** にカーソルを合わせると、待機の理由や競合・停止の状態を確認できます。たとえばレイド記録の窓が閉じているときは、開くと適用される旨が表示されます。待機中もクリックすると OFF になります。
 
-**一括停止**で各機能の処理を止め、**再開**で選択した機能だけを再開します。移動済みのカーソルやカメラ、閉じたペットメニューは元に戻りません。**位置を戻す**は RD ボタン、デイリー別窓、レイド記録を初期位置に戻します。「利用不可」の行は OFF → ON で再試行できます。
+「利用不可」の行は OFF → ON で再試行できます。
 
 ## 設定の引き継ぎと復帰
 
-移行したいタブで **旧設定を選択** → **単体版** または **Nexus P** を押すと、現在の値と取込後の値が並びます。**4 項目を適用**でそのタブだけを確定します。**戻る**で取り消します。必要なタブごとに繰り返してください。旧設定がなくても手動で設定できます。RD v0.1.0 の 4 項目および v0.2.x の設定は自動で引き継ぎます。
+RD を初めて使うアカウントで利用できる旧設定があれば、最初に **Mini RD** を開いたときに案内します。**新規で始める** と全項目 OFF で始められます。すでに RD を使っている場合は現在の設定が優先されます。手動で取り込むときは **歯車** → **旧設定を引き継ぐ** を押してください。
+
+1. 単体版と Nexus P の両方があるときは、どちらか一方を選びます。片方ならそのまま変更点が表示されます。
+2. **現在 → 引き継ぎ後** の一覧で、ON から OFF になる項目も確認してください。変更点が多い場合は一覧をスクロールできます。
+3. **まとめて適用** で全タブの変更を一度に保存します。**キャンセル** や画面を閉じる操作では取り込みません。変更がない場合は適用ボタンを表示しません。保存失敗時は既存の設定を維持します。
+
+対象は RD が対応する 16 機能の ON／OFF と入場時ズーム値です。旧設定にない値や無効な値は取り込みません。RD の表示倍率、位置、一括停止状態、キャラクター別のオートキャスト記録はそのまま残ります。
 
 - RD の保存先は `addons/mini_addons_rd/<AID>.json` です。旧設定と他アドオンの設定は変更しません。設定を読めないときは上書きを止めます。ゲーム終了後にファイルを退避し、必要に応じて同名の `.bak` から復元してください。
-- 以前の環境に戻すときは、ゲームを終了して `_mini_addons_rd-💧-v0.3.1.ipf` を `data/` の外に移します。元の IPF は利用するクライアントへの対応を確認してから戻してください。
+- 以前の環境に戻すときは、ゲームを終了して `_mini_addons_rd-💧-v0.4.0.ipf` を `data/` の外に移します。元の IPF は利用するクライアントへの対応を確認してから戻してください。
 
 ## 確認状況
 
-原版 56 項目のうち、上の **16 項目は配布 IPF から読み戻した Lua で模擬試験済み**です。v0.2.0 の実機で判明したレイド記録の重なりと RP ゲージの右寄りを修正しました。v0.3.0 でレイド記録の表示が改善したことを実機で確認しました。v0.3.1 では行間とスイッチの幅を詰め、RP と名前の重なりを避ける処理を追加しました。3 段階の倍率で操作範囲と設定の復元を模擬試験しました。新しいスイッチと RP の位置は実機未確認です。日本語版の UI 定義・標準関数を照合し、New Nexus Addons v1.3.7 の Indun Panel と Separate Buff Custom の関連関数を前後両方の順で読み込んで試験しました。実際の配置や表示の重なり、他アドオンとの同時動作は確認が必要です。
+原版 56 項目のうち、上の **16 項目は配布 IPF から読み戻した Lua で模擬試験済み**です。v0.2.0 の実機で判明したレイド記録の重なりと RP ゲージの右寄りを修正しました。v0.3.0 でレイド記録の表示が改善したことを実機で確認しました。v0.3.1 でスイッチと RP の位置を調整しました。v0.4.0 の下線タブと共通設定、全タブの取り込みは 3 段階の倍率で模擬試験しました。新しい設定画面、取り込み、RP の位置は実機未確認です。日本語版の UI 定義・標準関数を照合し、New Nexus Addons v1.3.7 の Indun Panel と Separate Buff Custom の関連関数を前後両方の順で読み込んで試験しました。実際の配置や表示の重なり、他アドオンとの同時動作は確認が必要です。
 
 別の 5 項目には標準 UI で使える機能があります。自分・他キャラクター・ボスのエフェクト濃度の個別保存、CH 名と混雑度の表示、コロニーの復活タイマーです。標準 Lua で模擬確認し、RD には重ねて実装していません。残る 35 項目は未収録です。この版には、所持品の自動使用、報酬受領、装備操作、会話選択、チャット送信の処理はありません。
 
@@ -70,11 +80,11 @@ Tree of Savior の画面表示と操作を 4 つのタブから選べます。Ne
 
 ## English
 
-Mini Addons RD v0.3.1 runs without either Nexus edition. Exit the game, move any original Mini Addons, Nexus Addons P and older RD IPFs out of `data/` and keep their settings. New Nexus Addons can stay installed. Merge the manual ZIP's `data/` and `addons/` directories into the game directory. **Mini !** means RD detected the original or P and stopped.
+Mini Addons RD v0.4.0 runs without either Nexus edition. Exit the game, move any original Mini Addons, Nexus Addons P and older RD IPFs out of `data/` and keep their settings. New Nexus Addons can stay installed. Merge the manual ZIP's `data/` and `addons/` directories into the game directory. **Mini !** means RD detected the original or P and stopped.
 
-Click **Mini RD** and select **100%, 115% or 130%** under **UI size** at the bottom. Green brackets mark the current size. Changes apply immediately and are saved per account. The default is 100%. This scales the panel, launcher, shop buttons and daily quest window. Camera zoom, raid records, the RP gauge, party rows and other add-ons retain their own sizes. You can change the size while paused. Finish or cancel an import to see the size buttons again.
+Open **Mini RD**. The underline marks the active tab. Click the gear at the top right for **General settings**. Select **100%, 115% or 130%** under **UI size**. The lighter segment shows the current value. The size applies immediately to the panel, launcher, shop buttons and daily quest window. RD saves the size per account and defaults to 100%. Use **Back** to return to the previous tab.
 
-Click the switch next to an option to toggle it. The knob moves left for OFF and right for ON. All 16 start off on a fresh install. Drag the left edge to move the button. **Pause all** stops updates. **Reset position** resets the RD button, daily quest window and raid record. Hover over an amber **ON** switch to see why a feature is waiting or suspended. Clicking it turns the option off.
+Click the switch next to an option to toggle it. The knob moves left for OFF and right for ON. All 16 start off on a fresh install. Drag the left edge to move the button. Under the gear, **Pause all** stops updates without clearing any switches. While paused, **Resume** is also available above the tabs. Confirm **Reset position** to reset the RD button, daily quest window and raid record. Hover over an amber **ON** switch to see why a feature is waiting or suspended. Clicking it turns the option off.
 
 | Tab | Options |
 | --- | --- |
@@ -83,6 +93,8 @@ Click the switch next to an option to toggle it. The knob moves left for OFF and
 | Buttons | Hide up to eight instance buttons, show three shop shortcuts below the collapsed RD button in town, hide Kupole potions or the companion menu. |
 | Battle | Local ticket alert for six raids, translucent raid records with saved positioning and space for friends, movable revive window with one-time cursor positioning in mouse mode, per-character auto-cast preference. |
 
-**Import settings** previews the current tab from **Original** or **Nexus P**. Choose **Apply 4 options** or **Back**. Repeat for other tabs. RD only writes to its own settings directory. It never clicks a revive button, uses tickets or items, equips gear, collects rewards, chooses dialog responses or sends chat. Exit the game and remove the RD IPF to uninstall.
+On first use, RD offers to import compatible settings for this account or **Start fresh**. Existing RD users keep their settings. To import again, use the gear and **Import settings**. Choose **Original** or **Nexus P** if both are available. Review the changes across all four tabs and click **Apply all** once, or **Cancel** to keep the current values. Only the 16 supported switches and the entry zoom level are eligible. Missing or invalid values are skipped. RD keeps its UI size, positions, pause state and individual auto-cast records. A failed save leaves the previous settings active.
 
-These 16 options have simulation coverage, including selected New Nexus Addons v1.3.7 callbacks in both load orders. The revised raid record was confirmed in game in v0.3.0. The compact switches and RP placement in v0.3.1 have simulation coverage only. The Japanese client provides alternatives for five more options, covering three effect opacity settings, channel information and the colony respawn timer. The other 35 original options are absent from this preview. Please include versions and reproduction steps in [reports](https://github.com/rinodrops/TOSAddon/issues).
+RD only writes to its own settings directory. It never clicks a revive button, uses tickets or items, equips gear, collects rewards, chooses dialog responses or sends chat. Exit the game and remove the RD IPF to uninstall.
+
+These 16 options have simulation coverage, including selected New Nexus Addons v1.3.7 callbacks in both load orders. The revised raid record was confirmed in game in v0.3.0. The updated RP placement, underlined tabs, settings and full import have simulation coverage only. The Japanese client provides alternatives for five more options, covering three effect opacity settings, channel information and the colony respawn timer. The other 35 original options are absent from this preview. Please include versions and reproduction steps in [reports](https://github.com/rinodrops/TOSAddon/issues).

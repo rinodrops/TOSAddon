@@ -10,13 +10,17 @@ local function check_layout(parent)
     for _, c in pairs(parent.children) do
         if c.visible == 1 and c.name ~= "refresh" then
             assert(c.x >= 0 and c.y >= 0 and c.x + c.width <= parent.width
-                and c.y + c.height <= parent.height, c.name .. " is outside " .. parent.name)
-            for _, other in ipairs(visible) do
-                assert(c.x + c.width <= other.x or other.x + other.width <= c.x
-                    or c.y + c.height <= other.y or other.y + other.height <= c.y,
-                    c.name .. " overlaps " .. other.name)
+                and (parent.scroll == 1 or c.y + c.height <= parent.height), c.name .. " is outside " .. parent.name)
+            if not c.image then
+                for _, other in ipairs(visible) do
+                    assert(c.x + c.width <= other.x or other.x + other.width <= c.x
+                        or c.y + c.height <= other.y or other.y + other.height <= c.y,
+                        c.name .. " overlaps " .. other.name)
+                end
+                visible[#visible + 1] = c
+            else
+                assert(c.hit == 0 and c.stretch == 1)
             end
-            visible[#visible + 1] = c
             check_layout(c)
         end
     end
@@ -81,8 +85,15 @@ local function widget(name)
     function w:SetUpdateScript(s) self.callback = s end
     function w:Start(t) assert(not self.timer) self.timer = t end
     function w:Stop() self.timer = nil end
-    for _, m in ipairs({"EnableHitTest","EnableTextOmitByWidth","SetTextAlign",
-        "EnableMove","EnableHittestFrame","StopTimeProcess","EnableScrollBar",
+    function w:SetImage(value) self.image = value end
+    function w:SetEnableStretch(value) self.stretch = value end
+    function w:SetColorTone(tone) self.tone = tone end
+    function w:EnableHitTest(value) self.hit = value end
+    function w:EnableScrollBar(value) self.scroll = value end
+    function w:SetScrollPos(value) self.scroll_pos = value end
+    function w:RemoveAllChild() self.children = {} end
+    for _, m in ipairs({"EnableTextColorTone","EnableTextOmitByWidth","SetTextAlign",
+        "EnableMove","EnableHittestFrame","StopTimeProcess","SetScrollBarSkinName","UpdateData",
         "EnableHideUpdate"}) do w[m] = noop end
     return w
 end
@@ -120,7 +131,7 @@ return function(source, helpers, codec, integration, nexus_first)
         remove = function(p) private(p) disk[p] = nil end,
         rename = function(a, b)
             private(a) private(b)
-            if failed_rename and a == saved .. ".tmp" then return nil end
+            if failed_rename and a:sub(-4) == ".tmp" then return nil end
             if disk[b] or not disk[a] then return nil end
             disk[b], disk[a] = disk[a], nil
             return true
@@ -197,6 +208,7 @@ return function(source, helpers, codec, integration, nexus_first)
     end
     local function tick() env[timer.callback]() end
     local function switch(key)
+        if options.visible ~= 1 then return end
         local found
         for _, c in pairs(options.children) do
             if c.visible == 1 and c.args[1] == key then
@@ -208,7 +220,12 @@ return function(source, helpers, codec, integration, nexus_first)
     end
     local function press(k)
         local key = k:match("^switch_(.+)$")
-        local b = assert(key and switch(key) or options.children[k], k)
+        local b = key and switch(key) or ui.children[k]
+        for _, group in ipairs({"options", "settings", "review", "prompt"}) do
+            local parent = ui.children[group]
+            if parent and parent.visible == 1 then b = b or parent.children[k] end
+        end
+        assert(b, k)
         assert(b.visible == 1 and b.enabled ~= 0, k)
         local previous = b.checked
         if previous then b.checked = 1 - previous end
@@ -216,6 +233,24 @@ return function(source, helpers, codec, integration, nexus_first)
         if previous then assert(b.checked == 1 - previous, "Expected one toggle for " .. k) end
     end
     local function panel() env.MINI_ADDONS_RD_PANEL() end
+    local function scale(pct)
+        press("gear")
+        press("scale_" .. pct)
+        check_layout(ui)
+        for _, n in ipairs({100, 115, 130}) do
+            local c = ui.children.settings.children["scale_" .. n .. "_fill"]
+            assert((c.tone == "FFC6D6DF") == (n == pct) and c.hit == 0)
+        end
+        press("back")
+        assert(options.visible == 1 and ui.children.settings.visible == 0)
+        check_layout(ui)
+    end
+    local function pause()
+        press("gear")
+        press("pause")
+        assert(ui.children.resume.visible == 1 and ui.children.headline.text ~= "")
+        check_layout(ui)
+    end
     local function check_switch(key, value, hint)
         local c = assert(switch(key), key)
         assert(c.checked == (value == "ON" and 1 or 0) and c.skin == "skillability_trait_switch")
@@ -247,14 +282,26 @@ return function(source, helpers, codec, integration, nexus_first)
     aid = "123"
     tick()
     panel()
-    press("middle")
-    press("left")
+    assert(ui.children.prompt.visible == 1 and not disk[saved])
+    check_layout(ui)
+    press("second") -- import
+    check_layout(ui)
+    press("first") -- original
     assert(not disk[saved] and not daily())
-    press("right")
-    assert(not disk[saved])
-    press("middle")
-    press("left")
+    check_layout(ui)
+    press("cancel")
+    assert(not disk[saved] and ui.children.prompt.visible == 1)
+    press("second")
+    press("first")
+    failed_rename = true
     press("apply")
+    assert(not disk[saved] and not daily() and ui.children.review.visible == 1)
+    assert(ui.children.headline.text:find("保存失敗"))
+    failed_rename = false
+    press("apply")
+    assert(ui.children.gear.text:find("option_icon 18 18"))
+    assert(ui.children.gear.tip:find("Mini RD の共通設定"))
+    check_layout(ui)
     assert(disk[saved] and not disk[saved]:find("coin_use") and not daily())
     local wait_daily = check_switch("daily_quest", "ON", true)
     assert(check_switch("pt_info", "ON", true) ~= wait_daily)
@@ -289,22 +336,22 @@ return function(source, helpers, codec, integration, nexus_first)
     assert(rp.horizontal == env.ui.CENTER_HORZ and rp.vertical == env.ui.TOP)
     do
         local dims = {
-            [100] = {318, 240, 14, 258, 62, 94, 28},
-            [115] = {366, 276, 16, 297, 71, 108, 32},
-            [130] = {413, 312, 18, 335, 81, 122, 36}
+            [100] = {318, 172, 14, 258, 62, 94, 28},
+            [115] = {366, 198, 16, 297, 71, 108, 32},
+            [130] = {413, 224, 18, 335, 81, 122, 36}
         }
         local controls = ui.children.options.children
-        assert(ui.width == 318 and controls.scale_100.text:find("[100%]", 1, true))
+        assert(ui.width == 318 and ui.height == 172 and not controls.scale_100)
         local pt = row.children.rd_location
         local pt_width, pt_height, pt_text = pt.width, pt.height, pt.text
         local rp_reader = env.shared_item_relic.get_rp
         env.shared_item_relic.get_rp = forbid
-        ui:SetPos(1602, 840)
+        ui:SetPos(1602, 908)
         env.MINI_ADDONS_RD_MOVED(ui)
         daily():SetPos(1662, 1018)
         env.MINI_ADDONS_RD_DAILY_MOVED(daily())
         for _, pct in ipairs({115, 130, 100, 130, 115, 100}) do
-            press("scale_" .. pct)
+            scale(pct)
             local d = dims[pct]
             assert(ui.width == d[1] and ui.height == d[2])
             assert(ui.x + ui.width == 1920 and ui.y + ui.height == 1080)
@@ -321,14 +368,18 @@ return function(source, helpers, codec, integration, nexus_first)
                     if c.visible == 1 and k:match("^toggle_") then
                         shown = shown + 1
                         assert(k:match("^toggle_" .. pct .. "_"))
-                        assert(c.width == controls.scale_115.width and c.text:find(size, 1, true))
+                        assert(c.width == math.floor(74 * pct / 100 + 0.5) and c.text:find(size, 1, true))
                         if pct == 115 then assert(c.width == 85 and c.height == 26) end
                     end
                 end
                 assert(shown == 4)
-                for n in pairs(dims) do
-                    local c = controls["scale_" .. n]
-                    assert(c.visible == 1 and (c.text:find("[", 1, true) ~= nil) == (n == pct))
+                local tab = controls["page_" .. i]
+                assert(tab.skin == "None" and tab.text:find("#ffe198"))
+                assert(controls.tab_line.x > tab.x and controls.tab_line.x + controls.tab_line.width < tab.x + tab.width)
+                if pct == 115 then
+                    local gear = ui.children.gear
+                    assert(gear.width == 32 and gear.height == 32 and gear.text:find("option_icon 21 21"))
+                    assert(gear.skin == "None" and gear.tip:find("Mini RD の共通設定"))
                 end
             end
             press("page_1")
@@ -336,7 +387,7 @@ return function(source, helpers, codec, integration, nexus_first)
             env.MINI_ADDONS_RD_MOVED(ui)
             env.MINI_ADDONS_RD_DAILY_MOVED(daily())
             local settings = vim.json.decode(disk[saved])
-            assert(settings.ui_scale == pct and settings.x == 1602 and settings.y == 840)
+            assert(settings.ui_scale == pct and settings.x == 1602 and settings.y == 908)
             assert(settings.daily_x == 1662 and settings.daily_y == 1018)
             assert(pt.width == pt_width and pt.height == pt_height and pt.text == pt_text)
             assert(rp.width == 104 and rp.height == 11 and rp.x == -1 and rp.y == 54)
@@ -347,24 +398,30 @@ return function(source, helpers, codec, integration, nexus_first)
             panel()
         end
         env.shared_item_relic.get_rp = rp_reader
-        press("scale_130")
+        scale(130)
         init()
         assert(ui.width == 122 and daily().width == 335)
         panel()
-        press("middle")
-        press("left")
+        press("gear")
+        press("import")
+        press("second")
         check_layout(ui)
-        assert(controls.scale_100.visible == 0 and controls.apply.visible == 1)
+        assert(ui.children.settings.visible == 0 and ui.children.review.children.apply.visible == 1)
         env.MINI_ADDONS_RD_ACTION(nil, nil, "scale_100")
-        assert(ui.width == 413 and not switch("daily_quest") and controls.compare_1.visible == 1)
-        press("right")
-        assert(controls.scale_100.visible == 1 and controls.apply.visible == 0)
+        assert(ui.width == 413 and not switch("daily_quest"))
+        press("cancel")
+        assert(ui.children.settings.visible == 1 and ui.children.review.visible == 0)
         check_layout(ui)
         env.MINI_ADDONS_RD_ACTION(nil, nil, "scale_999")
         assert(ui.width == 413)
-        press("right")
+        press("reset")
+        check_layout(ui)
+        press("first")
+        assert(ui.x == 1920 - 413)
+        press("reset")
+        press("second")
         assert(ui.x == 16 and ui.y == 490 and daily().x == 1920 - 359)
-        press("scale_100")
+        scale(100)
         assert(daily().x == 1920 - 276)
         local legacy_rd = vim.json.decode(disk[saved])
         for _, unexpected in ipairs({999, "130", false}) do
@@ -444,9 +501,9 @@ return function(source, helpers, codec, integration, nexus_first)
     tick()
     assert(daily().visible == 0 and hud.children.rd_relic.visible == 0)
     local colony_hint = check_switch("relic_gauge", "ON", true)
-    press("scale_130")
+    scale(130)
     assert(check_switch("relic_gauge", "ON", true):find("{s18}", 1, true))
-    press("scale_100")
+    scale(100)
     env.HEADSUPDISPLAY_OPTION.relic_equip = 0
     zone = "Field"
     tick()
@@ -455,9 +512,9 @@ return function(source, helpers, codec, integration, nexus_first)
     q = mkquest()
     zone = "Field"
     tick()
-    press("left")
+    pause()
     assert(daily().visible == 0 and box.skin == "blackbox_op_80" and hud.children.rd_relic.visible == 0)
-    press("left")
+    press("resume")
     assert(daily().visible == 1 and box.skin == "None")
     box.skin = "foreign"
     tick()
@@ -507,14 +564,15 @@ return function(source, helpers, codec, integration, nexus_first)
     press("switch_relic_gauge")
     assert(hud.children.rd_relic.visible == 1)
     check_switch("relic_gauge", "ON")
-    press("middle")
-    press("middle")
+    press("gear")
+    press("import")
+    press("second")
     assert(daily().visible == 1)
     press("apply")
     assert(daily().visible == 0 and box.skin == "chat_window")
     assert(disk[pfile] == pjson and disk[legacy] == originals)
 
-    -- Only the selected page should import its switches from previous versions.
+    -- A single import must include changes from other tabs and preserve missing values.
     local oldsettings = '{"version":1,"paused":false,"daily_quest":true,"pt_info":false,"relic_gauge":false,"separated_buff":false}'
     disk[saved] = oldsettings
     disk[legacy] = '{"auto_zoom":{"use":1,"zoom":450},"pc_name":1,"quest_hide":1,"party_info":1,"pet_ring":1,"coin_use":1}'
@@ -548,32 +606,34 @@ return function(source, helpers, codec, integration, nexus_first)
     wait_map()
     assert(daily().visible == 1 and zoom_calls == 0)
     panel()
-    press("middle")
-    press("left")
-    assert(ui.children.options.children.apply.visible == 0)
-    press("right")
     press("page_2")
     assert(not switch("daily_quest") and switch("auto_zoom"))
-    press("middle")
-    press("left")
+    press("gear")
+    press("import")
+    press("first")
+    assert(ui.children.review.children.summary.text:find("(6)", 1, true))
     press("apply")
     tick()
     assert(name.text == "{@st41}Character" and zoom == 450 and zoom_calls == 1)
     assert(frames.questinfoset_2.visible == 0 and daily().visible == 1)
     assert(party.width == 334 and party.height == 130)
-    assert(pet.visible == 1 and not disk[saved]:find("coin_use"))
+    assert(pet.visible == 0 and not disk[saved]:find("coin_use"))
+    assert(vim.json.decode(disk[saved]).daily_quest and vim.json.decode(disk[saved]).pet_ring)
+    press("page_3")
+    press("switch_pet_ring")
+    press("page_2")
     press("plus")
     assert(zoom == 460)
     press("minus")
     assert(zoom == 450)
     zoom = 313
-    press("scale_115")
-    press("scale_100")
+    scale(115)
+    scale(100)
     tick()
     assert(zoom == 313 and zoom_calls == 3)
-    press("left")
+    pause()
     assert(name.text == "{@st41}Family" and party.width == 468 and frames.questinfoset_2.visible == 1)
-    press("left")
+    press("resume")
     press("page_3")
     local cluster = frame("openingameshopbtn")
     local closed = frame("minimized_tp_button")
@@ -692,10 +752,10 @@ return function(source, helpers, codec, integration, nexus_first)
     check_switch("raid_record", "ON")
     assert(record.width == 550 and record.height == 260 and a.y == 170 and b.y == 260)
     assert(record.skin == "shadow_box" and record.layer == 5 and b.visible == 0)
-    press("scale_130")
+    scale(130)
     assert(record.width == 550 and record.height == 260 and a.y == 170)
     assert(vim.json.decode(disk[saved]).cast_991 == 0 and cast == 0)
-    press("scale_100")
+    scale(100)
     assert(record.x == 960 and record.y == 144 and record.events[1] == "ExistingHandler")
     assert(personal.children.name.font == "white_16_ol" and personal.children.time.font == "white_16_ol")
     assert(a.y >= ribbon.y + ribbon.height and a.y >= banner.y + banner.height)
@@ -759,7 +819,9 @@ return function(source, helpers, codec, integration, nexus_first)
     press("page_4")
     press("switch_raid_record")
     assert(record.x == 830 and record.y == 240)
-    press("right")
+    press("gear")
+    press("reset")
+    press("second")
     assert(record.x == 960 and record.y == 144 and not vim.json.decode(disk[saved]).record_x)
     record:SetPos(801, 190)
     record:ShowWindow(0)
@@ -776,10 +838,10 @@ return function(source, helpers, codec, integration, nexus_first)
     record:SetPos(1995, 1095)
     tick()
     assert(record.x + record.width == 1920 and record.y + record.height == 1080)
-    press("left")
+    pause()
     assert(record.skin == "test_pvp_skin" and record.width == 700)
     check_switch("raid_record", "ON", "Paused")
-    press("left")
+    press("resume")
     assert(record.skin == "shadow_box" and record.width == 550)
     press("switch_raid_record")
     press("switch_auto_cast")
@@ -823,13 +885,13 @@ return function(source, helpers, codec, integration, nexus_first)
     tick()
     assert(ui.children.shop_1.visible == 1 and #calls == 0 and shop_calls == 1)
     panel()
-    press("scale_130")
+    scale(130)
     panel()
     assert(ui.width == 159 and ui.height == 77 and #calls == 0)
     assert(ui.children.shop_1.text:find("27 31}", 1, true) and ui.children.shop_1.width == 51)
     check_layout(ui)
     panel()
-    press("scale_100")
+    scale(100)
     panel()
     assert(ui.children.shop_1.text:find("21 24}", 1, true) and ui.children.shop_1.width == 39)
     local function shortcut(key)
@@ -888,10 +950,9 @@ return function(source, helpers, codec, integration, nexus_first)
     init()
     panel()
     assert(not disk[root .. "456.json"] and daily().visible == 0)
-    press("middle")
-    press("left")
-    assert(ui.children.options.children.apply.visible == 0)
-    press("right")
+    press("gear")
+    assert(ui.children.settings.children.import.enabled == 0)
+    press("back")
     disk[root .. "456.json"] = "{broken"
     init()
     panel()
@@ -935,16 +996,19 @@ return function(source, helpers, codec, integration, nexus_first)
     for _, path in ipairs(sources) do disk[path] = json end
     init()
     panel()
-    press("left")
-    press("scale_115")
+    press("first") -- start fresh
+    init()
+    panel()
+    pause()
+    scale(115)
     assert(ui.width == 366)
-    for page = 1, 4 do
-        press("page_" .. page)
-        press("middle")
-        press(page % 2 == 0 and "middle" or "left")
-        check_layout(ui)
-        press("apply")
-    end
+    press("gear")
+    press("import")
+    press("second")
+    check_layout(ui)
+    local changes = ui.children.review.children.changes
+    assert(changes.scroll == 1 and changes.children.diff_7)
+    press("apply")
     local migrated = vim.json.decode(disk[root .. "789.json"])
     assert(migrated.paused and migrated.zoom == 390 and migrated.ui_scale == 115)
     for _, k in ipairs(fields) do
@@ -955,11 +1019,124 @@ return function(source, helpers, codec, integration, nexus_first)
             assert(migrated[k] == nil, k)
         end
     end
-    press("left")
+    -- A fresh account with a single usable source skips the source selector.
+    do
+        local path = root .. "790.json"
+        local original = "../addons/mini_addons/790_1.json"
+        local p = "../addons/_nexus_addons_p/790/mini_addons.json"
+        aid = "790"
+        disk[original] = '{"daily_quest":1}{}'
+        disk[p] = '{"daily_quest":false,"pt_info":true,"auto_zoom":{"use":0,"zoom":"410"}}'
+        init()
+        panel()
+        assert(ui.children.prompt.visible == 1 and not disk[path])
+        press("second")
+        local review = ui.children.review
+        assert(review.visible == 1 and review.children.summary.text:find("Nexus P"))
+        assert(review.children.changes.children.diff_2.text:find("336 → 410", 1, true))
+        panel()
+        assert(not disk[path] and ui.children.gear.visible == 0 and review.visible == 0)
+        panel()
+        assert(options.visible == 1)
+        press("gear")
+        press("import")
+        press("apply")
+        local imported = vim.json.decode(disk[path])
+        assert(imported.pt_info and not imported.daily_quest and imported.zoom == 410)
+        assert(not imported.auto_zoom and not imported.paused)
+        init()
+        panel()
+        assert(options.visible == 1)
+        press("gear")
+        press("import")
+        assert(review.visible == 1 and review.children.apply.visible == 0)
+        assert(review.children.changes.children.same.visible == 1)
+        local unchanged = disk[path]
+        env.MINI_ADDONS_RD_ACTION(nil, nil, "apply")
+        assert(disk[path] == unchanged and not disk[path .. ".bak"])
+        press("back")
+        press("back")
+        disk[p] = nil
+        disk[original] = '{"daily_quest":1,"pt_info":2,"auto_zoom":{"use":true,"zoom":701}}'
+        press("gear")
+        press("import")
+        assert(review.visible == 1 and review.children.summary.text:find("(2)", 1, true))
+        press("apply")
+        imported = vim.json.decode(disk[path])
+        assert(imported.daily_quest and imported.pt_info and imported.auto_zoom and imported.zoom == 410)
+    end
+
+    -- A full diff must scroll independently. Exercise every supported language,
+    -- retained RD fields, cancel, a failed replacement of an existing file and retry.
+    do
+        aid = "791"
+        local path = root .. "791.json"
+        local original = "../addons/mini_addons/791_1.json"
+        local all = {coin_use = 1, rp_charge = 1, ui_scale = 100, cast_991 = 0, x = 0, paused = false}
+        local existing = {paused = true, version = 2, zoom = 336, cast_991 = 1, x = 54, y = 52,
+            daily_x = 777, daily_y = 660, record_x = 55, record_y = 77}
+        for k in pairs(allowed) do all[k], existing[k] = 1, false end
+        all.pt_info, existing.pt_info = 0, true
+        all.auto_zoom = {use = 1, zoom = 510}
+        disk[original] = vim.json.encode(all)
+        for _, country in ipairs({"Japanese", "kr", "English"}) do
+            locale = country
+            for _, pct in ipairs({100, 115, 130}) do
+                existing.ui_scale = pct
+                disk[path] = vim.json.encode(existing)
+                local before = disk[path]
+                init()
+                panel()
+                assert(options.visible == 1)
+                press("page_4")
+                press("gear")
+                if country == "Japanese" then
+                    assert(ui.children.headline.text:find("共通設定"))
+                    assert(ui.children.gear.tip:find("Mini RD の共通設定"))
+                end
+                check_layout(ui)
+                press("import")
+                local review = ui.children.review
+                local list = review.children.changes
+                assert(review.visible == 1 and review.children.summary.text:find("(17)", 1, true))
+                assert(list.scroll == 1 and list.children.diff_17.y > list.height)
+                assert(list.children.diff_2.text:gsub("{[^}]*}", "") == "ON → OFF")
+                assert(list.children.diff_6.text:find("336 → 510", 1, true))
+                check_layout(ui)
+                list:SetScrollPos(13)
+                tick()
+                assert(list.scroll_pos == 13 and disk[path] == before)
+                press("cancel")
+                press("back")
+                assert(switch("raid_record") and disk[path] == before)
+                press("gear")
+                press("import")
+                assert(list.scroll_pos == 0)
+                failed_rename = true
+                press("apply")
+                assert(disk[path] == before and review.visible == 1)
+                failed_rename = false
+                press("apply")
+                assert(disk[path .. ".bak"] == before and switch("auto_cast").checked == 1)
+                local now = vim.json.decode(disk[path])
+                for k in pairs(existing) do
+                    if allowed[k] then assert(now[k] ~= existing[k], k)
+                    elseif k == "zoom" then assert(now.zoom == 510)
+                    else assert(now[k] == existing[k], k) end
+                end
+                assert(not now.coin_use and not now.rp_charge)
+                check_layout(ui)
+            end
+        end
+    end
+    aid = "789"
+    init()
+    panel()
+    press("resume")
     wait_map()
     for _, path in ipairs(sources) do assert(disk[path] == json) end
     assert(panel_settings.always_open == 0 and panel_settings.scale_pct == 85)
     assert(#denied == 0 and #errors == 1)
-    print("PASS Mini Addons RD switches, RP clearance, 100%, 115%, 130% UI scale: " .. (integration and (nexus_first and "Nexus first" or "RD first")
+    print("PASS Mini Addons RD gear, tabs, all-tab import, switches, RP clearance, 100%, 115%, 130% UI scale: " .. (integration and (nexus_first and "Nexus first" or "RD first")
         or helpers and "client helpers" or "standalone"))
 end

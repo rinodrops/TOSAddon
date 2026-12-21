@@ -62,11 +62,25 @@ local messages = {
     separated_buff = {"分離バフの背景を隠す", "Hide separated buff background", "분리 버프 배경 숨기기"},
     pause = {"一括停止", "Pause all", "모두 중지"},
     resume = {"再開", "Resume", "다시 시작"},
-    import = {"旧設定を選択", "Import settings", "설정 가져오기"},
+    settings = {"共通設定", "General settings", "공통 설정"},
+    gear = {"Mini RD の共通設定", "Mini RD settings", "Mini RD 공통 설정"},
+    import = {"旧設定を引き継ぐ", "Import settings", "이전 설정 가져오기"},
+    p = {"Nexus P", "Nexus P", "Nexus P"},
     original = {"単体版", "Original", "원본"},
-    cancel = {"戻る", "Back", "뒤로"},
-    apply = {"4 項目を適用", "Apply 4 options", "4개 설정 적용"},
-    preview = {"現在 → 取込後", "Current → Import", "현재 → 적용 후"},
+    back = {"戻る", "Back", "뒤로"},
+    cancel = {"キャンセル", "Cancel", "취소"},
+    fresh = {"新規で始める", "Start fresh", "새로 시작"},
+    welcome = {"以前の設定が見つかりました", "Previous settings found", "이전 설정이 있습니다"},
+    welcome_detail = {"全タブの変更点を確認して引き継げます。", "Review changes across all tabs first.", "모든 탭의 변경 사항을 확인할 수 있습니다."},
+    choose = {"どちらの設定を引き継ぎますか？", "Choose one source", "가져올 설정을 선택하세요"},
+    choose_detail = {"選んだ移行元の変更点を確認できます。", "Review the changes before applying.", "적용 전에 변경 사항을 확인하세요."},
+    apply = {"まとめて適用", "Apply all", "모두 적용"},
+    preview = {"現在 → 引き継ぎ後", "Current → New", "현재 → 적용 후"},
+    same = {"変更はありません", "No changes", "변경 사항 없음"},
+    zoom_value = {"入場時ズーム値", "Zoom level", "확대 값"},
+    confirm_reset = {"表示位置を初期位置に戻しますか？", "Reset window positions?", "창 위치를 초기화할까요?"},
+    reset_targets = {"Mini RD・デイリー別窓・レイド記録", "Mini RD, daily quests and raid record", "Mini RD, 일일 퀘스트, 레이드 기록"},
+    retry = {"保存失敗。再試行できます", "Save failed. Please retry.", "저장 실패. 다시 시도하세요."},
     invalid = {"設定を読めません。保存を停止中", "Invalid settings. Saving disabled.", "설정 오류. 저장 중지"},
     unsaved = {"保存失敗。このセッションのみ有効", "Save failed. Session only.", "저장 실패. 현재 세션만 적용"},
     missing = {"取込可能な設定がありません", "No compatible settings found", "가져올 설정 없음"},
@@ -189,9 +203,11 @@ local function read_json(path, flat)
     if flat and (not raw:match("^%s*{[^{}%[%]]*}%s*$") or raw:find(",%s*}")) then
         return nil, true
     end
-    local ok, result = pcall(require("json_imc").decode, raw)
-    if not ok or type(result) ~= "table" then return nil, true end
-    return result, false
+    -- A trailing sentinel also catches concatenated objects in nested legacy files.
+    local ok, parsed = pcall(require("json_imc").decode, "[" .. raw .. ",true]")
+    if not ok or type(parsed) ~= "table" or type(parsed[1]) ~= "table"
+        or parsed[2] ~= true or parsed[3] ~= nil then return nil, true end
+    return parsed[1], false
 end
 
 local function load_prefs()
@@ -201,7 +217,10 @@ local function load_prefs()
         -- Windows may have stopped between the two renames of the previous save.
         local backup, backup_bad = read_json(state.path .. ".bak", true)
         if backup_bad then return false end
-        if not backup then return true end
+        if not backup then
+            state.new_account = true
+            return true
+        end
         data = backup
     end
     if (data.version ~= 1 and data.version ~= 2) or type(data.paused) ~= "boolean" then return false end
@@ -234,10 +253,10 @@ local function load_prefs()
 end
 
 -- Keep a previous copy on Windows, where rename cannot replace an existing file.
-local function write_prefs()
+local function write_prefs(options)
     local path = state.path
     local tmp, backup = path .. ".tmp", path .. ".bak"
-    local raw = require("json_imc").encode(prefs)
+    local raw = require("json_imc").encode(options)
     local file = assert(io.open(tmp, "wb"))
     local wrote = file:write(raw)
     local closed = file:close()
@@ -257,34 +276,72 @@ end
 
 local function save()
     if not state.path or state.read_only or state.duplicate then return end
-    local ok, result = pcall(write_prefs)
+    local ok, result = pcall(write_prefs, prefs)
     state.unsaved = not (ok and result)
 end
 
--- Only preview the selected page. Never evaluate files from other add-ons.
-local function preview(source)
-    local path = source == "original" and ("../addons/mini_addons/" .. state.aid .. "_1.json")
-        or ("../addons/_nexus_addons_p/" .. state.aid .. "/mini_addons.json")
+-- Keep this allowlist independent of future tabs with actions requiring opt-in.
+local import_keys = {
+    "daily_quest", "pt_info", "relic_gauge", "separated_buff",
+    "auto_zoom", "pc_name", "quest_hide", "party_info",
+    "mini_btn", "market_display", "cupole_portion", "pet_ring",
+    "multiple_item", "raid_record", "restart_move", "auto_cast"
+}
+
+local function read_source(path)
     local ok, data = pcall(read_json, path)
     if not ok or not data then return end
-    local result, found = {}, false
-    local page = pages[state.tab or 1]
-    for i = 2, #page do
-        local key = page[i]
+    local result = {}
+    for _, key in ipairs(import_keys) do
         local value = data[key]
         if type(value) == "table" then value = value.use end
         if value == 0 or value == 1 or type(value) == "boolean" then
             result[key] = value == 1 or value == true
-            found = true
-        else
-            result[key] = prefs[key]
         end
     end
-    local n = type(data.auto_zoom) == "table" and tonumber(data.auto_zoom.zoom)
-    if n and n >= 1 and n <= 700 then result.zoom = math.floor(n) end
-    if found then return result end
+    local zoom = type(data.auto_zoom) == "table" and data.auto_zoom.zoom
+    local n = (type(zoom) == "number" or type(zoom) == "string") and tonumber(zoom)
+    if n and n >= 1 and n <= 700 and n % 1 == 0 then result.zoom = n end
+    if next(result) then return result end
 end
 
+local function sources()
+    if state.read_only then return {} end
+    return {
+        original = read_source("../addons/mini_addons/" .. state.aid .. "_1.json"),
+        p = read_source("../addons/_nexus_addons_p/" .. state.aid .. "/mini_addons.json")
+    }
+end
+
+local function review(source)
+    local values = state.sources[source]
+    if not values then return end
+    local changes = {}
+    local function compare(key)
+        if values[key] ~= nil and values[key] ~= prefs[key] then
+            changes[#changes + 1] = {key = key, before = prefs[key], after = values[key]}
+        end
+    end
+    for _, key in ipairs(import_keys) do
+        compare(key)
+        if key == "auto_zoom" then compare("zoom") end
+    end
+    state.source, state.changes, state.view = source, changes, "review"
+end
+
+-- Persist the exact reviewed changes before any of the new features can run.
+local function commit_changes(changes)
+    if state.read_only or state.duplicate then return false end
+    local candidate = {}
+    for k, v in pairs(prefs) do candidate[k] = v end
+    for _, change in ipairs(changes) do candidate[change.key] = change.after end
+    local ok, written = pcall(write_prefs, candidate)
+    state.retry = not (ok and written)
+    if state.retry then return false end
+    prefs = candidate
+    state.unsaved = false
+    return true
+end
 
 local features = {}
 local function hide(frame, name)
@@ -1014,7 +1071,7 @@ local function on_off(enabled)
 end
 
 local function switch_tip(key)
-    if not prefs[key] or state.importing then return "" end
+    if not prefs[key] then return "" end
     if prefs.paused then return tr("paused") end
     local reason = status[key]
     if not reason then return "" end
@@ -1027,22 +1084,15 @@ local function render_switch(panel, row, y, key, mutable)
     for _, scale in ipairs(scales) do
         local c = child(panel, "toggle_" .. scale .. "_" .. row)
         if c then
-            if scale == prefs.ui_scale and not state.importing then
+            if scale == prefs.ui_scale then
                 active = c
             else
                 c:ShowWindow(0)
             end
         end
     end
-    local preview_name, fallback = "compare_" .. row, "plain_" .. row
+    local fallback = "plain_" .. row
     local value = on_off(prefs[key])
-    if state.importing then
-        hide(panel, fallback)
-        if state.candidate then value = value .. " → " .. on_off(state.candidate[key]) end
-        rd_label(panel, preview_name, 220, y + 1, 92, 22, 14, value)
-        return
-    end
-    hide(panel, preview_name)
     local tip = switch_tip(key)
     if tip ~= "" then value = "{#ffce87}ON{/}" end
     if active then
@@ -1061,23 +1111,167 @@ local function render_switch(panel, row, y, key, mutable)
     active:SetEnable(mutable and 1 or 0)
 end
 
-local function render_footer(panel, mutable)
-    if state.importing then
-        for _, pct in ipairs(scales) do hide(panel, "scale_" .. pct) end
-        local from = state.source and (state.source == "p" and "P" or tr("original")) .. "   " or ""
-        rd_label(panel, "hint", 10, 181, 170, 22, 12, "{#c7d3df}" .. from .. tr("preview"))
-        local apply = button(panel, "apply", 185, 176, 123, tr("apply"), "MINI_ADDONS_RD_ACTION", "apply")
-        apply:ShowWindow(state.candidate and 1 or 0)
-        return
+local function action(box, name, x, y, w, h, caption, arg, flat)
+    local c = button(box, name, x, y, w, caption, "MINI_ADDONS_RD_ACTION", arg, h)
+    if flat then
+        c:SetSkinName("None")
+        c:EnableTextColorTone(false)
     end
-    hide(panel, "apply")
-    rd_label(panel, "hint", 10, 181, 64, 22, 14, "{#c7d3df}" .. tr("ui_scale"))
-    for i, pct in ipairs(scales) do
-        local name = "scale_" .. pct
-        local caption = pct .. "%"
-        if pct == prefs.ui_scale then caption = "{#99edb4}[" .. caption .. "]{/}" end
-        local c = button(panel, name, 78 + (i - 1) * 78, 176, 74, caption, "MINI_ADDONS_RD_ACTION", name)
+    return c
+end
+
+-- Non-interactive marks leave the whole button, including its edges, clickable.
+local function mark(parent, name, x, y, w, h, tone)
+    local pic = fit(control(parent, "picture", name, x, y, w, h), x, y, w, h)
+    pic:EnableHitTest(0)
+    pic:SetImage("fullwhite")
+    pic:SetEnableStretch(1)
+    pic:SetColorTone(tone)
+    pic:ShowWindow(1)
+end
+
+local function render_tabs(panel, mutable)
+    local page = pages[state.tab or 1]
+    local left, right = px(8), px(310)
+    mark(panel, "tab_rule", left, px(30), right - left, 1, "68D0C8B6")
+    for i, p in ipairs(pages) do
+        local x = left + math.floor((right - left) * (i - 1) / #pages)
+        local edge = left + math.floor((right - left) * i / #pages)
+        local caption = (p == page and "{#ffe198}" or "{#ccd4db}") .. tr(p[1])
+        local tab = action(panel, "page_" .. i, 0, 0, 75, 28, caption, "tab" .. i, true)
+        fit(tab, x, px(3), edge - x, px(28))
+        tab:SetEnable(mutable and 1 or 0)
+        if p == page then
+            mark(panel, "tab_line", x + px(7), px(29), edge - x - px(14), 2, "FFF4CE7D")
+        end
+    end
+    for _, key in ipairs(keys) do hide(panel, "name_" .. key) end
+    for i = 2, #page do
+        local key = page[i]
+        local y = 34 + (i - 2) * 26
+        local text = tr(key)
+        if key == "auto_zoom" then text = text .. "  " .. prefs.zoom end
+        rd_label(panel, "name_" .. key, 10, y + 1, key == "auto_zoom" and 132 or 218, 22, 14, text)
+        render_switch(panel, i - 1, y, key, mutable)
+    end
+    for i, arg in ipairs({"minus", "plus"}) do
+        local c = action(panel, arg, 148 + (i - 1) * 40, 34, 38, 23, i == 1 and "-" or "+", arg)
+        c:ShowWindow(page[1] == "hud" and 1 or 0)
         c:SetEnable(mutable and 1 or 0)
+    end
+end
+
+local function render_settings(panel)
+    rd_label(panel, "hint", 10, 10, 70, 22, 14, tr("ui_scale"))
+    local left, right = px(86), px(308)
+    mark(panel, "track", left, px(6), right - left, px(27), "FF727E87")
+    for i, pct in ipairs(scales) do
+        local x = left + math.floor((right - left) * (i - 1) / 3)
+        local edge = left + math.floor((right - left) * i / 3)
+        local selected = pct == prefs.ui_scale
+        local name = "scale_" .. pct
+        mark(panel, name .. "_fill", x + 1, px(6) + 1, edge - x - 1, px(27) - 2,
+            selected and "FFC6D6DF" or "FF232B32")
+        local c = action(panel, name, 0, 6, 74, 27, "", name, true)
+        fit(c, x, px(6), edge - x, px(27))
+        c:SetText("{s" .. px(14) .. "}{b}" .. (selected and "{#15232c}" or "{#e3e9ed}") .. pct .. "%")
+    end
+    for i, arg in ipairs({"reset", "import", "pause"}) do
+        local y = 38 + (i - 1) * 33
+        local text = arg == "pause" and ("{#ffd9a6}" .. tr(prefs.paused and "resume" or "pause")) or tr(arg)
+        mark(panel, "rule_" .. i, px(10), px(y), px(298), 1, "49D0C8B6")
+        local c = action(panel, arg, 10, y + 1, 298, 31, "", arg, true)
+        local available = arg ~= "import" or next(state.sources) ~= nil
+        local color = available and "" or "{#93989d}"
+        rd_label(c, "caption", 1, 5, 270, 22, 14, color .. text)
+        if arg ~= "pause" then
+            rd_label(c, "arrow", 274, 4, 20, 22, 15, available and "{#ffe6a1}›" or "")
+        end
+        if arg == "import" then
+            c:SetEnable(available and 1 or 0)
+            c:SetTextTooltip(available and "" or font(14) .. tr(state.read_only and "invalid" or "missing"))
+        end
+    end
+end
+
+local function render_prompt(panel)
+    local title, detail, left, right
+    if state.view == "welcome" then
+        title, detail = "welcome", "welcome_detail"
+        left, right = {"fresh", "fresh"}, {"import", "import"}
+    elseif state.view == "choose" then
+        title, detail = "choose", "choose_detail"
+        left, right = {"original", "original"}, {"p", "p"}
+    else
+        title, detail = "confirm_reset", "reset_targets"
+        left, right = {"cancel", "cancel"}, {"reset", "confirm_reset"}
+    end
+    rd_label(panel, "title", 12, 14, 294, 24, 15, "{#ffdf96}" .. tr(title))
+    rd_label(panel, "detail", 12, 55, 294, 24, 13, tr(detail))
+    action(panel, "first", 10, 101, 145, 29, tr(left[1]), left[2])
+    action(panel, "second", 163, 101, 145, 29, "{#fff1be}" .. tr(right[1]), right[2])
+end
+
+local function review_height()
+    return math.max(142, 72 + 24 * math.min(#state.changes, 6))
+end
+
+local function render_review(panel)
+    local count = #state.changes
+    local h = review_height()
+    local title = tr(state.source) .. "  (" .. count .. ")"
+    rd_label(panel, "summary", 10, 8, 124, 22, 14, "{#ffdf96}" .. title)
+    rd_label(panel, "preview", 140, 8, 168, 22, 13, tr("preview"))
+    local list = rd_control(panel, "groupbox", "changes", 6, 32, 306, h - 72)
+    -- Keep the scroll position on background status refreshes.
+    if state.drawn ~= state.changes then
+        list:RemoveAllChild()
+        list:SetSkinName("None")
+        list:EnableScrollBar(count > 6 and 1 or 0)
+        if count > 6 then list:SetScrollBarSkinName("tos_renewal_vscroll") end
+        for i, change in ipairs(state.changes) do
+            local zoom = change.key == "zoom"
+            local before = zoom and tostring(change.before) or on_off(change.before)
+            local after = zoom and tostring(change.after) or on_off(change.after)
+            local y = (i - 1) * 24
+            rd_label(list, "key_" .. i, 4, y, 192, 22, 13, tr(zoom and "zoom_value" or change.key))
+            rd_label(list, "diff_" .. i, 198, y, 84, 22, 13, before .. " → " .. after)
+        end
+        if count == 0 then rd_label(list, "same", 4, 12, 282, 22, 14, tr("same")) end
+        list:UpdateData()
+        list:SetScrollPos(0)
+        state.drawn = state.changes
+    end
+    action(panel, "cancel", 10, h - 35, 145, 28, tr("cancel"), "cancel")
+    local apply = action(panel, "apply", 163, h - 35, 145, 28, "{#fff1be}" .. tr("apply"), "apply")
+    apply:ShowWindow(count > 0 and 1 or 0)
+end
+
+local function main_view()
+    state.view, state.sources, state.origin, state.source = nil, nil, nil, nil
+    state.changes, state.drawn, state.retry = nil, nil, nil
+end
+
+local function render_header(frame, mutable)
+    local main = not state.view
+    local reason = state.duplicate and "duplicate" or not state.ready and "loading"
+        or state.retry and "retry" or state.read_only and "invalid" or state.unsaved and "unsaved"
+        or main and prefs.paused and "paused"
+    local title = main and "Mini Addons RD   v0.4.0" or state.view == "settings" and tr("settings")
+        or state.view == "reset" and tr("reset") or tr("import")
+    local resume = main and prefs.paused and mutable
+    rd_label(frame, "headline", 101, 6, resume and 110 or mutable and 163 or 214, 21, reason and 12 or 13,
+        reason and "{#ffce87}" .. tr(reason) or "{#b9d9ef}" .. title)
+    if resume then
+        action(frame, "resume", 212, 0, 72, 28, "{#9ff2c5}{ul}" .. tr("resume"), "resume", true)
+    end
+    if not mutable then return end
+    if main then
+        local n = px(18)
+        local gear = action(frame, "gear", 290, 0, 28, 28, "{img option_icon " .. n .. " " .. n .. "}", "gear", true)
+        gear:SetTextTooltip(font(14) .. tr("gear"))
+    else
+        action(frame, "back", 266, 0, 51, 28, "{#ffe6a1}{ul}" .. tr("back"), "back", true)
     end
 end
 
@@ -1087,7 +1281,8 @@ local function render()
     state.redraw = nil
     local expanded = state.expanded
     local show_shops = state.shop_icons and not expanded and state.active
-    frame:Resize(px(expanded and 318 or show_shops and 122 or 94), px(expanded and 240 or show_shops and 59 or 28))
+    local height = state.view == "review" and review_height() or 142
+    frame:Resize(px(expanded and 318 or show_shops and 122 or 94), px(expanded and (height + 30) or show_shops and 59 or 28))
     place_window(frame, prefs.x or 16, prefs.y or 490, "")
     local grip = fit(frame:GetChild("grip"), 0, 0, px(14), px(28))
     grip:SetText(font(13) .. "{#9adffd}||")
@@ -1106,59 +1301,22 @@ local function render()
         for i = 1, #shops do hide(frame, "shop_" .. i) end
         hide(frame, "shop_close")
     end
-    local panel = frame:GetChild("options")
-    if not expanded then
-        if panel then panel:ShowWindow(0) end
-        return
+    for _, name in ipairs({"headline", "gear", "back", "resume", "options", "settings", "prompt", "review"}) do
+        hide(frame, name)
     end
-    panel = rd_control(frame, "groupbox", "options", 0, 29, 318, 210)
+    if not expanded then return end
+    local mutable = state.ready and not state.duplicate
+    render_header(frame, mutable)
+    local view = state.view
+    local name = not view and "options" or view == "settings" and "settings" or view == "review" and "review" or "prompt"
+    local panel = rd_control(frame, "groupbox", name, 0, 29, 318, height)
     panel:SetSkinName("blackbox_op_80")
     panel:EnableScrollBar(0)
     panel:ShowWindow(1)
-    local reason = state.duplicate and "duplicate" or not state.ready and "loading"
-        or state.read_only and "invalid" or state.unsaved and "unsaved"
-        or state.no_import and "missing" or prefs.paused and "paused"
-    rd_label(frame, "headline", 101, 6, 210, 21, reason and 12 or 13,
-        reason and "{#ffce87}" .. tr(reason) or "{#b9d9ef}Mini Addons RD   v0.3.1")
-    local importing = state.importing
-    local cand = state.candidate
-    local mutable = state.ready and not state.duplicate
-    local page = pages[state.tab or 1]
-    for i, p in ipairs(pages) do
-        local caption = (p == page and "{#a6f5cf}" or "") .. tr(p[1])
-        local tab = button(panel, "page_" .. i, 8 + (i - 1) * 77, 3, 71, caption, "MINI_ADDONS_RD_ACTION", "tab" .. i)
-        tab:SetEnable(importing and 0 or 1)
-    end
-    for _, key in ipairs(keys) do
-        hide(panel, "name_" .. key)
-    end
-    for i = 2, #page do
-        local key = page[i]
-        local y = 34 + (i - 2) * 26
-        local text = tr(key)
-        if key == "auto_zoom" then
-            text = text .. "  " .. prefs.zoom
-            if cand and cand.zoom then text = text .. " → " .. cand.zoom end
-        end
-        local width = importing and 205 or key == "auto_zoom" and 132 or 218
-        rd_label(panel, "name_" .. key, 10, y + 1, width, 22, 14, text)
-        render_switch(panel, i - 1, y, key, mutable)
-    end
-    for i, arg in ipairs({"minus", "plus"}) do
-        local c = button(panel, arg, 148 + (i - 1) * 40, 34, 38, i == 1 and "-" or "+",
-            "MINI_ADDONS_RD_ACTION", arg, 23)
-        c:ShowWindow(page[1] == "hud" and not importing and 1 or 0)
-    end
-    local actions = {
-        {"left", importing and tr("original") or tr(prefs.paused and "resume" or "pause"), importing and "original" or "pause"},
-        {"middle", importing and "Nexus P" or tr("import"), importing and "p" or "import"},
-        {"right", importing and tr("cancel") or tr("reset"), importing and "cancel" or "reset"}
-    }
-    for i, action in ipairs(actions) do
-        local c = button(panel, action[1], 8 + (i - 1) * 102, 141, 98, action[2], "MINI_ADDONS_RD_ACTION", action[3])
-        c:SetEnable(mutable and 1 or 0)
-    end
-    render_footer(panel, mutable)
+    if not view then render_tabs(panel, mutable)
+    elseif view == "settings" then render_settings(panel)
+    elseif view == "review" then render_review(panel)
+    else render_prompt(panel) end
 end
 
 function MINI_ADDONS_RD_SHOP(_, ctrl, arg)
@@ -1174,14 +1332,20 @@ function MINI_ADDONS_RD_SHOP(_, ctrl, arg)
     end
 end
 
-local function cancel_import()
-    state.importing, state.source, state.candidate, state.no_import = nil, nil, nil, nil
+local function offer_import()
+    if state.expanded and state.new_account and state.ready and not state.duplicate then
+        state.new_account = false
+        local available = sources()
+        if next(available) then
+            state.sources, state.view = available, "welcome"
+        end
+    end
 end
 
 function MINI_ADDONS_RD_PANEL()
     state.expanded = not state.expanded
-    cancel_import()
-    if not state.expanded then hide(ui.GetFrame(id), "headline") end
+    main_view()
+    offer_import()
     render()
 end
 
@@ -1190,56 +1354,91 @@ function MINI_ADDONS_RD_MOVED(frame)
     save_drag(frame, "")
 end
 
+local function reset_positions()
+    prefs.x, prefs.y, prefs.daily_x, prefs.daily_y = nil, nil, nil, nil
+    state.daily_placed = false
+    prefs.record_x, prefs.record_y = nil, nil
+    local record = ui.GetFrame("raid_record")
+    if state.record and record and record:GetUserValue("MINI_RD_RECORD") == "yes" then
+        position_record(record, state.record)
+    end
+end
+
+local function both_sources()
+    return state.sources.original and state.sources.p
+end
+
+local function go_back(cancel)
+    state.retry, state.changes, state.drawn, state.source = nil, nil, nil, nil
+    if state.view == "review" and not cancel and both_sources() then
+        state.view = "choose"
+    elseif state.view == "review" or state.view == "choose" then
+        state.view = state.origin
+    elseif state.view == "reset" then
+        state.view = "settings"
+    else
+        main_view()
+    end
+end
+
 function MINI_ADDONS_RD_ACTION(_, ctrl, arg)
-    if not state.ready or state.duplicate then return end
+    if not state.ready or state.duplicate or not state.expanded then return end
+    local view = state.view
     local tab = tonumber(arg:match("^tab(%d+)$"))
     local scale = tonumber(arg:match("^scale_(%d+)$"))
-    if tab and pages[tab] and not state.importing then
-        state.tab = tab
-        return render()
-    elseif arg == "import" then
-        state.importing = true
-        return render()
-    elseif arg == "cancel" then
-        cancel_import()
-        return render()
-    elseif state.importing then
-        if arg == "original" or arg == "p" then
-            state.source = arg
-            state.candidate = preview(arg)
-            state.no_import = state.candidate == nil
+    if not view then
+        if tab and pages[tab] then
+            state.tab = tab
             return render()
+        elseif arg == "gear" then
+            state.sources, state.view = sources(), "settings"
+            return render()
+        elseif arg == "resume" and prefs.paused then
+            prefs.paused = false
+        elseif (arg == "minus" or arg == "plus") and state.tab == 2 then
+            prefs.zoom = math.max(1, math.min(700, prefs.zoom + (arg == "minus" and -10 or 10)))
+        elseif features[arg] then
+            prefs[arg] = not prefs[arg]
+        else
+            return
         end
-        if arg ~= "apply" or not state.candidate then return end
-        local page = pages[state.tab or 1]
-        for i = 2, #page do
-            local key = page[i]
-            prefs[key] = state.candidate[key]
+    elseif arg == "back" or arg == "cancel" then
+        go_back(arg == "cancel")
+        return render()
+    elseif arg == "import" and (view == "welcome" or view == "settings") then
+        if not next(state.sources) then return end
+        state.origin, state.retry = view, nil
+        if both_sources() then state.view = "choose"
+        else review(state.sources.original and "original" or "p") end
+        return render()
+    elseif view == "choose" and (arg == "original" or arg == "p") then
+        review(arg)
+        return render()
+    elseif view == "welcome" and arg == "fresh" then
+        if commit_changes({}) then main_view() end
+        return render()
+    elseif view == "review" and arg == "apply" and #state.changes > 0 then
+        if commit_changes(state.changes) then
+            main_view()
+            refresh()
         end
-        if page[1] == "hud" then prefs.zoom = state.candidate.zoom or prefs.zoom end
-        cancel_import()
-    elseif scale then
+        return render()
+    elseif view == "settings" and scale then
         if not valid_scale(scale) or scale == prefs.ui_scale then return end
         prefs.ui_scale = scale
-    elseif arg == "pause" then
+    elseif view == "settings" and arg == "pause" then
         prefs.paused = not prefs.paused
-    elseif arg == "reset" then
-        prefs.x, prefs.y, prefs.daily_x, prefs.daily_y = nil, nil, nil, nil
-        state.daily_placed = false
-        prefs.record_x, prefs.record_y = nil, nil
-        local record = ui.GetFrame("raid_record")
-        if state.record and record and record:GetUserValue("MINI_RD_RECORD") == "yes" then
-            position_record(record, state.record)
-        end
-    elseif arg == "minus" or arg == "plus" then
-        prefs.zoom = math.max(1, math.min(700, prefs.zoom + (arg == "minus" and -10 or 10)))
-    elseif features[arg] then
-        prefs[arg] = not prefs[arg]
+        main_view()
+    elseif view == "settings" and arg == "reset" then
+        state.view = "reset"
+        return render()
+    elseif view == "reset" and arg == "confirm_reset" then
+        reset_positions()
+        main_view()
     else
         return
     end
     save()
-    -- A scale preview only needs the separate daily window and the RD panel.
     refresh(scale and {"daily_quest"} or nil)
     render()
 end
@@ -1260,6 +1459,7 @@ local function start()
         state.read_only = not ok or not valid
     end
     state.ready = true
+    offer_import()
     refresh()
     render()
 end
@@ -1270,14 +1470,14 @@ function MINI_ADDONS_RD_TICK()
     if state.duplicate then return end
     if duplicate() then
         state.duplicate = true
-        cancel_import()
+        main_view()
         stop_all()
         return render()
     end
     state.ticks = math.min(6, (state.ticks or 0) + 1)
     if prefs.paused then return end
     local changed = refresh()
-    if state.redraw or (changed and state.expanded) then render() end
+    if state.redraw or (changed and state.expanded and not state.view) then render() end
 end
 
 function MINI_ADDONS_RD_START()
