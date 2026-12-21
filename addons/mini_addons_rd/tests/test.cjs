@@ -9,7 +9,7 @@ const { open } = require('../../../tools/ipf.cjs');
 
 const id = 'mini_addons_rd';
 const { files, prefix, manual } = build(id);
-assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.6.0.ipf');
+assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.7.0.ipf');
 assert.equal(files.size, 2);
 const source = files.get(prefix + id + '.lua')().toString();
 const xml = files.get(prefix + id + '.xml')().toString();
@@ -18,7 +18,7 @@ assert.match(xml, /<timer name="refresh"/);
 assert.match(xml, /LBtnUpScp="MINI_ADDONS_RD_PANEL"/);
 assert.match(xml, /<groupbox name="options"/);
 const switches = [...xml.matchAll(/<checkbox name="toggle_(\d+)_(\d)"[^>]+\/>/g)];
-assert.equal(new Set(switches.map(m => m[1] + '_' + m[2])).size, 15);
+assert.equal(new Set(switches.map(m => m[1] + '_' + m[2])).size, 18);
 for (const [tag, pct] of switches) {
   assert(tag.includes('parent="options"') && tag.includes('skin="skillability_trait_switch"'));
   assert(tag.includes('visible="false"') && tag.includes('resizebytext="false"'));
@@ -41,16 +41,19 @@ function fixtures(base) {
   if (fs.existsSync(path.join(base, 'client.json.gz'))) return [read('client'), read('addons')];
   const data = {}, addons = {};
   const wanted = {
+    340085: ['addon.ipf/indun_editmsgbox/indun_editmsgbox.lua'],
+    362229: ['addon.ipf/solo_d_timer/solo_d_timer.lua', 'addon.ipf/bgmplayer/bgmplayer.lua'],
+    409316: ['addon.ipf/indunenter/indunenter.lua'],
     367699: ['addon.ipf/restart_contents/restart_contents.xml'],
     378067: ['addon.ipf/charbaseinfo1_my/charbaseinfo1_my.xml'],
     389073: ['shared.ipf/script/shared_item_relic.lua'],
-    417421: ['addon.ipf/questinfoset_2/questinfoset_2.lua', 'addon.ipf/buff_separatedlist/buff_separatedlist.xml',
+    417421: ['addon.ipf/induninfo/induninfo.lua', 'addon.ipf/questinfoset_2/questinfoset_2.lua', 'addon.ipf/buff_separatedlist/buff_separatedlist.xml',
       'addon.ipf/restart/restart.lua', 'addon.ipf/headsupdisplay/headsupdisplay.lua',
       'addon.ipf/raid_record/raid_record.xml', 'addon.ipf/raid_record/raid_record.lua',
       'ui.ipf/baseskinset/skillability_trait_controls.xml'],
     417551: ['ui.ipf/uiscp/lib_ui.lua', 'addon.ipf/sysmenu/sysmenu.xml', 'ui.ipf/baseskinset/baseskinset.xml'],
     417731: ['ui.ipf/baseskinset/sacred_frame.xml'],
-    417723: ['addon.ipf/partyinfo/partyinfo.lua', 'ui.ipf/uixml/controlset.xml',
+    417723: ['addon.ipf/common_skill_enchant/common_skill_enchant.lua', 'addon.ipf/partyinfo/partyinfo.lua', 'ui.ipf/uixml/controlset.xml',
       'addon.ipf/channel/channel.lua', 'addon.ipf/systemoption/systemoption.lua', 'addon.ipf/sysmenu/sysmenu.lua',
       'addon.ipf/petcommand/petcommand.lua']
   };
@@ -126,7 +129,18 @@ if (process.argv[2]) {
   const party = data['addon.ipf/partyinfo/partyinfo.lua'].src;
   assert.match(party, /addon:RegisterMsg\("PARTY_BUFFLIST_UPDATE", "ON_PARTYINFO_BUFFLIST_UPDATE"\)/);
   assert.doesNotMatch(source, /function (?:ON_PARTYINFO_|IS_PARTY_INFO_SHOWICON)|(?:loadfile|loadstring)\s*\(/);
+  const stock = name => data['addon.ipf/' + name + '/' + name + '.lua'].src;
+  assert.match(stock('indunenter'), /SetUserValue\('AUTOMATCH_MODE', 'YES'\)/);
+  assert.match(stock('solo_d_timer'), /SOLO_D_TIMER_TEXT_GAUGE_UPDATE/);
+  assert.match(stock('induninfo'), /INDUNINFO_MOVE_TO_SOLO_DUNGEON_PRECHECK/);
+  assert.match(party, /stat\.hp, stat\.maxhp/);
+  assert.doesNotMatch(source, /ReqEnterSoloIndun|COMMON_SKILL_ENCHANT_DO|ReqUnderstaff|ACCEPT_UNDERSTAFF|EquipItemByGuid/);
   const helpers = [
+    select(stock('common_skill_enchant'), /^function COMMON_SKILL_ENCHANT_ADD_MAT\([^]*?^end\b/m),
+    select(stock('common_skill_enchant'), /^function COMMON_SKILL_ENCHANT_CHECK_EQUIP_STATE\([^]*?^end\b/m),
+    select(stock('indun_editmsgbox'), /^function INDUN_EDITMSGBOX_FRAME_OPEN\([^]*?^end\b/m),
+    select(stock('indun_editmsgbox'), /^function _INDUN_EDITMSGBOX_FRAME_OPEN_YES\([^]*?^end\b/m),
+    select(stock('bgmplayer'), /^function BGMPLAYER_PLAY\([^]*?^end\b/m),
     select(party, /^function IS_PARTY_INFO_SHOWICON\([^]*?^local function PARTYINFO_DRAW_MEMBER_BUFF\([^]*?^end\b/m)
       + '\nTEST_STOCK_PARTY_BUFFS = PARTYINFO_DRAW_MEMBER_BUFF',
     select(data['addon.ipf/raid_record/raid_record.lua'].src,
@@ -153,6 +167,9 @@ if (process.argv[2]) {
   if (nexus) {
     const callbacks = [
       select(nexus[1].src, /^function Indun_panel_always_init\([^]*?^end\b/m),
+      select(nexus[1].src, /^function Indun_panel_INDUNENTER_AUTOMATCH_TYPE\([^]*?^end\b/m),
+      select(nexus[1].src, /^function Indun_panel_enter_velnice_solo\([^]*?^end\b/m),
+      select(nexus[1].src, /^function Quickslot_operate_SHOW_INDUNENTER_DIALOG\([^]*?^end\b/m),
       select(nexus[1].src, /^function Separate_buff_custom_frame_move\([^]*?^end\b/m)
     ].join('\n');
     for (const first of [true, false]) {

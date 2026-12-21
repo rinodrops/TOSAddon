@@ -81,6 +81,12 @@ local function widget(name)
     function w:ShowWindow(x) self.visible = x end
     function w:IsVisible() return self.visible end
     function w:GetText() return self.text end
+    function w:GetTextByKey() return self.text end
+    function w:GetEventScript(event) return self.events[event] end
+    function w:GetTopParentFrame() return self end
+    function w:GetUserConfig(k) return self.props[k] end
+    function w:GetImageName() return self.image end
+    function w:SetTooltipArg(v) self.tip = v end
     function w:SetTextByKey(_, text) self.text = text end
     function w:SetTextTooltip(value) self.tip = value end
     function w:SetCheck(value) self.checked = value end
@@ -122,6 +128,7 @@ local function widget(name)
     function w:SetScrollPos(value) self.scroll_pos = value end
     function w:RemoveAllChild() self.children = {} end
     for _, m in ipairs({"EnableTextColorTone","EnableTextOmitByWidth","SetTextAlign",
+        "EnableDrag","EnableHide","SetNumberMode","SetMaxNumber","SetMinNumber","AcquireFocus",
         "EnableMove","EnableHittestFrame","StopTimeProcess","SetScrollBarSkinName","UpdateData",
         "EnableHideUpdate","SetMaxLen","EnablePop","EnableDrop","SetKeyboardSelectable"}) do w[m] = noop end
     return w
@@ -202,6 +209,7 @@ return function(source, helpers, codec, integration, nexus_first)
     env.ui.Chat, env.INV_ICON_USE, env.CHAT_SYSTEM, env.ICON_USE = forbid, forbid, forbid, forbid
     if helpers then setfenv(assert(loadstring(helpers)), env)() end
     local panel_settings = {always_open = 1, scale_pct = 100}
+    local nexus_state
     local function nexus()
         env._NEXUS_ADDONS_ON_INIT = noop
         env.indun_panel_on_init, env.Indun_panel_save_settings = noop, forbid
@@ -214,6 +222,7 @@ return function(source, helpers, codec, integration, nexus_first)
             settings = {separate_buff_custom = {use = 1}},
             separate_buff_custom_settings = {tracking = 0, location_share = 1, move = 1, x = 129, y = 85}
         }
+        nexus_state = settings
         setfenv(assert(loadstring("local g = ...\n" .. integration)), env)(settings)
     end
     if nexus_first then nexus() end
@@ -405,7 +414,7 @@ return function(source, helpers, codec, integration, nexus_first)
             assert(daily().x + d[4] == 1920 and daily().y + d[5] == 1080)
             local size = "{s" .. d[3] .. "}"
             assert(open.text:find(size, 1, true) and daily().children.rd_area.text:find(size, 1, true))
-            for i = 1, 4 do
+            for i = 1, 5 do
                 press("page_" .. i)
                 check_layout(ui)
                 assert(controls["page_" .. i].text:find(size, 1, true))
@@ -418,7 +427,7 @@ return function(source, helpers, codec, integration, nexus_first)
                         if pct == 115 then assert(c.width == 85 and c.height == 26) end
                     end
                 end
-                assert(shown == (i == 1 and 5 or 4))
+                assert(shown == ({5, 5, 5, 6, 4})[i])
                 assert(controls.buff_details.visible == (i == 1 and 1 or 0))
                 local tab = controls["page_" .. i]
                 assert(tab.skin == "None" and tab.text:find("#ffe198"))
@@ -1034,6 +1043,8 @@ return function(source, helpers, codec, integration, nexus_first)
         auto_zoom = true, pc_name = true, quest_hide = true, party_info = true,
         mini_btn = true, market_display = true, cupole_portion = true, pet_ring = true,
         multiple_item = true, raid_record = true, restart_move = true, auto_cast = true,
+        automatch_layer = true, bgm = true, chat_recv = true, velnice = true,
+        equip_info = true, vakarine = true, enchant_tooltip = true, skill_enchant = true,
     }
     local sample, on = {}, 0
     for i, key in ipairs(fields) do
@@ -1155,8 +1166,8 @@ return function(source, helpers, codec, integration, nexus_first)
                 press("import")
                 local review = ui.children.review
                 local list = review.children.changes
-                assert(review.visible == 1 and review.children.summary.text:find("(17)", 1, true))
-                assert(list.scroll == 1 and list.children.diff_17.y > list.height)
+                assert(review.visible == 1 and review.children.summary.text:find("(25)", 1, true))
+                assert(list.scroll == 1 and list.children.diff_25.y > list.height)
                 assert(list.children.diff_2.text:gsub("{[^}]*}", "") == "ON → OFF")
                 assert(list.children.diff_6.text:find("336 → 510", 1, true))
                 check_layout(ui)
@@ -1193,14 +1204,17 @@ return function(source, helpers, codec, integration, nexus_first)
     wait_map()
     for _, path in ipairs(sources) do assert(disk[path] == json) end
     assert(panel_settings.always_open == 0 and panel_settings.scale_pct == 85)
-    dofile("party_buffs.lua")({
+    local test_context = {
         env = env, disk = disk, frames = frames, widget = widget, frameset = frame, errors = errors,
         events = events, ui = ui, init = init, panel = panel, tick = tick, press = press, pause = pause,
         check_switch = check_switch, layout = check_layout, root = root, allowed = allowed,
         login = function(a, country) aid, locale = a, country end,
         set_members = function(list) members = list end,
         fail = function(value) failed_rename = value end,
-    })
+        nexus = nexus_state, forbid = forbid
+    }
+    dofile("party_buffs.lua")(test_context)
+    dofile("adventure.lua")(test_context)
     assert(#denied == 0 and #errors == 1, errors[2])
     print("PASS Mini Addons RD gear, tabs, all-tab import, switches, RP clearance, 100%, 115%, 130% UI scale: " .. (integration and (nexus_first and "Nexus first" or "RD first")
         or helpers and "client helpers" or "standalone"))

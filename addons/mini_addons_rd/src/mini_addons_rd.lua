@@ -29,15 +29,40 @@ local id = "mini_addons_rd"
 local daily_id = id .. "_daily"
 local pages = {
     {"display", "daily_quest", "pt_info", "relic_gauge", "separated_buff", "party_buff"},
-    {"hud", "auto_zoom", "pc_name", "quest_hide", "party_info"},
-    {"buttons", "mini_btn", "market_display", "cupole_portion", "pet_ring"},
-    {"content", "multiple_item", "raid_record", "restart_move", "auto_cast"}
+    {"hud", "auto_zoom", "pc_name", "quest_hide", "party_info", "automatch_layer"},
+    {"buttons", "mini_btn", "market_display", "cupole_portion", "pet_ring", "bgm"},
+    {"content", "multiple_item", "raid_record", "restart_move", "auto_cast", "chat_recv", "velnice"},
+    {"equipment", "equip_info", "vakarine", "enchant_tooltip", "skill_enchant"}
 }
-local keys = {}
+local keys, max_rows = {}, 0
 for _, page in ipairs(pages) do
+    max_rows = math.max(max_rows, #page - 1)
     for i = 2, #page do keys[#keys + 1] = page[i] end
 end
 local messages = {
+    automatch_layer = {"自動マッチ画面を背面に", "Lower matching window", "매칭 창을 뒤로"},
+    bgm = {"街で選択曲を再生", "Play town BGM", "마을에서 선택곡 재생"},
+    chat_recv = {"PT の死亡・復活通知", "Party death and revival", "파티 사망 및 부활 알림"},
+    velnice = {"ヴェルニケ階層・ラウンド", "Velnice floor and rounds", "베르니케 층과 라운드"},
+    equipment = {"装備", "Gear", "장비"},
+    equip_info = {"アーク・エンブレム忘れ", "Ark and seal reminder", "아크 및 인장 누락 알림"},
+    vakarine = {"ヴァカリネ装備通知", "Vakarine alert", "바카리네 장비 알림"},
+    enchant_tooltip = {"錬成スキルの説明", "Enchanted skill tips", "연성 스킬 설명"},
+    skill_enchant = {"錬成素材をセット", "Fill skill materials", "연성 재료 등록"},
+    party_down = {"%s が戦闘不能になりました", "%s has fallen", "%s 님이 사망했습니다"},
+    party_up = {"%s が復活しました", "%s has revived", "%s 님이 부활했습니다"},
+    no_ark = {"アークが未装備です", "Ark not equipped", "아크 미착용"},
+    no_seal = {"エンブレムが未装備です", "Seal not equipped", "인장 미착용"},
+    no_both = {"アークとエンブレムが未装備です", "Ark and seal not equipped", "아크와 인장 미착용"},
+    blessing = {"ヴァカリネの加護を装備中", "Vakarine's Blessing equipped", "바카리네의 가호 착용 중"},
+    round = {"ラウンド %d / %d クリア", "Round %d / %d cleared", "라운드 %d / %d 완료"},
+    wait_match = {"自動マッチング中だけ背面に移します。", "Applies only while matchmaking.", "자동 매칭 중에만 적용합니다."},
+    wait_vaka = {"レイドで加護付き装備が5点以上なら自分だけに通知します。", "Local alert for five blessed pieces in a raid.", "레이드에서 가호 장비 5개 이상 착용 시 본인에게만 알립니다."},
+    wait_equipment = {"対象ハードレイドの入場画面で確認します。", "Checks gear at supported hard raid entrances.", "대상 하드 레이드 입장 창에서 확인합니다."},
+    wait_enchant = {"スキル錬成の対象装備を選ぶと適用します。", "Select equipment in the skill enchant window.", "스킬 연성 창에서 장비를 선택하세요."},
+    wait_materials = {"必要素材が揃うとセットします。錬成は実行しません。", "Fills available materials without starting a roll.", "재료가 충분할 때만 등록합니다. 연성은 실행하지 않습니다."},
+    wait_song = {"街の BGM プレイヤーで再生した曲を次の街で再生します。", "Play a song in town to resume it on your next town visit.", "마을에서 곡을 재생하면 다음 마을 입장 시 재생합니다."},
+    wait_floor = {"ヴェルニケの入場時に前回の入力階層を使用します。", "Remembers the last floor entered for Velnice.", "베르니케 입장 시 마지막에 입력한 층을 사용합니다."},
     party_buff = {"PT バフの絞り込み", "Filter party buffs", "파티 버프 필터"},
     party_ids = {"表示するバフ", "Selected buffs", "표시할 버프"},
     buff_search = {"検索", "Search", "검색"},
@@ -317,6 +342,12 @@ local function read_json(path, flat)
     return parsed[1], false
 end
 
+-- New switches are optional in existing v2 files. Keep the original checks
+-- for the required v2 keys so incomplete or damaged files are not rewritten.
+local optional = {
+    automatch_layer = true, bgm = true, chat_recv = true, velnice = true,
+    equip_info = true, vakarine = true, enchant_tooltip = true, skill_enchant = true
+}
 local function load_prefs()
     local data, bad = read_json(state.path, true)
     if bad then return false end
@@ -338,6 +369,9 @@ local function load_prefs()
         if key == "party_buff" then
             valid.party_buff = data.party_buff == true
             valid.party_ids = pack_ids(unpack_ids(data.party_ids))
+        elseif optional[key] then
+            if data[key] ~= nil and type(data[key]) ~= "boolean" then return false end
+            valid[key] = data.version == 2 and data[key] == true
         elseif i <= 4 or data.version == 2 then
             if type(data[key]) ~= "boolean" then return false end
             valid[key] = data[key]
@@ -348,6 +382,14 @@ local function load_prefs()
             return false
         end
         valid.zoom = data.zoom
+        local floor = data.velnice_floor
+        if type(floor) == "number" and floor % 1 == 0 and floor >= 1 and floor <= 99999 then
+            valid.velnice_floor = floor
+        end
+        if type(data.bgm_row) == "string" and data.bgm_row:match("^MUSICINFO_%d+$")
+            and type(data.bgm_title) == "string" and #data.bgm_title <= 512 then
+            valid.bgm_row, valid.bgm_title = data.bgm_row, data.bgm_title
+        end
         for key, v in pairs(data) do
             if key:match("^cast_%d+$") and (v == 0 or v == 1) then valid[key] = v end
         end
@@ -396,7 +438,8 @@ local import_keys = {
     "daily_quest", "pt_info", "relic_gauge", "separated_buff",
     "auto_zoom", "pc_name", "quest_hide", "party_info",
     "mini_btn", "market_display", "cupole_portion", "pet_ring",
-    "multiple_item", "raid_record", "restart_move", "auto_cast", "party_buff"
+    "multiple_item", "raid_record", "restart_move", "auto_cast", "party_buff",
+    "automatch_layer", "bgm", "chat_recv", "velnice", "equip_info", "vakarine", "enchant_tooltip", "skill_enchant"
 }
 
 local function read_source(path)
@@ -1296,6 +1339,443 @@ features.auto_cast = {
     end
 }
 
+-- Use the same HP data as the party gauges. Do not hook the chat renderer
+-- or change the user's battle log filters. Treat a new location as a baseline.
+local function party_alerts()
+    local list = session.party.GetPartyMemberList(PARTY_NORMAL)
+    local previous, current = state.party_health or {}, {}
+    state.party_health = current
+    if not list then return "wait_party" end
+    for i = 0, list:Count() - 1 do
+        local member = list:Element(i)
+        local aid = member and tostring(member:GetAID())
+        if aid and aid ~= state.aid and member.GetInst then
+            local map, ch, stat = member:GetMapID(), member:GetChannel(), member:GetInst()
+            if map and map > 0 and ch and ch >= 0 and stat and stat.maxhp and stat.maxhp > 0
+                and stat.hp and stat.hp >= 0 then
+                local old, down = previous[aid], stat.hp == 0
+                current[aid] = {map = map, channel = ch, down = down}
+                if old and old.map == map and old.channel == ch and old.down ~= down then
+                    local name = member:GetName()
+                    if name and name ~= "None" and name ~= "" then
+                        ui.SysMsg(string.format(tr(down and "party_down" or "party_up"), name))
+                    end
+                end
+            end
+        end
+    end
+    if not next(current) then return "wait_party" end
+end
+features.chat_recv = {update = party_alerts, stop = function() state.party_health = nil end}
+
+-- Indun Panel handles entry approvals. Observe only the client's matching
+-- flag and release our layer if another add-on takes over the same window.
+do
+    local function reset()
+        local f = ui.GetFrame("indunenter")
+        if f and state.match_layer and f:GetLayerLevel() == 97 then
+            f:SetLayerLevel(state.match_layer)
+        end
+        state.match_layer, state.match_held = nil, nil
+    end
+    local function lower()
+        local f = ui.GetFrame("indunenter")
+        if not f or f:IsVisible() == 0 or f:GetUserValue("AUTOMATCH_MODE") ~= "YES" then
+            reset()
+            return "wait_match"
+        end
+        local level = f:GetLayerLevel()
+        if state.match_layer and level ~= 97 then state.match_layer, state.match_held = nil, true end
+        if state.match_held or (not state.match_layer and level ~= 100) then return "held" end
+        if not state.match_layer then
+            state.match_layer = level
+            f:SetLayerLevel(97)
+        end
+    end
+    features.automatch_layer = {update = lower, stop = reset}
+end
+
+do
+    -- Original raid list plus the hard party entries covered by Nexus P.
+    local targets = {}
+    for _, n in ipairs({628, 665, 670, 675, 678, 681, 687, 690, 697, 709, 712, 718, 724, 727, 731, 735, 738}) do
+        targets[n] = true
+    end
+    local function check_gear()
+        local f = ui.GetFrame("indunenter")
+        local n = f and f:IsVisible() == 1 and tonumber(f:GetUserValue("INDUN_TYPE"))
+        if not targets[n] then
+            state.gear_entry = nil
+            return "wait_equipment"
+        end
+        if state.gear_entry == n then return end
+        if not session.GetEquipItemList or not item or not item.GetEquipSpotName then return "wait_ui" end
+        local list = session.GetEquipItemList()
+        if not list then return "wait_ui" end
+        local missing = {}
+        for i = 0, list:Count() - 1 do
+            local entry = list:GetEquipItemByIndex(i)
+            local spot = entry and item.GetEquipSpotName(entry.equipSpot)
+            if spot == "ARK" or spot == "SEAL" then
+                local guid = tostring(entry:GetIESID())
+                if guid:match("^%d+$") then missing[spot] = guid == "0" end
+            end
+        end
+        if missing.ARK == nil or missing.SEAL == nil then return "wait_ui" end
+        state.gear_entry = n
+        if missing.ARK or missing.SEAL then
+            ui.SysMsg(tr(missing.ARK and (missing.SEAL and "no_both" or "no_ark") or "no_seal"))
+        end
+    end
+    features.equip_info = {update = check_gear, stop = function() state.gear_entry = nil end}
+
+    local function blessed(obj)
+        for j = 1, MAX_OPTION_EXTRACT_COUNT or 6 do
+            local key = TryGetProp(obj, "RandomOption_" .. j, "None")
+            if key and key ~= "None" and key ~= "" then
+                if tostring(key):lower():find("vakarine_bless", 1, true)
+                    or (ScpArgMsg and tostring(ScpArgMsg(key)):lower():find("vakarine_bless", 1, true)) then
+                    return true
+                end
+            end
+        end
+    end
+
+    local function check_blessing()
+        if not zone_ready() then return "wait_entry" end
+        if state.blessing_shown then return end
+        local map = GetClass("Map", session.GetMapName())
+        if not map or not (";" .. (map.Keyword or "") .. ";"):find(";IsRaidField;", 1, true) then
+            return "wait_vaka"
+        end
+        if state.checked_blessing then return "wait_vaka" end
+        local list = session.GetEquipItemList and session.GetEquipItemList()
+        local ids = list and list:GetGuidList()
+        if not ids or ids:Count() == 0 then return "wait_ui" end
+        local count, checked = 0, {}
+        for i = 0, ids:Count() - 1 do
+            local guid = ids:Get(i)
+            if guid and tostring(guid) ~= "0" and not checked[guid] then
+                checked[guid] = true
+                local gear = list:GetItemByGuid(guid)
+                local obj = gear and gear:GetObject()
+                if not obj then return "wait_ui" end
+                if blessed(GetIES(obj)) then count = count + 1 end
+            end
+        end
+        state.checked_blessing = true
+        if count < 5 then return "wait_vaka" end
+        state.blessing_shown = true
+        ui.SysMsg(tr("blessing"))
+    end
+    features.vakarine = {update = check_blessing, stop = function() state.checked_blessing = nil end}
+end
+
+function MINI_ADDONS_RD_EQUIP_CHANGED()
+    state.checked_blessing = nil
+end
+
+-- Only the Velnice dialog uses this callback and dungeon ID. Keep stock
+-- validation, the confirmation box and the entry request entirely intact.
+do
+    local open_name = "INDUN_EDITMSGBOX_FRAME_OPEN"
+    local confirm_name = "INDUNINFO_MOVE_TO_SOLO_DUNGEON_PRECHECK"
+    local hooks = {}
+
+    local function attach(name, make)
+        local current = _G[name]
+        if hooks[name] then return current == hooks[name].fn end
+        local h = {original = current, enabled = false}
+        h.fn = make(h)
+        hooks[name], _G[name] = h, h.fn
+        return true
+    end
+
+    local function detach()
+        for name, h in pairs(hooks) do
+            h.enabled = false
+            if _G[name] == h.fn then
+                _G[name], hooks[name] = h.original, nil
+            end
+        end
+        state.last_wave, state.floor_bounds = nil, nil
+    end
+
+    local function is_velnice(n)
+        if tonumber(n) ~= 201 then return false end
+        local cls = GetClassByType("Indun", 201)
+        return cls and cls.DungeonType == "Solo_dungeon"
+    end
+
+    local function prepare(n, yes, lo, hi, initial)
+        state.floor_bounds = nil
+        if yes ~= confirm_name or not is_velnice(n) then return initial end
+        lo, hi = tonumber(lo), tonumber(hi)
+        if not lo or not hi or lo < 1 or hi < lo then return initial end
+        state.floor_bounds = {lo, hi}
+        local floor = prefs.velnice_floor
+        if floor and floor >= lo and floor <= hi then return floor end
+        return initial
+    end
+
+    local function remember(n, text)
+        local bounds, floor = state.floor_bounds, tonumber(text)
+        state.floor_bounds = nil
+        if bounds and is_velnice(n) and floor and floor % 1 == 0 and floor >= bounds[1]
+            and floor <= bounds[2] and floor ~= prefs.velnice_floor then
+            prefs.velnice_floor = floor
+            save()
+        end
+    end
+
+    local function connect()
+        for _, name in ipairs({open_name, confirm_name}) do
+            if hooks[name] and hooks[name].fn ~= _G[name] then
+                detach()
+                return "held"
+            end
+            if type(_G[name]) ~= "function" then return "wait_ui" end
+        end
+        attach(open_name, function(h)
+            return function(n, title, note, yes, no, lo, hi, initial, ...)
+                if h.enabled and state.active and prefs.velnice then
+                    local ok, value = pcall(prepare, n, yes, lo, hi, initial)
+                    if ok then initial = value end
+                end
+                return h.original(n, title, note, yes, no, lo, hi, initial, ...)
+            end
+        end)
+        attach(confirm_name, function(h)
+            return function(n, text, ...)
+                if h.enabled and state.active and prefs.velnice then pcall(remember, n, text) end
+                return h.original(n, text, ...)
+            end
+        end)
+        hooks[open_name].enabled, hooks[confirm_name].enabled = true, true
+        if not state.floor_bounds and not state.last_wave then return "wait_floor" end
+    end
+    features.velnice = {update = connect, stop = detach}
+end
+
+local function wave_notice(data)
+    if session.mgame.GetCurrentMGameName() ~= "SOLO_DUNGEON_MINI" then return end
+    local wave, limit = data:match("^[^;]*;[^;]*;(%d+);(%d+)")
+    wave, limit = tonumber(wave), tonumber(limit)
+    if not wave or not limit or wave < 1 or wave > limit + 1 or limit < 1 then return end
+    if state.last_wave and wave <= state.last_wave then return end
+    state.last_wave = wave
+    if wave == 1 then return end
+    local clock = child(ui.GetFrame("solo_d_timer"), "remaintimeValue")
+    local min = clock and tonumber(clock:GetTextByKey("min"))
+    local sec = clock and tonumber(clock:GetTextByKey("sec"))
+    local time = min and sec and string.format("  %02d:%02d", min, sec) or ""
+    ui.SysMsg(string.format(tr("round"), wave - 1, limit) .. time)
+end
+
+function MINI_ADDONS_RD_WAVE(_, msg, data)
+    if not state.active or not prefs.velnice then return end
+    if msg == "SOLO_D_TIMER_TEXT_GAUGE_UPDATE" then
+        if type(data) == "string" then pcall(wave_notice, data) end
+    else
+        state.last_wave = nil
+    end
+end
+
+-- Limit skill helpers to the dedicated window. Its material controls are
+-- shared with other workshops, which must not inherit the same behavior.
+do
+    local function target(f)
+        if not f or f:IsVisible() ~= 1 or ui.CheckHoldedUI() then return end
+        local box = child(f, "middle_Bg")
+        local slot = child(f, "slot")
+        if not box or box:IsVisible() ~= 1 or not slot then return end
+        local guid = slot:GetUserValue("SET_ID")
+        if not guid or guid == "None" or guid == "0" or guid == "" then return end
+        local entry = session.GetInvItemByGuid(guid)
+        local obj = entry and entry:GetObject()
+        if obj then return GetIES(obj), entry, guid end
+    end
+
+    local function clear_tips()
+        local f = ui.GetFrame("common_skill_enchant")
+        for i = 1, 2 do hide(f, "rd_skill_tip_" .. i) end
+    end
+
+    -- A separate non-draggable slot keeps the client's icon and hit tests
+    -- unchanged. Revalidate both the visible label and skill on every reuse.
+    local function tips()
+        local f = ui.GetFrame("common_skill_enchant")
+        local obj = target(f)
+        if not obj then
+            clear_tips()
+            return "wait_enchant"
+        end
+        local amount = COMMON_SKILL_ENCHANT_CHECK_EQUIP_STATE(obj)
+        local shown = false
+        for i = 1, 2 do
+            local box, key = child(f, "enchant_slot_gb_" .. i), "rd_skill_tip_" .. i
+            local slot, label = child(box, "mat_slot" .. i), child(box, "mat_name" .. i)
+            local skill, level
+            if amount >= i and slot and slot:GetIcon() and label and label:IsVisible() == 1 then
+                if i == 1 then
+                    skill, level = shared_common_skill_enchant.get_enchanted_skill(obj, 1)
+                else
+                    skill, level = shared_common_skill_enchant.get_canidate_skill(obj)
+                end
+            end
+            local cls = skill and skill ~= "None" and GetClass("Skill", skill)
+            local value = cls and cls.Name and tonumber(level) and "[Lv." .. level .. "] " .. cls.Name
+            if value and cls.ClassID and tonumber(level) and label:GetTextByKey("value") == value then
+                local x, y, w, h = slot:GetX(), slot:GetY(), slot:GetWidth(), slot:GetHeight()
+                local tip = fit(control(box, "slot", key, x, y, w, h), x, y, w, h)
+                local token = tostring(cls.ClassID) .. "/" .. level
+                if tip:GetUserValue("RD_SKILL") ~= token then
+                    tip:SetSkinName("None")
+                    tip:EnableDrag(0)
+                    tip:EnableDrop(0)
+                    tip:EnablePop(0)
+                    SET_SLOT_SKILL_BY_LEVEL(tip, cls.ClassID, tonumber(level))
+                    tip:SetUserValue("RD_SKILL", token)
+                end
+                tip:ShowWindow(1)
+                shown = true
+            else
+                hide(box, key)
+            end
+        end
+        if not shown then return "wait_enchant" end
+    end
+    features.enchant_tooltip = {update = tips, stop = clear_tips}
+
+    local function quantity(text)
+        return tonumber((tostring(text):gsub(",", "")))
+    end
+
+    local function ready(f, box, obj, guid)
+        local cost = shared_common_skill_enchant.get_cost(obj)
+        if not cost or not next(cost) then return false end
+        local required, n = {}, 0
+        for key, value in pairs(cost) do
+            local currency = IS_STRING_COIN(key)
+            local cls = GetClass("Item", currency and "dummy_" .. key or key)
+            if not cls or not cls.Name or required[cls.Name] then return false end
+            if not tonumber(value) or tonumber(value) < 1 then return false end
+            required[cls.Name], n = tonumber(value), n + 1
+        end
+        -- The native handler starts at index 1, after the scrollbar.
+        if box:GetChildCount() ~= n + 1 then return false end
+        for i = 1, n do
+            local row = box:GetChildByIndex(i)
+            local slot, name = child(row, "mat_slot"), child(row, "mat_name")
+            local count, plus = child(row, "cnt_in_my_bag"), child(row, "plus")
+            if not name or not count or not slot or not slot:GetIcon() or not plus
+                or slot:GetEventScript(ui.LBUTTONUP) ~= "COMMON_SKILL_ENCHANT_ADD_MAT" then return false end
+            local title = name:GetTextByKey("value")
+            local need, have = quantity(name:GetTextByKey("value2")), quantity(count:GetTextByKey("value"))
+            if not need or need < 1 or need ~= required[title] or not have or have < need then return false end
+            required[title] = nil
+        end
+        if next(required) or not child(f, "do_enchant") then return false end
+        -- Do not rescan the inventory on every UI tick when counts disagree.
+        -- A target change or an inventory update invalidates this check.
+        if state.material_checked == guid then return false end
+        state.material_checked = guid
+        for key, value in pairs(cost) do
+            local have
+            if IS_STRING_COIN(key) then
+                have = TryGetProp(GetMyAccountObj(), key, 0)
+            else
+                have = GET_INV_ITEM_COUNT_BY_PROPERTY({{Name = "ClassName", Value = key}}, false)
+            end
+            if not tonumber(have) or tonumber(have) < tonumber(value) then return false end
+        end
+        return true
+    end
+
+    function MINI_ADDONS_RD_MATERIAL_CHANGED()
+        state.material_checked = nil
+    end
+
+    local function fill()
+        local f = ui.GetFrame("common_skill_enchant")
+        local obj, entry, guid = target(f)
+        if not obj or COMMON_SKILL_ENCHANT_CHECK_EQUIP_STATE(obj) == 2 then
+            state.material_checked = nil
+            return "wait_enchant"
+        end
+        if f:GetUserValue("IS_READY") == "TRUE" then return end
+        local box = child(f, "bottom_Bg")
+        local inventory = ui.GetFrame("inventory")
+        if not box or box:IsVisible() ~= 1 or not inventory or entry.isLockState
+            or IS_TEMP_LOCK(inventory, entry) or not shared_common_skill_enchant.is_valid_item(obj)
+            or not ready(f, box, obj, guid) then return "wait_materials" end
+        -- This sets the standard ready flag. Only the user can start the roll.
+        COMMON_SKILL_ENCHANT_ADD_MAT(f)
+        if f:GetUserValue("IS_READY") ~= "TRUE" then return "held" end
+    end
+    features.skill_enchant = {update = fill, stop = MINI_ADDONS_RD_MATERIAL_CHANGED}
+end
+
+-- Remember a song only after the stock player actually plays it. A row
+-- number alone can point to a different track after the playlist changes.
+do
+    local function song(f, row)
+        if not row or not row:match("^MUSICINFO_%d+$") then return end
+        local ctrl = child(f, row)
+        local name = child(ctrl, "musictitle_text")
+        local label = name and name:GetTextByKey("value")
+        if label and label ~= "" then
+            -- Keep punctuation in titles out of the flat settings format.
+            return (label:gsub("[^%w ]", function(ch) return string.format("%%%02X", ch:byte()) end))
+        end
+    end
+
+    local function player()
+        if map_type() ~= "City" then return "wait_song" end
+        local f = ui.GetFrame("bgmplayer")
+        local btn = child(f, "playStart_btn")
+        if not btn or not IsNotPlayArea or IsNotPlayArea() then return "wait_ui" end
+        local playing = btn:GetImageName() == f:GetUserConfig("PLAY_HALT_BTN_IMAGE_NAME")
+        local paused = IsBgmPause() == 1
+        local visible = f:IsVisible() == 1 or IsBgmPlayerReductionFrameVisible() == 1
+        if visible or paused or playing then state.bgm_checked = true end
+        if playing and not paused then
+            state.bgm_played = true
+            local row = f:GetUserValue("CTRLSET_NAME_SELECTED")
+            if row ~= state.bgm_observed then
+                local title = song(f, row)
+                if title and #title <= 512 then
+                    state.bgm_observed = row
+                    if row ~= prefs.bgm_row or prefs.bgm_title ~= title then
+                        prefs.bgm_row, prefs.bgm_title = row, title
+                        save()
+                    end
+                end
+            end
+            return
+        end
+        if state.bgm_played and (paused or visible) then
+            state.bgm_played, state.bgm_observed = nil, nil
+            prefs.bgm_row, prefs.bgm_title = nil, nil
+            save()
+        end
+        if state.bgm_checked or not prefs.bgm_row then return "wait_song" end
+        if not zone_ready() then return "wait_entry" end
+        -- One attempt per town visit. Never toggle an active or paused player.
+        state.bgm_checked = true
+        if btn:GetImageName() ~= f:GetUserConfig("PLAY_START_BTN_IMAGE_NAME")
+            or not BGMPLAYER_PRE_CHECK_CTRL or not BGMPLAYER_PLAY then return "wait_ui" end
+        BGMPLAYER_PRE_CHECK_CTRL(f)
+        if song(f, prefs.bgm_row) ~= prefs.bgm_title then return "wait_song" end
+        if btn:GetImageName() ~= f:GetUserConfig("PLAY_START_BTN_IMAGE_NAME") then return "held" end
+        f:SetUserValue("CTRLSET_NAME_SELECTED", prefs.bgm_row)
+        BGMPLAYER_PLAY(f, btn)
+    end
+    features.bgm = {update = player, stop = function()
+        state.bgm_checked, state.bgm_played, state.bgm_observed = true, nil, nil
+    end}
+end
+
 local function stop(key)
     if state.running and state.running[key] then
         local ok = pcall(features[key].stop)
@@ -1781,7 +2261,7 @@ local function render_tabs(panel, mutable)
     end
     for _, key in ipairs(keys) do hide(panel, "name_" .. key) end
     hide(panel, "buff_details")
-    for row = #page, #pages[1] - 1 do
+    for row = #page, max_rows do
         for _, scale in ipairs(scales) do hide(panel, "toggle_" .. scale .. "_" .. row) end
         hide(panel, "plain_" .. row)
     end
@@ -1933,7 +2413,7 @@ local function render_header(frame, mutable)
     local reason = state.duplicate and "duplicate" or not state.ready and "loading"
         or state.retry and "retry" or state.read_only and "invalid" or state.unsaved and "unsaved"
         or main and prefs.paused and "paused"
-    local title = main and "Mini Addons RD   v0.6.0"
+    local title = main and "Mini Addons RD   v0.7.0"
         or state.view == "settings" and tr("settings")
         or state.view == "reset" and tr("reset") or tr("import")
     local resume = main and prefs.paused and mutable
@@ -2178,7 +2658,10 @@ end
 -- The HUD may receive a party message after RD. Coalesce bursts into one
 -- pass after the native layout has run, without replacing any party handlers.
 function MINI_ADDONS_RD_PARTY()
-    if state.active then pcall(remember_party) end
+    if state.active then
+        pcall(remember_party)
+        if prefs.chat_recv and refresh({"chat_recv"}) then state.redraw = true end
+    end
     if state.active and prefs.party_buff and not state.buff_pending then
         local rd = ui.GetFrame(id)
         if rd then
@@ -2246,6 +2729,14 @@ function MINI_ADDONS_RD_ON_INIT(addon, frame)
         addon:RegisterMsg(msg, "MINI_ADDONS_RD_PARTY")
     end
     addon:RegisterMsg("REQ_PLAYER_CONTENTS_RECORD", "MINI_ADDONS_RD_RECORD")
+    addon:RegisterMsg("EQUIP_ITEM_LIST_GET", "MINI_ADDONS_RD_EQUIP_CHANGED")
+    for _, msg in ipairs({"INV_ITEM_ADD", "INV_ITEM_REMOVE", "INV_ITEM_CHANGE_COUNT", "INV_ITEM_LIST_GET",
+        "ITEM_PROP_UPDATE", "ACCOUNT_UPDATE", "MSG_SUCCESS_ENCHANT_SKILL", "MSG_FAIL_ENCHANT_SKILL"}) do
+        addon:RegisterMsg(msg, "MINI_ADDONS_RD_MATERIAL_CHANGED")
+    end
+    for _, msg in ipairs({"SOLO_D_TIMER_START", "SOLO_D_TIMER_END", "SOLO_D_TIMER_TEXT_GAUGE_UPDATE"}) do
+        addon:RegisterMsg(msg, "MINI_ADDONS_RD_WAVE")
+    end
     local timer = GET_CHILD(frame, "refresh", "ui::CAddOnTimer")
     timer:Stop()
     timer:EnableHideUpdate(1)
