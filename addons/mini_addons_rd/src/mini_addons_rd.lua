@@ -32,7 +32,7 @@ local pages = {
     {"hud", "auto_zoom", "pc_name", "quest_hide", "party_info", "automatch_layer"},
     {"buttons", "mini_btn", "market_display", "cupole_portion", "pet_ring", "bgm"},
     {"content", "multiple_item", "raid_record", "restart_move", "auto_cast", "chat_recv", "velnice"},
-    {"equipment", "equip_info", "vakarine", "enchant_tooltip", "skill_enchant"}
+    {"equipment", "equip_info", "vakarine", "enchant_tooltip", "skill_enchant", "inventory_mod", "icor_status_search"}
 }
 local keys, max_rows = {}, 0
 for _, page in ipairs(pages) do
@@ -49,6 +49,19 @@ local messages = {
     vakarine = {"ヴァカリネ装備通知", "Vakarine alert", "바카리네 장비 알림"},
     enchant_tooltip = {"錬成スキルの説明", "Enchanted skill tips", "연성 스킬 설명"},
     skill_enchant = {"錬成素材をセット", "Fill skill materials", "연성 재료 등록"},
+    inventory_mod = {"所持品スロットの表示加工", "Bag slot decorations", "인벤토리 슬롯 꾸미기"},
+    icor_status_search = {"イコルの OR 検索", "Ichor OR search", "아이커 OR 검색"},
+    wait_bag = {"所持品を開くと適用します。", "Open your inventory to apply.", "인벤토리를 열면 적용됩니다."},
+    wait_tree = {"Inventory Plus の分類表示中です。バッグ表示に戻すと再開します。",
+        "Return to bag view in Inventory Plus to resume.", "Inventory Plus에서 가방 보기로 돌아가면 재개합니다."},
+    wait_search = {"Inventory Plus の「イコルオプション検索」を OFF にすると再開します。",
+        "Disable ichor search in Inventory Plus to resume.", "Inventory Plus의 아이커 검색을 끄면 재개합니다."},
+    frames_only = {"等級枠のみ。その他の加工は Inventory Plus が担当します。",
+        "Grade borders only. Inventory Plus handles other decorations.", "등급 테두리만 적용합니다. 나머지는 Inventory Plus에서 표시합니다."},
+    limited_plus = {"等級枠のみ。Inventory Plus の設定を確認できません。",
+        "Grade borders only. Inventory Plus settings are unavailable.", "Inventory Plus 설정을 확인할 수 없어 등급 테두리만 표시합니다."},
+    wait_plus = {"Inventory Plus の設定が確認できると再開します。",
+        "Waiting for Inventory Plus settings.", "Inventory Plus 설정을 기다리는 중입니다."},
     party_down = {"%s が戦闘不能になりました", "%s has fallen", "%s 님이 사망했습니다"},
     party_up = {"%s が復活しました", "%s has revived", "%s 님이 부활했습니다"},
     no_ark = {"アークが未装備です", "Ark not equipped", "아크 미착용"},
@@ -346,7 +359,8 @@ end
 -- for the required v2 keys so incomplete or damaged files are not rewritten.
 local optional = {
     automatch_layer = true, bgm = true, chat_recv = true, velnice = true,
-    equip_info = true, vakarine = true, enchant_tooltip = true, skill_enchant = true
+    equip_info = true, vakarine = true, enchant_tooltip = true, skill_enchant = true,
+    inventory_mod = true, icor_status_search = true
 }
 local function load_prefs()
     local data, bad = read_json(state.path, true)
@@ -439,7 +453,8 @@ local import_keys = {
     "auto_zoom", "pc_name", "quest_hide", "party_info",
     "mini_btn", "market_display", "cupole_portion", "pet_ring",
     "multiple_item", "raid_record", "restart_move", "auto_cast", "party_buff",
-    "automatch_layer", "bgm", "chat_recv", "velnice", "equip_info", "vakarine", "enchant_tooltip", "skill_enchant"
+    "automatch_layer", "bgm", "chat_recv", "velnice", "equip_info", "vakarine", "enchant_tooltip", "skill_enchant",
+    "inventory_mod", "icor_status_search"
 }
 
 local function read_source(path)
@@ -1472,7 +1487,7 @@ do
 end
 
 function MINI_ADDONS_RD_EQUIP_CHANGED()
-    state.checked_blessing = nil
+    state.checked_blessing, state.bag_dirty = nil, true
 end
 
 -- Only the Velnice dialog uses this callback and dungeon ID. Keep stock
@@ -1692,8 +1707,9 @@ do
         return true
     end
 
-    function MINI_ADDONS_RD_MATERIAL_CHANGED()
+    function MINI_ADDONS_RD_MATERIAL_CHANGED(_, msg)
         state.material_checked = nil
+        if msg and msg ~= "ACCOUNT_UPDATE" then state.bag_dirty = true end
     end
 
     local function fill()
@@ -1776,6 +1792,389 @@ do
     end}
 end
 
+-- The fixed bags belong to the client. Inventory Plus has separate switches
+-- for decorations and search, and a separate set of slots in category view.
+do
+    local dim = 35
+    local rare = "FF64B8FF"
+    local gem_colors = {[480] = rare, [500] = "FFCA88FF", [520] = "FFFFB247",
+        [540] = "FFFF657E", [560] = "FFFF657E"}
+
+    local function plus(frame)
+        local author = _G.ADDONS and _G.ADDONS.yomae
+        local nx = author and author._NEXUS_ADDONS
+        local tree = nx and nx.invtree
+        local body = frame and frame:GetChild("inventoryGbox")
+        body = body and body:GetChild("nx_tree_body")
+        if (tree and tree.shown) or (body and body:IsVisible() == 1) then
+            return "wait_tree", "wait_tree"
+        end
+        local settings = nx and nx.settings and nx.settings.inventory_plus
+        if not Inventory_plus_on and not (settings and settings.use == 1) then return end
+        local ok, active = pcall(Inventory_plus_on)
+        if not ok or type(active) ~= "boolean" then return "limited_plus", "wait_plus" end
+        if not active then return end
+        local function option(key, reason)
+            local read, value = pcall(Inventory_plus_opt, key)
+            if not read or type(value) ~= "boolean" then
+                return key == "slot_mod" and "limited_plus" or "wait_plus"
+            end
+            if value then return reason end
+        end
+        return option("slot_mod", "frames_only"), option("icor_search", "wait_search"),
+            option("merge", "merge"), nx and nx.inv_plus_merge_map
+    end
+
+    local function prop(obj, name)
+        local value = TryGetProp(obj, name, "None")
+        if value and value ~= "None" and value ~= "" then return value end
+    end
+
+    local function grade(kind, group, category, name)
+        if category == "Gem_High_Color" or group == "Gem_High_Color" then
+            for level in name:gmatch("%d+") do
+                if #level == 3 then return gem_colors[tonumber(level)] end
+            end
+            return
+        end
+        -- Only known older generations get the blue border. Keep EP17,
+        -- EP18, special variants and future generations in their native skin.
+        local episode = tonumber(name:match("EP(%d+)"))
+        if not episode or episode >= 17 then return end
+        if group == "Icor" then
+            if not name:find("Weapon2") and not name:find("Armor2") then return rare end
+        elseif kind == "Equip" and (name:lower():find("belt") or name:lower():find("shoulder")) then
+            if episode == 16 and name:find("high") or episode == 13 and name:find("high2") then return end
+            return rare
+        end
+    end
+
+    local function decoration(cls, kind, sub)
+        local group = prop(cls, "GroupName")
+        local category = prop(cls, "MarketCategory") or ""
+        local name = cls.ClassName
+        local rec = {color = grade(kind, group, category, name)}
+        if group == "Icor" then
+            rec.trade = prop(cls, "MarketTrade") == "NO"
+        elseif category == "Gem_GemSkill" or group == "Gem" and prop(cls, "SkillName") then
+            local skill = prop(cls, "SkillName") and GetClass("Skill", cls.SkillName)
+            local icon = skill and prop(skill, "Icon")
+            if icon then rec.art, rec.pic = "icon_" .. icon, GET_ITEM_ICON_IMAGE(cls) end
+        elseif name:match("^Ancient_Card_") then
+            local monster = GetClass("Monster", (name:gsub("^Ancient_Card_", "Ancient_")))
+            rec.pic = monster and prop(monster, "Icon")
+        elseif kind == "Card" and not category:find("Summon", 1, true) then
+            rec.art = prop(cls, "TooltipImage")
+        elseif kind == "Craft" and sub == "Recipe" then
+            local recipe = GetClass("Recipe", name)
+            local target = recipe and prop(recipe, "TargetItem") and GetClass("Item", recipe.TargetItem)
+            if target then rec.pic = GET_ITEM_ICON_IMAGE(target) end
+        end
+        if rec.art then rec.base = GET_ITEM_ICON_IMAGE(cls) end
+        return rec
+    end
+
+    local function matches(value, words)
+        if not value then return false end
+        local text = string.lower(dictionary.ReplaceDicIDInCompStr(value))
+        for _, word in ipairs(words) do
+            if text:find(word, 1, true) then return true end
+        end
+        return false
+    end
+
+    local function extra_match(obj, words)
+        local group = prop(obj, "GroupName")
+        if group == "Icor" then
+            for i = 1, 5 do
+                local option = prop(obj, "RandomOption_" .. i)
+                if option and matches(ClMsg(option), words) then return true end
+            end
+        end
+        -- The client already checks a single term against these fields.
+        if #words < 2 then return false end
+        if matches(obj.Name, words) then return true end
+        local prefix = prop(obj, "LegendPrefix")
+        local set = prefix and GetClass("LegendSetItem", prefix)
+        if set and matches(set.Name, words) then return true end
+        if group == "Earring" and shared_item_earring then
+            local count = shared_item_earring.get_max_special_option_count(TryGetProp(obj, "UseLv", 1))
+            for i = 1, count do
+                local job = prop(obj, "EarringSpecialOption_" .. i)
+                local cls = job and GetClass("Job", job)
+                if cls and matches(cls.Name, words) then return true end
+            end
+        end
+        return false
+    end
+
+    -- Slot alpha does not propagate. Limit changes to stock labels, edges
+    -- and the lifetime gauge. Leave other addons' controls alone.
+    local labels = {invSlotState = true, invSlotCount = true, invSlotLevel = true,
+        invSlotScore = true, invSlotLifetime = true}
+    local edges = {invSlotNewGlow = true, invSlotNewEdge = true, invSlotUnequipEdge = true}
+    local function highlight(slot)
+        slot:SetAlpha(100)
+        slot:SetUserValue("INV_SLOT_ALPHA", 100)
+        for i = 0, slot:GetChildCount() - 1 do
+            local c = slot:GetChildByIndex(i)
+            local name = c:GetName()
+            if labels[name] or labels[name:match("^(invSlot%a+)Bg$")] or edges[name:match("^(invSlot%a+)[1-4]$")] then
+                c:SetAlpha(100)
+                for j = 0, c:GetChildCount() - 1 do c:GetChildByIndex(j):SetAlpha(100) end
+            elseif name == "lifetimegauge" then
+                local gauge = c:GetChild("gauge")
+                if gauge then gauge:SetAlpha(100) end
+            end
+        end
+    end
+
+    local function set_art(icon, info, image)
+        icon:Set(image, "Item", info.type, info.ext, info:GetIESID(), info.count)
+    end
+
+    local function picture(slot, name, image, x, y, w, h, tone, alpha)
+        local pic = control(slot, "picture", name, x, y, w, h)
+        pic:EnableHitTest(0)
+        pic:SetEnableStretch(1)
+        pic:SetImage(image)
+        fit(pic, x, y, w, h)
+        if tone then pic:SetColorTone(tone) end
+        pic:SetAlpha(alpha)
+    end
+
+    local function decorate(slot, icon, info, edit, rec, borders, alpha)
+        local w, h = slot:GetWidth(), slot:GetHeight()
+        if rec.color then
+            edit.border = true
+            local function edge(i, x, y, width, height)
+                picture(slot, "rd_edge_" .. i, "fullwhite", x, y, width, height, rec.color, alpha)
+            end
+            edge(1, 4, 4, w - 8, 1)
+            edge(2, 4, h - 5, w - 8, 1)
+            edge(3, 4, 5, 1, h - 10)
+            edge(4, w - 5, 5, 1, h - 10)
+        end
+        if borders then return end
+        if rec.art and rec.base and rec.art ~= rec.base and info:GetImageName() == rec.base then
+            edit.art, edit.base = rec.art, rec.base
+            set_art(icon, info, rec.art)
+        end
+        if rec.pic and rec.pic ~= "None" then
+            edit.badge = "rd_item_pic"
+            local size = math.floor(math.min(w, h) * 0.4)
+            picture(slot, edit.badge, rec.pic, w - size - 3, 3, size, size, nil, alpha)
+        elseif rec.trade then
+            edit.badge = "rd_trade"
+            local badge = slot:GetChild("invSlotState")
+            local y = math.floor(h / 2) - 4
+            if badge and badge:IsVisible() == 1 then y = math.max(y, badge:GetY() + badge:GetHeight()) end
+            local c = control(slot, "richtext", edit.badge, 5, y, w - 8, 13)
+            c:EnableHitTest(0)
+            c:SetText("{ol}{s10}NoTrade")
+            c:SetAlpha(alpha)
+        end
+    end
+
+    function MINI_ADDONS_RD_BAG_CHANGED()
+        state.bag_dirty = true
+    end
+
+    local function merged(slot)
+        local mark = slot:GetUserValue("NX_INV_DUP")
+        return mark and mark:sub(1, 1) == "D"
+    end
+
+    -- Keep coordinates and IDs, never UI objects. A slot can be cleared,
+    -- recycled or moved while the bag is open.
+    local function lookup(frame, edit, sets)
+        local t = edit.tab
+        local set = sets[t] or INV_FIXED_SLOTSET_OF_TAB(frame, t)
+        sets[t] = set
+        if not set or edit.index >= set:GetSlotCount() then return end
+        local slot = set:GetSlotByIndex(edit.index)
+        local icon = slot and slot:GetIcon()
+        local info = icon and icon:GetInfo()
+        if info and info:GetIESID() == edit.guid and info.type == edit.type then
+            return slot, icon, info
+        end
+        return slot
+    end
+
+    local function undo(frame, bag, takeover)
+        if not frame or not bag or not INV_FIXED_SLOTSET_OF_TAB then return end
+        local sets = {}
+        for _, edit in ipairs(bag.edits) do
+            local slot, icon, info = lookup(frame, edit, sets)
+            if slot then
+                if edit.badge then slot:RemoveChild(edit.badge) end
+                if edit.border then
+                    for i = 1, 4 do slot:RemoveChild("rd_edge_" .. i) end
+                end
+            end
+            if info then
+                if edit.art and not takeover and info:GetImageName() == edit.art then
+                    set_art(icon, info, edit.base)
+                end
+                if edit.hit and slot:GetUserIValue("INV_SLOT_ALPHA") == 100 and not merged(slot)
+                    and INV_REFRESH_SLOT_FILTER_ALPHA and INV_FIXED_SLOT_BY_GUID then
+                    local current = INV_FIXED_SLOT_BY_GUID(frame, edit.guid)
+                    local current_icon = current and current:GetIcon()
+                    if current_icon and current_icon:GetInfo():GetIESID() == edit.guid
+                        and current:GetUserIValue("INV_SLOT_ALPHA") == 100 and not merged(current) then
+                        INV_REFRESH_SLOT_FILTER_ALPHA(frame, 0, edit.guid)
+                    end
+                end
+            end
+        end
+    end
+
+    -- Local drag/drop and reapplying the same query need not send a message.
+    -- Probe a bounded number of affected slots rather than polling all bags.
+    local function changed(frame, bag)
+        local sets = {}
+        for i = 1, math.min(12, #bag.edits) do
+            bag.cursor = bag.cursor % #bag.edits + 1
+            local edit = bag.edits[bag.cursor]
+            local slot, _, info = lookup(frame, edit, sets)
+            if not info or slot:GetUserIValue("INV_SLOT_ALPHA") ~= edit.alpha
+                or (edit.art and info:GetImageName() == edit.base)
+                or (edit.badge and not slot:GetChild(edit.badge))
+                or (edit.border and not slot:GetChild("rd_edge_1")) then return true end
+        end
+        return false
+    end
+
+    local function apply(bag, slot, t, i)
+        local icon = slot and slot:GetIcon()
+        local info = icon and icon:GetInfo()
+        if not info or merged(slot) then return end
+        local alpha = slot:GetUserIValue("INV_SLOT_ALPHA")
+        if alpha ~= 100 and alpha ~= dim then return end
+        local search = alpha == dim and #bag.words > 0
+        if not search and not bag.paint then return end
+        local guid = info:GetIESID()
+        local item = session.GetInvItemByGuid(guid)
+        if not item or item.type ~= info.type or item:GetIESID() ~= guid then return end
+        local obj = GetIES(item:GetObject())
+        if not obj or not obj.ClassName then return end
+        local kind, sub = INV_GET_ITEM_TAG(obj)
+        local pass = bag.filter == "All" or kind == bag.filter and
+            (bag.detail == "None" or bag.detail == "All" or sub == bag.detail)
+        local hit = search and pass and extra_match(obj, bag.words)
+        local rec
+        if bag.paint then
+            rec = bag.classes[info.type]
+            if not rec then
+                local cls = GetClassByType("Item", info.type)
+                rec = cls and decoration(cls, kind, sub) or {}
+                bag.classes[info.type] = rec
+            end
+        end
+        if not hit and not (rec and (rec.color or not bag.borders and (rec.pic or rec.art or rec.trade))) then
+            return
+        end
+        local edit = {tab = t, index = i, type = info.type, guid = guid, alpha = hit and 100 or alpha, hit = hit}
+        bag.edits[#bag.edits + 1] = edit
+        if hit then
+            bag.hit = true
+            highlight(slot)
+        end
+        if rec then decorate(slot, icon, info, edit, rec, bag.borders, edit.alpha) end
+    end
+
+    local function update_bag()
+        local frame = ui.GetFrame("inventory")
+        local old = state.bag
+        local visible = frame and frame:IsVisible() == 1
+        local mod, search, merge, merge_map = plus(frame)
+        local reason
+        if state.left_map or not visible then reason = "wait_bag"
+        elseif not (INV_FIXED_SLOTSET_OF_TAB and INV_GET_ITEM_TAG and type(INV_TAB_COUNT) == "number") then
+            reason = "wait_ui"
+        end
+        if not INV_REFRESH_SLOT_FILTER_ALPHA or not INV_FIXED_SLOT_BY_GUID then search = search or "wait_ui" end
+        local paint = prefs.inventory_mod and status.inventory_mod ~= "failed"
+            and (not mod or mod == "frames_only" or mod == "limited_plus")
+        local find = prefs.icor_status_search and status.icor_status_search ~= "failed" and not search
+        local handoff = prefs.icor_status_search and search == "wait_search"
+        if reason or not (paint or find or handoff) then
+            undo(frame, old, mod == "frames_only")
+            state.bag = nil
+            return reason or mod, reason or search
+        end
+        if ui.GetLiftIcon and ui.GetLiftIcon() then
+            state.bag_dirty = true
+            return mod, search
+        end
+        local cap = frame:GetUserValue("SEARCH_CAP")
+        local filter, detail = frame:GetUserValue("INV_QUICK_FILTER"), frame:GetUserValue("INV_FILTER_DETAIL")
+        local tab = child(frame, "inventype_Tab")
+        local selected = tab and tab:GetSelectItemIndex() or 0
+        local signature = table.concat({tostring(paint), tostring(find), mod or "", search or "", merge or "",
+            selected, frame:GetUserValue("SLOT_APPLY_FUNC"),
+            frame:GetUserValue("CUSTOM_RBTN_SCP"), filter, detail, cap}, "\n")
+        if old and not state.bag_dirty and old.signature == signature and old.merge_map == merge_map
+            and not changed(frame, old) then
+            return mod, search
+        end
+        state.bag_dirty = nil
+        undo(frame, old, mod == "frames_only")
+        local bag = {signature = signature, words = {}, edits = {}, classes = {}, cursor = 0,
+            filter = filter == "None" and "All" or filter, detail = detail, paint = paint,
+            borders = mod ~= nil, plus_search = search == "wait_search", merge_map = merge_map}
+        state.bag = bag
+        if cap ~= "None" and cap ~= "" then
+            -- A Plus option change alone need not reset the last query.
+            -- Use the normal filter path once on handoff, without jumping tabs.
+            if old and old.plus_search ~= bag.plus_search and (old.hit or find) and INV_FIXED_APPLY_FILTER then
+                INV_FIXED_APPLY_FILTER(frame, false)
+            end
+            if find then
+                for word in cap:lower():gsub("　", " "):gmatch("%S+") do bag.words[#bag.words + 1] = word end
+            end
+        end
+        if paint or #bag.words > 0 then
+            for t = 0, INV_TAB_COUNT do
+                local slots = INV_FIXED_SLOTSET_OF_TAB(frame, t)
+                if slots then
+                    for i = 0, slots:GetSlotCount() - 1 do
+                        apply(bag, slots:GetSlotByIndex(i), t, i)
+                    end
+                elseif t == selected then
+                    -- The frame may be shown before the client builds its bags.
+                    state.bag_dirty = true
+                end
+            end
+        end
+        bag.classes = nil
+        if #bag.edits > 0 or old and #old.edits > 0 then frame:Invalidate() end
+        return mod, search
+    end
+
+    local function update(key)
+        if not state.bag_checked then
+            state.bag_mod, state.bag_search = update_bag()
+            state.bag_checked = true
+        end
+        if key == "inventory_mod" then return state.bag_mod end
+        return state.bag_search
+    end
+
+    local function clear()
+        -- An earlier enabled switch may already have reconciled both settings
+        -- during this refresh. Do not clear its freshly rebuilt decorations.
+        if not state.bag or state.active and state.bag_checked then return end
+        local frame = ui.GetFrame("inventory")
+        undo(frame, state.bag, plus(frame) == "frames_only")
+        state.bag, state.bag_checked = nil, nil
+        if frame then frame:Invalidate() end
+    end
+
+    features.inventory_mod = {update = function() return update("inventory_mod") end, stop = clear}
+    features.icor_status_search = {update = function() return update("icor_status_search") end, stop = clear}
+end
+
 local function stop(key)
     if state.running and state.running[key] then
         local ok = pcall(features[key].stop)
@@ -1791,6 +2190,7 @@ local function stop_all()
 end
 
 local function refresh(selection)
+    state.bag_checked = nil
     local changed = false
     state.active = state.ready and not state.duplicate and not prefs.paused
     for _, key in ipairs(selection or keys) do
@@ -1833,7 +2233,9 @@ local function switch_tip(key)
     if prefs.paused then return tr("paused") end
     local reason = status[key]
     if not reason then return "" end
-    if reason == "held" or reason == "failed" then return tr(reason) end
+    if reason == "frames_only" or reason == "limited_plus" or reason == "held" or reason == "failed" then
+        return tr(reason)
+    end
     return tr("waiting") .. "  " .. tr(key) .. "{nl}" .. tr(reason)
 end
 
@@ -1925,6 +2327,9 @@ end
 
 function MINI_ADDONS_RD_CLEAR_SEEN()
     seen = {}
+    state.left_map, state.bag_checked = true, nil
+    stop("inventory_mod")
+    stop("icor_status_search")
 end
 
 -- Keep plain names and image keys only while browsing. Reuse at most 24 rows.
@@ -2413,7 +2818,7 @@ local function render_header(frame, mutable)
     local reason = state.duplicate and "duplicate" or not state.ready and "loading"
         or state.retry and "retry" or state.read_only and "invalid" or state.unsaved and "unsaved"
         or main and prefs.paused and "paused"
-    local title = main and "Mini Addons RD   v0.7.0"
+    local title = main and "Mini Addons RD   v0.8.0"
         or state.view == "settings" and tr("settings")
         or state.view == "reset" and tr("reset") or tr("import")
     local resume = main and prefs.paused and mutable
@@ -2730,6 +3135,10 @@ function MINI_ADDONS_RD_ON_INIT(addon, frame)
     end
     addon:RegisterMsg("REQ_PLAYER_CONTENTS_RECORD", "MINI_ADDONS_RD_RECORD")
     addon:RegisterMsg("EQUIP_ITEM_LIST_GET", "MINI_ADDONS_RD_EQUIP_CHANGED")
+    for _, msg in ipairs({"INV_REARRANGE_RESULT", "INV_ITEM_POST_REMOVE", "UPDATE_LOCK_STATE",
+        "UPDATE_ITEM_REPAIR", "UPDATE_ITEM_APPRAISAL"}) do
+        addon:RegisterMsg(msg, "MINI_ADDONS_RD_BAG_CHANGED")
+    end
     for _, msg in ipairs({"INV_ITEM_ADD", "INV_ITEM_REMOVE", "INV_ITEM_CHANGE_COUNT", "INV_ITEM_LIST_GET",
         "ITEM_PROP_UPDATE", "ACCOUNT_UPDATE", "MSG_SUCCESS_ENCHANT_SKILL", "MSG_FAIL_ENCHANT_SKILL"}) do
         addon:RegisterMsg(msg, "MINI_ADDONS_RD_MATERIAL_CHANGED")

@@ -1,6 +1,6 @@
 # Mini Addons RD
 
-**v0.7.0 試用版** · [English](#english)
+**v0.8.0 試用版** · [English](#english)
 
 Tree of Savior の画面表示と操作を 5 つのタブから選べます。New Nexus Addons と Nexus Addons P は不要です。設定の保存にはクライアント付属の `json_imc.lua` を使います。
 
@@ -10,7 +10,7 @@ Tree of Savior の画面表示と操作を 5 つのタブから選べます。Ne
 2. 手動導入用 ZIP の `data/` と `addons/` をゲームの同名フォルダーに統合します。`source/` は開発用です。IPF だけで導入するときは空の `addons/mini_addons_rd/` も用意します。
 3. ログイン後、**Mini RD**（初期位置は画面左） を押します。新規導入時は全項目 OFF です。使いたい行の右にあるスイッチを押してください。左端の二本線をドラッグするとボタンを移動できます。
 
-v0.6.0 から更新すると、PT バフの選択などは維持され、追加の 8 項目は OFF で始まります。「装備」タブを含む各タブで使いたいものだけを ON にしてください。再取り込みは不要です。
+v0.7.0 の設定と PT バフの選択はそのまま使えます。追加した **所持品スロットの表示加工** と **イコルの OR 検索** は、どちらも OFF で始まります。「装備」タブで使いたい方を ON にしてください。再取り込みは不要です。
 
 **Mini !** と表示された場合、旧版または P 版の読み込みを検出して RD を停止しています。ゲームを終了し、重複する IPF を確認してください。
 
@@ -39,9 +39,27 @@ v0.6.0 から更新すると、PT バフの選択などは維持され、追加�
 
 ウィンドウ右上の **×** または Esc で表示タブに戻ります。「PT バフの絞り込み」の右端のスイッチを ON にすると、ほかの PT メンバーの通常バフのうち選んだものだけが表示されます。デバフ、自分のバフ、分離バフはそのままです。標準欄の枠数を上限に左から詰めます。選択が空のとき、OFF にしたとき、一括停止中は標準表示に戻ります。
 
-以前の選択を引き継ぐ場合は、**歯車 → 旧設定を引き継ぐ** で移行元を選び、**PT バフのみ** を選択して **バフのみ適用** を押します。既存の 24 項目は変わりません。取り込み前の件数は、旧版で選んだバフのうち現行の PT 欄で使えるものと対象外のものです。使えるバフがない場合や一覧を読めない場合は、PT バフの選択とスイッチを変更しません。
+以前の選択を引き継ぐ場合は、**歯車 → 旧設定を引き継ぐ** で移行元を選び、**PT バフのみ** を選択して **バフのみ適用** を押します。ほかの項目は変わりません。取り込み前の件数は、旧版で選んだバフのうち現行の PT 欄で使えるものと対象外のものです。使えるバフがない場合や一覧を読めない場合は、PT バフの選択とスイッチを変更しません。
 
-## 25 項目の動作と制限
+## 所持品の表示加工とイコル検索
+
+「装備」の 2 つのスイッチを個別に切り替えられます。どちらも標準のバッグと超過枠で動作します。
+
+- **所持品スロットの表示加工** は、製造書に完成品、通常カードに絵柄、スキルジェムにスキルの画像、アシスターカードにモンスターの画像を表示します。取引不可のイコルには `NoTrade` が付きます。エーテルジェムや一部の旧世代のイコル・ベルト・ショルダーには色枠を加えます。
+- **イコルの OR 検索** を ON にして、所持品の検索欄で `力 敏捷` と入力し、検索を実行すると、いずれかを含むオプションがあるイコルが明るく表示されます。RD では半角・全角スペースのどちらでも区切れます。複数語のときは品名、レジェンド接頭辞、イヤリングの職名も対象です。カテゴリと詳細条件は維持されます。追加の一致はバッグ内だけに反映され、標準のタブの印や自動移動は変わりません。
+
+### Inventory Plus と併用するとき
+
+| Inventory Plus の状態 | RD の動作 |
+| --- | --- |
+| 「インベントリスロット改造」が ON | RD は等級枠だけを追加します。 |
+| 「イコルオプション検索」が ON | 検索は Inventory Plus が担当します。RD の検索を使うには、そちらの検索を OFF にします。 |
+| 「アイテム個数まとめ」が ON | まとめて薄く表示された重複分は検索で強調しません。 |
+| 「分類表示」を開いている間 | 2 項目とも待機します。「バッグ表示」に戻すと自動で再開します。 |
+
+RD のスイッチは ON のままです。オレンジ色の ON にカーソルを合わせると、分担や待機の理由を確認できます。
+
+## 27 項目の動作と制限
 
 | タブ | スイッチ | 動作 |
 | --- | --- | --- |
@@ -70,6 +88,8 @@ v0.6.0 から更新すると、PT バフの選択などは維持され、追加�
 | 装備 | ヴァカリネ装備通知 | レイド内で加護付き装備を 5 点以上検出すると、一度だけ本人に通知します。外部への送信はありません。 |
 | 装備 | 錬成スキルの説明 | スキル錬成の専用画面で、現在のスキルと候補のアイコンにカーソルを合わせると説明が出ます。 |
 | 装備 | 錬成素材をセット | 専用画面で装備を選び、必要な素材と数量が揃ったときにセットします。錬成開始と候補の確定は手動です。 |
+| 装備 | 所持品スロットの表示加工 | バッグに画像や等級枠、取引不可の表示を追加します。 |
+| 装備 | イコルの OR 検索 | 確定した検索語のいずれかに一致するオプションを持つイコルを強調します。 |
 
 各行のスイッチはクリックで切り替えます。つまみが左なら **OFF**、右なら **ON** です。オレンジ色の **ON** にカーソルを合わせると、待機の理由や競合・停止の状態を確認できます。たとえばレイド記録の窓が閉じているときは、開くと適用される旨が表示されます。待機中もクリックすると OFF になります。
 
@@ -83,16 +103,16 @@ RD を初めて使うアカウントで利用できる旧設定があれば、�
 2. 全タブを取り込む場合は、範囲の選択肢があれば **全項目** を選びます。**現在 → 引き継ぎ後** の一覧で、ON から OFF になる項目も確認してください。変更点が多い場合は一覧をスクロールできます。
 3. **まとめて適用** で全タブの変更を一度に保存します。**キャンセル** や画面を閉じる操作では取り込みません。変更がない場合は適用ボタンを表示しません。保存失敗時は既存の設定を維持します。
 
-対象は RD が対応する 25 機能の ON／OFF、入場時ズーム値、PT バフの選択です。旧設定にない値や無効な値は取り込みません。RD の表示サイズ、位置、一括停止状態、キャラクター別のオートキャスト記録はそのまま残ります。前回のヴェルニケの階層と BGM の選曲は RD で記憶した値を使います。
+対象は RD が対応する 27 機能の ON／OFF、入場時ズーム値、PT バフの選択です。旧設定にない値や無効な値は取り込みません。RD の表示サイズ、位置、一括停止状態、キャラクター別のオートキャスト記録はそのまま残ります。前回のヴェルニケの階層と BGM の選曲は RD で記憶した値を使います。
 
 - RD の保存先は `addons/mini_addons_rd/<AID>.json` です。旧設定と他アドオンの設定は変更しません。設定を読めないときは上書きを止めます。ゲーム終了後にファイルを退避し、必要に応じて同名の `.bak` から復元してください。
-- 以前の環境に戻すときは、ゲームを終了して `_mini_addons_rd-💧-v0.7.0.ipf` を `data/` の外に移します。元の IPF は利用するクライアントへの対応を確認してから戻してください。
+- 以前の環境に戻すときは、ゲームを終了して `_mini_addons_rd-💧-v0.8.0.ipf` を `data/` の外に移します。元の IPF は利用するクライアントへの対応を確認してから戻してください。
 
 ## 確認状況
 
-原版 56 項目のうち、上の **25 項目は配布 IPF から読み戻した Lua で模擬試験済み**です。v0.2.0 の実機で判明したレイド記録の重なりと RP ゲージの右寄りを修正しました。v0.3.0 でレイド記録の表示が改善したことを実機で確認しました。v0.3.1 でスイッチと RP の位置を調整しました。v0.4.1 の表示サイズは実機で確認しました。v0.5.0 でバフ名とページ数の表示が途中で切れたため、v0.6.0 で選択ウィンドウを作り直し、実機で外観を確認しました。3 言語・3 サイズで一覧と取り込みを模擬試験しました。戦闘中の PT バフの絞り込みと v0.7.0 の追加 8 項目は実機未確認です。日本語版の UI 定義・標準関数を照合し、New Nexus Addons v1.3.7 の Indun Panel、Quickslot Operate、Separate Buff Custom の関連関数を前後両方の順で読み込んで試験しました。実際の配置や表示の重なり、他アドオンとの同時動作は確認が必要です。
+原版 56 項目のうち、上の **27 項目は配布 IPF から読み戻した Lua で模擬試験済み**です。v0.2.0 の実機で判明したレイド記録の重なりと RP ゲージの右寄りを修正しました。v0.3.0 でレイド記録の表示が改善したことを実機で確認しました。v0.3.1 でスイッチと RP の位置を調整しました。v0.4.1 の表示サイズは実機で確認しました。v0.5.0 でバフ名とページ数の表示が途中で切れたため、v0.6.0 で選択ウィンドウを作り直し、実機で外観を確認しました。3 言語・3 サイズで一覧と取り込みを模擬試験しました。戦闘中の PT バフの絞り込み、v0.7.0 の追加 8 項目、v0.8.0 の所持品表示と検索は実機未確認です。日本語版の UI 定義・標準関数を照合し、New Nexus Addons v1.3.7 の Indun Panel、Quickslot Operate、Separate Buff Custom、Inventory Plus の関連関数を前後両方の順で読み込んで試験しました。実際の配置や表示の重なり、他アドオンとの同時動作は確認が必要です。
 
-別の 5 項目には標準 UI で使える機能があります。自分・他キャラクター・ボスのエフェクト濃度の個別保存、CH 名と混雑度の表示、コロニーの復活タイマーです。標準 Lua で模擬確認し、RD には重ねて実装していません。残る 26 項目は未収録です。この版には、所持品の自動使用、報酬受領、装備操作、会話選択、チャット送信の処理はありません。
+別の 5 項目には標準 UI で使える機能があります。自分・他キャラクター・ボスのエフェクト濃度の個別保存、CH 名と混雑度の表示、コロニーの復活タイマーです。標準 Lua で模擬確認し、RD には重ねて実装していません。残る 24 項目は未収録です。この版には、所持品の自動使用、報酬受領、装備操作、会話選択、チャット送信の処理はありません。
 
 [不具合の報告先](https://github.com/rinodrops/TOSAddon/issues)には、RD とクライアントのバージョン、併用アドオン、対象機能、再現操作、期待した結果と実際の結果をお知らせください。アカウント ID やキャラクター名は伏せてください。
 
@@ -100,13 +120,13 @@ RD を初めて使うアカウントで利用できる旧設定があれば、�
 
 ## English
 
-Mini Addons RD v0.7.0 runs without either Nexus edition. Exit the game, move any original Mini Addons, Nexus Addons P and older RD IPFs out of `data/` and keep their settings. New Nexus Addons can stay installed. Merge the manual ZIP's `data/` and `addons/` directories into the game directory. **Mini !** means RD detected the original or P and stopped.
+Mini Addons RD v0.8.0 runs without either Nexus edition. Exit the game, move any original Mini Addons, Nexus Addons P and older RD IPFs out of `data/` and keep their settings. New Nexus Addons can stay installed. Merge the manual ZIP's `data/` and `addons/` directories into the game directory. **Mini !** means RD detected the original or P and stopped.
 
 Open **Mini RD**. The underline marks the active tab. Click the gear at the top right for **General settings**. Under **UI size**, select **Small**, **Standard** or **Large**. The lighter segment shows the current size. The panel, launcher, shop buttons and daily quest window resize immediately. Use **Back** to return to the previous tab.
 
 New accounts start at **Standard**. RD saves your choice per account and keeps it when you update. If your version predates the size setting, **Small** preserves your previous layout.
 
-Click the switch next to an option to toggle it. The knob moves left for OFF and right for ON. All 25 start off on a fresh install. Updates from v0.6.0 preserve your existing choices and leave the eight new switches off. Drag the left edge to move the button. Under the gear, **Pause all** stops updates without clearing any switches. While paused, **Resume** is also available above the tabs. Confirm **Reset position** to reset the RD button, daily quest window and raid record. Hover over an amber **ON** switch to see why a feature is waiting or suspended. Clicking it turns the option off.
+Click the switch next to an option to toggle it. The knob moves left for OFF and right for ON. All 27 start off on a fresh install. Updates from v0.7.0 preserve existing choices and leave both new switches off. Drag the left edge to move the button. Under the gear, **Pause all** stops updates without clearing any switches. While paused, **Resume** is also available above the tabs. Confirm **Reset position** to reset the RD button, daily quest window and raid record. Hover over an amber **ON** switch to see why a feature is waiting or suspended. Clicking it turns the option off.
 
 | Tab | Options |
 | --- | --- |
@@ -114,7 +134,13 @@ Click the switch next to an option to toggle it. The knob moves left for OFF and
 | HUD | Zoom once on map entry, character name, hide quest list, trim party panel width, lower the standard window during matchmaking without accepting entry. |
 | Buttons | Hide up to eight instance buttons, show three shop shortcuts below the collapsed RD button in town, hide Kupole potions or the companion menu, resume a previously played song on the next town visit if the playlist still matches. |
 | Battle | Local ticket alert for six raids, translucent raid records with saved positioning and space for friends, movable revive window with one-time cursor positioning in mouse mode, per-character auto-cast preference, party death and revival alerts, Velnice floor memory and round notifications. |
-| Gear | Missing ark and seal alerts for 17 hard raid IDs, a local alert for five pieces with Vakarine’s Blessing, skill tooltips and material placement in the dedicated skill enchant window. Rolls and choices are manual. |
+| Gear | Missing ark and seal alerts for 17 hard raid IDs, a local alert for five pieces with Vakarine’s Blessing, skill tooltips and material placement in the dedicated skill enchant window. Rolls and choices are manual. This tab also includes bag slot decorations and ichor OR search. |
+
+**Gear → Bag slot decorations** adds card art, skill gem icons, recipe results, assister portraits and NoTrade labels on untradable ichors. Colored borders identify known aether gem tiers and some older ichors, belts and shoulders.
+
+**Gear → Ichor OR search** highlights ichors matching any of the space-separated terms in a submitted inventory search. Multiple terms also match item names, legend prefixes and earring classes. Extra hits appear in the regular bags and overflow slots. Category filters, tab indicators and navigation stay under the game's control.
+
+When Inventory Plus handles slot decoration, RD adds only grade borders. When its ichor search is active, RD leaves searches to Inventory Plus. Duplicates dimmed by item merging stay dim. Both RD options pause in category view and resume automatically in bag view.
 
 Open **Display → Filter party buffs ›**. Your choices carry over from v0.5.0. The picker opens on **Selected** if you have any choices, or **All** otherwise. Read down the left column first, then the right. Each page holds up to 24 entries. Smaller screens show fewer rows or a single column.
 
@@ -124,10 +150,10 @@ Open **Display → Filter party buffs ›**. Your choices carry over from v0.5.0
 
 Press Esc or click **×** in the top right to return to **Display**. Use the switch on the right to enable the filter. Only other members' regular buffs are filtered. Debuffs and your own buffs stay visible. Turning the filter off, clearing the selection or pausing RD restores the standard display.
 
-To keep the other 24 options when upgrading, choose **Import settings** under the gear, select the source, then choose **Party buffs only** and **Apply buffs**. The preview shows how many selected buffs are eligible or skipped. An unreadable or empty list leaves your filter unchanged.
+To keep your other settings when upgrading, choose **Import settings** under the gear, select the source, then choose **Party buffs only** and **Apply buffs**. The preview shows how many selected buffs are eligible or skipped. An unreadable or empty list leaves your filter unchanged.
 
-On first use, RD offers to import compatible settings for this account or **Start fresh**. Existing RD users keep their settings. To import again, use the gear and **Import settings**. Choose **Original** or **Nexus P** if both are available. Choose **All settings** if prompted. Review the changes across all five tabs and click **Apply all** once, or **Cancel** to keep the current values. RD can import the 25 supported switches, the entry zoom level and selected party buffs. Missing or invalid values are skipped. RD keeps its UI size, positions, pause state and individual auto-cast records. A failed save leaves the previous settings active.
+On first use, RD offers to import compatible settings for this account or **Start fresh**. Existing RD users keep their settings. To import again, use the gear and **Import settings**. Choose **Original** or **Nexus P** if both are available. Choose **All settings** if prompted. Review the changes across all five tabs and click **Apply all** once, or **Cancel** to keep the current values. RD can import the 27 supported switches, the entry zoom level and selected party buffs. Missing or invalid values are skipped. RD keeps its UI size, positions, pause state and individual auto-cast records. A failed save leaves the previous settings active.
 
 RD only writes to its own settings directory. It never clicks a revive button, uses tickets or items, equips gear, collects rewards, chooses dialog responses or sends chat. Exit the game and remove the RD IPF to uninstall.
 
-These 25 options have simulation coverage, including selected New Nexus Addons v1.3.7 callbacks in both load orders. The revised raid record was confirmed in game in v0.3.0. The size labels were checked in game in v0.4.1. The v0.6.0 picker layout was checked in game. In-combat filtering and the eight v0.7.0 additions have simulation coverage only. The Japanese client provides alternatives for five more options, covering three effect opacity settings, channel information and the colony respawn timer. The other 26 original options are absent from this preview. Please include versions and reproduction steps in [reports](https://github.com/rinodrops/TOSAddon/issues).
+These 27 options have simulation coverage, including selected New Nexus Addons v1.3.7 callbacks in both load orders. The revised raid record was confirmed in game in v0.3.0. The size labels were checked in game in v0.4.1. The v0.6.0 picker layout was checked in game. In-combat party buff filtering, the eight v0.7.0 additions and both v0.8.0 additions have simulation coverage only. The Japanese client provides alternatives for five more options, covering three effect opacity settings, channel information and the colony respawn timer. The other 24 original options are absent from this preview. Please include versions and reproduction steps in [reports](https://github.com/rinodrops/TOSAddon/issues).

@@ -3,8 +3,8 @@
 ## Mini Addons RD
 
 - 原作は ajinorisan（norisan）さんの [Mini Addons v1.8.1](https://github.com/ajinorisan/TOSAddon-public/blob/758465233c9de97b41d7292fade02aba5ddb31c7/mini_addons/mini_addons/mini_addons.lua#L92-L95) です。[原作者の利用条件](https://github.com/ajinorisan/TOSAddon-public/blob/758465233c9de97b41d7292fade02aba5ddb31c7/README.md#L5-L10) は、作者名が norisan のアドオンの改変・再配布を認めています。
-- pinnkoro さんの [Nexus Addons P v2.28.0](https://github.com/pinnkoro/TOSAddon/releases/tag/nexus_addons_p) の初期化の分離、PT 表示、[バフ一覧の抽出条件と保存形式](https://github.com/pinnkoro/TOSAddon/blob/65a887e996557bb78e1ee82ba4058f061b552341/nexus_addons_p/src/addons/mini_addons/buff_list/buff_list.lua)、ハードレイドの対象一覧、スキル錬成の補助、無効化時の復元を参考にしました。P 版の [MIT ライセンス全文](addons/mini_addons_rd/LICENSE) は、元の著作権表示を含めて配布 IPF 内の Lua にも収録しています。
-- rinodrops が独立した設定画面、読み取り専用の旧設定取り込み、現行 UI 向けの 25 項目を実装・保守します。New Nexus Addons は併用確認の対象です。配布物に含めていません。
+- pinnkoro さんの [Nexus Addons P v2.28.0](https://github.com/pinnkoro/TOSAddon/releases/tag/nexus_addons_p) の初期化の分離、PT 表示、[バフ一覧の抽出条件と保存形式](https://github.com/pinnkoro/TOSAddon/blob/65a887e996557bb78e1ee82ba4058f061b552341/nexus_addons_p/src/addons/mini_addons/buff_list/buff_list.lua)、ハードレイドの対象一覧、スキル錬成の補助、[所持品の等級判定](https://github.com/pinnkoro/TOSAddon/blob/65a887e996557bb78e1ee82ba4058f061b552341/nexus_addons_p/src/addons/mini_addons/inventory/inventory_open.lua#L211-L355)、無効化時の復元を参考にしました。P 版の [MIT ライセンス全文](addons/mini_addons_rd/LICENSE) は、元の著作権表示を含めて配布 IPF 内の Lua にも収録しています。
+- rinodrops が独立した設定画面、読み取り専用の旧設定取り込み、現行 UI 向けの 27 項目を実装・保守します。New Nexus Addons は併用確認の対象です。配布物に含めていません。
 
 ## tpJoyExt RD
 
