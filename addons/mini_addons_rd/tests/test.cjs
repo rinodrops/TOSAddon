@@ -9,7 +9,7 @@ const { open } = require('../../../tools/ipf.cjs');
 
 const id = 'mini_addons_rd';
 const { files, prefix, manual } = build(id);
-assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.8.0.ipf');
+assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.9.0.ipf');
 assert.equal(files.size, 2);
 const source = files.get(prefix + id + '.lua')().toString();
 const xml = files.get(prefix + id + '.xml')().toString();
@@ -18,7 +18,7 @@ assert.match(xml, /<timer name="refresh"/);
 assert.match(xml, /LBtnUpScp="MINI_ADDONS_RD_PANEL"/);
 assert.match(xml, /<groupbox name="options"/);
 const switches = [...xml.matchAll(/<checkbox name="toggle_(\d+)_(\d)"[^>]+\/>/g)];
-assert.equal(new Set(switches.map(m => m[1] + '_' + m[2])).size, 18);
+assert.equal(new Set(switches.map(m => m[1] + '_' + m[2])).size, 24);
 for (const [tag, pct] of switches) {
   assert(tag.includes('parent="options"') && tag.includes('skin="skillability_trait_switch"'));
   assert(tag.includes('visible="false"') && tag.includes('resizebytext="false"'));
@@ -27,7 +27,9 @@ for (const [tag, pct] of switches) {
 }
 const license = fs.readFileSync(path.join(__dirname, '../LICENSE'), 'utf8');
 assert(source.includes(license.replace(/\r\n/g, '\n').trim()));
-assert.doesNotMatch(source, /Indun_panel_|INVENTORY_TOTAL_LIST_GET|ICON_USE|UseByGUID|DialogTransaction|BroadMsg|inventory_accpropinv|g_invenTypeStrList|ui\.Chat\(|loadstring|dofile\(/i);
+const query = 'ui.Chat("/memberinfo " .. name)';
+assert.equal(source.split(query).length, 2);
+assert.doesNotMatch(source.replace(query, ''), /Indun_panel_|INVENTORY_TOTAL_LIST_GET|ICON_USE|UseByGUID|DialogTransaction|BroadMsg|inventory_accpropinv|g_invenTypeStrList|ReqChangeProperty|RequestWeeklyBossRankingInfoList|CRAFT_DETAIL_CRAFT_EXEC|ui\.Chat\s*\(|loadstring|dofile\(/i);
 
 const quote = text => {
   assert(!text.includes(']======]'));
@@ -41,19 +43,24 @@ function fixtures(base) {
   if (fs.existsSync(path.join(base, 'client.json.gz'))) return [read('client'), read('addons')];
   const data = {}, addons = {};
   const wanted = {
+    325831: ['addon.ipf/chatpopup_main/chatpopup_main.lua'],
+    346206: ['ui.ipf/uiscp/chat.lua'],
+    402201: ['ui.ipf/uiscp/link.lua'],
+    407247: ['shared.ipf/script/lib_recipe.lua'],
     340085: ['addon.ipf/indun_editmsgbox/indun_editmsgbox.lua'],
     362229: ['addon.ipf/solo_d_timer/solo_d_timer.lua', 'addon.ipf/bgmplayer/bgmplayer.lua'],
     409316: ['addon.ipf/indunenter/indunenter.lua'],
-    367699: ['addon.ipf/restart_contents/restart_contents.xml'],
+    367699: ['addon.ipf/reroll_item_option/reroll_item_option.lua', 'addon.ipf/restart_contents/restart_contents.xml'],
     378067: ['addon.ipf/charbaseinfo1_my/charbaseinfo1_my.xml'],
     389073: ['shared.ipf/script/shared_item_relic.lua'],
-    417421: ['addon.ipf/induninfo/induninfo.lua', 'addon.ipf/questinfoset_2/questinfoset_2.lua', 'addon.ipf/buff_separatedlist/buff_separatedlist.xml',
+    417421: ['addon.ipf/itemcraft/itemCraft.lua', 'addon.ipf/party/party.lua', 'addon.ipf/reroll_item/reroll_item.lua',
+      'addon.ipf/induninfo/induninfo.lua', 'addon.ipf/questinfoset_2/questinfoset_2.lua', 'addon.ipf/buff_separatedlist/buff_separatedlist.xml',
       'addon.ipf/restart/restart.lua', 'addon.ipf/headsupdisplay/headsupdisplay.lua',
       'addon.ipf/raid_record/raid_record.xml', 'addon.ipf/raid_record/raid_record.lua',
       'ui.ipf/baseskinset/skillability_trait_controls.xml'],
-    417551: ['ui.ipf/uiscp/lib_ui.lua', 'addon.ipf/sysmenu/sysmenu.xml', 'ui.ipf/baseskinset/baseskinset.xml'],
+    417551: ['addon.ipf/induninfo_class_selector/induninfo_class_selector.lua', 'ui.ipf/uiscp/lib_ui.lua', 'addon.ipf/sysmenu/sysmenu.xml', 'ui.ipf/baseskinset/baseskinset.xml'],
     417731: ['ui.ipf/baseskinset/sacred_frame.xml'],
-    417723: ['addon.ipf/common_skill_enchant/common_skill_enchant.lua', 'addon.ipf/partyinfo/partyinfo.lua', 'ui.ipf/uixml/controlset.xml',
+    417723: ['addon.ipf/chatframe/chatframe.lua', 'addon.ipf/common_skill_enchant/common_skill_enchant.lua', 'addon.ipf/partyinfo/partyinfo.lua', 'ui.ipf/uixml/controlset.xml',
       'addon.ipf/channel/channel.lua', 'addon.ipf/systemoption/systemoption.lua', 'addon.ipf/sysmenu/sysmenu.lua',
       'addon.ipf/petcommand/petcommand.lua', 'addon.ipf/inventory/inventory.lua', 'shared.ipf/script/inventory_item_tags.lua']
   };
@@ -140,7 +147,29 @@ if (process.argv[2]) {
   assert.match(inv, /^function INV_FIXED_SLOTSET_OF_TAB\(frame, t\)/m);
   assert.match(inv, /^function INV_FIXED_SLOT_BY_GUID\(frame, guid\)/m);
   assert.doesNotMatch(source, /(?:function\s+|_G\.)INV_FIXED_APPLY_FILTER|GetInvItemSortedList/);
+  const craft = data['addon.ipf/itemcraft/itemCraft.lua'].src;
+  const link = data['ui.ipf/uiscp/link.lua'].src;
+  const chat = data['ui.ipf/uiscp/chat.lua'].src;
+  const recipe = data['shared.ipf/script/lib_recipe.lua'].src;
+  assert.match(stock('reroll_item'), /'PROPERTY_CSET_' \.\. ctrl_count/);
+  assert.match(stock('reroll_item_option'), /get_option_value_range_icor/);
+  assert.match(stock('induninfo'), /return weeklyRows.state, weeklyDetail.state, weeklyRows.snapshot, selectedJob/);
+  assert.match(stock('induninfo'), /function INDUNINFO_TRY_COMBAT_WEEKLY_RANK\(week, job\)/);
+  assert.match(stock('induninfo_class_selector'), /function GET_JOB_LIST\(baseJobID\)/);
+  assert.match(craft, /"EACHMATERIALITEM_" \.\. i,/);
+  const functions = (s, ...names) => names.map(name => select(s, new RegExp('^function ' + name + '\\([^]*?^end\\b', 'm')));
   const helpers = [
+    'function TEST_HELPERS()',
+    ...functions(craft, 'CRAFT_RECIPE_FOCUS', 'ITMCRAFT_BUTTON_UP', 'ITEMCRAFT_SET_MATERIAL_REGISTERED'),
+    ...functions(recipe, 'GET_MATERIAL_VALIDATION_SCRIPT', 'IS_VALID_RECIPE_MATERIAL_BY_NAME', 'GET_RECIPE_MATERIAL_INFO'),
+    select(inv, /^local INV_FIXED_SLOTSET = .*$/m),
+    ...functions(inv, 'IS_TEMP_LOCK', 'INVENTORY_OP_POP', 'INV_FIXED_IS_FIXED_SLOT'),
+    ...functions(stock('chatpopup_main'), '_PROCESS_MOVE_MAIN_POPUPCHAT_FRAME'),
+    ...functions(stock('party'), 'LINK_PARTY_INVITE'),
+    ...functions(chat, 'GET_CHATFRAME', 'SET_CHAT_TEXT_TO_CHATFRAME'),
+    ...functions(link, 'LINK_MAP_POS', 'SET_LINK_TEXT'),
+    ...functions(stock('chatframe'), 'CHAT_RBTN_POPUP'),
+    'end',
     select(data['shared.ipf/script/inventory_item_tags.lua'].src, /^function INV_GET_ITEM_TAG\([^]*?^end\b/m),
     select(inv, /^local INV_SLOT_LIFETIME = [^]*?^local function _INV_SET_SLOT_ALPHA\([^]*?^end\b/m),
     select(inv, /^local INV_FILTER_DIM_ALPHA = [^]*?^local function _INV_FILTER_PASS\([^]*?^end\b/m),

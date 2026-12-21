@@ -31,8 +31,9 @@ local pages = {
     {"display", "daily_quest", "pt_info", "relic_gauge", "separated_buff", "party_buff"},
     {"hud", "auto_zoom", "pc_name", "quest_hide", "party_info", "automatch_layer"},
     {"buttons", "mini_btn", "market_display", "cupole_portion", "pet_ring", "bgm"},
-    {"content", "multiple_item", "raid_record", "restart_move", "auto_cast", "chat_recv", "velnice"},
-    {"equipment", "equip_info", "vakarine", "enchant_tooltip", "skill_enchant", "inventory_mod", "icor_status_search"}
+    {"content", "multiple_item", "raid_record", "restart_move", "auto_cast", "chat_recv", "velnice", "boss_rank"},
+    {"equipment", "equip_info", "vakarine", "enchant_tooltip", "skill_enchant", "inventory_mod", "icor_status_search", "reroll_option", "auto_craft"},
+    {"social", "chat_frame", "memberinfo", "chat_new_btn"}
 }
 local keys, max_rows = {}, 0
 for _, page in ipairs(pages) do
@@ -40,6 +41,31 @@ for _, page in ipairs(pages) do
     for i = 2, #page do keys[#keys + 1] = page[i] end
 end
 local messages = {
+    social = {"交流", "Chat", "소셜"},
+    reroll_option = {"オプション数値表", "Option ranges", "옵션 수치표"},
+    auto_craft = {"製造素材と数量をセット", "Fill crafting materials", "제작 재료 및 수량 등록"},
+    boss_rank = {"週ボスのビルド集計", "Weekly boss builds", "주간 보스 빌드 집계"},
+    chat_frame = {"追加チャット窓の移動拡張", "Extend chat window drag", "추가 채팅창 이동 범위 확장"},
+    memberinfo = {"メンバー情報を追加", "Member info in menus", "멤버 정보 메뉴 추가"},
+    chat_new_btn = {"チャットのリンクボタン", "Chat link buttons", "채팅 링크 버튼"},
+    wait_roll = {"オプション設定で対象を選択してください。", "Select a reroll target.", "옵션 재설정 대상을 선택하세요."},
+    wait_week = {"週ボスのランキングを開くと使えます。", "Open the weekly boss ranking.", "주간 보스 순위를 열어 주세요."},
+    chat_map = {"現在地を挿入", "Link current position", "현재 위치 링크"},
+    chat_pt = {"PT 募集リンクを挿入", "Insert party invite", "파티 초대 링크"},
+    chat_bag = {"所持品を開閉。Ctrl＋左クリックでリンク", "Toggle inventory. Ctrl + click an item to link it.", "인벤토리 열기/닫기. Ctrl + 클릭으로 아이템 링크"},
+    chat_join = {"PT 設定でリンク参加を許可してください。", "Enable link joining in your party settings first.", "파티 설정에서 링크 가입을 허용하세요."},
+    member = {"メンバー情報", "Member info", "멤버 정보"},
+    limits = {"上限", "Max", "최대"},
+    weekly = {"ビルド集計", "Builds", "빌드 집계"},
+    week_title = {"第 %d 週 · 上位 %d チーム", "Week %d · Top %d teams", "%d주차 · 상위 %d팀"},
+    week_one = {"この系統を集計", "Scan class tree", "계열 집계"},
+    week_all = {"全系統を集計", "Scan all trees", "전체 집계"},
+    week_stop = {"集計を中止", "Stop scan", "집계 중단"},
+    week_progress = {"取得済み %d / %d 職", "%d / %d classes loaded", "%d / %d 클래스 수신"},
+    week_timeout = {"応答待ち終了", "Timed out", "시간 초과"},
+    week_partial = {"取得分のみ", "Partial", "일부"},
+    week_done = {"取得完了", "Loaded", "수신 완료"},
+    week_help = {"職別上位の記録から同一チーム・同一ダメージの職を集計します。", "Combines matching team and damage entries from class rankings.", "클래스별 같은 팀과 피해량의 기록을 집계합니다."},
     automatch_layer = {"自動マッチ画面を背面に", "Lower matching window", "매칭 창을 뒤로"},
     bgm = {"街で選択曲を再生", "Play town BGM", "마을에서 선택곡 재생"},
     chat_recv = {"PT の死亡・復活通知", "Party death and revival", "파티 사망 및 부활 알림"},
@@ -96,13 +122,13 @@ local messages = {
     buff_skip = {"PT バフの一覧を読めないため変更しません。", "Buff list unavailable. Kept current settings.", "버프 목록 오류로 기존 설정을 유지합니다."},
     wait_buffs = {"項目名を押して表示するバフを選んでください。", "Click the label to choose buffs to show.", "항목을 눌러 표시할 버프를 선택하세요."},
     wait_catalog = {"バフ情報を取得できないため標準表示を維持します。", "Buff data unavailable. Keeping the game layout.", "버프 정보가 없어 기본 표시를 유지합니다."},
-    display = {"表示", "Display", "표시"},
+    display = {"表示", "View", "표시"},
     ui_scale = {"表示サイズ", "UI size", "UI 크기"},
     scale_100 = {"小", "Small", "작게"},
     scale_115 = {"標準", "Standard", "기본"},
     scale_130 = {"大", "Large", "크게"},
     hud = {"画面", "HUD", "화면"},
-    buttons = {"ボタン", "Buttons", "버튼"},
+    buttons = {"ボタン", "Tools", "버튼"},
     content = {"戦闘", "Battle", "전투"},
     auto_zoom = {"入場時ズーム", "Zoom", "확대"},
     pc_name = {"左上にキャラクター名", "Character name", "캐릭터 이름"},
@@ -360,7 +386,9 @@ end
 local optional = {
     automatch_layer = true, bgm = true, chat_recv = true, velnice = true,
     equip_info = true, vakarine = true, enchant_tooltip = true, skill_enchant = true,
-    inventory_mod = true, icor_status_search = true
+    inventory_mod = true, icor_status_search = true,
+    reroll_option = true, auto_craft = true, boss_rank = true,
+    chat_frame = true, memberinfo = true, chat_new_btn = true
 }
 local function load_prefs()
     local data, bad = read_json(state.path, true)
@@ -454,7 +482,8 @@ local import_keys = {
     "mini_btn", "market_display", "cupole_portion", "pet_ring",
     "multiple_item", "raid_record", "restart_move", "auto_cast", "party_buff",
     "automatch_layer", "bgm", "chat_recv", "velnice", "equip_info", "vakarine", "enchant_tooltip", "skill_enchant",
-    "inventory_mod", "icor_status_search"
+    "inventory_mod", "icor_status_search",
+    "reroll_option", "auto_craft", "boss_rank", "chat_frame", "memberinfo", "chat_new_btn"
 }
 
 local function read_source(path)
@@ -1792,6 +1821,14 @@ do
     end}
 end
 
+local function category_view(frame)
+    local author = _G.ADDONS and _G.ADDONS.yomae
+    local nx = author and author._NEXUS_ADDONS
+    local body = frame and frame:GetChild("inventoryGbox")
+    body = body and body:GetChild("nx_tree_body")
+    return (nx and nx.invtree and nx.invtree.shown) or (body and body:IsVisible() == 1), nx
+end
+
 -- The fixed bags belong to the client. Inventory Plus has separate switches
 -- for decorations and search, and a separate set of slots in category view.
 do
@@ -1801,12 +1838,8 @@ do
         [540] = "FFFF657E", [560] = "FFFF657E"}
 
     local function plus(frame)
-        local author = _G.ADDONS and _G.ADDONS.yomae
-        local nx = author and author._NEXUS_ADDONS
-        local tree = nx and nx.invtree
-        local body = frame and frame:GetChild("inventoryGbox")
-        body = body and body:GetChild("nx_tree_body")
-        if (tree and tree.shown) or (body and body:IsVisible() == 1) then
+        local tree, nx = category_view(frame)
+        if tree then
             return "wait_tree", "wait_tree"
         end
         local settings = nx and nx.settings and nx.settings.inventory_plus
@@ -2299,63 +2332,6 @@ end
 -- Session-only history. Member names and member IDs are never recorded.
 -- Keep observations across GAME_START only while this Lua session and the
 -- current character both survive the map change.
-local seen = {}
-local function remember_party()
-    local player = session.GetMySession and session.GetMySession()
-    local cid = player and tostring(player:GetCID())
-    if not cid or not cid:match("^%d+$") or cid == "0" then
-        seen = {}
-        return
-    end
-    if seen.owner ~= cid then seen = {owner = cid, ids = {}} end
-    if not state.active then return end
-    local list = session.party.GetPartyMemberList(PARTY_NORMAL)
-    if not list then return end
-    for i = 0, list:Count() - 1 do
-        local member = list:Element(i)
-        if member and tostring(member:GetAID()) ~= state.aid and member:GetMapID() > 0
-            and member:GetChannel() >= 0 then
-            for j = 0, member:GetBuffCount() - 1 do
-                local n = member:GetBuffIDByIndex(j)
-                if n and not seen.ids[n] and regular(GetClassByType("Buff", n)) then
-                    seen.ids[n] = true
-                end
-            end
-        end
-    end
-end
-
-function MINI_ADDONS_RD_CLEAR_SEEN()
-    seen = {}
-    state.left_map, state.bag_checked = true, nil
-    stop("inventory_mod")
-    stop("icor_status_search")
-end
-
--- Keep plain names and image keys only while browsing. Reuse at most 24 rows.
-local function catalog()
-    local list, count = GetClassList("Buff")
-    if not list or not count or count == 0 then return end
-    local entries = {}
-    for i = 0, count - 1 do
-        local cls = GetClassByIndexFromList(list, i)
-        local image = selectable(cls)
-        if image then
-            local title = dictionary.ReplaceDicIDInCompStr(cls.Name)
-            if title and title ~= "" then
-                entries[#entries + 1] = {id = cls.ClassID, name = title, lower = title:lower(), image = image}
-            end
-        end
-    end
-    table.sort(entries, function(a, b)
-        if a.lower == b.lower then return a.id < b.id end
-        return a.lower < b.lower
-    end)
-    if #entries > 0 then return entries end
-end
-
-local picker_id = id .. "_buff_picker"
-
 -- Set the bounds before applying text, including on recycled rows. Otherwise
 -- the previous caption's width can determine where the client truncates it.
 local function fixed_label(parent, name, x, y, w, h, size, value, align)
@@ -2413,6 +2389,756 @@ local function short_title(frame, entry, width)
     entry.width, entry.caption = width, text
     return text
 end
+
+-- Bind only while the feature is enabled. Later wrappers may retain our
+-- callback, so an inactive link in the chain must remain a pass-through.
+do
+    local hooks = {}
+    local function pack(...)
+        return {n = select("#", ...), ...}
+    end
+
+    local function enabled(key)
+        return state.active and not state.left_map and prefs[key] and status[key] ~= "failed"
+    end
+
+    local function bind(key, name, handler)
+        local before = _G[name]
+        if hooks[name] then
+            local h = hooks[name]
+            h.active = before == h.callback
+            return h.active
+        end
+        if type(before) ~= "function" then return false end
+        local h = {key = key, original = before, active = true}
+        h.callback = function(...)
+            if not h.active or not enabled(key) then return before(...) end
+            return handler(before, ...)
+        end
+        hooks[name], _G[name] = h, h.callback
+        return true
+    end
+
+    local function unbind(key)
+        for name, h in pairs(hooks) do
+            if h.key == key then
+                h.active = false
+                if _G[name] == h.callback then _G[name], hooks[name] = h.original, nil end
+            end
+        end
+    end
+
+    -- Show the cap beside each existing option. Keep native selection,
+    -- help buttons and the candidate window's own open/close behavior.
+    local function remove_cap(row)
+        if not row then return end
+        local cap = row:GetChild("rd_cap")
+        if not cap then return end
+        local text = row:GetChild("property_name")
+        if text and text:GetWidth() == cap:GetUserIValue("RD_LIMIT") then
+            text:Resize(cap:GetUserIValue("RD_WIDTH"), text:GetHeight())
+        end
+        row:RemoveChild("rd_cap")
+    end
+
+    local function clear_caps(box)
+        if box then
+            for i = 0, box:GetChildCount() - 1 do remove_cap(box:GetChildByIndex(i)) end
+        end
+    end
+
+    local function close_options()
+        local pane = ui.GetFrame("reroll_item_option")
+        if state.own_options and pane and pane:IsVisible() == 1 then ui.CloseFrame("reroll_item_option") end
+        state.own_options, state.roll_key = nil, nil
+    end
+
+    local function stop_roll()
+        clear_caps(child(ui.GetFrame("reroll_item"), "currentGbox_inner"))
+        close_options()
+    end
+
+    local function show_cap(row, obj, range, name, value)
+        local text = row:GetChild("property_name")
+        value = tonumber(value)
+        if not text or not name or name == "None" or not value or not range then return remove_cap(row) end
+        local ok, low, high = pcall(range, obj, name)
+        if not ok or not tonumber(high) or not tonumber(low) or tonumber(high) < tonumber(low) then
+            return remove_cap(row)
+        end
+        local width = math.min(109, math.floor(row:GetWidth() / 3))
+        local limit = row:GetWidth() - width - 38
+        local cap = row:GetChild("rd_cap")
+        if not cap and text:GetWidth() > limit then
+            cap = control(row, "richtext", "rd_cap", limit + 3, 10, width, 20)
+            if text:GetEventScript(ui.LBUTTONUP) == "REROLL_ITEM_OPTION_LBTN_CLICK" then
+                cap:SetEventScript(ui.LBUTTONUP, "REROLL_ITEM_OPTION_LBTN_CLICK")
+                cap:SetEventScriptArgNumber(ui.LBUTTONUP, text:GetEventScriptArgNumber(ui.LBUTTONUP))
+            else
+                cap:EnableHitTest(0)
+            end
+            cap:SetUserValue("RD_WIDTH", text:GetWidth())
+            cap:SetUserValue("RD_LIMIT", limit)
+            text:Resize(limit, text:GetHeight())
+        end
+        if cap then
+            local tone = value >= tonumber(high) and "{#99edb4}" or "{#ffe198}"
+            local caption = "{ol}{s14}" .. tone .. tr("limits") .. " " .. GET_COMMAED_STRING(high)
+            if cap:GetText() ~= caption then cap:SetText(caption) end
+        end
+    end
+
+    local function roll()
+        local f = ui.GetFrame("reroll_item")
+        local box = f and f:IsVisible() == 1 and child(f, "currentGbox_inner")
+        local slot = box and child(f, "slot")
+        local item = slot and GET_SLOT_ITEM(slot)
+        local obj = item and GetIES(item:GetObject())
+        if not obj then
+            if state.roll_key then stop_roll() end
+            return "wait_roll"
+        end
+        local group = TryGetProp(obj, "GroupName", "None")
+        local range
+        if group == "Icor" and shared_item_goddess_icor then range = shared_item_goddess_icor.get_option_value_range_icor
+        elseif group == "BELT" and shared_item_belt then range = shared_item_belt.get_option_value_range_equip
+        elseif group == "SHOULDER" and shared_item_shoulder then range = shared_item_shoulder.get_option_value_range_equip end
+        if not range then stop_roll() return "wait_ui" end
+        local fixed = tonumber(TryGetProp(obj, "RerollIndex", 0)) or 0
+        local result = TryGetProp(obj, "RerollStr", "None")
+        local index = tonumber(f:GetUserValue("CURRENT_INDEX"))
+        local key = table.concat({item:GetIESID(), fixed, index or 0, result}, ":")
+        local candidates = {}
+        if result ~= "None" then
+            for entry in result:gmatch("[^;]+") do
+                local name, value = entry:match("^([^/]+)/([^/]+)")
+                candidates[#candidates + 1] = {name, value}
+            end
+        end
+        for i = 1, math.max(MAX_RANDOM_OPTION_COUNT, 1 + #candidates) do
+            local row = box:GetChild("PROPERTY_CSET_" .. i)
+            if row then
+                local n = fixed > 0 and fixed or i
+                local name = TryGetProp(obj, "RandomOption_" .. n, "None")
+                local value = TryGetProp(obj, "RandomOptionValue_" .. n, 0)
+                if i > 1 and result ~= "None" then
+                    local candidate = candidates[i - 1] or {}
+                    name, value = candidate[1], candidate[2]
+                end
+                show_cap(row, obj, range, name, value)
+            end
+        end
+        local pane = ui.GetFrame("reroll_item_option")
+        if state.own_options and (not pane or pane:IsVisible() == 0) then state.own_options = nil end
+        if not index or index < 1 or result ~= "None" then
+            close_options()
+        elseif state.roll_key ~= key and (not pane or pane:IsVisible() == 0) then
+            ui.OpenFrame("reroll_item_option")
+            state.own_options = true
+        end
+        state.roll_key = key
+    end
+    features.reroll_option = {update = roll, stop = stop_roll}
+
+    -- CRAFT_RECIPE_FOCUS resets the client's working list and builds
+    -- material controls synchronously. Never fill a stale or collapsed row.
+    local function fill_recipe(page, row)
+        local f = page:GetTopParentFrame()
+        if f:GetName() ~= "itemcraft" or f:IsVisible() ~= 1 or f:GetUserValue("IDSPACE") ~= "Recipe"
+            or f:GetUserValue("ITEM_CRAFT_NOW_FOCUSED_CSET_NAME") ~= row:GetName()
+            or row:GetUserIValue("DETAILMODE") ~= 1 or page:GetUserIValue("minimized") ~= 0 then return end
+        local up = GET_CHILD(row, "upDown", "ui::CNumUpDown")
+        local recipe = GetClass("Recipe", row:GetName())
+        if not up or not recipe or up:GetNumber() ~= 1 or session.GetItemIDList():Count() ~= 0 then return end
+        if GET_MATERIAL_VALIDATION_SCRIPT(recipe) ~= "IS_VALID_RECIPE_MATERIAL_BY_NAME" then return end
+        local valid = IS_VALID_RECIPE_MATERIAL_BY_NAME
+        if type(valid) ~= "function" then return end
+        local pending, used, maximum = {}, {}, nil
+        for i = 1, 5 do
+            if TryGetProp(recipe, "Item_" .. i .. "_1", "None") ~= "None" then
+                local need, count, cls, entry, _, choices = GET_RECIPE_MATERIAL_INFO(recipe, i, GetMyPCObject())
+                local set = row:GetChild("EACHMATERIALITEM_" .. i)
+                need, count = tonumber(need), tonumber(count)
+                -- Individual equipment and alternate ingredients need a human choice.
+                if choices or not entry or not cls or not set or not need or need <= 0 or not count
+                    or entry.isLockState ~= false or entry.type ~= cls.ClassID or used[entry.type]
+                    or set:GetUserValue("MATERIAL_IS_SELECTED") ~= "nonselected"
+                    or set:GetUserValue("ClassName") ~= cls.ClassName then return end
+                local slot = GET_CHILD(set, "slot", "ui::CSlot")
+                local obj = GetIES(entry:GetObject())
+                local inventory = ui.GetFrame("inventory")
+                if not slot or not slot:GetIcon() or not obj or not inventory or IS_TEMP_LOCK(inventory, entry)
+                    or IS_EQUIP(obj) or not valid(cls.ClassName, obj)
+                    or slot:GetEventScriptArgNumber(ui.DROP) ~= cls.ClassID
+                    or tonumber(slot:GetEventScriptArgString(ui.DROP)) ~= need then return end
+                local available = math.floor(math.min(entry.count, count) / need)
+                if available < 1 then return end
+                maximum = math.min(maximum or available, available)
+                used[entry.type] = true
+                pending[#pending + 1] = {set = set, slot = slot, entry = entry, need = need}
+            end
+        end
+        if not maximum then return end
+        for _, mat in ipairs(pending) do
+            local guid = mat.entry:GetIESID()
+            local icon = mat.slot:GetIcon()
+            session.AddItemID(guid, mat.need)
+            mat.set:SetUserValue(mat.set:GetName(), guid)
+            SET_ITEM_TOOLTIP_BY_OBJ(icon, mat.entry)
+            mat.slot:SetEventScript(ui.RBUTTONUP, "CRAFT_ITEM_CANCEL")
+            mat.slot:SetEventScriptArgString(ui.RBUTTONUP, guid)
+            icon:SetColorTone("FFFFFFFF")
+            ITEMCRAFT_SET_MATERIAL_REGISTERED(mat.set, true)
+            hide(mat.set, "btn")
+        end
+        up:SetNumberValue(maximum)
+        ITMCRAFT_BUTTON_UP(up)
+        INVENTORY_UPDATE_ICONS(ui.GetFrame("inventory"))
+    end
+
+    local function recipe_focus(before, page, row, ...)
+        local result = pack(before(page, row, ...))
+        local ok, err = pcall(fill_recipe, page, row)
+        if not ok then
+            status.auto_craft, state.redraw = "failed", true
+            print("[Mini Addons RD] Could not fill recipe: " .. tostring(err))
+        end
+        return unpack(result, 1, result.n)
+    end
+    features.auto_craft = {
+        update = function()
+            if not bind("auto_craft", "CRAFT_RECIPE_FOCUS", recipe_focus) then return "wait_ui" end
+        end,
+        stop = function() unbind("auto_craft") end
+    }
+
+    -- Preserve the native drag lifecycle and saved popup positions. Convert
+    -- the viewport and pointer to the same UI units on wide displays.
+    local function bounds(frame)
+        local sx, sy = ui.GetRatioWidth(), ui.GetRatioHeight()
+        if sx <= 0 or sy <= 0 then return end
+        local w, h = ui.GetSceneWidth(), ui.GetSceneHeight()
+        if w <= 0 or h <= 0 then return end
+        local width, height = math.floor(w / sx), math.floor(h / sy)
+        return math.max(0, width - frame:GetWidth()), math.max(0, height - frame:GetHeight()), sx, sy
+    end
+
+    local function drag(before, frame, ...)
+        if not frame:GetName():match("^chatpopup_%d+$") or mouse.IsLBtnPressed() == 0 then
+            return before(frame, ...)
+        end
+        local w, h, sx, sy = bounds(frame)
+        if not w then return before(frame, ...) end
+        local x, y = GET_MOUSE_POS()
+        x = frame:GetUserIValue("BEFORE_W") + x / sx - frame:GetUserIValue("MOUSE_X")
+        y = frame:GetUserIValue("BEFORE_H") + y / sy - frame:GetUserIValue("MOUSE_Y")
+        frame:SetOffset(clamp(x, w), clamp(y, h))
+        return 1
+    end
+    features.chat_frame = {
+        update = function()
+            if not (ui.GetSceneWidth and ui.GetSceneHeight and ui.GetRatioWidth and ui.GetRatioHeight
+                and GET_MOUSE_POS and mouse and mouse.IsLBtnPressed) then return "wait_ui" end
+            if not bind("chat_frame", "_PROCESS_MOVE_MAIN_POPUPCHAT_FRAME", drag) then return "held" end
+            if mouse.IsLBtnPressed() == 1 then return end
+            for name in pairs(g_chatmainpopoupframename or {}) do
+                local f = name:match("^chatpopup_%d+$") and ui.GetFrame(name)
+                if f and f:IsVisible() == 1 then
+                    local w, h = bounds(f)
+                    if w and (f:GetX() < 0 or f:GetX() > w or f:GetY() < 0 or f:GetY() > h) then
+                        f:SetOffset(clamp(f:GetX(), w), clamp(f:GetY(), h))
+                    end
+                end
+            end
+        end,
+        stop = function() unbind("chat_frame") end
+    }
+
+    local links = {{"chat_map", "button_pos_img"}, {"chat_pt", "btn_partyshare"}, {"chat_bag", "sysmenu_inv"}}
+
+    local function chat_edit()
+        local f = ui.GetFrame("chat")
+        if f and f:IsVisible() == 1 then return GET_CHILD(f, "mainchat", "ui::CEditControl") end
+    end
+
+    function MINI_ADDONS_RD_LINK(_, _, arg)
+        if not enabled("chat_new_btn") or not chat_edit() then return end
+        if arg == "chat_bag" then
+            ui.ToggleFrame("inventory")
+        elseif arg == "chat_pt" then
+            local team = session.party.GetPartyInfo()
+            if not team then return ui.SysMsg(ClMsg("NotBelongsToParty")) end
+            local obj = GetIES(team:GetObject())
+            -- LINK_PARTY_INVITE also changes the party policy when disabled.
+            if not obj or obj.AllowLinkJoin ~= 1 then return ui.SysMsg(tr("chat_join")) end
+            LINK_PARTY_INVITE()
+        elseif arg == "chat_map" then
+            -- The map picture may not have been opened on this map yet.
+            if world and world.GetActorPos and session.GetMyHandle then
+                local pos = world.GetActorPos(session.GetMyHandle())
+                if pos and pos.x and pos.z then return LINK_MAP_POS(session.GetMapName(), pos.x, pos.z) end
+            end
+            local f = ui.GetFrame("map")
+            local map, me = child(f, "map"), child(f, "my")
+            if not me or not map or map:GetWidth() <= 0 or map:GetHeight() <= 0 then return end
+            local x, y = GET_C_XY(me)
+            local name = session.GetMapName()
+            local prop = geMapTable.GetMapProp(name)
+            if not prop then return end
+            local point = prop:MinimapPosToWorldPos(x + me:GetWidth() / 2 - map:GetX(),
+                y + me:GetHeight() / 2 - map:GetY(), map:GetWidth(), map:GetHeight())
+            if point then LINK_MAP_POS(name, point.x, point.y) end
+        end
+    end
+
+    local function link_target(frame, slot)
+        local edit = chat_edit()
+        if not edit or not slot or not LINK_ITEM_TEXT or not INV_FIXED_IS_FIXED_SLOT
+            or not INV_FIXED_IS_FIXED_SLOT(slot) or frame:GetTopParentFrame():GetName() ~= "inventory"
+            or keyboard.IsKeyPressed("LCTRL") == 1 or keyboard.IsKeyPressed("RCTRL") == 1 then return end
+        local bag = ui.GetFrame("inventory")
+        if not bag or bag:IsVisible() == 0 or category_view(bag)
+            or bag:GetUserValue("SLOT_APPLY_FUNC") ~= "None"
+            or bag:GetUserValue("CUSTOM_RBTN_SCP") ~= "None" then return end
+        local icon = slot:GetIcon()
+        local info = icon and icon:GetInfo()
+        if info then return info:GetIESID(), edit:GetText(), edit:GetLinkCount() end
+    end
+
+    local function pop_item(before, f, slot, ...)
+        local ok, guid, text, count = pcall(link_target, f, slot)
+        local result = pack(before(f, slot, ...))
+        if ok and guid then
+            local valid, now, after, links_now = pcall(link_target, f, slot)
+            if valid and now == guid and text == after and count == links_now then
+                local item = session.GetInvItemByGuid(guid)
+                if item then pcall(LINK_ITEM_TEXT, item) end
+            end
+        end
+        return unpack(result, 1, result.n)
+    end
+
+    local function stop_links()
+        unbind("chat_new_btn")
+        local f = ui.GetFrame("chat")
+        if f then
+            for _, link in ipairs(links) do f:RemoveChild("rd_" .. link[1]) end
+            if state.chat_width and f:GetWidth() == state.chat_width + 105 then
+                f:Resize(state.chat_width, f:GetHeight())
+            end
+        end
+        state.chat_width = nil
+    end
+
+    local function show_links()
+        local f = ui.GetFrame("chat")
+        if not f or f:GetWidth() < 120 or not f:GetChild("button_emo") or not f:GetChild("mainchat")
+            or not LINK_MAP_POS or not LINK_PARTY_INVITE then return "wait_ui" end
+        if state.chat_width and f:GetWidth() ~= state.chat_width + 105 then
+            stop_links()
+            state.chat_conflict = true
+        end
+        if state.chat_conflict or f:GetChild("party_btn") then return "held" end
+        if not bind("chat_new_btn", "INVENTORY_OP_POP", pop_item) then stop_links() return "held" end
+        if not state.chat_width then
+            state.chat_width = f:GetWidth()
+            f:Resize(state.chat_width + 105, f:GetHeight())
+        end
+        for i, link in ipairs(links) do
+            local name = "rd_" .. link[1]
+            if not f:GetChild(name) then
+                local x = state.chat_width - 42 + 35 * (i - 1)
+                local b = control(f, "button", name, x, 1, 34, 34)
+                b:SetSkinName("None")
+                b:SetText("{img " .. link[2] .. " 31 31}")
+                b:SetTextTooltip(font(14) .. tr(link[1]))
+                b:SetEventScript(ui.LBUTTONUP, "MINI_ADDONS_RD_LINK")
+                b:SetEventScriptArgString(ui.LBUTTONUP, link[1])
+            end
+        end
+    end
+    features.chat_new_btn = {update = show_links, stop = function()
+        stop_links()
+        state.chat_conflict = nil
+    end}
+
+    -- Attach a single callback to the native menu while it is being built.
+    -- Never place a team name in a script string or retain it across menus.
+    local function safe_team(name)
+        return type(name) == "string" and #name > 0 and #name <= 128 and name ~= "None"
+            and not name:gsub("[_%-]", ""):find("[%c%s%p]") and (not GETMYFAMILYNAME or GETMYFAMILYNAME() ~= name)
+    end
+
+    local function party_name(kind, aid)
+        local entry = session.party.GetPartyMemberInfoByAID(kind, aid)
+        return entry and entry:GetName()
+    end
+
+    local menus = {
+        CHAT_RBTN_POPUP = function(_, ctrl) return ctrl:GetUserValue("TARGET_NAME") end,
+        POPUP_GUILD_MEMBER = function(parent, ctrl)
+            local aid = parent:GetUserValue("AID")
+            if aid == "None" then aid = ctrl:GetUserValue("AID") end
+            return party_name(PARTY_GUILD, aid)
+        end,
+        CONTEXT_PARTY = function(_, _, aid)
+            if session.world.IsIntegrateServer() and not session.world.IsIntegrateIndunServer() then return end
+            return party_name(PARTY_NORMAL, aid)
+        end,
+        SHOW_PC_CONTEXT_MENU = function(handle)
+            local target = info.GetTargetInfo(handle)
+            local actor = world.GetActor(handle)
+            if target and target.IsDummyPC ~= 1 and actor and actor:IsMyPC() == 0 and info.IsPC(handle) == 1 then
+                return actor:GetPCApc():GetFamilyName()
+            end
+        end,
+        POPUP_DUMMY = function(_, target) return target.name end,
+        POPUP_FRIEND_COMPLETE_CTRLSET = function(_, ctrl)
+            local friend = session.friends.GetFriendByAID(FRIEND_LIST_COMPLETE, ctrl:GetUserValue("AID"))
+            return friend and friend:GetInfo():GetFamilyName()
+        end
+    }
+
+    local member_seq = 0
+    function MINI_ADDONS_RD_MEMBER(seq)
+        if not enabled("memberinfo") or seq ~= member_seq then return end
+        local name = state.member_target
+        state.member_target = nil
+        if safe_team(name) then ui.Chat("/memberinfo " .. name) end
+    end
+
+    local function open_member(before, resolve, ...)
+        if not state.in_menu then state.member_target = nil end
+        local ok, name = pcall(resolve, ...)
+        if not ok or state.in_menu or not safe_team(name) then return before(...) end
+        local open = ui.OpenContextMenu
+        local function intercept(context, ...)
+            if state.in_menu then
+                state.in_menu = nil
+                member_seq = member_seq + 1
+                state.member_target = name
+                pcall(ui.AddContextMenuItem, context, tr("member"), "MINI_ADDONS_RD_MEMBER(" .. member_seq .. ")")
+            end
+            return open(context, ...)
+        end
+        if not pcall(function() ui.OpenContextMenu = intercept end) then return before(...) end
+        state.in_menu = true
+        local result = pack(pcall(before, ...))
+        state.in_menu = nil
+        if ui.OpenContextMenu == intercept then ui.OpenContextMenu = open end
+        if not result[1] then error(result[2], 0) end
+        return unpack(result, 2, result.n)
+    end
+
+    local function member_handler(resolve)
+        return function(before, ...) return open_member(before, resolve, ...) end
+    end
+    features.memberinfo = {
+        update = function()
+            if not ui.AddContextMenuItem or not ui.OpenContextMenu or not ui.Chat then return "wait_ui" end
+            local found = false
+            for name, resolve in pairs(menus) do
+                if bind("memberinfo", name, member_handler(resolve)) then found = true end
+            end
+            if not found then return "wait_ui" end
+        end,
+        stop = function()
+            unbind("memberinfo")
+            state.member_target = nil
+        end
+    }
+
+    -- Keep the native selected ranking intact. Cache confirmed rows by class
+    -- for the selected week and only collect additional classes on request.
+    local builds_id = id .. "_builds"
+    local function close_builds()
+        local frame = ui.GetFrame(builds_id)
+        if frame then frame:ShowWindow(0) end
+        if state.builds then state.builds.open, state.builds.scan = false, nil end
+    end
+
+    local function stop_builds()
+        close_builds()
+        local f = ui.GetFrame("induninfo")
+        if f and f:GetChild("rd_builds") then f:RemoveChild("rd_builds") end
+        state.builds = nil
+    end
+
+    local function weekly_view()
+        local f = ui.GetFrame("induninfo")
+        if not f or f:IsVisible() ~= 1 or not INDUNINFO_WEEKLY_STATE or not GET_JOB_LIST
+            or not WEEKLY_BOSS_RANK_WEEKNUM_NUMBER or not INDUNINFO_TRY_COMBAT_WEEKLY_RANK then return end
+        local tab = GET_CHILD_RECURSIVELY(f, "tab", "ui::CTabControl")
+        if not tab or tab:GetSelectItemIndex() ~= 3 then return end
+        local rank, detail, snapshot, job = INDUNINFO_WEEKLY_STATE()
+        local week = WEEKLY_BOSS_RANK_WEEKNUM_NUMBER()
+        if week > 0 and job and rank == "ready" and detail == "ready" and snapshot and snapshot.rows then
+            return f, week, job, snapshot
+        end
+    end
+
+    local function jobs_for_week(week)
+        local b = {week = week, page = 1, jobs = {}, names = {}, trees = {}, results = {}}
+        for i = 1, 5 do
+            local base = i * 1000 + 1
+            for _, cls in ipairs(GET_JOB_LIST(base)) do
+                local key = cls.ClassID
+                if not b.names[key] then
+                    b.jobs[#b.jobs + 1] = key
+                    b.trees[key] = base
+                    b.names[key] = dictionary.ReplaceDicIDInCompStr(cls.Name)
+                end
+            end
+        end
+        return b
+    end
+
+    -- The client can supply damage as an integer string. Avoid losing the
+    -- low digits to a floating point conversion when comparing two records.
+    local function greater(a, b)
+        return #a > #b or (#a == #b and a > b)
+    end
+
+    local function summarize(b)
+        local best, list, loaded = {}, {}, 0
+        for _, job in ipairs(b.jobs) do
+            local rows = b.results[job]
+            if rows then
+                loaded = loaded + 1
+                for _, row in ipairs(rows) do
+                    local name, dmg = row[1], tostring(row[2]):gsub(",", "")
+                    if type(row[2]) == "number" then dmg = string.format("%.0f", row[2]) end
+                    if name and name ~= "" and dmg:match("^%d+$") and dmg ~= "0" then
+                        local entry = best[name]
+                        if not entry or greater(dmg, entry.damage) then
+                            entry = {name = name, damage = dmg, jobs = {}}
+                            best[name] = entry
+                        end
+                        if entry.damage == dmg and entry.last ~= job then
+                            entry.jobs[#entry.jobs + 1] = b.names[job]
+                            entry.last = job
+                        end
+                    end
+                end
+            end
+        end
+        for _, row in pairs(best) do list[#list + 1] = row end
+        table.sort(list, function(a, c)
+            if a.damage == c.damage then return a.name < c.name end
+            return greater(a.damage, c.damage)
+        end)
+        b.list, b.count, b.loaded = list, math.min(#list, 100), loaded
+        b.pages = math.max(1, math.ceil(b.count / 10))
+        b.page = math.min(b.page, b.pages)
+    end
+
+    local function build_button(frame, op, x, y, w, title)
+        return button(frame, "rd_" .. op, x, y, w, title, "MINI_ADDONS_RD_BUILDS", op)
+    end
+
+    local function draw_builds(b)
+        if not b.open then return end
+        if b.dirty then summarize(b) end
+        local f = ui.GetFrame(builds_id)
+        if not f then
+            f = assert(ui.CreateNewFrame("notice_on_pc", builds_id, 0, 0, 0, 0))
+            AUTO_CAST(f)
+            hide(f, "icon")
+            f:SetSkinName("blackbox_op_80")
+            f:SetLayerLevel(103)
+            f:EnableMove(1)
+            f:EnableHittestFrame(1)
+        end
+        if b.scale ~= prefs.ui_scale then
+            b.scale = prefs.ui_scale
+            f:Resize(px(620), px(394))
+            place(f, (ui.GetClientInitialWidth() - f:GetWidth()) / 2, (ui.GetClientInitialHeight() - f:GetHeight()) / 2)
+        end
+        rd_label(f, "title", 14, 10, 348, 25, 16, tr("week_title"):format(b.week, b.count))
+        build_button(f, "close", 574, 6, 36, "×")
+        build_button(f, "tree", 12, 41, 139, tr("week_one")):ShowWindow(b.scan and 0 or 1)
+        build_button(f, "all", 159, 41, 139, tr("week_all")):ShowWindow(b.scan and 0 or 1)
+        build_button(f, "stop", 12, 41, 139, tr("week_stop")):ShowWindow(b.scan and 1 or 0)
+        local note = b.timeout and tr("week_timeout") or tr(b.loaded == #b.jobs and "week_done" or "week_partial")
+        rd_label(f, "progress", 310, 46, 304, 23, 13, tr("week_progress"):format(b.loaded, #b.jobs) .. "  " .. note)
+        rd_label(f, "help", 12, 77, 596, 22, 13, "{#b9d9ef}" .. tr("week_help"))
+        for i = 1, 10 do
+            local pos, y = (b.page - 1) * 10 + i, 103 + (i - 1) * 25
+            local row = pos <= b.count and b.list[pos]
+            if row then
+                local title = pos .. ".  " .. row.name:gsub("[{}]", "")
+                local jobs = table.concat(row.jobs, " / ")
+                local damage = row.damage:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
+                local team = fixed_label(f, "team" .. i, 12, y, 170, 23, 14, short_title(f, {name = title}, 170))
+                local value = fixed_label(f, "damage" .. i, 186, y, 170, 23, 14,
+                    "{#ffe198}" .. short_title(f, {name = damage}, 170), "right")
+                local classes = fixed_label(f, "jobs" .. i, 360, y, 248, 23, 14, short_title(f, {name = jobs}, 248))
+                for _, c in ipairs({team, value, classes}) do
+                    c:EnableHitTest(1)
+                    c:SetTextTooltip(font(14) .. title .. "{nl}" .. damage .. "{nl}" .. jobs)
+                end
+            else
+                hide(f, "team" .. i)
+                hide(f, "damage" .. i)
+                hide(f, "jobs" .. i)
+            end
+        end
+        build_button(f, "prev", 190, 357, 66, "<")
+        fixed_label(f, "page", 271, 359, 78, 23, 14, b.page .. " / " .. b.pages, "center")
+        build_button(f, "next", 364, 357, 66, ">")
+        f:ShowWindow(1)
+        b.dirty = nil
+    end
+
+    local function same_view(b)
+        if not b or not enabled("boss_rank") then return false end
+        local f, week, job, snapshot = weekly_view()
+        return f and b.week == week and b.job == job and b.snapshot == snapshot
+    end
+
+    function MINI_ADDONS_RD_BUILDS(_, _, op)
+        local b = state.builds
+        if op == "close" or not same_view(b) then return close_builds() end
+        if op == "open" then b.open = true
+        elseif not b.open then return
+        elseif op == "prev" then b.page = math.max(1, b.page - 1)
+        elseif op == "next" then b.page = math.min(b.pages, b.page + 1)
+        elseif op == "stop" then b.scan = nil
+        elseif not b.scan and (op == "all" or op == "tree") then
+            local queue = {}
+            for _, job in ipairs(b.jobs) do
+                if not b.results[job] and (op == "all" or b.trees[job] == b.trees[b.job]) then
+                    queue[#queue + 1] = job
+                end
+            end
+            b.timeout = nil
+            if #queue > 0 then b.scan = {queue = queue, index = 1, ticks = 0} end
+        end
+        draw_builds(b)
+    end
+
+    function MINI_ADDONS_RD_RANK_RECEIVED(_, _, job, week)
+        local b = state.builds
+        local scan = b and b.scan
+        job, week = tonumber(job), tonumber(week)
+        if not scan or not job or job ~= scan.pending or week ~= b.week then return end
+        if not same_view(b) then
+            b.scan, b.dirty = nil, true
+            return
+        end
+        local api, rows = session.weeklyboss, {}
+        for i = 0, api.GetRankInfoListSize() - 1 do
+            rows[#rows + 1] = {api.GetRankInfoTeamName(i), api.GetRankInfoDamage(i)}
+        end
+        b.results[job], b.dirty = rows, true
+        scan.index, scan.pending, scan.ticks = scan.index + 1, nil, 0
+        if not scan.queue[scan.index] then b.scan = nil end
+    end
+
+    local function update_builds()
+        local f, week, job, snapshot = weekly_view()
+        local b = state.builds
+        if not f then
+            if b then
+                close_builds()
+                hide(ui.GetFrame("induninfo"), "rd_builds")
+            end
+            return "wait_week"
+        end
+        if not b or b.week ~= week then
+            close_builds()
+            b = jobs_for_week(week)
+            state.builds = b
+        end
+        if not b.names[job] then close_builds() hide(f, "rd_builds") return "wait_week" end
+        if b.job ~= job or b.snapshot ~= snapshot then
+            b.job, b.snapshot, b.results[job], b.dirty, b.scan = job, snapshot, snapshot.rows, true, nil
+            b.page, b.timeout = 1, nil
+        end
+        local btn = f:GetChild("rd_builds")
+        if not btn then
+            btn = control(f, "button", "rd_builds", f:GetWidth() - 228, 8, 126, 28)
+            btn:SetSkinName("test_gray_button")
+            btn:SetText("{ol}{s15}" .. tr("weekly"))
+            btn:SetEventScript(ui.LBUTTONUP, "MINI_ADDONS_RD_BUILDS")
+            btn:SetEventScriptArgString(ui.LBUTTONUP, "open")
+        end
+        btn:ShowWindow(1)
+        local scan = b.scan
+        if scan then
+            local window = ui.GetFrame(builds_id)
+            if not window or window:IsVisible() == 0 then return close_builds() end
+            scan.ticks = scan.ticks + 1
+            if scan.ticks > 24 then
+                b.scan, b.timeout, b.dirty = nil, true, true
+            elseif not scan.pending then
+                -- The built-in gate handles throttling and requests already in flight.
+                scan.pending = scan.queue[scan.index]
+                if not INDUNINFO_TRY_COMBAT_WEEKLY_RANK(week, scan.pending) then scan.pending = nil end
+            end
+        end
+        if b.open and (b.dirty or b.scale ~= prefs.ui_scale) then draw_builds(b) end
+    end
+    features.boss_rank = {update = update_builds, stop = stop_builds}
+end
+
+local seen = {}
+local function remember_party()
+    local player = session.GetMySession and session.GetMySession()
+    local cid = player and tostring(player:GetCID())
+    if not cid or not cid:match("^%d+$") or cid == "0" then
+        seen = {}
+        return
+    end
+    if seen.owner ~= cid then seen = {owner = cid, ids = {}} end
+    if not state.active then return end
+    local list = session.party.GetPartyMemberList(PARTY_NORMAL)
+    if not list then return end
+    for i = 0, list:Count() - 1 do
+        local member = list:Element(i)
+        if member and tostring(member:GetAID()) ~= state.aid and member:GetMapID() > 0
+            and member:GetChannel() >= 0 then
+            for j = 0, member:GetBuffCount() - 1 do
+                local n = member:GetBuffIDByIndex(j)
+                if n and not seen.ids[n] and regular(GetClassByType("Buff", n)) then
+                    seen.ids[n] = true
+                end
+            end
+        end
+    end
+end
+
+function MINI_ADDONS_RD_CLEAR_SEEN()
+    seen = {}
+    state.left_map, state.bag_checked = true, nil
+    stop("inventory_mod")
+    stop("icor_status_search")
+    for _, key in ipairs({"reroll_option", "auto_craft", "boss_rank", "chat_frame", "memberinfo", "chat_new_btn"}) do stop(key) end
+end
+
+-- Keep plain names and image keys only while browsing. Reuse at most 24 rows.
+local function catalog()
+    local list, count = GetClassList("Buff")
+    if not list or not count or count == 0 then return end
+    local entries = {}
+    for i = 0, count - 1 do
+        local cls = GetClassByIndexFromList(list, i)
+        local image = selectable(cls)
+        if image then
+            local title = dictionary.ReplaceDicIDInCompStr(cls.Name)
+            if title and title ~= "" then
+                entries[#entries + 1] = {id = cls.ClassID, name = title, lower = title:lower(), image = image}
+            end
+        end
+    end
+    table.sort(entries, function(a, b)
+        if a.lower == b.lower then return a.id < b.id end
+        return a.lower < b.lower
+    end)
+    if #entries > 0 then return entries end
+end
+
+local picker_id = id .. "_buff_picker"
 
 -- Keep the row order fixed until a deliberate tab or search change. In
 -- particular, clearing a check on the Selected tab must allow a second click.
@@ -2818,7 +3544,7 @@ local function render_header(frame, mutable)
     local reason = state.duplicate and "duplicate" or not state.ready and "loading"
         or state.retry and "retry" or state.read_only and "invalid" or state.unsaved and "unsaved"
         or main and prefs.paused and "paused"
-    local title = main and "Mini Addons RD   v0.8.0"
+    local title = main and "Mini Addons RD   v0.9.0"
         or state.view == "settings" and tr("settings")
         or state.view == "reset" and tr("reset") or tr("import")
     local resume = main and prefs.paused and mutable
@@ -2916,6 +3642,7 @@ local function offer_import()
 end
 
 function MINI_ADDONS_RD_ESCAPE()
+    if state.builds and state.builds.open then return MINI_ADDONS_RD_BUILDS(nil, nil, "close") end
     if state.editor then
         main_view()
         render()
@@ -3086,7 +3813,7 @@ function MINI_ADDONS_RD_PARTY_DRAW()
 end
 
 function MINI_ADDONS_RD_TICK()
-    if not state.started then return end
+    if not state.started or state.left_map then return end -- Wait for the next GAME_START.
     if not state.ready then return start() end
     if state.duplicate then return end
     if duplicate() then
@@ -3134,6 +3861,7 @@ function MINI_ADDONS_RD_ON_INIT(addon, frame)
         addon:RegisterMsg(msg, "MINI_ADDONS_RD_PARTY")
     end
     addon:RegisterMsg("REQ_PLAYER_CONTENTS_RECORD", "MINI_ADDONS_RD_RECORD")
+    addon:RegisterMsg("WEEKLY_BOSS_UI_UPDATE", "MINI_ADDONS_RD_RANK_RECEIVED")
     addon:RegisterMsg("EQUIP_ITEM_LIST_GET", "MINI_ADDONS_RD_EQUIP_CHANGED")
     for _, msg in ipairs({"INV_REARRANGE_RESULT", "INV_ITEM_POST_REMOVE", "UPDATE_LOCK_STATE",
         "UPDATE_ITEM_REPAIR", "UPDATE_ITEM_APPRAISAL"}) do

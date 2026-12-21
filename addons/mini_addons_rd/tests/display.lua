@@ -34,6 +34,14 @@ local function widget(name)
     function w:GetClassString() return "ui::CControl" end
     function w:GetName() return name end
     function w:GetChild(k) return self.children[k] end
+    function w:RemoveChild(k) self.children[k] = nil end
+    function w:GetUserIValue(k) return tonumber(self.props[k]) or 0 end
+    function w:GetChildByIndex(i)
+        for _, child in pairs(self.children) do
+            if i == 0 then return child end
+            i = i - 1
+        end
+    end
     function w:GetChildCount()
         local count = 0
         for _ in pairs(self.children) do count = count + 1 end
@@ -117,6 +125,8 @@ local function widget(name)
     function w:SetEnable(v) self.enabled = v end
     function w:SetEventScript(k, v) self.events[k] = v end
     function w:SetEventScriptArgString(k, v) self.args[k] = v end
+    function w:SetEventScriptArgNumber(k, v) self.numbers = self.numbers or {} self.numbers[k] = v end
+    function w:GetEventScriptArgNumber(k) return self.numbers[k] end
     function w:SetUpdateScript(s) self.callback = s end
     function w:Start(t) assert(not self.timer) self.timer = t end
     function w:Stop() self.timer = nil end
@@ -179,7 +189,7 @@ return function(source, helpers, codec, integration, nexus_first)
         GetChannel = function() return 1 end}
     local account = {RP = 760}
     local env = {
-        string = string, math = math, table = table, ipairs = ipairs, pairs = pairs, next = next,
+        string = string, math = math, table = table, ipairs = ipairs, pairs = pairs, next = next, unpack = unpack, select = select, error = error,
         pcall = pcall, type = type, tostring = tostring, tonumber = tonumber, assert = assert,
         print = function(s) errors[#errors+1] = s end, io = file_api, os = sys,
         option = {GetCurrentCountry = function() return locale end},
@@ -414,7 +424,7 @@ return function(source, helpers, codec, integration, nexus_first)
             assert(daily().x + d[4] == 1920 and daily().y + d[5] == 1080)
             local size = "{s" .. d[3] .. "}"
             assert(open.text:find(size, 1, true) and daily().children.rd_area.text:find(size, 1, true))
-            for i = 1, 5 do
+            for i = 1, 6 do
                 press("page_" .. i)
                 check_layout(ui)
                 assert(controls["page_" .. i].text:find(size, 1, true))
@@ -427,7 +437,7 @@ return function(source, helpers, codec, integration, nexus_first)
                         if pct == 115 then assert(c.width == 85 and c.height == 26) end
                     end
                 end
-                assert(shown == ({5, 5, 5, 6, 6})[i])
+                assert(shown == ({5, 5, 5, 7, 8, 3})[i])
                 assert(controls.buff_details.visible == (i == 1 and 1 or 0))
                 local tab = controls["page_" .. i]
                 assert(tab.skin == "None" and tab.text:find("#ffe198"))
@@ -1046,6 +1056,8 @@ return function(source, helpers, codec, integration, nexus_first)
         automatch_layer = true, bgm = true, chat_recv = true, velnice = true,
         equip_info = true, vakarine = true, enchant_tooltip = true, skill_enchant = true,
         inventory_mod = true, icor_status_search = true,
+        reroll_option = true, auto_craft = true, boss_rank = true,
+        chat_frame = true, memberinfo = true, chat_new_btn = true,
     }
     local sample, on = {}, 0
     for i, key in ipairs(fields) do
@@ -1167,8 +1179,8 @@ return function(source, helpers, codec, integration, nexus_first)
                 press("import")
                 local review = ui.children.review
                 local list = review.children.changes
-                assert(review.visible == 1 and review.children.summary.text:find("(27)", 1, true))
-                assert(list.scroll == 1 and list.children.diff_27.y > list.height)
+                assert(review.visible == 1 and review.children.summary.text:find("(33)", 1, true))
+                assert(list.scroll == 1 and list.children.diff_33.y > list.height)
                 assert(list.children.diff_2.text:gsub("{[^}]*}", "") == "ON → OFF")
                 assert(list.children.diff_6.text:find("336 → 510", 1, true))
                 check_layout(ui)
@@ -1217,6 +1229,7 @@ return function(source, helpers, codec, integration, nexus_first)
     dofile("party_buffs.lua")(test_context)
     dofile("adventure.lua")(test_context)
     dofile("inventory.lua")(test_context)
+    dofile("helpers.lua")(test_context)
     assert(#denied == 0 and #errors == 1, errors[2])
     print("PASS Mini Addons RD gear, tabs, all-tab import, switches, RP clearance, 100%, 115%, 130% UI scale: " .. (integration and (nexus_first and "Nexus first" or "RD first")
         or helpers and "client helpers" or "standalone"))
