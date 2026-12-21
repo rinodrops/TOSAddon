@@ -39,7 +39,10 @@ for _, page in ipairs(pages) do
 end
 local messages = {
     display = {"表示", "Display", "표시"},
-    ui_scale = {"表示倍率", "UI size", "UI 크기"},
+    ui_scale = {"表示サイズ", "UI size", "UI 크기"},
+    scale_100 = {"小", "Small", "작게"},
+    scale_115 = {"標準", "Standard", "기본"},
+    scale_130 = {"大", "Large", "크게"},
     hud = {"画面", "HUD", "화면"},
     buttons = {"ボタン", "Buttons", "버튼"},
     content = {"戦闘", "Battle", "전투"},
@@ -120,7 +123,7 @@ local function valid_scale(value)
 end
 
 local function defaults()
-    local options = {version = 2, paused = false, zoom = 336, ui_scale = 100}
+    local options = {version = 2, paused = false, zoom = 336, ui_scale = 115}
     for _, key in ipairs(keys) do options[key] = false end
     return options
 end
@@ -225,7 +228,8 @@ local function load_prefs()
     end
     if (data.version ~= 1 and data.version ~= 2) or type(data.paused) ~= "boolean" then return false end
     local valid = defaults()
-    if valid_scale(data.ui_scale) then valid.ui_scale = data.ui_scale end
+    -- Older RD settings without a valid size used the small layout.
+    valid.ui_scale = valid_scale(data.ui_scale) and data.ui_scale or 100
     for i, key in ipairs(keys) do
         if i <= 4 or data.version == 2 then
             if type(data[key]) ~= "boolean" then return false end
@@ -1162,19 +1166,19 @@ local function render_tabs(panel, mutable)
 end
 
 local function render_settings(panel)
-    rd_label(panel, "hint", 10, 10, 70, 22, 14, tr("ui_scale"))
+    rd_label(panel, "hint", 10, 10, 74, 22, 14, tr("ui_scale"))
     local left, right = px(86), px(308)
     mark(panel, "track", left, px(6), right - left, px(27), "FF727E87")
     for i, pct in ipairs(scales) do
-        local x = left + math.floor((right - left) * (i - 1) / 3)
-        local edge = left + math.floor((right - left) * i / 3)
+        local x = left + math.floor((right - left) * (i - 1) / #scales)
+        local edge = left + math.floor((right - left) * i / #scales)
         local selected = pct == prefs.ui_scale
         local name = "scale_" .. pct
         mark(panel, name .. "_fill", x + 1, px(6) + 1, edge - x - 1, px(27) - 2,
             selected and "FFC6D6DF" or "FF232B32")
         local c = action(panel, name, 0, 6, 74, 27, "", name, true)
         fit(c, x, px(6), edge - x, px(27))
-        c:SetText("{s" .. px(14) .. "}{b}" .. (selected and "{#15232c}" or "{#e3e9ed}") .. pct .. "%")
+        c:SetText("{s" .. px(14) .. "}{b}" .. (selected and "{#15232c}" or "{#e3e9ed}") .. tr(name))
     end
     for i, arg in ipairs({"reset", "import", "pause"}) do
         local y = 38 + (i - 1) * 33
@@ -1257,7 +1261,7 @@ local function render_header(frame, mutable)
     local reason = state.duplicate and "duplicate" or not state.ready and "loading"
         or state.retry and "retry" or state.read_only and "invalid" or state.unsaved and "unsaved"
         or main and prefs.paused and "paused"
-    local title = main and "Mini Addons RD   v0.4.0" or state.view == "settings" and tr("settings")
+    local title = main and "Mini Addons RD   v0.4.1" or state.view == "settings" and tr("settings")
         or state.view == "reset" and tr("reset") or tr("import")
     local resume = main and prefs.paused and mutable
     rd_label(frame, "headline", 101, 6, resume and 110 or mutable and 163 or 214, 21, reason and 12 or 13,

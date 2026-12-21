@@ -233,14 +233,26 @@ return function(source, helpers, codec, integration, nexus_first)
         if previous then assert(b.checked == 1 - previous, "Expected one toggle for " .. k) end
     end
     local function panel() env.MINI_ADDONS_RD_PANEL() end
+    local function check_size(pct)
+        local labels = ({
+            Japanese = {"表示サイズ", "小", "標準", "大"},
+            English = {"UI size", "Small", "Standard", "Large"},
+            kr = {"UI 크기", "작게", "기본", "크게"}
+        })[locale]
+        local controls = ui.children.settings.children
+        assert(controls.hint.text:gsub("{[^}]*}", "") == labels[1])
+        check_layout(ui)
+        for i, n in ipairs({100, 115, 130}) do
+            local name = "scale_" .. n
+            assert(controls[name].text:gsub("{[^}]*}", "") == labels[i + 1])
+            local c = controls[name .. "_fill"]
+            assert((c.tone == "FFC6D6DF") == (n == pct) and c.hit == 0)
+        end
+    end
     local function scale(pct)
         press("gear")
         press("scale_" .. pct)
-        check_layout(ui)
-        for _, n in ipairs({100, 115, 130}) do
-            local c = ui.children.settings.children["scale_" .. n .. "_fill"]
-            assert((c.tone == "FFC6D6DF") == (n == pct) and c.hit == 0)
-        end
+        check_size(pct)
         press("back")
         assert(options.visible == 1 and ui.children.settings.visible == 0)
         check_layout(ui)
@@ -299,10 +311,13 @@ return function(source, helpers, codec, integration, nexus_first)
     assert(ui.children.headline.text:find("保存失敗"))
     failed_rename = false
     press("apply")
-    assert(ui.children.gear.text:find("option_icon 18 18"))
+    assert(ui.width == 366 and ui.height == 198)
+    assert(ui.children.gear.text:find("option_icon 21 21"))
     assert(ui.children.gear.tip:find("Mini RD の共通設定"))
     check_layout(ui)
     assert(disk[saved] and not disk[saved]:find("coin_use") and not daily())
+    assert(vim.json.decode(disk[saved]).ui_scale == 115)
+    scale(100)
     local wait_daily = check_switch("daily_quest", "ON", true)
     assert(check_switch("pt_info", "ON", true) ~= wait_daily)
     press("switch_daily_quest")
@@ -936,6 +951,9 @@ return function(source, helpers, codec, integration, nexus_first)
     init()
     assert(daily().visible == 0 and not disk[saved])
     panel()
+    press("gear")
+    check_size(100)
+    press("back")
     press("switch_daily_quest")
     assert(daily().visible == 1)
     env.MINI_ADDONS_ON_INIT = noop
@@ -951,8 +969,10 @@ return function(source, helpers, codec, integration, nexus_first)
     panel()
     assert(not disk[root .. "456.json"] and daily().visible == 0)
     press("gear")
+    check_size(115)
     assert(ui.children.settings.children.import.enabled == 0)
     press("back")
+    assert(not disk[root .. "456.json"])
     disk[root .. "456.json"] = "{broken"
     init()
     panel()
@@ -997,12 +1017,13 @@ return function(source, helpers, codec, integration, nexus_first)
     init()
     panel()
     press("first") -- start fresh
+    assert(vim.json.decode(disk[root .. "789.json"]).ui_scale == 115)
     init()
     panel()
     pause()
-    scale(115)
     assert(ui.width == 366)
     press("gear")
+    check_size(115)
     press("import")
     press("second")
     check_layout(ui)
@@ -1090,11 +1111,11 @@ return function(source, helpers, codec, integration, nexus_first)
                 assert(options.visible == 1)
                 press("page_4")
                 press("gear")
+                check_size(pct)
                 if country == "Japanese" then
                     assert(ui.children.headline.text:find("共通設定"))
                     assert(ui.children.gear.tip:find("Mini RD の共通設定"))
                 end
-                check_layout(ui)
                 press("import")
                 local review = ui.children.review
                 local list = review.children.changes
