@@ -593,6 +593,8 @@ return function(t)
     e.INVENTORY_OP_POP(bag, cell)
     assert(chat.width == 500 and pops == 9 and linked == 1)
     assert(edit.width == 245 and parent_resizes == 0 and not chat.children.rd_chat_pt)
+    -- Remove the simulated outer hook before leaving this test session.
+    e.INVENTORY_OP_POP = after
     e[t.events.BARRACK_GOSELECT]()
     tick()
     clean()

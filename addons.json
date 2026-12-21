@@ -3,10 +3,10 @@
     "name": "Mini Addons RD",
     "file": "mini_addons_rd",
     "extension": "ipf",
-    "fileVersion": "v0.9.1",
-    "releaseTag": "mini_addons_rd-v0.9.1",
+    "fileVersion": "v0.10.0",
+    "releaseTag": "mini_addons_rd-v0.10.0",
     "unicode": "💧",
-    "description": "デイリークエスト、PT の場所とバフの絞り込み、所持品の表示加工、イコルの OR 検索など 33 項目の試用版です。New Nexus Addons や Nexus Addons P は不要です。旧 Mini Addons と P 版は外してください。<br>Standalone preview with 33 options including quest and party displays, bag decorations and ichor OR search. Remove the original Mini Addons and Nexus Addons P before use. Neither Nexus edition is required.",
+    "description": "デイリークエスト、PT の場所とバフの絞り込み、所持品の表示加工、イコルの OR 検索など 38 項目の試用版です。New Nexus Addons や Nexus Addons P は不要です。旧 Mini Addons と P 版は外してください。<br>Standalone preview with 38 options including quest and party displays, bag decorations and ichor OR search. Remove the original Mini Addons and Nexus Addons P before use. Neither Nexus edition is required.",
     "tags": ["mini_addons", "mini", "quests", "party", "relic", "buff", "rinodrops"]
   },
   {

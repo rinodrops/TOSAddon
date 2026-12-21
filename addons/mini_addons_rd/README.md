@@ -1,6 +1,6 @@
 # Mini Addons RD
 
-**v0.9.1 試用版** · [English](#english)
+**v0.10.0 試用版** · [English](#english)
 
 Tree of Savior の画面表示と操作を 6 つのタブから選べます。New Nexus Addons と Nexus Addons P は不要です。設定の保存にはクライアント付属の `json_imc.lua` を使います。
 
@@ -10,7 +10,7 @@ Tree of Savior の画面表示と操作を 6 つのタブから選べます。Ne
 2. 手動導入用 ZIP の `data/` と `addons/` をゲームの同名フォルダーに統合します。`source/` は開発用です。IPF だけで導入するときは空の `addons/mini_addons_rd/` も用意します。
 3. ログイン後、**Mini RD**（初期位置は画面左） を押します。新規導入時は全項目 OFF です。使いたい行の右にあるスイッチを押してください。左端の二本線をドラッグするとボタンを移動できます。
 
-v0.9.0 のスイッチ、表示サイズ、PT バフの選択はそのまま使えます。設定と PT バフ選択のタブは、選択時やマウスを重ねたときにも文字を下線の中央に配置します。
+v0.9.1 から更新すると、スイッチ、表示サイズ、保存位置、PT バフの選択を引き継ぎます。追加した **画面** の 1 項目と **交流** の 4 項目はすべて OFF で始まります。
 
 v0.8.0 から更新すると、以前の設定と PT バフの選択はそのまま使えます。追加の 6 項目はすべて OFF で始まります。**装備** に 2 項目、**戦闘** に 1 項目、新しい **交流** タブに 3 項目あります。使いたい機能だけ ON にしてください。旧設定の再取り込みは不要です。
 
@@ -24,11 +24,11 @@ v0.8.0 から更新すると、以前の設定と PT バフの選択はそのま
 
 初めて使うときは **標準** です。更新時は前回のサイズを引き継ぎます。サイズを選べなかった旧版からの更新では、従来の大きさに相当する **小** で開きます。
 
-設定画面、Mini RD ボタン、商店ボタン、デイリー別窓の大きさが一緒に変わります。画面端で拡大すると、窓が収まるように表示位置を調整します。サイズを元に戻すと、ドラッグして保存した位置に戻ります。カメラのズーム、レイド記録、RP ゲージ、標準の PT 欄、他のアドオンの表示は変わりません。
+設定画面、Mini RD ボタン、商店ボタン、デイリー別窓、CH 切替窓の大きさが一緒に変わります。画面端で拡大すると、窓が収まるように表示位置を調整します。サイズを元に戻すと、ドラッグして保存した位置に戻ります。カメラのズーム、レイド記録、RP ゲージ、標準の PT 欄、他のアドオンの表示は変わりません。
 
 **一括停止** を押すと、各機能の ON／OFF を保ったまま更新を止めます。停止中は通常画面の上部に **再開** が現れます。停止中も共通設定で表示サイズを変更できます。移動済みのカーソルやカメラ、閉じたペットメニューは元に戻りません。
 
-**位置を戻す** を押し、確認画面で確定すると、Mini RD ボタン、デイリー別窓、レイド記録を初期位置に戻します。各機能の設定と表示サイズは維持します。
+**位置を戻す** を押し、確認画面で確定すると、Mini RD ボタン、デイリー別窓、レイド記録、CH 切替窓を初期位置に戻します。各機能の設定と表示サイズは維持します。
 
 ## PT バフの絞り込み
 
@@ -76,13 +76,23 @@ RD のスイッチは ON のままです。オレンジ色の ON にカーソル
 
 ## チャットとメンバー情報
 
-**交流** タブの 3 項目は個別に選べます。
+**交流** タブの 7 項目は個別に選べます。
 
 - **追加チャット窓の移動拡張** で追加窓を画面端まで移動できます。ドラッグを離した後の位置保存はゲームが行います。
 - **メンバー情報を追加** は、チャット、PT、ギルド、フレンドやフィールド上のキャラクターの右クリックメニューに項目を追加します。相手を特定できるときだけ表示し、選んだときだけゲームの `/memberinfo` コマンドで照会します。
 - **チャットのリンクボタン** は入力欄の右に現在地、PT 募集、所持品のボタンを追加します。標準の外枠内に収めるため、文字を入力できる幅が少し狭くなります。宛先が長く入力の余地が少ないときは 3 ボタンが一時的に隠れます。現在地と募集はカーソル位置に挿入し、宛先と下書きを保持します。PT に所属し、リンク参加が許可されている場合のみ募集リンクを挿入できます。所持品ボタンはバッグを開閉します。チャット入力中、標準バッグからのドラッグでもアイテムリンクを挿入できます。左 Ctrl ＋クリックは標準操作を使います。Inventory Plus の分類表示中や製造などで素材を選択中は RD のドラッグ補助を止めます。**本文の送信は手動です。**
+- **グループチャット切替** を ON にし、グループ宛ての入力欄で宛先名をクリックします。別の所属グループを選ぶと下書きとリンクを残して宛先が変わります。同名の候補には部屋 ID が付きます。退出や改名などで候補と一致しなくなった場合は選択し直します。宛先を確認してから手動で送信してください。
+- **一部のシステム通知を隠す** は、パーフェクトの発動・消滅とブラックマーケットの開催告知を識別できた場合にチャット欄で隠します。プレイヤーの発言、エラー、報酬、標準の画面告知は残します。OFF にするとチャット履歴に残っている行を再表示します。
+- **フィールドボス通知** と **バウバス通知** は、識別できた出現・消滅を自分のチャット欄に記録します。場所が分かれば名前の前に表示します。バウバスだけを見たい場合は後者だけを ON にします。両方 ON でも、同じボス・場所での同じ通知は 5 秒間に一度にまとめます。ギルドには送信せず、旧設定のギルド通知も引き継ぎません。
 
-## 33 項目の動作と制限
+## CH 切替の常設窓
+
+**画面 → CH 切替の常設窓** を ON にすると画面右側に表示されます。上部の二本線をドラッグして移動できます。位置はアカウントごとに保存します。
+
+- 横 4 列で、8 チャンネルのマップでは 2 段です。金枠が現在の CH です。ボタンの上段は CH 番号、下段は人数で、標準の混雑度に合わせて白・黄・赤で表示します。カーソルを合わせると標準の CH 情報が表示されます。
+- 移動したい CH をクリックすると、ゲームの CH 選択処理を呼びます。New Nexus の **No Check** が有効なときは確認なしで移動する場合があります。現在の CH、閉鎖中の CH、情報の更新待ちのときは移動できません。移動制限中は窓を隠します。
+
+## 38 項目の動作と制限
 
 | タブ | スイッチ | 動作 |
 | --- | --- | --- |
@@ -96,6 +106,7 @@ RD のスイッチは ON のままです。オレンジ色の ON にカーソル
 | 画面 | クエスト欄を隠す | 標準クエスト欄を隠します。デイリー別窓は独立して切り替えられます。 |
 | 画面 | PT 欄の幅を調整 | 表示中のバフ・デバフ欄を残して右側の余白を縮めます。高さは標準のままです。 |
 | 画面 | 自動マッチ画面を背面に | マッチング中だけ標準の表示順を下げます。終了・停止時に復元します。ほかのアドオンが変更した表示順を優先します。少人数入場には同意しません。 |
+| 画面 | CH 切替の常設窓 | 現在の CH と各 CH の人数を 4 列で表示します。選択したときだけ移動を要求します。 |
 | ボタン | インスタンスの小ボタン非表示 | インスタンス内で既存の小ボタンを隠します。対象は旧配置を含め最大 8 個です。右下の新メニューは残します。 |
 | ボタン | 街で商店ボタンを表示 | 設定を閉じると Mini RD の下にマーケットと商店 2 種のボタンが出ます。押したときだけ標準の処理を呼びます。× で次の入場まで隠せます。 |
 | ボタン | クポルポーション欄を隠す | 表示を隠します。位置の記憶には未対応です。 |
@@ -119,6 +130,10 @@ RD のスイッチは ON のままです。オレンジ色の ON にカーソル
 | 交流 | 追加チャット窓の移動拡張 | 追加したチャット窓を画面端まで動かせます。 |
 | 交流 | メンバー情報を追加 | 右クリックメニューから相手の情報を照会できます。 |
 | 交流 | チャットのリンクボタン | 現在地と PT 募集の挿入、所持品の開閉とアイテムリンクの挿入を補助します。 |
+| 交流 | グループチャット切替 | 宛先名から別のグループを選べます。 |
+| 交流 | 一部のシステム通知を隠す | パーフェクトの発動・消滅とブラックマーケット告知が対象です。 |
+| 交流 | フィールドボス通知 | 出現・消滅と判明した場所を自分のチャット欄に表示します。 |
+| 交流 | バウバス通知 | バウバスだけを個別に通知できます。 |
 
 各行のスイッチはクリックで切り替えます。つまみが左なら **OFF**、右なら **ON** です。オレンジ色の **ON** にカーソルを合わせると、待機の理由や競合・停止の状態を確認できます。たとえばレイド記録の窓が閉じているときは、開くと適用される旨が表示されます。待機中もクリックすると OFF になります。
 
@@ -132,16 +147,16 @@ RD を初めて使うアカウントで利用できる旧設定があれば、�
 2. 全タブを取り込む場合は、範囲の選択肢があれば **全項目** を選びます。**現在 → 引き継ぎ後** の一覧で、ON から OFF になる項目も確認してください。変更点が多い場合は一覧をスクロールできます。
 3. **まとめて適用** で全タブの変更を一度に保存します。**キャンセル** や画面を閉じる操作では取り込みません。変更がない場合は適用ボタンを表示しません。保存失敗時は既存の設定を維持します。
 
-対象は RD が対応する 33 機能の ON／OFF、入場時ズーム値、PT バフの選択です。旧設定にない値や無効な値は取り込みません。RD の表示サイズ、位置、一括停止状態、キャラクター別のオートキャスト記録はそのまま残ります。前回のヴェルニケの階層と BGM の選曲は RD で記憶した値を使います。
+対象は RD が対応する 38 機能の ON／OFF、入場時ズーム値、PT バフの選択です。旧設定にない値や無効な値は取り込みません。RD の表示サイズ、位置、一括停止状態、キャラクター別のオートキャスト記録はそのまま残ります。前回のヴェルニケの階層と BGM の選曲は RD で記憶した値を使います。
 
 - RD の保存先は `addons/mini_addons_rd/<AID>.json` です。旧設定と他アドオンの設定は変更しません。設定を読めないときは上書きを止めます。ゲーム終了後にファイルを退避し、必要に応じて同名の `.bak` から復元してください。
-- 以前の環境に戻すときは、ゲームを終了して `_mini_addons_rd-💧-v0.9.1.ipf` を `data/` の外に移します。元の IPF は利用するクライアントへの対応を確認してから戻してください。
+- 以前の環境に戻すときは、ゲームを終了して `_mini_addons_rd-💧-v0.10.0.ipf` を `data/` の外に移します。元の IPF は利用するクライアントへの対応を確認してから戻してください。
 
 ## 確認状況
 
-原版 56 項目のうち、上の **33 項目は配布 IPF から読み戻した Lua で模擬試験済み**です。v0.2.0 の実機で判明したレイド記録の重なりと RP ゲージの右寄りを修正しました。v0.3.0 でレイド記録の表示が改善したことを実機で確認しました。v0.3.1 でスイッチと RP の位置を調整しました。v0.4.1 の表示サイズは実機で確認しました。v0.5.0 でバフ名とページ数の表示が途中で切れたため、v0.6.0 で選択ウィンドウを作り直し、実機で外観を確認しました。3 言語・3 サイズで一覧と取り込みを模擬試験しました。v0.8.0 の実機試用で問題の報告はありませんでした。戦闘中の PT バフの絞り込みと v0.7.0～v0.8.0 各機能の個別確認は未完了です。v0.9.0 の実機で、PT 募集リンクが入力欄の下に表示され、タブの文字がマウス操作で左右にずれる現象が報告されました。v0.9.1 の修正は模擬試験済みで、実機未確認です。日本語版の UI 定義・標準関数を照合し、New Nexus Addons v1.3.7 の Indun Panel、Quickslot Operate、Separate Buff Custom、Inventory Plus の関連関数を前後両方の順で読み込んで試験しました。実際の配置や表示の重なり、他アドオンとの同時動作は確認が必要です。
+原版 56 項目のうち、上の **38 項目は配布 IPF から読み戻した Lua で模擬試験済み**です。v0.2.0 の実機で判明したレイド記録の重なりと RP ゲージの右寄りを修正しました。v0.3.0 でレイド記録の表示が改善したことを実機で確認しました。v0.3.1 でスイッチと RP の位置を調整しました。v0.4.1 の表示サイズは実機で確認しました。v0.5.0 でバフ名とページ数の表示が途中で切れたため、v0.6.0 で選択ウィンドウを作り直し、実機で外観を確認しました。3 言語・3 サイズで一覧と取り込みを模擬試験しました。v0.8.0 の実機試用で問題の報告はありませんでした。戦闘中の PT バフの絞り込みと v0.7.0～v0.8.0 各機能の個別確認は未完了です。v0.9.0 の実機で、PT 募集リンクが入力欄の下に表示され、タブの文字がマウス操作で左右にずれる現象が報告されました。v0.9.1 の実機試用でチャット入力欄とタブの修正を確認しました。v0.10.0 の 5 項目は実機未確認です。日本語版の実際のボス通知と告知は、受信形式によって検出できない場合があります。日本語版の UI 定義・標準関数を照合し、New Nexus Addons v1.3.7 の Indun Panel、Quickslot Operate、Separate Buff Custom、Inventory Plus、Archeology Helper、No Check の関連関数を前後両方の順で読み込んで試験しました。実際の配置や表示の重なり、他アドオンとの同時動作は確認が必要です。
 
-別の 5 項目には標準 UI で使える機能があります。自分・他キャラクター・ボスのエフェクト濃度の個別保存、CH 名と混雑度の表示、コロニーの復活タイマーです。標準 Lua で模擬確認し、RD には重ねて実装していません。残る 18 項目は未収録です。この版には、所持品の自動使用、報酬受領、装備操作、会話選択、チャット本文の自動送信はありません。
+別の 5 項目には標準 UI で使える機能があります。自分・他キャラクター・ボスのエフェクト濃度の個別保存、CH 名と混雑度の表示、コロニーの復活タイマーです。標準 Lua で模擬確認し、RD には重ねて実装していません。残る 13 項目は未収録です。この版には、所持品の自動使用、報酬受領、装備操作、会話選択、チャット本文の自動送信はありません。
 
 [不具合の報告先](https://github.com/rinodrops/TOSAddon/issues)には、RD とクライアントのバージョン、併用アドオン、対象機能、再現操作、期待した結果と実際の結果をお知らせください。アカウント ID やキャラクター名は伏せてください。
 
@@ -149,22 +164,22 @@ RD を初めて使うアカウントで利用できる旧設定があれば、�
 
 ## English
 
-Mini Addons RD v0.9.1 runs without either Nexus edition. Exit the game, move any original Mini Addons, Nexus Addons P and older RD IPFs out of `data/` and keep their settings. New Nexus Addons can stay installed. Merge the manual ZIP's `data/` and `addons/` directories into the game directory. **Mini !** means RD detected the original or P and stopped.
+Mini Addons RD v0.10.0 runs without either Nexus edition. Exit the game, move any original Mini Addons, Nexus Addons P and older RD IPFs out of `data/` and keep their settings. New Nexus Addons can stay installed. Merge the manual ZIP's `data/` and `addons/` directories into the game directory. **Mini !** means RD detected the original or P and stopped.
 
-Open **Mini RD**. The underline marks the active tab. Click the gear at the top right for **General settings**. Under **UI size**, select **Small**, **Standard** or **Large**. The lighter segment shows the current size. The panel, launcher, shop buttons and daily quest window resize immediately. Use **Back** to return to the previous tab.
+Open **Mini RD**. The underline marks the active tab. Click the gear at the top right for **General settings**. Under **UI size**, select **Small**, **Standard** or **Large**. The lighter segment shows the current size. The panel, launcher, shop buttons, daily quest window and channel switcher resize immediately. Use **Back** to return to the previous tab.
 
 New accounts start at **Standard**. RD saves your choice per account and keeps it when you update. If your version predates the size setting, **Small** preserves your previous layout.
 
-Click the switch next to an option to toggle it. The knob moves left for OFF and right for ON. All 33 start off on a fresh install. Updates from v0.9.0 keep your switches and party buff selection. Updates from v0.8.0 preserve existing choices and leave all six new switches off. Drag the left edge to move the button. Under the gear, **Pause all** stops updates without clearing any switches. While paused, **Resume** is also available above the tabs. Confirm **Reset position** to reset the RD button, daily quest window and raid record. Hover over an amber **ON** switch to see why a feature is waiting or suspended. Clicking it turns the option off.
+Click the switch next to an option to toggle it. The knob moves left for OFF and right for ON. All 38 start off on a fresh install. Upgrading from v0.9.1 keeps your settings, window positions and party buff selection. The five new options start off. Drag the left edge to move the button. Under the gear, **Pause all** stops updates without clearing any switches. While paused, **Resume** is also available above the tabs. Confirm **Reset position** to reset the RD button, daily quest window, raid record and channel switcher. Hover over an amber **ON** switch to see why a feature is waiting or suspended. Clicking it turns the option off.
 
 | Tab | Options |
 | --- | --- |
 | View | Daily quest window, party locations, relic RP centered below the gauges with clearance for names and MiniGaugeText, transparent background for separated buffs and a party buff filter. |
-| HUD | Zoom once on map entry, character name, hide quest list, trim party panel width, lower the standard window during matchmaking without accepting entry. |
+| HUD | Zoom once on map entry, character name, hide quest list, trim party panel width, lower the standard window during matchmaking without accepting entry, and switch channels from a movable window. |
 | Tools | Hide up to eight instance buttons, show three shop shortcuts below the collapsed RD button in town, hide Kupole potions or the companion menu, resume a previously played song on the next town visit if the playlist still matches. |
 | Battle | Local ticket alert for six raids, translucent raid records with saved positioning and space for friends, movable revive window with one-time cursor positioning in mouse mode, per-character auto-cast preference, party death and revival alerts, Velnice floor memory and round notifications, weekly boss builds. |
 | Gear | Missing ark and seal alerts for 17 hard raid IDs, a local alert for five pieces with Vakarine’s Blessing, skill tooltips and material placement in the dedicated skill enchant window. Rolls and choices are manual. This tab also includes bag slot decorations, ichor OR search, option ranges and a crafting helper. |
-| Chat | Extend the drag area for extra chat windows, add member info to context menus, and show map, party and inventory buttons next to the chat input. |
+| Chat | Extend the drag area for extra chat windows, add member info to context menus, and show map, party and inventory buttons next to the chat input. Switch group chats, filter notices and track field bosses or Baubas. |
 
 **Gear → Option ranges** shows known caps on ichors, belts and shoulders. Selecting an option opens the game's list of possible rolls and ranges. You still choose whether to reroll and which result to keep.
 
@@ -173,6 +188,12 @@ Click the switch next to an option to toggle it. The knob moves left for OFF and
 **Battle → Weekly boss builds** adds **Builds** to the weekly ranking. Choose **Scan class tree** or **Scan all trees** to request missing rankings. The list shows up to 100 teams by best damage. Only classes with matching team and damage records appear together. Hover for details. Check the number of classes loaded. Even a complete scan can miss classes outside their leaderboard cutoff. Changing class, changing week, closing the window or pressing **Stop scan** stops further requests. Unconfirmed responses time out. Results stay in memory for the selected week only.
 
 **Chat** lets you move extra chat windows to the screen edges. Choose **Member info** in a supported chat, party, guild, friend or character menu to run the game's `/memberinfo` command for that team. The chat buttons insert your location or a party invitation at the cursor, or toggle your inventory. The three buttons share the original bar with the input field and hide when a long recipient leaves too little space to type. Allow link joining in your party settings first. Dragging an item from the regular bag while chat is open can insert an item link. RD skips this in Inventory Plus category view and during material selection. Left Ctrl + click remains available. The recipient stays the same and you send the message yourself.
+
+**HUD → Channel switcher** shows four channels per row, so eight channels fit in two rows. Drag the header to reposition the window. The gold border marks your current channel. The number below each channel is its population, colored according to the game's traffic level. Hover for details. A click uses the game's channel selection handler. New Nexus **No Check** may skip confirmation. Your current channel, closed channels and stale entries are unavailable.
+
+**Chat → Switch group chats** lets you click the group name in the input bar and pick another group. Matching names include the room ID. RD checks the room again before switching. Your draft and links stay in place. Check the recipient and send manually.
+
+**Chat → Hide selected notices** hides recognized Perfect effect changes and Black Market announcements in chat. It preserves regular messages and on-screen announcements. Turn it off to restore rows still in the log. **Field boss alerts** and **Baubas alerts** show appearances and disappearances locally with the location when known. Enable only the latter to follow Baubas alone. RD combines duplicate alerts within five seconds. Guild announcements are never sent or imported.
 
 **Gear → Bag slot decorations** adds card art, skill gem icons, recipe results, assister portraits and NoTrade labels on untradable ichors. Colored borders identify known aether gem tiers and some older ichors, belts and shoulders.
 
@@ -190,8 +211,8 @@ Press Esc or click **×** in the top right to return to **View**. Use the switch
 
 To keep your other settings when upgrading, choose **Import settings** under the gear, select the source, then choose **Party buffs only** and **Apply buffs**. The preview shows how many selected buffs are eligible or skipped. An unreadable or empty list leaves your filter unchanged.
 
-On first use, RD offers to import compatible settings for this account or **Start fresh**. Existing RD users keep their settings. To import again, use the gear and **Import settings**. Choose **Original** or **Nexus P** if both are available. Choose **All settings** if prompted. Review the changes across all six tabs and click **Apply all** once, or **Cancel** to keep the current values. RD can import the 33 supported switches, the entry zoom level and selected party buffs. Missing or invalid values are skipped. RD keeps its UI size, positions, pause state and individual auto-cast records. A failed save leaves the previous settings active.
+On first use, RD offers to import compatible settings for this account or **Start fresh**. Existing RD users keep their settings. To import again, use the gear and **Import settings**. Choose **Original** or **Nexus P** if both are available. Choose **All settings** if prompted. Review the changes across all six tabs and click **Apply all** once, or **Cancel** to keep the current values. RD can import the 38 supported switches, the entry zoom level and selected party buffs. Missing or invalid values are skipped. RD keeps its UI size, positions, pause state and individual auto-cast records. A failed save leaves the previous settings active.
 
 RD only writes to its own settings directory. It never clicks a revive button, uses tickets or items, equips gear, collects rewards, chooses dialog responses or sends chat messages automatically. Exit the game and remove the RD IPF to uninstall.
 
-These 33 options have simulation coverage, including selected New Nexus Addons v1.3.7 callbacks in both load orders. The revised raid record was confirmed in game in v0.3.0. The size labels were checked in game in v0.4.1. The v0.6.0 picker layout was checked in game. No problems were reported during a v0.8.0 play session. Individual checks of the v0.7.0 and v0.8.0 additions and party buff filtering in combat remain incomplete. In-game feedback on v0.9.0 identified misplaced chat links and shifting tab labels. The v0.9.1 fixes have simulation coverage only. The Japanese client provides alternatives for five more options, covering three effect opacity settings, channel information and the colony respawn timer. The other 18 original options are absent from this preview. Please include versions and reproduction steps in [reports](https://github.com/rinodrops/TOSAddon/issues).
+These 38 options have simulation coverage, including selected New Nexus Addons v1.3.7 callbacks in both load orders. The revised raid record was confirmed in game in v0.3.0. The size labels were checked in game in v0.4.1. The v0.6.0 picker layout was checked in game. No problems were reported during a v0.8.0 play session. Individual checks of the v0.7.0 and v0.8.0 additions and party buff filtering in combat remain incomplete. In-game feedback on v0.9.0 identified misplaced chat links and shifting tab labels. The v0.9.1 fixes were checked in game. The five v0.10.0 additions have simulation coverage only. Live Japanese boss and system messages may use different formats. The Japanese client provides alternatives for five more options, covering three effect opacity settings, channel information and the colony respawn timer. The other 13 original options are absent from this preview. Please include versions and reproduction steps in [reports](https://github.com/rinodrops/TOSAddon/issues).

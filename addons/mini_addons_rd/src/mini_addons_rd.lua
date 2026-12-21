@@ -29,11 +29,11 @@ local id = "mini_addons_rd"
 local daily_id = id .. "_daily"
 local pages = {
     {"display", "daily_quest", "pt_info", "relic_gauge", "separated_buff", "party_buff"},
-    {"hud", "auto_zoom", "pc_name", "quest_hide", "party_info", "automatch_layer"},
+    {"hud", "auto_zoom", "pc_name", "quest_hide", "party_info", "automatch_layer", "channel_info"},
     {"buttons", "mini_btn", "market_display", "cupole_portion", "pet_ring", "bgm"},
     {"content", "multiple_item", "raid_record", "restart_move", "auto_cast", "chat_recv", "velnice", "boss_rank"},
     {"equipment", "equip_info", "vakarine", "enchant_tooltip", "skill_enchant", "inventory_mod", "icor_status_search", "reroll_option", "auto_craft"},
-    {"social", "chat_frame", "memberinfo", "chat_new_btn"}
+    {"social", "chat_frame", "memberinfo", "chat_new_btn", "group_chat", "chat_system", "event_shout", "baubas_call"}
 }
 local keys, max_rows = {}, 0
 for _, page in ipairs(pages) do
@@ -42,6 +42,18 @@ for _, page in ipairs(pages) do
 end
 local messages = {
     social = {"交流", "Chat", "소셜"},
+    channel_info = {"CH 切替の常設窓", "Channel switcher", "채널 이동 창"},
+    group_chat = {"グループチャット切替", "Switch group chats", "그룹 채팅 전환"},
+    chat_system = {"一部のシステム通知を隠す", "Hide selected notices", "일부 시스템 알림 숨기기"},
+    event_shout = {"フィールドボス通知", "Field boss alerts", "필드 보스 알림"},
+    baubas_call = {"バウバス通知", "Baubas alerts", "바우바 알림"},
+    channels = {"チャンネル", "Channels", "채널"},
+    current = {"現在", "Now", "현재"},
+    wait_channels = {"このマップの CH 情報を待っています。", "Waiting for channel data for this map.", "이 맵의 채널 정보를 기다립니다."},
+    wait_move = {"現在は CH を移動できません。", "Channel changes are currently unavailable.", "현재 채널을 이동할 수 없습니다."},
+    boss_up = {"%s が出現しました。", "%s appeared.", "%s 등장"},
+    boss_down = {"%s が消滅しました。", "%s disappeared.", "%s 사라짐"},
+    baubas = {"バウバス", "Baubas", "맹화의 바우바"},
     reroll_option = {"オプション数値表", "Option ranges", "옵션 수치표"},
     auto_craft = {"製造素材と数量をセット", "Fill crafting materials", "제작 재료 및 수량 등록"},
     boss_rank = {"週ボスのビルド集計", "Weekly boss builds", "주간 보스 빌드 집계"},
@@ -166,7 +178,7 @@ local messages = {
     same = {"変更はありません", "No changes", "변경 사항 없음"},
     zoom_value = {"入場時ズーム値", "Zoom level", "확대 값"},
     confirm_reset = {"表示位置を初期位置に戻しますか？", "Reset window positions?", "창 위치를 초기화할까요?"},
-    reset_targets = {"Mini RD・デイリー別窓・レイド記録", "Mini RD, daily quests and raid record", "Mini RD, 일일 퀘스트, 레이드 기록"},
+    reset_targets = {"Mini RD・デイリー・レイド記録・CH", "Mini RD, quests, raid record and CH", "Mini RD, 일일 퀘스트, 레이드 기록, 채널"},
     retry = {"保存失敗。再試行できます", "Save failed. Please retry.", "저장 실패. 다시 시도하세요."},
     invalid = {"設定を読めません。保存を停止中", "Invalid settings. Saving disabled.", "설정 오류. 저장 중지"},
     unsaved = {"保存失敗。このセッションのみ有効", "Save failed. Session only.", "저장 실패. 현재 세션만 적용"},
@@ -389,7 +401,8 @@ local optional = {
     equip_info = true, vakarine = true, enchant_tooltip = true, skill_enchant = true,
     inventory_mod = true, icor_status_search = true,
     reroll_option = true, auto_craft = true, boss_rank = true,
-    chat_frame = true, memberinfo = true, chat_new_btn = true
+    chat_frame = true, memberinfo = true, chat_new_btn = true,
+    channel_info = true, group_chat = true, chat_system = true, event_shout = true, baubas_call = true
 }
 local function load_prefs()
     local data, bad = read_json(state.path, true)
@@ -437,7 +450,7 @@ local function load_prefs()
             if key:match("^cast_%d+$") and (v == 0 or v == 1) then valid[key] = v end
         end
     end
-    for _, key in ipairs({"x", "y", "daily_x", "daily_y", "record_x", "record_y"}) do
+    for _, key in ipairs({"x", "y", "daily_x", "daily_y", "record_x", "record_y", "channel_x", "channel_y"}) do
         if data[key] ~= nil then
             if type(data[key]) ~= "number" or data[key] % 1 ~= 0 then return false end
             valid[key] = data[key]
@@ -484,7 +497,8 @@ local import_keys = {
     "multiple_item", "raid_record", "restart_move", "auto_cast", "party_buff",
     "automatch_layer", "bgm", "chat_recv", "velnice", "equip_info", "vakarine", "enchant_tooltip", "skill_enchant",
     "inventory_mod", "icor_status_search",
-    "reroll_option", "auto_craft", "boss_rank", "chat_frame", "memberinfo", "chat_new_btn"
+    "reroll_option", "auto_craft", "boss_rank", "chat_frame", "memberinfo", "chat_new_btn",
+    "channel_info", "group_chat", "chat_system", "event_shout", "baubas_call"
 }
 
 local function read_source(path)
@@ -2418,6 +2432,7 @@ do
     end
 
     local function enabled(key)
+        if key == "chat_layout" then return enabled("chat_new_btn") or enabled("group_chat") end
         return state.active and not state.left_map and prefs[key] and status[key] ~= "failed"
     end
 
@@ -2759,6 +2774,7 @@ do
 
     local function stop_links()
         unbind("chat_new_btn")
+        if not enabled("group_chat") then unbind("chat_layout") end
         clear_links(ui.GetFrame("chat"))
     end
 
@@ -2809,7 +2825,8 @@ do
     -- after the native layout, without rewriting the draft or the recipient.
     local function after_chat_layout(before, ...)
         local result = pack(before(...))
-        if enabled("chat_new_btn") and refresh({"chat_new_btn"}) then state.redraw = true end
+        state.group_menu = nil
+        if refresh({"chat_new_btn", "group_chat"}) then state.redraw = true end
         return unpack(result, 1, result.n)
     end
 
@@ -2823,13 +2840,444 @@ do
         end
         if f:GetChild("party_btn") or not bind("chat_new_btn", "INVENTORY_OP_POP", pop_item)
             or not bind("chat_new_btn", "CHAT_OPEN_INIT", after_chat_layout)
-            or not bind("chat_new_btn", "CHAT_SET_TO_TITLENAME", after_chat_layout) then
+            or not bind("chat_layout", "CHAT_SET_TO_TITLENAME", after_chat_layout) then
             stop_links()
             return "held"
         end
         return fit_links(f, edit, emoji)
     end
     features.chat_new_btn = {update = show_links, stop = stop_links}
+
+    -- Keep room IDs as strings. Only locally generated integers go into menu scripts.
+    do
+        local open = "MINI_ADDONS_RD_GROUP_MENU"
+        local serial = 0
+        local function room_name(key)
+            if type(key) ~= "string" or key == "" or key == "None" then return end
+            local room = session.chat.GetByStringID(key)
+            if not room or room:GetRoomType() ~= 3 then return end
+            local text = session.chat.GetRoomConfigTitle(key)
+            if type(text) == "string" and text:find("%S") and text ~= "None" then return text end
+        end
+
+        local function recipient()
+            local f = ui.GetFrame("chat")
+            local box = f and f:GetChild("edit_to_bg")
+            local title = box and box:GetChild("title_to")
+            if not title or f:IsVisible() ~= 1 or box:IsVisible() ~= 1 or ui.GetChatType() ~= CT_GROUP then
+                return title
+            end
+            local key = ui.GetGroupChatTargetID()
+            local name = room_name(key)
+            if name and title:GetText() == name then return title, key, name end
+            return title
+        end
+
+        local function detach()
+            state.group_menu = nil
+            if state.group_old == nil then return end
+            local title = child(ui.GetFrame("chat"), "title_to")
+            if title and title:GetEventScript(ui.LBUTTONUP) == open then
+                title:SetEventScript(ui.LBUTTONUP, state.group_old or "")
+            end
+            state.group_old = nil
+        end
+
+        local function stop_groups()
+            if not enabled("chat_new_btn") then unbind("chat_layout") end
+            detach()
+        end
+
+        local function group_target()
+            if not (CT_GROUP and ui.GetChatType and ui.GetGroupChatTargetID and ui.SetGroupChatTargetID
+                and ui.CreateContextMenu and ui.AddContextMenuItem and ui.OpenContextMenu
+                and session.chat and session.chat.GetByStringID and session.chat.GetRoomConfigTitle) then
+                stop_groups()
+                return "wait_ui"
+            end
+            if not bind("chat_layout", "CHAT_SET_TO_TITLENAME", after_chat_layout) then
+                stop_groups()
+                return "held"
+            end
+            local title, key = recipient()
+            if not key then return detach() end
+            if state.group_menu and state.group_menu.from ~= key then state.group_menu = nil end
+            local old = title:GetEventScript(ui.LBUTTONUP)
+            if old == open then return end
+            if old and old ~= "None" and old ~= "" then state.group_menu = nil return "held" end
+            state.group_old = old or ""
+            title:SetEventScript(ui.LBUTTONUP, open)
+        end
+        features.group_chat = {update = group_target, stop = stop_groups}
+
+        local function group_list()
+            return child(ui.GetFrame("chat_grouplist"), "chatlist_group")
+        end
+
+        function MINI_ADDONS_RD_GROUP_MENU()
+            if not enabled("group_chat") then return end
+            state.group_menu = nil
+            local title, from, current = recipient()
+            local list = group_list()
+            if not from or title:GetEventScript(ui.LBUTTONUP) ~= open or not list then return end
+            local rooms, counts = {}, {[current] = 1}
+            for i = 0, list:GetChildCount() - 1 do
+                local key = list:GetChildByIndex(i):GetName():match("^btn_(.+)$")
+                local name = key ~= from and room_name(key)
+                if name then
+                    rooms[#rooms + 1] = {key = key, name = name}
+                    counts[name] = (counts[name] or 0) + 1
+                end
+            end
+            if #rooms == 0 then return end
+            local menu = ui.CreateContextMenu("mini_rd_groups", font(14) .. tr("group_chat"), 0, 0, 0, 0)
+            if not menu then return end
+            serial = serial + 1
+            state.group_menu = {from = from, current = current, rooms = rooms}
+            for i, room in ipairs(rooms) do
+                local text = room.name:gsub("[{}%c]", " ")
+                if counts[room.name] > 1 then text = text .. "  [" .. room.key:gsub("[{}%c]", "") .. "]" end
+                ui.AddContextMenuItem(menu, text, string.format("MINI_ADDONS_RD_GROUP_SELECT(%d,%d)", serial, i))
+            end
+            ui.OpenContextMenu(menu)
+        end
+
+        function MINI_ADDONS_RD_GROUP_SELECT(seq, index)
+            local menu = state.group_menu
+            if not enabled("group_chat") or not menu or seq ~= serial then return end
+            state.group_menu = nil
+            local title, from, current = recipient()
+            local room, list = menu.rooms[index], group_list()
+            if from ~= menu.from or current ~= menu.current or title:GetEventScript(ui.LBUTTONUP) ~= open
+                or not room or not list or not list:GetChild("btn_" .. room.key)
+                or room_name(room.key) ~= room.name then return end
+            local function select_room(key)
+                ui.SetGroupChatTargetID(key)
+                if ui.GetGroupChatTargetID() ~= key then return end
+                CHAT_SET_TO_TITLENAME(CT_GROUP, key)
+                local _, actual = recipient()
+                return actual == key
+            end
+            local ok, selected = pcall(select_room, room.key)
+            if not ok or not selected then pcall(select_room, from) end
+        end
+    end
+
+    -- Channel numbers are one-based on screen. The list index and the
+    -- zero-based channel ID can differ, especially on private channels.
+    do
+        local window = id .. "_channels"
+        local function hide_channels()
+            local f = ui.GetFrame(window)
+            if f and f:IsVisible() == 1 then f:ShowWindow(0) end
+            state.channels, state.channel_layout = nil, nil
+        end
+
+        local function allowed()
+            local map = session.GetMapName()
+            if not map or map == "guild_agit_1" or map == "guild_agit_extension"
+                or session.colonywar.GetIsColonyWarMap() == true then return false end
+            local place = GetClass("Housing_Place", map)
+            if place and TryGetProp(place, "Type") == "Personal" then return false end
+            local pc = GetMyPCObject()
+            return pc and IS_ARCHEOLOGY_DUNGEON_BUFF_APPLIED(pc) == 0
+                and IS_BOUNTY_BATTLE_BUFF_APPLIED(pc) == 0 and IS_JUMP_MAP_BUFF_APPLIED(pc) == 0
+        end
+
+        local function draw_slot(f, i, entry, active, stale)
+            local z = entry.zone
+            local x, y = 6 + (i % 4) * 42, 25 + math.floor(i / 4) * 42
+            local b = rd_control(f, "button", "ch_" .. i, x, y, 40, 40)
+            local suffix
+            if GET_PRIVATE_CHANNEL_ACTIVE_STATE() == true then
+                suffix = GET_SUFFIX_PRIVATE_CHANNEL(z.mapID, z.channel + 1)
+            end
+            local desc, gauge = GET_CHANNEL_STRING(z, true, suffix)
+            local color = desc:match("{#%x+}") or "{#FFFFFF}"
+            local top = active and "{#ffe198}" or "{#dce4ea}"
+            local count = z.pcCount < 0 and "–" or tostring(z.pcCount)
+            b:SetSkinName(active and "test_pvp_btn" or "test_gray_button")
+            b:SetText(font(12) .. top .. "CH " .. (z.channel + 1) .. "{/}{nl}" .. font(16) .. color .. count)
+            b:SetTextTooltip(desc .. "{nl}" .. gauge)
+            b:SetEnable((not active and not stale and z.pcCount >= 0) and 1 or 0)
+            b:SetEventScript(ui.LBUTTONUP, "MINI_ADDONS_RD_CHANNEL")
+            b:SetEventScriptArgString(ui.LBUTTONUP, entry.token)
+            b:ShowWindow(1)
+            if active then
+                local left, t, side = px(x), px(y), px(40)
+                mark(f, "gold_top", left, t, side, 2, "FFFFDA80")
+                mark(f, "gold_bottom", left, t + side - 2, side, 2, "FFFFDA80")
+                mark(f, "gold_left", left, t, 2, side, "FFFFDA80")
+                mark(f, "gold_right", left + side - 2, t, 2, side, "FFFFDA80")
+            end
+        end
+
+        local function draw(entries, current, stale, signature)
+            local f = ui.GetFrame(window)
+            if not f then
+                f = ui.CreateNewFrame("notice_on_pc", window, 0, 0, 0, 0)
+                if not f then return "wait_ui" end
+                AUTO_CAST(f)
+                f:SetSkinName("blackbox_op_80")
+                f:SetLayerLevel(92)
+                f:EnableMove(1)
+                f:EnableHittestFrame(1)
+                f:SetEventScript(ui.LBUTTONUP, "MINI_ADDONS_RD_CHANNEL_MOVED")
+                state.channel_layout = nil
+            end
+            local w, h = ui.GetClientInitialWidth(), ui.GetClientInitialHeight()
+            local rows = math.ceil(#entries / 4)
+            local layout = table.concat({prefs.ui_scale, rows, w, h}, "/")
+            if state.channel_layout ~= layout then
+                f:Resize(px(178), px(29 + rows * 42))
+                place_window(f, prefs.channel_x or w - f:GetWidth() - 16, prefs.channel_y or 342, "channel_")
+                state.channel_layout = layout
+            end
+            if state.channels ~= signature then
+                fixed_label(f, "heading", 6, 0, 94, 25, 13, "{#9adffd}||{/} " .. tr("channels"))
+                fixed_label(f, "current", 100, 0, 72, 25, 12, tr("current") .. " {#ffe198}CH " .. (current + 1), "right")
+                for i, entry in ipairs(entries) do draw_slot(f, i - 1, entry, current == entry.zone.channel, stale) end
+                local n = #entries
+                while f:GetChild("ch_" .. n) do hide(f, "ch_" .. n) n = n + 1 end
+                state.channels = signature
+            end
+            if f:IsVisible() == 0 then f:ShowWindow(1) end
+            if stale then return "wait_channels" end
+        end
+
+        local function token(map, current, index, channel)
+            return table.concat({map, current, index, channel}, "/")
+        end
+
+        local function update_channels()
+            if not (session.serverState and session.serverState.GetMap and session.GetMapID
+                and session.loginInfo.GetChannel and session.colonywar and session.colonywar.GetIsColonyWarMap
+                and GET_PRIVATE_CHANNEL_ACTIVE_STATE and app
+                and app.RequestChannelTraffics and GET_CHANNEL_STRING and SELECT_ZONE_MOVE_CHANNEL
+                and IS_ARCHEOLOGY_DUNGEON_BUFF_APPLIED and IS_BOUNTY_BATTLE_BUFF_APPLIED
+                and IS_JUMP_MAP_BUFF_APPLIED) then hide_channels() return "wait_ui" end
+            if not allowed() then hide_channels() return "wait_move" end
+            local zones = session.serverState.GetMap()
+            local stale = not zones or zones:NeedToCheckUpdate()
+            local now = os.time()
+            if stale and now >= (state.next_traffic or 0) then
+                state.next_traffic = now + 10
+                app.RequestChannelTraffics()
+            end
+            if not zones or zones.pcCount == -1 then hide_channels() return "wait_channels" end
+            local map, current = session.GetMapID(), session.loginInfo.GetChannel()
+            if not map or not current then hide_channels() return "wait_channels" end
+            local private = GET_PRIVATE_CHANNEL_ACTIVE_STATE() == true
+            local signature = {map, current, prefs.ui_scale, stale and 1 or 0, private and 1 or 0}
+            local entries, seen_ids = {}, {}
+            for i = 0, zones:GetZoneInstCount() - 1 do
+                local z = zones:GetZoneInstByIndex(i)
+                if not z or z.mapID ~= map or not z.channel or seen_ids[z.channel] or not z.pcCount
+                    or (z.pcCount >= 0 and (not z.maxCount or z.maxCount < 1)) then
+                    hide_channels()
+                    return "wait_channels"
+                end
+                seen_ids[z.channel] = true
+                entries[i + 1] = {zone = z, token = token(map, current, i, z.channel)}
+                signature[#signature + 1] = table.concat({z.channel, z.pcCount, z.maxCount or 0}, "/")
+            end
+            if not seen_ids[current] then hide_channels() return "wait_channels" end
+            return draw(entries, current, stale, table.concat(signature, ":"))
+        end
+
+        features.channel_info = {update = update_channels, stop = hide_channels}
+        function MINI_ADDONS_RD_CHANNEL_MOVED(f)
+            if enabled("channel_info") and state.channels then save_drag(f, "channel_") end
+        end
+        function MINI_ADDONS_RD_TRAFFIC()
+            if enabled("channel_info") and refresh({"channel_info"}) then state.redraw = true end
+        end
+        function MINI_ADDONS_RD_CHANNEL(_, button, arg)
+            if not enabled("channel_info") or not state.channels or status.channel_info then return end
+            local index = tonumber(button:GetName():match("^ch_(%d+)$"))
+            local zones = session.serverState.GetMap()
+            if not index or not SELECT_ZONE_MOVE_CHANNEL or not zones or zones.pcCount == -1 or zones:NeedToCheckUpdate()
+                or index >= zones:GetZoneInstCount() or not allowed() then return end
+            local z = zones:GetZoneInstByIndex(index)
+            local current = session.loginInfo.GetChannel()
+            if not z or not current or not z.channel or z.mapID ~= session.GetMapID() or z.channel == current or not z.pcCount
+                or z.pcCount < 0 or not z.maxCount or z.maxCount <= 0
+                or arg ~= token(z.mapID, current, index, z.channel) then return end
+            SELECT_ZONE_MOVE_CHANNEL(index, z.channel)
+        end
+    end
+
+    -- Read only complete client message keys. Never interpret display text as a script.
+    do
+        local function translated(value)
+            if not value or value == "" then return end
+            local text = dictionary.ReplaceDicIDInCompStr(value)
+            if text and text:find("%S") and text ~= "None" and not text:find("@dicID_", 1, true) then
+                return text
+            end
+        end
+
+        local function message_key(raw)
+            if type(raw) ~= "string" then return end
+            local key, rest = raw:match("^!@#%$([^$]+)%$%*%$(.-)#@!$")
+            if key and not rest:find("#@!", 1, true) then return key, rest end
+        end
+
+        local perfect = {"@dicID_^*$ETC_20220830_069434$*^", "@dicID_^*$ETC_20220830_069435$*^"}
+        local function suppressed(info)
+            if info:GetMsgType() ~= "System" then return false end
+            local raw = info:GetMsg()
+            if type(raw) ~= "string" or raw == "" then return false end
+            for _, code in ipairs(perfect) do
+                if raw == code or raw == translated(code) then return true end
+            end
+            local key = message_key(raw)
+            return raw == "@dicID_^*$ETC_20231215_074118$*^" or key == "StartBlackMarketBetween"
+                or key == "StartBlackMarketBetween{Start}{End}" or key == "StartBlackMarketBetween{Start}And{End}"
+        end
+
+        -- The stock renderer uses the preceding cluster's bottom edge as
+        -- the next origin. Leave that control in place, with zero height.
+        -- Neither CHAT_SYSTEM nor DRAW_CHAT_MSG is replaced or replayed.
+        local function filter_row(box, row)
+            local group, name = box:GetName(), row:GetName()
+            if not name:match("^cluster_") then return end
+            local size = session.ui.GetMsgInfoSize(group)
+            if size <= 0 then return end
+            local function match(i)
+                local info = session.ui.GetChatMsgInfo(group, i)
+                if info and "cluster_" .. info:GetMsgInfoID() == name then return info end
+            end
+            -- A live append usually hits the last slot. During a full
+            -- relayout, advance one entry at a time instead of rescanning.
+            local index = state.chat_index[group] or 0
+            local info = index < size and match(index)
+            if not info then
+                for i = size - 1, 0, -1 do
+                    info = match(i)
+                    if info then index = i break end
+                end
+            end
+            state.chat_index[group] = index + 1
+            if not info or not suppressed(info) then return end
+            local frame = box:GetTopParentFrame():GetName()
+            state.hidden_chat[frame] = state.hidden_chat[frame] or {}
+            state.hidden_chat[frame][group] = true
+            if row:GetHeight() > 0 then row:SetUserValue("MINI_RD_HEIGHT", row:GetHeight()) end
+            row:Resize(row:GetWidth(), 0)
+            row:ShowWindow(0)
+        end
+
+        local function sized(before, box, row, ...)
+            local result = pack(before(box, row, ...))
+            if not pcall(filter_row, box, row) then
+                stop("chat_system")
+                status.chat_system, state.redraw = "failed", true
+            end
+            return unpack(result, 1, result.n)
+        end
+
+        local function restore_rows(box, group)
+            local shift = 0
+            for i = 0, session.ui.GetMsgInfoSize(group) - 1 do
+                local info = session.ui.GetChatMsgInfo(group, i)
+                local row = info and box:GetChild("cluster_" .. info:GetMsgInfoID())
+                if row then
+                    if shift > 0 then row:SetOffset(row:GetX(), row:GetY() + shift) end
+                    local h = row:GetUserIValue("MINI_RD_HEIGHT")
+                    if h > 0 then
+                        row:SetUserValue("MINI_RD_HEIGHT", 0)
+                        shift = shift + math.max(0, h - row:GetHeight())
+                        row:Resize(row:GetWidth(), h)
+                        row:ShowWindow(1)
+                    end
+                end
+            end
+            box:UpdateData()
+        end
+
+        local function restore_chat()
+            unbind("chat_system")
+            for frame, groups in pairs(state.hidden_chat or {}) do
+                local f = ui.GetFrame(frame)
+                for group in pairs(groups) do
+                    local box = f and f:GetChild(group)
+                    if box then restore_rows(box, group) end
+                end
+            end
+            state.chat_index, state.hidden_chat = nil, nil
+        end
+        features.chat_system = {
+            update = function()
+                if not (session.ui and session.ui.GetMsgInfoSize and session.ui.GetChatMsgInfo
+                    and dictionary and dictionary.ReplaceDicIDInCompStr and RESIZE_CHAT_CTRL) then
+                    restore_chat()
+                    return "wait_ui"
+                end
+                if not bind("chat_system", "RESIZE_CHAT_CTRL", sized) then restore_chat() return "held" end
+                if not state.chat_index then state.chat_index, state.hidden_chat = {}, {} end
+            end,
+            stop = restore_chat
+        }
+
+        local castle = "ep14_2_d_castle_3"
+        local baubas_id = "@dicID_^*$ETC_20221117_069848$*^"
+        local function field(value)
+            if not value then return end
+            value = value:match("^|%$#(.-)#%$|$") or value
+            if value:find("%$%*%$") or value:find("[{}|%c]") then return end
+            return translated(value)
+        end
+
+        local function boss_notice(raw)
+            local key, args = message_key(raw)
+            local special = key == "AppearFieldBoss_" .. castle .. "{name}"
+            local up = special or key == "{name}AppearFieldBoss{map}"
+            if not up and key ~= "{name}DisappearFieldBoss{map}" and key ~= "{name}DisappearFieldBoss" then return end
+            local name, map = args:match("^name%$%*%$(.-)%$%*%$map%$%*%$(.+)$")
+            if not name then name = args:match("^name%$%*%$(.+)$") end
+            if not name then return end
+            local boss, place = field(name), field(map)
+            local local_name = translated(baubas_id)
+            local baubas = name == baubas_id or name == "|$#" .. baubas_id .. "#$|"
+                or (boss and (boss == local_name or boss == "맹화의 바우바"))
+            if special and not baubas then return end
+            if not ((baubas and enabled("baubas_call")) or (not special and enabled("event_shout"))) then return end
+            if baubas then
+                boss = local_name or tr("baubas")
+                if not place then
+                    local cls = GetClass("Map", castle)
+                    if cls then place = translated(cls.Name) end
+                end
+            end
+            if not boss or boss:find("[{}|%c]") or (place and place:find("[{}|%c]")) then return end
+            local now = os.time()
+            state.notices = state.notices or {}
+            for k, v in pairs(state.notices) do
+                if now - v.time >= 5 then state.notices[k] = nil end
+            end
+            local k = boss .. "\n" .. (place or "")
+            local last = state.notices[k]
+            if last and last.up == up then return end
+            state.notices[k] = {up = up, time = now}
+            local prefix = place and ("[" .. place .. "] ") or ""
+            CHAT_SYSTEM(prefix .. string.format(tr(up and "boss_up" or "boss_down"), boss))
+        end
+
+        local notices = {
+            update = function()
+                if not (CHAT_SYSTEM and dictionary and dictionary.ReplaceDicIDInCompStr) then return "wait_ui" end
+            end,
+            stop = function()
+                if not enabled("baubas_call") and not enabled("event_shout") then state.notices = nil end
+            end
+        }
+        features.event_shout, features.baubas_call = notices, notices
+        function MINI_ADDONS_RD_BOSS(_, _, raw)
+            if not enabled("baubas_call") and not enabled("event_shout") then return end
+            if type(raw) == "string" and raw:find("FieldBoss", 1, true) then pcall(boss_notice, raw) end
+        end
+    end
 
     -- Attach a single callback to the native menu while it is being built.
     -- Never place a team name in a script string or retain it across menus.
@@ -3185,7 +3633,8 @@ function MINI_ADDONS_RD_CLEAR_SEEN()
     state.left_map, state.bag_checked = true, nil
     stop("inventory_mod")
     stop("icor_status_search")
-    for _, key in ipairs({"reroll_option", "auto_craft", "boss_rank", "chat_frame", "memberinfo", "chat_new_btn"}) do stop(key) end
+    for _, key in ipairs({"reroll_option", "auto_craft", "boss_rank", "chat_frame", "memberinfo", "chat_new_btn",
+        "channel_info", "group_chat", "chat_system", "event_shout", "baubas_call"}) do stop(key) end
 end
 
 -- Keep plain names and image keys only while browsing. Reuse at most 24 rows.
@@ -3610,7 +4059,7 @@ local function render_header(frame, mutable)
     local reason = state.duplicate and "duplicate" or not state.ready and "loading"
         or state.retry and "retry" or state.read_only and "invalid" or state.unsaved and "unsaved"
         or main and prefs.paused and "paused"
-    local title = main and "Mini Addons RD   v0.9.1"
+    local title = main and "Mini Addons RD   v0.10.0"
         or state.view == "settings" and tr("settings")
         or state.view == "reset" and tr("reset") or tr("import")
     local resume = main and prefs.paused and mutable
@@ -3732,6 +4181,7 @@ local function reset_positions()
     prefs.x, prefs.y, prefs.daily_x, prefs.daily_y = nil, nil, nil, nil
     state.daily_placed = false
     prefs.record_x, prefs.record_y = nil, nil
+    prefs.channel_x, prefs.channel_y, state.channel_layout = nil, nil, nil
     local record = ui.GetFrame("raid_record")
     if state.record and record and record:GetUserValue("MINI_RD_RECORD") == "yes" then
         position_record(record, state.record)
@@ -3823,7 +4273,7 @@ function MINI_ADDONS_RD_ACTION(_, ctrl, arg)
         return
     end
     save()
-    refresh(scale and {"daily_quest"} or nil)
+    refresh(scale and {"daily_quest", "channel_info"} or nil)
     render()
 end
 
@@ -3923,6 +4373,10 @@ function MINI_ADDONS_RD_ON_INIT(addon, frame)
     addon:RegisterMsg("GAME_START", "MINI_ADDONS_RD_START")
     addon:RegisterMsg("ESCAPE_PRESSED", "MINI_ADDONS_RD_ESCAPE")
     addon:RegisterMsg("BARRACK_GOSELECT", "MINI_ADDONS_RD_CLEAR_SEEN")
+    addon:RegisterMsg("ZONE_TRAFFICS", "MINI_ADDONS_RD_TRAFFIC")
+    for _, msg in ipairs({"NOTICE_Dm_Global_Shout", "NOTICE_Dm_BossAppear", "NOTICE_Dm_BossKill"}) do
+        addon:RegisterMsg(msg, "MINI_ADDONS_RD_BOSS")
+    end
     for _, msg in ipairs({"PARTY_BUFFLIST_UPDATE", "PARTY_INST_UPDATE", "PARTY_UPDATE"}) do
         addon:RegisterMsg(msg, "MINI_ADDONS_RD_PARTY")
     end

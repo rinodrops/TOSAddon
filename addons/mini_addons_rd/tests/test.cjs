@@ -9,7 +9,7 @@ const { open } = require('../../../tools/ipf.cjs');
 
 const id = 'mini_addons_rd';
 const { files, prefix, manual } = build(id);
-assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.9.1.ipf');
+assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.10.0.ipf');
 assert.equal(files.size, 2);
 const source = files.get(prefix + id + '.lua')().toString();
 const xml = files.get(prefix + id + '.xml')().toString();
@@ -29,7 +29,7 @@ const license = fs.readFileSync(path.join(__dirname, '../LICENSE'), 'utf8');
 assert(source.includes(license.replace(/\r\n/g, '\n').trim()));
 const query = 'ui.Chat("/memberinfo " .. name)';
 assert.equal(source.split(query).length, 2);
-assert.doesNotMatch(source.replace(query, ''), /Indun_panel_|INVENTORY_TOTAL_LIST_GET|ICON_USE|UseByGUID|DialogTransaction|BroadMsg|inventory_accpropinv|g_invenTypeStrList|ReqChangeProperty|RequestWeeklyBossRankingInfoList|CRAFT_DETAIL_CRAFT_EXEC|ui\.Chat\s*\(|loadstring|dofile\(/i);
+assert.doesNotMatch(source.replace(query, ''), /Indun_panel_|INVENTORY_TOTAL_LIST_GET|ICON_USE|UseByGUID|DialogTransaction|BroadMsg|inventory_accpropinv|g_invenTypeStrList|ReqChangeProperty|RequestWeeklyBossRankingInfoList|CRAFT_DETAIL_CRAFT_EXEC|ui\.Chat\s*\(|RUN_GAMEEXIT_TIMER|loadstring|dofile\(/i);
 
 const quote = text => {
   assert(!text.includes(']======]'));
@@ -51,17 +51,19 @@ function fixtures(base) {
     340085: ['addon.ipf/indun_editmsgbox/indun_editmsgbox.lua'],
     362229: ['addon.ipf/solo_d_timer/solo_d_timer.lua', 'addon.ipf/bgmplayer/bgmplayer.lua'],
     409316: ['addon.ipf/indunenter/indunenter.lua'],
+    411371: ['ui.ipf/uiscp/zoneinst_lib.lua'],
+    413920: ['addon.ipf/chat_grouplist/chat_grouplist.lua'],
     367699: ['addon.ipf/reroll_item_option/reroll_item_option.lua', 'addon.ipf/restart_contents/restart_contents.xml'],
     378067: ['addon.ipf/charbaseinfo1_my/charbaseinfo1_my.xml'],
     389073: ['shared.ipf/script/shared_item_relic.lua'],
-    417421: ['addon.ipf/itemcraft/itemCraft.lua', 'addon.ipf/party/party.lua', 'addon.ipf/reroll_item/reroll_item.lua',
+    417421: ['addon.ipf/notice/notice.lua', 'addon.ipf/itemcraft/itemCraft.lua', 'addon.ipf/party/party.lua', 'addon.ipf/reroll_item/reroll_item.lua',
       'addon.ipf/induninfo/induninfo.lua', 'addon.ipf/questinfoset_2/questinfoset_2.lua', 'addon.ipf/buff_separatedlist/buff_separatedlist.xml',
       'addon.ipf/restart/restart.lua', 'addon.ipf/headsupdisplay/headsupdisplay.lua',
       'addon.ipf/raid_record/raid_record.xml', 'addon.ipf/raid_record/raid_record.lua',
       'ui.ipf/baseskinset/skillability_trait_controls.xml'],
     417551: ['addon.ipf/induninfo_class_selector/induninfo_class_selector.lua', 'ui.ipf/uiscp/lib_ui.lua', 'addon.ipf/sysmenu/sysmenu.xml', 'ui.ipf/baseskinset/baseskinset.xml'],
     417731: ['ui.ipf/baseskinset/sacred_frame.xml'],
-    417723: ['addon.ipf/chatframe/chatframe.lua', 'addon.ipf/common_skill_enchant/common_skill_enchant.lua', 'addon.ipf/partyinfo/partyinfo.lua', 'ui.ipf/uixml/controlset.xml',
+    417723: ['shared.ipf/script/sharedscript.lua', 'addon.ipf/chatframe/chatframe.lua', 'addon.ipf/common_skill_enchant/common_skill_enchant.lua', 'addon.ipf/partyinfo/partyinfo.lua', 'ui.ipf/uixml/controlset.xml',
       'addon.ipf/channel/channel.lua', 'addon.ipf/systemoption/systemoption.lua', 'addon.ipf/sysmenu/sysmenu.lua',
       'addon.ipf/petcommand/petcommand.lua', 'addon.ipf/inventory/inventory.lua', 'shared.ipf/script/inventory_item_tags.lua']
   };
@@ -156,6 +158,12 @@ if (process.argv[2]) {
   assert.match(chatXml, /<input [^>]*minheight="150"/);
   assert.match(chatXml, /<edit name="mainchat"[^>]*rect="0 0 415 30"[^>]*layout_gravity="left center"/);
   assert.match(chatXml, /name="edit_to_bg"[^>]*layout_gravity="left center"/);
+  assert.match(chatXml, /name="title_to"[^>]*parent="edit_to_bg"[^>]*hittest="true"/);
+  assert.match(stock('chat_grouplist'), /chatlist_group/);
+  assert.match(stock('chat_grouplist'), /GetByStringID\(roomID\)/);
+  assert.match(stock('notice'), /NOTICE_Dm_Global_Shout/);
+  assert.match(stock('channel'), /RequestChannelTraffics/);
+  assert.match(stock('chatframe'), /"cluster_" \.\. clusterinfo:GetMsgInfoID\(\)/);
   assert.match(chatXml, /name="button_emo"[^>]*rect="0 0 36 36" margin="0 0 6 0" layout_gravity="right top"/);
   const recipe = data['shared.ipf/script/lib_recipe.lua'].src;
   assert.match(stock('reroll_item'), /'PROPERTY_CSET_' \.\. ctrl_count/);
@@ -176,7 +184,12 @@ if (process.argv[2]) {
     ...functions(chat, 'GET_CHATFRAME', 'SET_CHAT_TEXT_TO_CHATFRAME'),
     ...functions(stock('chat'), 'CHAT_OPEN_INIT', 'CHAT_SET_TO_TITLENAME'),
     ...functions(link, 'LINK_MAP_POS', 'SET_LINK_TEXT'),
-    ...functions(stock('chatframe'), 'CHAT_RBTN_POPUP'),
+    ...functions(stock('chatframe'), 'CHAT_RBTN_POPUP', 'RESIZE_CHAT_CTRL', 'DRAW_CHAT_MSG'),
+    ...functions(stock('chat'), 'CHAT_SYSTEM'),
+    ...functions(stock('channel'), 'SELECT_ZONE_MOVE_CHANNEL'),
+    ...functions(data['ui.ipf/uiscp/zoneinst_lib.lua'].src, 'GET_CHANNEL_STRING'),
+    ...functions(data['shared.ipf/script/sharedscript.lua'].src,
+      'IS_ARCHEOLOGY_DUNGEON_BUFF_APPLIED', 'IS_BOUNTY_BATTLE_BUFF_APPLIED', 'IS_JUMP_MAP_BUFF_APPLIED'),
     'end',
     select(data['shared.ipf/script/inventory_item_tags.lua'].src, /^function INV_GET_ITEM_TAG\([^]*?^end\b/m),
     select(inv, /^local INV_SLOT_LIFETIME = [^]*?^local function _INV_SET_SLOT_ALPHA\([^]*?^end\b/m),
@@ -214,6 +227,7 @@ if (process.argv[2]) {
   const nexus = Object.entries(addons).find(([k]) => k.endsWith('/_nexus_addons.lua'));
   if (nexus) {
     const callbacks = [
+      ...functions(nexus[1].src, 'No_check_SELECT_ZONE_MOVE_CHANNEL', 'Archeology_helper_DRAW_CHAT_MSG', 'Indun_panel_CHAT_SYSTEM'),
       select(nexus[1].src, /^function Inventory_plus_on\([^]*?^function Inventory_plus_merge_set\([^]*?^end\b/m),
       select(nexus[1].src, /^local INV_PLUS_PIC = [^]*?^function Inventory_plus_INV_FIXED_APPLY_FILTER\([^]*?^end\b/m),
       select(nexus[1].src, /^function Indun_panel_always_init\([^]*?^end\b/m),

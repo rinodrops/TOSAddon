@@ -449,7 +449,7 @@ return function(source, helpers, codec, integration, nexus_first)
                         if pct == 115 then assert(c.width == 85 and c.height == 26) end
                     end
                 end
-                assert(shown == ({5, 5, 5, 7, 8, 3})[i])
+                assert(shown == ({5, 6, 5, 7, 8, 7})[i])
                 assert(controls.buff_details.visible == (i == 1 and 1 or 0))
                 local tab = controls["page_" .. i]
                 assert(tab.skin == "None" and controls["caption_page_" .. i].text:find("#ffe198"))
@@ -1070,6 +1070,7 @@ return function(source, helpers, codec, integration, nexus_first)
         inventory_mod = true, icor_status_search = true,
         reroll_option = true, auto_craft = true, boss_rank = true,
         chat_frame = true, memberinfo = true, chat_new_btn = true,
+        channel_info = true, group_chat = true, chat_system = true, event_shout = true, baubas_call = true,
     }
     local sample, on = {}, 0
     for i, key in ipairs(fields) do
@@ -1078,6 +1079,8 @@ return function(source, helpers, codec, integration, nexus_first)
     end
     assert(#fields == 56 and on == 42)
     sample.auto_zoom = {use = sample.auto_zoom, zoom = 390}
+    sample.baubas_call = {use = 1, guild_notice = 1}
+    sample.event_shout = {use = 0, guild_notice = 1}
     local json = vim.json.encode(sample)
     aid = "789"
     local sources = {"../addons/mini_addons/789_1.json", "../addons/_nexus_addons_p/789/mini_addons.json"}
@@ -1102,6 +1105,7 @@ return function(source, helpers, codec, integration, nexus_first)
     press("apply")
     local migrated = vim.json.decode(disk[root .. "789.json"])
     assert(migrated.paused and migrated.zoom == 390 and migrated.ui_scale == 115)
+    assert(migrated.guild_notice == nil and migrated.baubas_call and not migrated.event_shout)
     for _, k in ipairs(fields) do
         if k == "party_buff" then
             assert(migrated[k] == false and migrated.party_ids == "")
@@ -1202,8 +1206,8 @@ return function(source, helpers, codec, integration, nexus_first)
                 press("import")
                 local review = ui.children.review
                 local list = review.children.changes
-                assert(review.visible == 1 and review.children.summary.text:find("(33)", 1, true))
-                assert(list.scroll == 1 and list.children.diff_33.y > list.height)
+                assert(review.visible == 1 and review.children.summary.text:find("(38)", 1, true))
+                assert(list.scroll == 1 and list.children.diff_38.y > list.height)
                 assert(list.children.diff_2.text:gsub("{[^}]*}", "") == "ON → OFF")
                 assert(list.children.diff_6.text:find("336 → 510", 1, true))
                 check_layout(ui)
@@ -1253,6 +1257,8 @@ return function(source, helpers, codec, integration, nexus_first)
     dofile("adventure.lua")(test_context)
     dofile("inventory.lua")(test_context)
     dofile("helpers.lua")(test_context)
+    dofile("channels.lua")(test_context)
+    dofile("notices.lua")(test_context)
     assert(#denied == 0 and #errors == 1, errors[2])
     print("PASS Mini Addons RD gear, tabs, all-tab import, switches, RP clearance, 100%, 115%, 130% UI scale: " .. (integration and (nexus_first and "Nexus first" or "RD first")
         or helpers and "client helpers" or "standalone"))
