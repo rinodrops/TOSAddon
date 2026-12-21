@@ -173,6 +173,7 @@ local messages = {
     missing = {"取込可能な設定がありません", "No compatible settings found", "가져올 설정 없음"},
     duplicate = {"旧版または P 版と重複のため停止", "Original or P detected. RD paused.", "원본 또는 P 감지. RD 중지"},
     waiting = {"待機", "Waiting", "대기"},
+    wait_chat_space = {"宛先が長いときは入力欄を優先します。", "Link buttons are hidden when the input area is too narrow.", "입력 공간이 부족하면 링크 버튼을 숨깁니다."},
     wait_ui = {"必要な画面部品の準備を待っています。", "Waiting for the required UI controls.", "필요한 UI가 준비될 때까지 기다립니다."},
     wait_entry = {"マップ入場後、約3秒で適用します。", "Applies about three seconds after entering the map.", "맵 입장 약 3초 후에 적용됩니다."},
     wait_quest = {"クエスト欄に対象デイリーの名前と地域が揃うと表示します。", "The daily quest needs a title and an area in the tracker.", "퀘스트 목록에 일일 퀘스트 이름과 지역이 필요합니다."},
@@ -2329,22 +2330,40 @@ local function choice(panel, name, x, y, w, caption, active)
     b:SetText("{s" .. px(13) .. "}{b}" .. (active and "{#15232c}" or "{#e3e9ed}") .. caption)
 end
 
--- Session-only history. Member names and member IDs are never recorded.
--- Keep observations across GAME_START only while this Lua session and the
--- current character both survive the map change.
--- Set the bounds before applying text, including on recycled rows. Otherwise
--- the previous caption's width can determine where the client truncates it.
-local function fixed_label(parent, name, x, y, w, h, size, value, align)
-    local c = rd_control(parent, "richtext", name, x, y, w, h)
+-- Set the final bounds before assigning text, including on recycled rows.
+local function fixed_text(c, size, value, align)
     c:EnableHitTest(0)
     c:EnableResizeByText(0)
     c:SetTextFixWidth(1)
-    c:SetTextMaxWidth(px(w))
+    c:SetTextMaxWidth(c:GetWidth())
     c:EnableTextOmitByWidth(0)
     c:SetTextAlign(align or "left", "center")
     c:SetText(font(size) .. value)
     c:ShowWindow(1)
     return c
+end
+
+local function fixed_label(parent, name, x, y, w, h, size, value, align)
+    return fixed_text(rd_control(parent, "richtext", name, x, y, w, h), size, value, align)
+end
+
+-- Use pixel edges after scaling. A native button can recenter its own
+-- caption on hover or press. Keep the caption outside the hit target.
+local function underline_tab(panel, name, x, y, right, h, text, arg, active, line, line_y, inset)
+    local width = right - x
+    local tab = fit(control(panel, "button", name, x, y, width, h), x, y, width, h)
+    tab:SetSkinName("None")
+    tab:SetText("")
+    tab:SetEventScript(ui.LBUTTONUP, "MINI_ADDONS_RD_ACTION")
+    tab:SetEventScriptArgString(ui.LBUTTONUP, arg)
+    tab:ShowWindow(1)
+    local label = control(panel, "richtext", "caption_" .. name, x, y, width, h)
+    local tone = active and "{#ffe198}" or "{#ccd4db}"
+    fixed_text(fit(label, x, y, width, h), 14, tone .. text, "center")
+    if active then
+        mark(panel, line, x + inset, line_y, width - 2 * inset, 2, "FFF4CE7D")
+    end
+    return tab
 end
 
 -- Preserve the distinguishing suffix as well as the prefix. Measure actual
@@ -2718,49 +2737,99 @@ do
         return unpack(result, 1, result.n)
     end
 
-    local function stop_links()
-        unbind("chat_new_btn")
-        local f = ui.GetFrame("chat")
-        if f then
-            for _, link in ipairs(links) do f:RemoveChild("rd_" .. link[1]) end
-            if state.chat_width and f:GetWidth() == state.chat_width + 105 then
-                f:Resize(state.chat_width, f:GetHeight())
-            end
+    -- Resizing the 36-high chat frame enforces its XML minimum height
+    -- of 150. Keep the frame intact and fit only the edit control.
+    local function restore_input(f)
+        local saved = state.chat_fit
+        state.chat_fit = nil
+        local edit = f and f:GetChild("mainchat")
+        if saved and edit and edit:GetWidth() == saved.applied and edit:GetX() == saved.x then
+            edit:Resize(saved.original, edit:GetHeight())
         end
-        state.chat_width = nil
     end
 
-    local function show_links()
-        local f = ui.GetFrame("chat")
-        if not f or f:GetWidth() < 120 or not f:GetChild("button_emo") or not f:GetChild("mainchat")
-            or not LINK_MAP_POS or not LINK_PARTY_INVITE then return "wait_ui" end
-        if state.chat_width and f:GetWidth() ~= state.chat_width + 105 then
-            stop_links()
-            state.chat_conflict = true
+    local function clear_links(f)
+        restore_input(f)
+        if not f then return end
+        for _, link in ipairs(links) do
+            local name = "rd_" .. link[1]
+            if f:GetChild(name) then f:RemoveChild(name) end
         end
-        if state.chat_conflict or f:GetChild("party_btn") then return "held" end
-        if not bind("chat_new_btn", "INVENTORY_OP_POP", pop_item) then stop_links() return "held" end
-        if not state.chat_width then
-            state.chat_width = f:GetWidth()
-            f:Resize(state.chat_width + 105, f:GetHeight())
+    end
+
+    local function stop_links()
+        unbind("chat_new_btn")
+        clear_links(ui.GetFrame("chat"))
+    end
+
+    local function fit_links(f, edit, emoji)
+        local step = 35
+        local first = emoji:GetX() - #links * step
+        local x, width = edit:GetX(), edit:GetWidth()
+        local limit = first - 4 - x
+        local saved = state.chat_fit
+        if saved and saved.applied == width and saved.x == x then
+            width = saved.original
+        else
+            state.chat_fit = nil
         end
+        -- Leave at least four full-width characters for a long recipient.
+        local title = f:GetChild("edit_to_bg")
+        if math.min(width, limit) < 80 or (title and title:IsVisible() == 1
+            and title:GetX() + title:GetWidth() > first - 4) then
+            clear_links(f)
+            return "wait_chat_space"
+        end
+        local target = math.min(width, limit)
+        if edit:GetWidth() ~= target then edit:Resize(target, edit:GetHeight()) end
+        if edit:GetWidth() ~= width then
+            state.chat_fit = {original = width, applied = edit:GetWidth(), x = x}
+        else
+            state.chat_fit = nil
+        end
+        if edit:GetWidth() > limit then clear_links(f) return "wait_chat_space" end
+        local y = emoji:GetY() + math.floor((emoji:GetHeight() - 34) / 2)
         for i, link in ipairs(links) do
             local name = "rd_" .. link[1]
-            if not f:GetChild(name) then
-                local x = state.chat_width - 42 + 35 * (i - 1)
-                local b = control(f, "button", name, x, 1, 34, 34)
+            local left = first + step * (i - 1)
+            local b = f:GetChild(name)
+            if not b then
+                b = control(f, "button", name, left, y, 34, 34)
                 b:SetSkinName("None")
                 b:SetText("{img " .. link[2] .. " 31 31}")
                 b:SetTextTooltip(font(14) .. tr(link[1]))
                 b:SetEventScript(ui.LBUTTONUP, "MINI_ADDONS_RD_LINK")
                 b:SetEventScriptArgString(ui.LBUTTONUP, link[1])
             end
+            fit(b, left, y, 34, 34)
         end
     end
-    features.chat_new_btn = {update = show_links, stop = function()
-        stop_links()
-        state.chat_conflict = nil
-    end}
+
+    -- Both stock callbacks can replace the input width. Refit immediately
+    -- after the native layout, without rewriting the draft or the recipient.
+    local function after_chat_layout(before, ...)
+        local result = pack(before(...))
+        if enabled("chat_new_btn") and refresh({"chat_new_btn"}) then state.redraw = true end
+        return unpack(result, 1, result.n)
+    end
+
+    local function show_links()
+        local f = ui.GetFrame("chat")
+        local emoji = f and f:GetChild("button_emo")
+        local edit = f and f:GetChild("mainchat")
+        if not emoji or not edit or not LINK_MAP_POS or not LINK_PARTY_INVITE then
+            stop_links()
+            return "wait_ui"
+        end
+        if f:GetChild("party_btn") or not bind("chat_new_btn", "INVENTORY_OP_POP", pop_item)
+            or not bind("chat_new_btn", "CHAT_OPEN_INIT", after_chat_layout)
+            or not bind("chat_new_btn", "CHAT_SET_TO_TITLENAME", after_chat_layout) then
+            stop_links()
+            return "held"
+        end
+        return fit_links(f, edit, emoji)
+    end
+    features.chat_new_btn = {update = show_links, stop = stop_links}
 
     -- Attach a single callback to the native menu while it is being built.
     -- Never place a team name in a script string or retain it across menus.
@@ -3082,6 +3151,9 @@ do
     features.boss_rank = {update = update_builds, stop = stop_builds}
 end
 
+-- Session-only history. Member names and member IDs are never recorded.
+-- Keep observations across GAME_START only while this Lua session and the
+-- current character both survive the map change.
 local seen = {}
 local function remember_party()
     local player = session.GetMySession and session.GetMySession()
@@ -3187,11 +3259,9 @@ local function picker_tabs(frame, editor, layout)
         elseif name == "buff_seen" and span < 113 then
             text = "PT"
         end
-        local color = active and "{#ffe198}" or "{#ccd4db}"
-        action(frame, name, x, y, span - 1, 29, color .. text, name, true):SetTextTooltip(font(14) .. tr(name))
-        if active then
-            mark(frame, "active_line", px(x + 5), px(y + 30), px(span - 10), 2, "FFF4CE7D")
-        end
+        local tab = underline_tab(frame, name, px(x), px(y), px(x + span - 1), px(29),
+            text, name, active, "active_line", px(y + 30), px(5))
+        tab:SetTextTooltip(font(14) .. tr(name))
     end
 end
 
@@ -3382,13 +3452,9 @@ local function render_tabs(panel, mutable)
     for i, p in ipairs(pages) do
         local x = left + math.floor((right - left) * (i - 1) / #pages)
         local edge = left + math.floor((right - left) * i / #pages)
-        local caption = (p == page and "{#ffe198}" or "{#ccd4db}") .. tr(p[1])
-        local tab = action(panel, "page_" .. i, 0, 0, 75, 28, caption, "tab" .. i, true)
-        fit(tab, x, px(3), edge - x, px(28))
+        local tab = underline_tab(panel, "page_" .. i, x, px(3), edge, px(28),
+            tr(p[1]), "tab" .. i, p == page, "tab_line", px(29), px(7))
         tab:SetEnable(mutable and 1 or 0)
-        if p == page then
-            mark(panel, "tab_line", x + px(7), px(29), edge - x - px(14), 2, "FFF4CE7D")
-        end
     end
     for _, key in ipairs(keys) do hide(panel, "name_" .. key) end
     hide(panel, "buff_details")
@@ -3544,7 +3610,7 @@ local function render_header(frame, mutable)
     local reason = state.duplicate and "duplicate" or not state.ready and "loading"
         or state.retry and "retry" or state.read_only and "invalid" or state.unsaved and "unsaved"
         or main and prefs.paused and "paused"
-    local title = main and "Mini Addons RD   v0.9.0"
+    local title = main and "Mini Addons RD   v0.9.1"
         or state.view == "settings" and tr("settings")
         or state.view == "reset" and tr("reset") or tr("import")
     local resume = main and prefs.paused and mutable

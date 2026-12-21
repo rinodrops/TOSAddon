@@ -13,6 +13,17 @@ local function check_layout(parent)
                 and (parent.scroll == 1 or c.y + c.height <= parent.height), c.name .. " is outside " .. parent.name)
             if parent.name == "mini_addons_rd_buff_picker" and c.name == "hint" then
                 assert(c.hit == 0 and parent.children.query.text == "")
+            elseif c.name:match("^caption_") then
+                -- Only the matching input surface may sit under a tab label.
+                local tab = assert(parent.children[c.name:sub(9)])
+                assert(c.hit == 0 and c.fixed == 1 and c.horizontal == "center" and c.vertical == "center")
+                assert(tab.visible == 1 and tab.text == "" and tab.events[1] == "MINI_ADDONS_RD_ACTION")
+                assert(c.x == tab.x and c.y == tab.y and c.width == tab.width and c.height == tab.height)
+                assert(c:GetTextWidth() <= c.width, c.name .. " too wide: " .. c.text)
+                if c.text:find("#ffe198") then
+                    local line = parent.children.tab_line or parent.children.active_line
+                    assert(line.hit == 0 and line.visible == 1 and 2 * line.x + line.width == 2 * c.x + c.width)
+                end
             elseif not c.image then
                 for _, other in ipairs(visible) do
                     assert(c.x + c.width <= other.x or other.x + other.width <= c.x
@@ -137,7 +148,8 @@ local function widget(name)
     function w:EnableScrollBar(value) self.scroll = value end
     function w:SetScrollPos(value) self.scroll_pos = value end
     function w:RemoveAllChild() self.children = {} end
-    for _, m in ipairs({"EnableTextColorTone","EnableTextOmitByWidth","SetTextAlign",
+    function w:SetTextAlign(x, y) self.horizontal, self.vertical = x, y end
+    for _, m in ipairs({"EnableTextColorTone","EnableTextOmitByWidth",
         "EnableDrag","EnableHide","SetNumberMode","SetMaxNumber","SetMinNumber","AcquireFocus",
         "EnableMove","EnableHittestFrame","StopTimeProcess","SetScrollBarSkinName","UpdateData",
         "EnableHideUpdate","SetMaxLen","EnablePop","EnableDrop","SetKeyboardSelectable"}) do w[m] = noop end
@@ -427,7 +439,7 @@ return function(source, helpers, codec, integration, nexus_first)
             for i = 1, 6 do
                 press("page_" .. i)
                 check_layout(ui)
-                assert(controls["page_" .. i].text:find(size, 1, true))
+                assert(controls["caption_page_" .. i].text:find(size, 1, true))
                 local shown = 0
                 for k, c in pairs(controls) do
                     if c.visible == 1 and k:match("^toggle_") then
@@ -440,7 +452,7 @@ return function(source, helpers, codec, integration, nexus_first)
                 assert(shown == ({5, 5, 5, 7, 8, 3})[i])
                 assert(controls.buff_details.visible == (i == 1 and 1 or 0))
                 local tab = controls["page_" .. i]
-                assert(tab.skin == "None" and tab.text:find("#ffe198"))
+                assert(tab.skin == "None" and controls["caption_page_" .. i].text:find("#ffe198"))
                 assert(controls.tab_line.x > tab.x and controls.tab_line.x + controls.tab_line.width < tab.x + tab.width)
                 if pct == 115 then
                     local gear = ui.children.gear
@@ -1169,7 +1181,18 @@ return function(source, helpers, codec, integration, nexus_first)
                 init()
                 panel()
                 assert(options.visible == 1)
-                press("page_4")
+                local centers = {}
+                for _, i in ipairs({1, 2, 3, 4, 5, 6, 6, 1, 4}) do
+                    press("page_" .. i)
+                    check_layout(ui)
+                    for j = 1, 6 do
+                        local label = options.children["caption_page_" .. j]
+                        local center = 2 * label.x + label.width
+                        assert(not centers[j] or centers[j] == center)
+                        assert((label.text:find("#ffe198") ~= nil) == (i == j))
+                        centers[j] = center
+                    end
+                end
                 press("gear")
                 check_size(pct)
                 if country == "Japanese" then

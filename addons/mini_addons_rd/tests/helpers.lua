@@ -282,7 +282,64 @@ return function(t)
     local chat = t.frameset("chat")
     chat:Resize(500, 36)
     local edit = chat:add("mainchat", "draft")
-    chat:add("button_emo")
+    local emoji = chat:add("button_emo")
+    local kind = chat:add("button_type")
+    local title = chat:add("edit_to_bg")
+    local recipient = title:add("title_to")
+    chat:add("edit_bg"):Resize(460, 36)
+    emoji:Resize(36, 36)
+    emoji:SetOffset(458, 0)
+    kind:Resize(110, 36)
+    title:Resize(0, 32)
+    title:SetOffset(110, 2)
+    title:ShowWindow(0)
+    title.SetVisible = title.ShowWindow
+    edit:Resize(305, 30)
+    edit:SetOffset(110, 3)
+    function edit:GetOriginalWidth() return 415 end
+    function edit:GetOriginalHeight() return 30 end
+    function edit:GetOriginalY() return 3 end
+    function title:GetOriginalHeight() return 32 end
+    function title:GetOriginalY() return 2 end
+    function kind:GetOriginalWidth() return 110 end
+    function recipient:SetText(value)
+        self.text, self.width = value, #value * 10
+    end
+    local parent_resizes = 0
+    function chat:Resize(w, h)
+        parent_resizes = parent_resizes + 1
+        self.width, self.height = w, math.max(h, 150)
+        emoji.x = w - 42
+        edit.y, title.y = (self.height - 30) / 2, (self.height - 32) / 2
+    end
+    e.config.GetServiceNation = function() return "GLOBAL_JP" end
+    e.CT_WHISPER, e.CT_GROUP, e.CT_GUILD = 1, 2, 3
+    e.ScpArgMsg = function(key, _, target) return target or key end
+    e.session.chat = {GetRoomConfigTitle = identity}
+    if not e.TEST_HELPERS then
+        e.CHAT_OPEN_INIT = function()
+            edit:Resize(328 - title.width, 30)
+            return nil, "opened"
+        end
+        e.CHAT_SET_TO_TITLENAME = function(_, target)
+            recipient:SetText(target)
+            title:Resize(target == "" and 0 or recipient.width + 20, 32)
+            title:ShowWindow(target == "" and 0 or 1)
+            edit:Resize(305 - title.width, 30)
+            edit:SetOffset(110 + title.width, 3)
+        end
+    end
+    local open_chat, set_title = e.CHAT_OPEN_INIT, e.CHAT_SET_TO_TITLENAME
+    local function aligned()
+        assert(parent_resizes == 0 and chat.width == 500 and chat.height == 36)
+        assert(edit.y == 3 and edit.height == 30 and title.y == 2 and title.height == 32)
+        assert(emoji.x == 458 and emoji.y == 0)
+        for i, name in ipairs({"rd_chat_map", "rd_chat_pt", "rd_chat_bag"}) do
+            local b = assert(chat.children[name], name)
+            assert(b.visible == 1 and b.x == 353 + (i - 1) * 35 and b.y == 1 and b.height == 34)
+            assert(edit.x + edit.width <= b.x - 4 and b.x + b.width < emoji.x)
+        end
+    end
     chat.props.recipient = "Whisper"
     function edit:GetLinkCount() return self.count or 0 end
     function edit:GetCursurLeftText() return self.text:sub(1, 2) end
@@ -323,12 +380,50 @@ return function(t)
     local pop = e.INVENTORY_OP_POP
     press("switch_chat_new_btn")
     clean()
-    assert(chat.width == 605 and edit.text == "draft")
+    aligned()
+    assert(edit.width == 239 and edit.text == "draft")
+    local _, result = e.CHAT_OPEN_INIT()
+    if not e.TEST_HELPERS then assert(result == "opened") end
+    aligned()
+    assert(edit.width == 239)
+    press("switch_chat_new_btn")
+    assert(edit.width == 328 and not chat.children.rd_chat_pt and parent_resizes == 0)
+    assert(e.CHAT_SET_TO_TITLENAME == set_title and e.CHAT_OPEN_INIT == open_chat)
+    press("switch_chat_new_btn")
+    for _, channel in ipairs({e.CT_WHISPER, e.CT_GROUP, e.CT_GUILD}) do
+        e.CHAT_SET_TO_TITLENAME(channel, "Team")
+        aligned()
+        assert(edit.x == 170 and edit.width == 179 and recipient.text == "Team" and title.visible == 1)
+        tick()
+        tick()
+        e.CHAT_SET_TO_TITLENAME(channel, string.rep("X", 20))
+        assert(edit.x == 330 and edit.width == 85 and title.visible == 1)
+        assert(not chat.children.rd_chat_map and not chat.children.rd_chat_pt and not chat.children.rd_chat_bag)
+        tick()
+        t.check_switch("chat_new_btn", "ON", true)
+        e.CHAT_SET_TO_TITLENAME(channel, "")
+        aligned()
+        assert(edit.width == 239 and edit.x == 110 and title.visible == 0)
+        assert(edit.text == "draft")
+    end
+    -- A smaller third-party edit size must survive pausing the feature.
+    edit:Resize(180, 30)
+    tick()
+    press("switch_chat_new_btn")
+    assert(edit.width == 180 and parent_resizes == 0)
+    press("switch_chat_new_btn")
+    aligned()
+    assert(edit.width == 180)
+    e.CHAT_SET_TO_TITLENAME(e.CT_WHISPER, "Team")
+    aligned()
+    assert(edit.width == 179 and edit.text == "draft")
     click(chat, "rd_chat_pt")
     assert(policy.AllowLinkJoin == 0 and warnings == 1 and edit.text == "draft")
     policy.AllowLinkJoin = 1
     click(chat, "rd_chat_pt")
     assert(edit.text:find("^dr{a SLP 45}") and edit.text:find("aft$"))
+    aligned()
+    assert(recipient.text == "Team" and edit.x == 170)
     edit.text = "draft"
     click(chat, "rd_chat_map")
     assert(edit.text == "drM230x810aft")
@@ -367,10 +462,13 @@ return function(t)
     bag.props.SLOT_APPLY_FUNC = nil
     t.pause()
     assert(chat.width == 500 and not chat.children.rd_chat_map and e.CHAT_RBTN_POPUP == context)
+    assert(edit.width == 245 and edit.x == 170 and title.y == 2 and edit.y == 3 and parent_resizes == 0)
+    assert(e.CHAT_OPEN_INIT == open_chat and e.CHAT_SET_TO_TITLENAME == set_title)
     assert(e._PROCESS_MOVE_MAIN_POPUPCHAT_FRAME == drag and e.INVENTORY_OP_POP == pop)
     press("resume")
     clean()
-    assert(chat.width == 605)
+    aligned()
+    assert(edit.width == 179 and edit.text == "drM30x-22aft")
 
     local indun, sent = t.frameset("induninfo"), {}
     indun:Resize(1095, 610)
@@ -494,9 +592,11 @@ return function(t)
     tick()
     e.INVENTORY_OP_POP(bag, cell)
     assert(chat.width == 500 and pops == 9 and linked == 1)
+    assert(edit.width == 245 and parent_resizes == 0 and not chat.children.rd_chat_pt)
     e[t.events.BARRACK_GOSELECT]()
     tick()
     clean()
     assert(e.CHAT_RBTN_POPUP == context and e._PROCESS_MOVE_MAIN_POPUPCHAT_FRAME == drag)
+    print("PASS chat frame height, recipient changes, link placement and width restoration")
     print("PASS recipe, option limits, chat placement, menus, links, weekly builds and v0.8 migration")
 end

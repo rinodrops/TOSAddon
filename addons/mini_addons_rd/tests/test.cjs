@@ -9,7 +9,7 @@ const { open } = require('../../../tools/ipf.cjs');
 
 const id = 'mini_addons_rd';
 const { files, prefix, manual } = build(id);
-assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.9.0.ipf');
+assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.9.1.ipf');
 assert.equal(files.size, 2);
 const source = files.get(prefix + id + '.lua')().toString();
 const xml = files.get(prefix + id + '.xml')().toString();
@@ -43,8 +43,9 @@ function fixtures(base) {
   if (fs.existsSync(path.join(base, 'client.json.gz'))) return [read('client'), read('addons')];
   const data = {}, addons = {};
   const wanted = {
+    310779: ['addon.ipf/chat/chat.xml'],
     325831: ['addon.ipf/chatpopup_main/chatpopup_main.lua'],
-    346206: ['ui.ipf/uiscp/chat.lua'],
+    346206: ['ui.ipf/uiscp/chat.lua', 'addon.ipf/chat/chat.lua'],
     402201: ['ui.ipf/uiscp/link.lua'],
     407247: ['shared.ipf/script/lib_recipe.lua'],
     340085: ['addon.ipf/indun_editmsgbox/indun_editmsgbox.lua'],
@@ -150,6 +151,12 @@ if (process.argv[2]) {
   const craft = data['addon.ipf/itemcraft/itemCraft.lua'].src;
   const link = data['ui.ipf/uiscp/link.lua'].src;
   const chat = data['ui.ipf/uiscp/chat.lua'].src;
+  const chatXml = data['addon.ipf/chat/chat.xml'].src;
+  assert.match(chatXml, /<uitile name="chat"[^>]*width="500" height="36"/);
+  assert.match(chatXml, /<input [^>]*minheight="150"/);
+  assert.match(chatXml, /<edit name="mainchat"[^>]*rect="0 0 415 30"[^>]*layout_gravity="left center"/);
+  assert.match(chatXml, /name="edit_to_bg"[^>]*layout_gravity="left center"/);
+  assert.match(chatXml, /name="button_emo"[^>]*rect="0 0 36 36" margin="0 0 6 0" layout_gravity="right top"/);
   const recipe = data['shared.ipf/script/lib_recipe.lua'].src;
   assert.match(stock('reroll_item'), /'PROPERTY_CSET_' \.\. ctrl_count/);
   assert.match(stock('reroll_item_option'), /get_option_value_range_icor/);
@@ -167,6 +174,7 @@ if (process.argv[2]) {
     ...functions(stock('chatpopup_main'), '_PROCESS_MOVE_MAIN_POPUPCHAT_FRAME'),
     ...functions(stock('party'), 'LINK_PARTY_INVITE'),
     ...functions(chat, 'GET_CHATFRAME', 'SET_CHAT_TEXT_TO_CHATFRAME'),
+    ...functions(stock('chat'), 'CHAT_OPEN_INIT', 'CHAT_SET_TO_TITLENAME'),
     ...functions(link, 'LINK_MAP_POS', 'SET_LINK_TEXT'),
     ...functions(stock('chatframe'), 'CHAT_RBTN_POPUP'),
     'end',
