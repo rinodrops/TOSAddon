@@ -9,9 +9,10 @@ const { open } = require('../../../tools/ipf.cjs');
 
 const id = 'mini_addons_rd';
 const { files, prefix, manual } = build(id);
-assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.11.0.ipf');
+assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.12.0.ipf');
 assert.equal(files.size, 2);
 const source = files.get(prefix + id + '.lua')().toString();
+assert.doesNotMatch(source, /RequestBidFieldBossWorldEvent|GODPROTECTION_AUTO_START|world\.Leave|control\.Dialog(?:Item)?Select\s*\(\s*\d|session\.SetSelectDlgList/);
 assert.doesNotMatch(source, /RequestAcceptAbsoluteRewardAll|RequestAccpetClassRankingReward/);
 const xml = files.get(prefix + id + '.xml')().toString();
 assert.match(xml, /<richtext name="grip"/);
@@ -48,17 +49,19 @@ function fixtures(base) {
     325831: ['addon.ipf/chatpopup_main/chatpopup_main.lua'],
     346206: ['ui.ipf/uiscp/chat.lua', 'addon.ipf/chat/chat.lua'],
     402201: ['ui.ipf/uiscp/link.lua'],
+    402785: ['addon.ipf/dialog/dialog.lua'],
     407247: ['shared.ipf/script/lib_recipe.lua'],
     340085: ['addon.ipf/indun_editmsgbox/indun_editmsgbox.lua'],
     362229: ['addon.ipf/solo_d_timer/solo_d_timer.lua', 'addon.ipf/bgmplayer/bgmplayer.lua'],
     409316: ['addon.ipf/indunenter/indunenter.lua'],
-    411371: ['ui.ipf/uiscp/zoneinst_lib.lua'],
+    411371: ['ui.ipf/uiscp/zoneinst_lib.lua', 'addon.ipf/godprotection/godprotection.lua'],
+    417448: ['addon.ipf/minimized_godprotection_button/minimized_godprotection_button.lua'],
     413920: ['addon.ipf/chat_grouplist/chat_grouplist.lua'],
     367699: ['addon.ipf/reroll_item_option/reroll_item_option.lua', 'addon.ipf/restart_contents/restart_contents.xml'],
     378067: ['addon.ipf/charbaseinfo1_my/charbaseinfo1_my.xml', 'addon.ipf/weeklyboss_reward/weeklyboss_reward.xml'],
     383844: ['addon.ipf/weeklyboss_reward/weeklyboss_reward.lua'],
     389073: ['shared.ipf/script/shared_item_relic.lua'],
-    417421: ['addon.ipf/notice/notice.lua', 'addon.ipf/itemcraft/itemCraft.lua', 'addon.ipf/party/party.lua', 'addon.ipf/reroll_item/reroll_item.lua',
+    417421: ['addon.ipf/dialogselect/dialogselect.lua', 'addon.ipf/notice/notice.lua', 'addon.ipf/itemcraft/itemCraft.lua', 'addon.ipf/party/party.lua', 'addon.ipf/reroll_item/reroll_item.lua',
       'addon.ipf/induninfo/induninfo.lua', 'addon.ipf/questinfoset_2/questinfoset_2.lua', 'addon.ipf/buff_separatedlist/buff_separatedlist.xml',
       'addon.ipf/restart/restart.lua', 'addon.ipf/headsupdisplay/headsupdisplay.lua',
       'addon.ipf/raid_record/raid_record.xml', 'addon.ipf/raid_record/raid_record.lua',
@@ -193,6 +196,10 @@ if (process.argv[2]) {
   const functions = (s, ...names) => names.map(name => select(s, new RegExp('^function ' + name + '\\([^]*?^end\\b', 'm')));
   const helpers = [
     'function TEST_HELPERS()',
+    ...functions(stock('minimized_godprotection_button'), 'IS_GODPROTECTION_MAP'),
+    ...functions(stock('godprotection'), 'GODPROTECTION_DO_OPEN'),
+    ...functions(stock('dialog'), 'DIALOG_ON_DIRECT_SELECT_DLG_LIST'),
+    ...functions(stock('dialogselect'), 'DIALOGSELECT_ON_MSG', 'DIALOGSELECT_ITEM_ADD', 'DIALOGSELECT_ITEM_SELECT'),
     ...functions(rewards, 'WEEKLYBOSSREWARD_GET_ABSOLUTED_REWARD_LIST', 'WEEKLYBOSSREWARD_ITEM_BUTTON_SET',
       'WEEKLYBOSSREWARD_REWARD_LIST_CLICK', 'WEEKLYBOSS_REWARD_GET_ALL'),
     ...functions(craft, 'CRAFT_RECIPE_FOCUS', 'ITMCRAFT_BUTTON_UP', 'ITEMCRAFT_SET_MATERIAL_REGISTERED'),

@@ -1,6 +1,6 @@
 # Mini Addons RD
 
-**v0.11.0 試用版** · [English](#english)
+**v0.12.0 試用版** · [English](#english)
 
 Tree of Savior の画面表示と操作を 6 つのタブから選べます。New Nexus Addons と Nexus Addons P は不要です。設定の保存にはクライアント付属の `json_imc.lua` を使います。
 
@@ -9,6 +9,16 @@ Tree of Savior の画面表示と操作を 6 つのタブから選べます。Ne
 1. ゲームを終了します。従来の Mini Addons、Nexus Addons P、以前の RD の IPF があれば `data/` の外に退避します。設定フォルダーは残してください。New Nexus Addons の IPF と設定はそのままで構いません。
 2. 手動導入用 ZIP の `data/` と `addons/` をゲームの同名フォルダーに統合します。`source/` は開発用です。IPF だけで導入するときは空の `addons/mini_addons_rd/` も用意します。
 3. ログイン後、**Mini RD**（初期位置は画面左） を押します。新規導入時は全項目 OFF です。使いたい行の右にあるスイッチを押してください。左端の二本線をドラッグするとボタンを移動できます。
+
+v0.12.0 では「画面」に 2 項目、「交流」に 1 項目を追加しました。すべて初期 OFF です。旧設定を取り込んでも自動で ON になりません。週ボス報酬を含む既存の設定は引き継ぎます。
+
+### 街で使う 3 つの機能
+
+- **画面 → 女神の加護を自動表示**　対象マップで開催中の標準ボタンが表示されると、その開催につき一度だけ窓を開きます。手動で閉じた窓は、街を移動しても開き直しません。別のシルバーガチャや確認画面を操作中の回は見送ります。倍率と回数の指定、奉納の開始は手動です。
+- **交流 → チーム倉庫にカーソル**　クラペダ・オルシャ・フェディミアンで、個人倉庫とチーム倉庫の選択肢を確認できたときに、最初のカーソル位置をチーム倉庫に合わせます。決定は手動です。すでにカーソルを動かした場合や選択肢が異なる場合は移動しません。SkipSwitch と併用できます。住居とレイドは対象外です。
+- **画面 → 街のラガナを隠す（試験）**　魔神ラガナの幻影の姿を隠し、OFF または一括停止で元に戻します。実機での表示、名前やクリック判定は未確認です。名前だけ残る、見えない場所でクリックが反応するなどの症状があれば OFF にしてください。姿が戻らない場合は OFF のままマップに入り直してください。
+
+### 以前の版からの更新
 
 v0.11.0 では [週ボス報酬](#週ボス報酬) の 2 項目が加わりました。どちらも OFF で始まります。旧設定を取り込んでも自動受領は始まりません。
 
@@ -112,7 +122,7 @@ RD は 1 件ずつ受領し、対象の受領結果を確認してから次へ�
 - 金枠が現在の CH です。ボタンの上段は CH 番号、下段は人数で、標準の混雑度に合わせて白・黄・赤で表示します。カーソルを合わせると標準の CH 情報が表示されます。
 - 移動したい CH をクリックすると、ゲームの CH 選択処理を呼びます。New Nexus の **No Check** が有効なときは確認なしで移動する場合があります。現在の CH、閉鎖中の CH、情報の更新待ちのときは移動できません。移動制限中は窓を隠します。
 
-## 40 項目の動作と制限
+## 43 項目の動作と制限
 
 | タブ | スイッチ | 動作 |
 | --- | --- | --- |
@@ -126,6 +136,8 @@ RD は 1 件ずつ受領し、対象の受領結果を確認してから次へ�
 | 画面 | クエスト欄を隠す | 標準クエスト欄を隠します。デイリー別窓は独立して切り替えられます。 |
 | 画面 | PT 欄の幅を調整 | 表示中のバフ・デバフ欄を残して右側の余白を縮めます。高さは標準のままです。 |
 | 画面 | 自動マッチ画面を背面に | マッチング中だけ標準の表示順を下げます。終了・停止時に復元します。ほかのアドオンが変更した表示順を優先します。少人数入場には同意しません。 |
+| 画面 | 女神の加護を自動表示 | 開催ごとに一度だけ開きます。自動奉納は行いません。 |
+| 画面 | 街のラガナを隠す（試験） | 該当する幻影の姿を隠します。OFF で同じ個体の表示を戻します。 |
 | 画面 | CH 切替の常設窓 | 現在の CH と各 CH の人数を 5 列で表示します。選択したときだけ移動を要求します。 |
 | ボタン | インスタンスの小ボタン非表示 | インスタンス内で既存の小ボタンを隠します。対象は旧配置を含め最大 8 個です。右下の新メニューは残します。 |
 | ボタン | 街で商店ボタンを表示 | ON にすると、利用できる街で設定画面を閉じたときに Mini RD の下にマーケットと商店 2 種のボタンが出ます。各ボタンを押すと対応する画面が開きます。OFF にすると、街への再入場や再ログイン後も非表示のままです。 |
@@ -156,6 +168,7 @@ RD は 1 件ずつ受領し、対象の受領結果を確認してから次へ�
 | 交流 | 一部のシステム通知を隠す | パーフェクトの発動・消滅とブラックマーケット告知が対象です。 |
 | 交流 | フィールドボス通知 | 出現・消滅と判明した場所を自分のチャット欄に表示します。 |
 | 交流 | バウバス通知 | バウバスだけを個別に通知できます。 |
+| 交流 | チーム倉庫にカーソル | 3 都市の倉庫で初期位置をチーム倉庫に合わせます。選択の決定は手動です。 |
 
 各行のスイッチはクリックで切り替えます。つまみが左なら **OFF**、右なら **ON** です。オレンジ色の **ON** にカーソルを合わせると、待機の理由や競合・停止の状態を確認できます。たとえばレイド記録の窓が閉じているときは、開くと適用される旨が表示されます。待機中もクリックすると OFF になります。
 
@@ -169,16 +182,16 @@ RD を初めて使うアカウントで利用できる旧設定があれば、�
 2. 全タブを取り込む場合は、範囲の選択肢があれば **全項目** を選びます。**現在 → 引き継ぎ後** の一覧で、ON から OFF になる項目も確認してください。変更点が多い場合は一覧をスクロールできます。
 3. **まとめて適用** で全タブの変更を一度に保存します。**キャンセル** や画面を閉じる操作では取り込みません。変更がない場合は適用ボタンを表示しません。保存失敗時は既存の設定を維持します。
 
-週ボス報酬の 2 項目と対象週は取り込みません。対象はほかの 38 機能の ON／OFF、入場時ズーム値、PT バフの選択です。旧設定にない値や無効な値は取り込みません。RD の表示サイズ、位置、一括停止状態、キャラクター別のオートキャスト記録はそのまま残ります。前回のヴェルニケの階層と BGM の選曲は RD で記憶した値を使います。
+週ボス報酬の 2 項目と対象週、v0.12.0 で追加した 3 項目は取り込みません。対象はほかの 38 機能の ON／OFF、入場時ズーム値、PT バフの選択です。旧設定にない値や無効な値は取り込みません。RD の表示サイズ、位置、一括停止状態、キャラクター別のオートキャスト記録はそのまま残ります。前回のヴェルニケの階層と BGM の選曲は RD で記憶した値を使います。
 
 - RD の保存先は `addons/mini_addons_rd/<AID>.json` です。旧設定と他アドオンの設定は変更しません。設定を読めないときは上書きを止めます。ゲーム終了後にファイルを退避し、必要に応じて同名の `.bak` から復元してください。
-- 以前の環境に戻すときは、ゲームを終了して `_mini_addons_rd-💧-v0.11.0.ipf` を `data/` の外に移します。元の IPF は利用するクライアントへの対応を確認してから戻してください。
+- 以前の環境に戻すときは、ゲームを終了して `_mini_addons_rd-💧-v0.12.0.ipf` を `data/` の外に移します。元の IPF は利用するクライアントへの対応を確認してから戻してください。
 
 ## 確認状況
 
-原版 56 項目のうち、上の **40 項目は配布 IPF から読み戻した Lua で模擬試験済み**です。v0.2.0 の実機で判明したレイド記録の重なりと RP ゲージの右寄りを修正しました。v0.3.0 でレイド記録の表示が改善したことを実機で確認しました。v0.3.1 でスイッチと RP の位置を調整しました。v0.4.1 の表示サイズは実機で確認しました。v0.5.0 でバフ名とページ数の表示が途中で切れたため、v0.6.0 で選択ウィンドウを作り直し、実機で外観を確認しました。3 言語・3 サイズで一覧と取り込みを模擬試験しました。v0.8.0 の実機試用で問題の報告はありませんでした。戦闘中の PT バフの絞り込みと v0.7.0～v0.8.0 各機能の個別確認は未完了です。v0.9.0 の実機で、PT 募集リンクが入力欄の下に表示され、タブの文字がマウス操作で左右にずれる現象が報告されました。v0.9.1 の実機試用でチャット入力欄とタブの修正を確認しました。v0.10.0 の実機でクラペダの 10 CH が 3 段になることを確認しました。v0.10.1 の CH 窓の 5 列配置とサイズの独立は模擬試験済みです。v0.10.2 は実機確認の報告がありました。v0.11.0 の週ボス報酬は模擬試験のみで、実際の受領結果は未確認です。日本語版の実際のボス通知と告知は、受信形式によって検出できない場合があります。日本語版の UI 定義・標準関数を照合し、New Nexus Addons v1.3.7 の Indun Panel、Quickslot Operate、Separate Buff Custom、Inventory Plus、Archeology Helper、No Check の関連関数を前後両方の順で読み込んで試験しました。実際の配置や表示の重なり、他アドオンとの同時動作は確認が必要です。
+上の **43 項目は配布 IPF から読み戻した Lua で模擬試験済み**です。女神の加護と会話操作は一部のみ対応し、ラガナ非表示は試験機能です。追加した 3 項目は実機未確認です。v0.2.0 の実機で判明したレイド記録の重なりと RP ゲージの右寄りを修正しました。v0.3.0 でレイド記録の表示が改善したことを実機で確認しました。v0.3.1 でスイッチと RP の位置を調整しました。v0.4.1 の表示サイズは実機で確認しました。v0.5.0 でバフ名とページ数の表示が途中で切れたため、v0.6.0 で選択ウィンドウを作り直し、実機で外観を確認しました。3 言語・3 サイズで一覧と取り込みを模擬試験しました。v0.8.0 の実機試用で問題の報告はありませんでした。戦闘中の PT バフの絞り込みと v0.7.0～v0.8.0 各機能の個別確認は未完了です。v0.9.0 の実機で、PT 募集リンクが入力欄の下に表示され、タブの文字がマウス操作で左右にずれる現象が報告されました。v0.9.1 の実機試用でチャット入力欄とタブの修正を確認しました。v0.10.0 の実機でクラペダの 10 CH が 3 段になることを確認しました。v0.10.1 の CH 窓の 5 列配置とサイズの独立は模擬試験済みです。v0.10.2 は実機確認の報告がありました。v0.11.0 の週ボス報酬は模擬試験のみで、実際の受領結果は未確認です。日本語版の実際のボス通知と告知は、受信形式によって検出できない場合があります。日本語版の UI 定義・標準関数を照合し、New Nexus Addons v1.3.7 の Indun Panel、Quickslot Operate、Separate Buff Custom、Inventory Plus、Archeology Helper、No Check の関連関数を前後両方の順で読み込んで試験しました。実際の配置や表示の重なり、他アドオンとの同時動作は確認が必要です。
 
-別の 5 項目には標準 UI で使える機能があります。自分・他キャラクター・ボスのエフェクト濃度の個別保存、CH 名と混雑度の表示、コロニーの復活タイマーです。標準 Lua で模擬確認し、RD には重ねて実装していません。残る 11 項目は未収録です。この版には、所持品の自動使用、週ボス以外の報酬受領、装備操作、会話選択、チャット本文の自動送信はありません。
+別の 5 項目には標準 UI で使える機能があります。自分・他キャラクター・ボスのエフェクト濃度の個別保存、CH 名と混雑度の表示、コロニーの復活タイマーです。標準 Lua で模擬確認し、RD には重ねて実装していません。残る 8 項目は未収録です。この版には、所持品の自動使用、週ボス以外の報酬受領、装備操作、会話の自動決定、チャット本文の自動送信はありません。
 
 [不具合の報告先](https://github.com/rinodrops/TOSAddon/issues)には、RD とクライアントのバージョン、併用アドオン、対象機能、再現操作、期待した結果と実際の結果をお知らせください。アカウント ID やキャラクター名は伏せてください。
 
@@ -186,7 +199,13 @@ RD を初めて使うアカウントで利用できる旧設定があれば、�
 
 ## English
 
-Mini Addons RD v0.11.0 runs without either Nexus edition. Exit the game, move any original Mini Addons, Nexus Addons P and older RD IPFs out of `data/` and keep their settings. New Nexus Addons can stay installed. Merge the manual ZIP's `data/` and `addons/` directories into the game directory. **Mini !** means RD detected the original or P and stopped.
+Mini Addons RD v0.12.0 runs without either Nexus edition. Exit the game, move any original Mini Addons, Nexus Addons P and older RD IPFs out of `data/` and keep their settings. New Nexus Addons can stay installed. Merge the manual ZIP's `data/` and `addons/` directories into the game directory. **Mini !** means RD detected the original or P and stopped.
+
+The three new controls start off and have only been tested in simulations.
+
+- **HUD → Open Goddess' Grace** opens the event window once per event on an eligible map. Closing it keeps it closed across map changes. RD skips busy dialogs. You choose the multiplier, count and when to bid.
+- **Chat → Focus team storage** moves the initial selection to Team Storage in Klaipeda, Orsha and Fedimian when both storage choices match. You still confirm the choice. Manual movement takes priority. SkipSwitch can open the menu. Housing and raid dialogs are excluded.
+- **HUD → Hide Ragana (test)** hides the apparition's model in town. Turning it off or pausing RD restores the same actor. If the name or click target remains, switch it off. If the model stays hidden, reenter the map with this option off.
 
 Open **Mini RD**. The underline marks the active tab. Click the gear at the top right for **General settings**. Under **UI size**, select **Small**, **Standard** or **Large**. The lighter segment shows the current size. The panel, launcher, shop buttons and daily quest window resize immediately. The channel switcher has its own size setting. Use **Back** to return to the previous tab.
 
@@ -248,8 +267,8 @@ Press Esc or click **×** in the top right to return to **View**. Use the switch
 
 To keep your other settings when upgrading, choose **Import settings** under the gear, select the source, then choose **Party buffs only** and **Apply buffs**. The preview shows how many selected buffs are eligible or skipped. An unreadable or empty list leaves your filter unchanged.
 
-On first use, RD offers to import compatible settings for this account or **Start fresh**. Existing RD users keep their settings. To import again, use the gear and **Import settings**. Choose **Original** or **Nexus P** if both are available. Choose **All settings** if prompted. Review the changes across all six tabs and click **Apply all** once, or **Cancel** to keep the current values. RD skips both weekly reward switches and the target week. It can import the other 38 switches, the entry zoom level and selected party buffs. Missing or invalid values are skipped. RD keeps its UI size, positions, pause state and individual auto-cast records. A failed save leaves the previous settings active.
+On first use, RD offers to import compatible settings for this account or **Start fresh**. Existing RD users keep their settings. To import again, use the gear and **Import settings**. Choose **Original** or **Nexus P** if both are available. Choose **All settings** if prompted. Review the changes across all six tabs and click **Apply all** once, or **Cancel** to keep the current values. RD skips the three new options, both weekly reward switches and the target week. It can import the other 38 switches, the entry zoom level and selected party buffs. Missing or invalid values are skipped. RD keeps its UI size, positions, pause state and individual auto-cast records. A failed save leaves the previous settings active.
 
-RD writes only to its own settings directory. Weekly boss rewards are the only supported claims. RD never clicks a revive button, uses tickets or items, equips gear, chooses dialog responses or sends chat messages automatically. Exit the game and remove the RD IPF to uninstall.
+RD writes only to its own settings directory. Weekly boss rewards are the only supported claims. RD never clicks a revive button, uses tickets or items, equips gear, confirms dialog responses or sends chat messages automatically. Exit the game and remove the RD IPF to uninstall.
 
-These 40 options have simulation coverage, including selected New Nexus Addons v1.3.7 callbacks in both load orders. The revised raid record was confirmed in game in v0.3.0. The size labels were checked in game in v0.4.1. The v0.6.0 picker layout was checked in game. No problems were reported during a v0.8.0 play session. Individual checks of the v0.7.0 and v0.8.0 additions and party buff filtering in combat remain incomplete. In-game feedback on v0.9.0 identified misplaced chat links and shifting tab labels. The v0.9.1 fixes were checked in game. In v0.10.0, Klaipeda’s ten channels took three rows in game. The v0.10.1 channel controls have simulation coverage. In-game testing was reported for v0.10.2. The weekly boss rewards in v0.11.0 have only been tested in simulations. Live Japanese boss and system messages may use different formats. The Japanese client provides alternatives for five more options, covering three effect opacity settings, channel information and the colony respawn timer. The other 11 original options are absent from this preview. Please include versions and reproduction steps in [reports](https://github.com/rinodrops/TOSAddon/issues).
+These 43 options have simulation coverage, including selected New Nexus Addons v1.3.7 callbacks in both load orders. The revised raid record was confirmed in game in v0.3.0. The size labels were checked in game in v0.4.1. The v0.6.0 picker layout was checked in game. No problems were reported during a v0.8.0 play session. Individual checks of the v0.7.0 and v0.8.0 additions and party buff filtering in combat remain incomplete. In-game feedback on v0.9.0 identified misplaced chat links and shifting tab labels. The v0.9.1 fixes were checked in game. In v0.10.0, Klaipeda’s ten channels took three rows in game. The v0.10.1 channel controls have simulation coverage. In-game testing was reported for v0.10.2. The weekly boss rewards in v0.11.0 have only been tested in simulations. Live Japanese boss and system messages may use different formats. The Japanese client provides alternatives for five more options, covering three effect opacity settings, channel information and the colony respawn timer. The other 8 original options are absent from this preview. Please include versions and reproduction steps in [reports](https://github.com/rinodrops/TOSAddon/issues).

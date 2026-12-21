@@ -29,11 +29,11 @@ local id = "mini_addons_rd"
 local daily_id = id .. "_daily"
 local pages = {
     {"display", "daily_quest", "pt_info", "relic_gauge", "separated_buff", "party_buff"},
-    {"hud", "auto_zoom", "pc_name", "quest_hide", "party_info", "automatch_layer", "channel_info"},
+    {"hud", "auto_zoom", "pc_name", "quest_hide", "party_info", "automatch_layer", "auto_gacha", "goodbye_ragana", "channel_info"},
     {"buttons", "mini_btn", "market_display", "cupole_portion", "pet_ring", "bgm"},
     {"content", "multiple_item", "raid_record", "restart_move", "auto_cast", "chat_recv", "velnice", "boss_rank"},
     {"equipment", "equip_info", "vakarine", "enchant_tooltip", "skill_enchant", "inventory_mod", "icor_status_search", "reroll_option", "auto_craft"},
-    {"social", "chat_frame", "memberinfo", "chat_new_btn", "group_chat", "chat_system", "event_shout", "baubas_call"}
+    {"social", "chat_frame", "memberinfo", "chat_new_btn", "group_chat", "chat_system", "event_shout", "baubas_call", "dialog_ctrl"}
 }
 local keys, max_rows = {}, 0
 for _, page in ipairs(pages) do
@@ -41,6 +41,12 @@ for _, page in ipairs(pages) do
     for i = 2, #page do keys[#keys + 1] = page[i] end
 end
 local messages = {
+    auto_gacha = {"女神の加護を自動表示", "Open Goddess' Grace", "여신의 가호 자동 표시"},
+    goodbye_ragana = {"街のラガナを隠す（試験）", "Hide Ragana (test)", "마을 라가나 숨기기 (시험)"},
+    dialog_ctrl = {"チーム倉庫にカーソル", "Focus team storage", "팀 창고에 커서 이동"},
+    wait_goddess = {"開催時に対象の街で一度だけ開きます。奉納は手動です。", "Opens once per event in eligible towns. Bids are manual.", "대상 마을에서 행사마다 한 번 엽니다. 봉헌은 직접 합니다."},
+    wait_ragana = {"街でラガナの幻影を見つけると姿を隠します。", "Waiting for Ragana's apparition in town.", "마을에서 라가나의 환영을 찾고 있습니다."},
+    wait_storage = {"街の倉庫でチーム倉庫に合わせます。決定は手動です。", "Focuses team storage in town. Confirm manually.", "마을에서 팀 창고에 커서를 맞춥니다. 직접 확인하세요."},
     rewards = {"週ボス報酬", "Weekly boss rewards", "주간 보스 보상"},
     weekly_boss_reward = {"自動受領", "Auto-claim", "자동 수령"},
     reward_week = {"対象週", "Claim for", "대상 주차"},
@@ -418,6 +424,7 @@ end
 -- New switches are optional in existing v2 files. Keep the original checks
 -- for the required v2 keys so incomplete or damaged files are not rewritten.
 local optional = {
+    auto_gacha = true, goodbye_ragana = true, dialog_ctrl = true,
     automatch_layer = true, bgm = true, chat_recv = true, velnice = true,
     equip_info = true, vakarine = true, enchant_tooltip = true, skill_enchant = true,
     inventory_mod = true, icor_status_search = true,
@@ -476,6 +483,9 @@ local function load_prefs()
             return false
         end
         valid.zoom = data.zoom
+        if type(data.goddess_end) == "string" and #data.goddess_end == 14 and data.goddess_end:match("^%d+$") then
+            valid.goddess_end = data.goddess_end
+        end
         local floor = data.velnice_floor
         if type(floor) == "number" and floor % 1 == 0 and floor >= 1 and floor <= 99999 then
             valid.velnice_floor = floor
@@ -3659,6 +3669,191 @@ do
     end
     features.boss_rank = {update = update_builds, stop = stop_builds}
 
+-- Observe the stock event button. Opening a second time clears the stock
+-- controls, so remember the server end time across maps and character changes.
+do
+    local function remember_event()
+        local last = session.GodProtection.GetEndTime()
+        if not last or not last.wYear or not last.wMonth or not last.wDay or not last.wHour
+            or not last.wMinute or not last.wSecond or last.wYear < 1
+            or imcTime.GetDifSec(last, geTime.GetServerSystemTime()) <= 0 then return false end
+        local stamp = string.format("%04d%02d%02d%02d%02d%02d",
+            last.wYear, last.wMonth, last.wDay, last.wHour, last.wMinute, last.wSecond)
+        state.goddess_done = true
+        if prefs.goddess_end == stamp then return false end
+        prefs.goddess_end = stamp
+        save()
+        return true
+    end
+
+    -- A player can open and close the window before the next HUD tick.
+    local function opened(before, ...)
+        pcall(remember_event)
+        return before(...)
+    end
+
+    local function update()
+        bind("auto_gacha", "GODPROTECTION_OPEN", opened)
+        if state.goddess_done or not zone_ready() then return "wait_goddess" end
+        local button = ui.GetFrame("minimized_godprotection_button")
+        if not button or button:IsVisible() ~= 1 then return "wait_goddess" end
+        local window, silver = ui.GetFrame("godprotection"), ui.GetFrame("silver_gacha")
+        if not (window and silver and IS_GODPROTECTION_MAP and GODPROTECTION_DO_OPEN
+            and session.GodProtection and session.GodProtection.GetEndTime and geTime and imcTime) then
+            return "wait_ui"
+        end
+        if not IS_GODPROTECTION_MAP(GetClass("Map", session.GetMapName())) then return "wait_goddess" end
+        -- Also consume the notification when the player is already busy.
+        if remember_event() and window:IsVisible() == 0 and silver:IsVisible() == 0 and not ui.CheckHoldedUI()
+            and ui.GetFirstMsgBox() == nil then
+            GODPROTECTION_DO_OPEN()
+        end
+        return "wait_goddess"
+    end
+
+    function MINI_ADDONS_RD_GODDESS(_, msg)
+        if not state.active or state.left_map or not prefs.auto_gacha then return end
+        state.goddess_done = msg == "FIELD_BOSS_WORLD_EVENT_END"
+    end
+    features.auto_gacha = {update = update, stop = function()
+        unbind("auto_gacha")
+        state.goddess_done = nil
+    end}
+end
+
+-- Never despawn an actor. Keep its identity as well as the handle so that
+-- a later occupant of the same handle cannot be shown by our cleanup.
+do
+    local function ragana(handle)
+        if not handle or info.IsPC(handle) ~= 0 then return end
+        local actor = world.GetActor(handle)
+        if not actor then return end
+        local ok, class = pcall(info.GetMonsterClassName, handle)
+        if ok and class and class ~= "" and class ~= "None" then
+            if class == "npc_Ragana_shop" then return actor end
+            return
+        end
+        local name = actor:GetName()
+        if name == "[마신의 유혹]{nl}마신 라가나의 환영" or name == "[魔神の誘惑]{nl}魔神ラガナの幻影" then
+            return actor
+        end
+    end
+
+    local function same(hidden)
+        return hidden.map == session.GetMapName() and ragana(hidden.handle) == hidden.actor
+    end
+
+    local function restore()
+        local hidden = state.ragana
+        if hidden and same(hidden) then
+            if movie.ShowModel(hidden.handle, 1) == false then error("Cannot restore Ragana") end
+        end
+        state.ragana, state.ragana_next = nil, nil
+    end
+
+    local function update()
+        if not zone_ready() then return "wait_entry" end
+        if map_type() ~= "City" then restore() return "wait_ragana" end
+        if not (movie and movie.ShowModel and SelectObject and GetHandle and info and info.IsPC
+            and world and world.GetActor) then return "wait_ui" end
+        if state.ragana and same(state.ragana) then return end
+        state.ragana = nil
+        local now = imcTime.GetAppTime()
+        if state.ragana_next and now < state.ragana_next then return "wait_ragana" end
+        state.ragana_next = now + 3
+        local pc = GetMyPCObject()
+        if not pc then return "wait_entry" end
+        local list, count = SelectObject(pc, 1000, "ALL")
+        for i = 1, count or 0 do
+            local h = GetHandle(list[i])
+            local actor = ragana(h)
+            if actor then
+                state.ragana = {map = session.GetMapName(), handle = h, actor = actor}
+                if movie.ShowModel(h, 0) == false then
+                    state.ragana = nil
+                    return "wait_ui"
+                end
+                return
+            end
+        end
+        return "wait_ragana"
+    end
+    features.goodbye_ragana = {update = update, stop = restore}
+end
+
+-- The client sets row one on every DIALOG_ADD_SELECT. Wait for the completed
+-- list and let the client or SkipSwitch open it. Never submit a choice here.
+do
+    local warehouses = {
+        WAREHOUSE_DLG = "c_Klaipe", ORSHA_WAREHOUSE_DLG = "c_orsha", WAREHOUSE_FEDIMIAN_DLG = "c_fedimian"
+    }
+    local function cancel() state.storage = nil end
+
+    local function matches(button, n, label)
+        if not button or button:IsVisible() ~= 1 or button:IsEnable() ~= 1
+            or button:GetEventScript(ui.LBUTTONUP) ~= "control.DialogSelect(" .. n .. ")" then return false end
+        local text = plain_text(button):gsub("%s+", "")
+        local expected = ClMsg(label)
+        return expected and expected ~= "" and expected ~= label and text == expected:gsub("%s+", "")
+    end
+
+    local function focus(page)
+        local menu = ui.GetFrame("dialogselect")
+        if not menu or menu:IsVisible() ~= 1 or ui.GetFirstMsgBox() ~= nil or menu:GetChild("questreward")
+            or page.map ~= session.GetMapName() or page.target ~= session.GetTargetHandle()
+            or g_lastClassName ~= page.key or DialogSelect_Type ~= 0 or DialogSelect_index ~= 1
+            or DialogSelect_count ~= page.rows or page.rows < 2 or page.rows > 3
+            or session.IsMultipleSelect() or session.IsShowSelDlgMsgBox() or mouse.IsLBtnPressed() ~= 0 then return end
+        local first, second = child(menu, "item1Btn"), child(menu, "item2Btn")
+        if not matches(first, 1, "WareHouse") or not matches(second, 2, "AccountWareHouse") then return end
+        -- Do not pull the pointer back after a manual move. The stock helper
+        -- uses this exact offset and converts it to screen coordinates.
+        local x, y = GET_SCREEN_XY(first, first:GetWidth() / 2.5)
+        if math.abs(mouse.GetX() - x) > 2 or math.abs(mouse.GetY() - y) > 2 then return end
+        DialogSelect_index = 2
+        local ok = pcall(DIALOGSELECT_ITEM_SELECT, menu)
+        if not ok then DialogSelect_index = 1 end
+    end
+
+    function MINI_ADDONS_RD_STORAGE_FOCUS()
+        local page = state.storage
+        cancel()
+        if page and page.queued and enabled("dialog_ctrl") then pcall(focus, page) end
+        return 0
+    end
+
+    local function dialog(msg, key, n)
+        local page = state.storage
+        if msg == "DIALOG_ADD_SELECT" and page then
+            if type(n) ~= "number" or n ~= page.rows + 1 or n > 3 then return cancel() end
+            page.rows = n
+            if n == 2 then
+                page.queued = true
+                ui.GetFrame(id):RunUpdateScript("MINI_ADDONS_RD_STORAGE_FOCUS", 0.03)
+            end
+            return
+        end
+        cancel()
+        if msg ~= "DIALOG_CHANGE_SELECT" or not warehouses[key] or warehouses[key] ~= session.GetMapName() then return end
+        local target = session.GetTargetHandle()
+        if target == nil or info.IsPC(target) ~= 0 then return end
+        state.storage = {key = key, map = warehouses[key], target = target, rows = 0}
+    end
+
+    function MINI_ADDONS_RD_STORAGE(_, msg, key, n)
+        if not enabled("dialog_ctrl") then return end
+        if not pcall(dialog, msg, key, n) then cancel() end
+    end
+
+    features.dialog_ctrl = {stop = cancel, update = function()
+        if not (DIALOGSELECT_ITEM_SELECT and GET_SCREEN_XY and ClMsg and session.GetTargetHandle
+            and info and info.IsPC and mouse and mouse.GetX and mouse.GetY and mouse.IsLBtnPressed) then
+            return "wait_ui"
+        end
+        return "wait_storage"
+    end}
+end
+
 -- The two reward controls share a single, account-scoped claim in flight.
 -- Only a new GAME_START can arm automatic claims. Rendering and saving
 -- preferences never start a request.
@@ -4028,7 +4223,8 @@ function MINI_ADDONS_RD_CLEAR_SEEN()
     stop("inventory_mod")
     stop("icor_status_search")
     for _, key in ipairs({"reroll_option", "auto_craft", "boss_rank", "chat_frame", "memberinfo", "chat_new_btn",
-        "channel_info", "group_chat", "chat_system", "event_shout", "baubas_call"}) do stop(key) end
+        "channel_info", "group_chat", "chat_system", "event_shout", "baubas_call",
+        "auto_gacha", "goodbye_ragana", "dialog_ctrl"}) do stop(key) end
 end
 
 -- Keep plain names and image keys only while browsing. Reuse at most 24 rows.
@@ -4507,7 +4703,7 @@ local function render_header(frame, mutable)
     local reason = state.duplicate and "duplicate" or not state.ready and "loading"
         or state.retry and "retry" or state.read_only and "invalid" or state.unsaved and "unsaved"
         or main and prefs.paused and "paused"
-    local title = main and "Mini Addons RD   v0.11.0"
+    local title = main and "Mini Addons RD   v0.12.0"
         or state.view == "rewards" and tr("rewards")
         or state.view == "settings" and tr("settings")
         or state.view == "reset" and tr("reset") or tr("import")
@@ -4601,6 +4797,7 @@ local function offer_import()
 end
 
 function MINI_ADDONS_RD_ESCAPE()
+    state.storage = nil
     if state.builds and state.builds.open then return MINI_ADDONS_RD_BUILDS(nil, nil, "close") end
     if state.editor then
         main_view()
@@ -4842,6 +5039,14 @@ function MINI_ADDONS_RD_ON_INIT(addon, frame)
     addon:RegisterMsg("ESCAPE_PRESSED", "MINI_ADDONS_RD_ESCAPE")
     addon:RegisterMsg("BARRACK_GOSELECT", "MINI_ADDONS_RD_CLEAR_SEEN")
     addon:RegisterMsg("ZONE_TRAFFICS", "MINI_ADDONS_RD_TRAFFIC")
+    addon:RegisterMsg("FIELD_BOSS_WORLD_EVENT_START", "MINI_ADDONS_RD_GODDESS")
+    addon:RegisterMsg("FIELD_BOSS_WORLD_EVENT_END", "MINI_ADDONS_RD_GODDESS")
+    for _, msg in ipairs({"DIALOG_CHANGE_SELECT", "DIALOG_ADD_SELECT", "DIALOG_ADD_SELECT_MULTIPLE",
+        "DIALOG_CHANGE_NEXT", "DIALOG_CHANGE_OK", "DIALOG_STAY", "DIALOG_CLOSE", "DIALOG_NUMBER_RANGE",
+        "DIALOG_TEXT_INPUT", "DIALOGSELECT_UP", "DIALOGSELECT_DOWN", "DIALOGSELECT_SELECT",
+        "DIALOG_ESCAPE", "LEAVE_TRIGGER"}) do
+        addon:RegisterMsg(msg, "MINI_ADDONS_RD_STORAGE")
+    end
     for _, msg in ipairs({"NOTICE_Dm_Global_Shout", "NOTICE_Dm_BossAppear", "NOTICE_Dm_BossKill"}) do
         addon:RegisterMsg(msg, "MINI_ADDONS_RD_BOSS")
     end
