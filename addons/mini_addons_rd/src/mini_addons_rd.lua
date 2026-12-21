@@ -43,6 +43,11 @@ local messages = {
     buff_search = {"検索", "Search", "검색"},
     buff_all = {"すべて", "All", "전체"},
     buff_selected = {"選択中", "Selected", "선택됨"},
+    buff_seen = {"PT で見た", "Seen in party", "파티에서 본 버프"},
+    buff_unseen = {"PT で見たバフはありません", "No party buffs seen yet", "확인한 파티 버프가 없습니다"},
+    buff_unsaved = {"保存失敗", "Save failed", "저장 실패"},
+    buff_hint = {"バフ名・ID", "Buff name or ID", "버프 이름 또는 ID"},
+    buff_clear = {"検索を解除", "Clear search", "검색 지우기"},
     buff_empty = {"該当するバフがありません", "No matching buffs", "일치하는 버프가 없습니다"},
     apply_buffs = {"バフのみ適用", "Apply buffs", "버프만 적용"},
     buff_scope = {"PT バフのみ", "Party buffs only", "파티 버프만"},
@@ -1409,8 +1414,40 @@ local function choice(panel, name, x, y, w, caption, active)
     b:SetText("{s" .. px(13) .. "}{b}" .. (active and "{#15232c}" or "{#e3e9ed}") .. caption)
 end
 
--- Cache plain names and image keys only while browsing. Reuse eight rows
--- instead of building thousands of controls on each change.
+-- Session-only history. Member names and member IDs are never recorded.
+-- Keep observations across GAME_START only while this Lua session and the
+-- current character both survive the map change.
+local seen = {}
+local function remember_party()
+    local player = session.GetMySession and session.GetMySession()
+    local cid = player and tostring(player:GetCID())
+    if not cid or not cid:match("^%d+$") or cid == "0" then
+        seen = {}
+        return
+    end
+    if seen.owner ~= cid then seen = {owner = cid, ids = {}} end
+    if not state.active then return end
+    local list = session.party.GetPartyMemberList(PARTY_NORMAL)
+    if not list then return end
+    for i = 0, list:Count() - 1 do
+        local member = list:Element(i)
+        if member and tostring(member:GetAID()) ~= state.aid and member:GetMapID() > 0
+            and member:GetChannel() >= 0 then
+            for j = 0, member:GetBuffCount() - 1 do
+                local n = member:GetBuffIDByIndex(j)
+                if n and not seen.ids[n] and regular(GetClassByType("Buff", n)) then
+                    seen.ids[n] = true
+                end
+            end
+        end
+    end
+end
+
+function MINI_ADDONS_RD_CLEAR_SEEN()
+    seen = {}
+end
+
+-- Keep plain names and image keys only while browsing. Reuse at most 24 rows.
 local function catalog()
     local list, count = GetClassList("Buff")
     if not list or not count or count == 0 then return end
@@ -1432,70 +1469,294 @@ local function catalog()
     if #entries > 0 then return entries end
 end
 
-local function render_buffs(panel)
-    local editor = state.editor
-    local edit = rd_control(panel, "edit", "query", 10, 8, 218, 27)
-    edit:SetSkinName("inventory_serch")
+local picker_id = id .. "_buff_picker"
+
+-- Set the bounds before applying text, including on recycled rows. Otherwise
+-- the previous caption's width can determine where the client truncates it.
+local function fixed_label(parent, name, x, y, w, h, size, value, align)
+    local c = rd_control(parent, "richtext", name, x, y, w, h)
+    c:EnableHitTest(0)
+    c:EnableResizeByText(0)
+    c:SetTextFixWidth(1)
+    c:SetTextMaxWidth(px(w))
+    c:EnableTextOmitByWidth(0)
+    c:SetTextAlign(align or "left", "center")
+    c:SetText(font(size) .. value)
+    c:ShowWindow(1)
+    return c
+end
+
+-- Preserve the distinguishing suffix as well as the prefix. Measure actual
+-- glyphs in the current font, never split a UTF-8 character.
+local function short_title(frame, entry, width)
+    if entry.width == width then return entry.caption end
+    local probe = control(frame, "richtext", "measure", 0, 0, 2048, 32)
+    probe:ShowWindow(0)
+    probe:EnableHitTest(0)
+    probe:SetTextFixWidth(0)
+    probe:EnableTextOmitByWidth(0)
+    local function fits(text)
+        probe:SetText(font(14) .. text)
+        local measured = probe:GetTextWidth()
+        if not measured or measured <= 0 then
+            -- A hidden control may not have produced its first layout yet.
+            measured = 0
+            for ch in text:gmatch("[^\128-\191][\128-\191]*") do
+                measured = measured + (#ch == 1 and 0.7 or 1) * px(14)
+            end
+        end
+        return measured <= px(width) - 4
+    end
+    local text = entry.name
+    if not fits(text) then
+        local letters = {}
+        for ch in text:gmatch("[^\128-\191][\128-\191]*") do letters[#letters + 1] = ch end
+        local low, high = 0, #letters - 1
+        text = "…"
+        while low <= high do
+            local n = math.floor((low + high) / 2)
+            local left = math.floor(n / 2)
+            local trial = table.concat(letters, "", 1, left) .. "…"
+                .. table.concat(letters, "", #letters - n + left + 1)
+            if fits(trial) then
+                text, low = trial, n + 1
+            else
+                high = n - 1
+            end
+        end
+    end
+    entry.width, entry.caption = width, text
+    return text
+end
+
+-- Keep the row order fixed until a deliberate tab or search change. In
+-- particular, clearing a check on the Selected tab must allow a second click.
+local function filter_items(editor, tab)
+    if tab == "buff_seen" then pcall(remember_party) end
+    local query = editor.query:lower()
+    local results = {}
+    for _, entry in ipairs(editor.items or {}) do
+        if (tab == "buff_all" or (tab == "buff_selected" and editor.chosen[entry.id])
+            or (tab == "buff_seen" and seen.ids and seen.ids[entry.id]))
+            and (entry.lower:find(query, 1, true) or tostring(entry.id):find(query, 1, true)) then
+            results[#results + 1] = entry
+        end
+    end
+    editor.tab, editor.results, editor.page = tab, results, 1
+end
+
+local function picker_layout()
+    local sw, sh = ui.GetClientInitialWidth(), ui.GetClientInitialHeight()
+    local width = math.min(765, math.floor((sw - 16) * 100 / prefs.ui_scale))
+    local room = math.floor((sh - 16) * 100 / prefs.ui_scale)
+    local columns = width >= 654 and 2 or 1
+    local top = width >= 600 and 82 or 114
+    local footer = 44
+    local step = 33
+    if room < top + footer + step then
+        top, footer, step = 100, 36, 28
+    end
+    local rows = math.max(1, math.min(12, math.floor((room - top - footer) / step)))
+    return {w = width, h = top + rows * step + footer, columns = columns, rows = rows,
+        top = top, step = step, foot = top + rows * step, sw = sw, sh = sh}
+end
+
+local function picker_tabs(frame, editor, layout)
+    local wide = layout.w >= 600
+    local end_x = wide and math.floor(layout.w * 0.51) or layout.w - 12
+    local y = wide and 40 or layout.top - 38
+    local span = math.floor((end_x - 12) / 3)
+    for i, name in ipairs({"buff_all", "buff_selected", "buff_seen"}) do
+        local x = 12 + (i - 1) * span
+        local active = editor.tab == name
+        local text = tr(name)
+        if name == "buff_selected" then
+            if span < 108 then text = "ON" end
+            text = text .. " (" .. editor.count .. ")"
+        elseif name == "buff_seen" and span < 113 then
+            text = "PT"
+        end
+        local color = active and "{#ffe198}" or "{#ccd4db}"
+        action(frame, name, x, y, span - 1, 29, color .. text, name, true):SetTextTooltip(font(14) .. tr(name))
+        if active then
+            mark(frame, "active_line", px(x + 5), px(y + 30), px(span - 10), 2, "FFF4CE7D")
+        end
+    end
+end
+
+function MINI_ADDONS_RD_QUERY_CHANGED()
+    if state.view ~= "buffs" then return end
+    local frame = ui.GetFrame(picker_id)
+    local field = frame and GET_CHILD(frame, "query", "ui::CEditControl")
+    local hint = frame and frame:GetChild("hint")
+    if field and hint then hint:ShowWindow(field:GetText() == "" and 1 or 0) end
+end
+
+local function picker_header(frame, editor, layout)
+    local w, wide = layout.w, layout.w >= 600
+    mark(frame, "header", 0, 0, px(w), px(34), "F42D4049")
+    action(frame, "back", w - 38, 2, 32, 29, "{#ffe198}×", "back", true):SetTextTooltip(font(14) .. tr("back"))
+    local x, y = wide and math.floor(w * 0.54) or 12, layout.top == 100 and 35 or 41
+    local width = w - x - 85
+    mark(frame, "search_edge", px(x), px(y), px(width), px(27), "FF80989F")
+    mark(frame, "search_bg", px(x) + 1, px(y) + 1, px(width) - 2, px(27) - 2, "FF0D171B")
+    local edit = rd_control(frame, "edit", "query", x + 4, y + 1, width - 29, 25)
+    edit:SetSkinName("None")
     edit:SetFontName("white_" .. px(14) .. "_ol")
     edit:SetTextAlign("left", "center")
     edit:SetMaxLen(80)
     edit:SetEventScript(ui.ENTERKEY, "MINI_ADDONS_RD_SEARCH")
-    if not editor.initialized then
-        edit:SetText("")
-        editor.initialized = true
+    edit:SetTypingScp("MINI_ADDONS_RD_QUERY_CHANGED")
+    if not editor.initialized then edit:SetText("") end
+    fixed_label(frame, "hint", x + 5, y + 2, width - 31, 23, 13, "{#bdd0d9}" .. tr("buff_hint"))
+    MINI_ADDONS_RD_QUERY_CHANGED()
+    action(frame, "clear", x + width - 24, y + 1, 23, 25, "{#cfe4ef}×", "clear", true)
+        :SetTextTooltip(font(14) .. tr("buff_clear"))
+    action(frame, "search", w - 79, y, 67, 27, tr("buff_search"), "search")
+    mark(frame, "rule", px(12), px(layout.top - 8), px(w - 24), 1, "647C98A3")
+    if layout.columns == 2 then
+        mark(frame, "divider", px(math.floor(w / 2)), px(layout.top), 1, px(layout.foot - layout.top), "647C98A3")
+    else
+        hide(frame, "divider")
     end
-    action(panel, "search", 234, 8, 74, 27, tr("buff_search"), "search")
-    local chosen = unpack_ids(prefs.party_ids)
-    local results, selected = {}, 0
-    for _, entry in ipairs(editor.items or {}) do
-        if chosen[entry.id] then selected = selected + 1 end
-        if (not editor.only or chosen[entry.id]) and (entry.lower:find(editor.query, 1, true)
-            or tostring(entry.id):find(editor.query, 1, true)) then
-            results[#results + 1] = entry
-        end
-    end
-    choice(panel, "buff_all", 10, 42, 149, tr("buff_all"), not editor.only)
-    choice(panel, "buff_selected", 159, 42, 149, tr("buff_selected") .. " (" .. selected .. ")", editor.only)
-    local last = math.max(1, math.ceil(#results / 8))
-    editor.page = math.min(last, math.max(1, editor.page))
+end
+
+local function picker_rows(frame, editor, layout)
+    local capacity = layout.rows * layout.columns
+    local count = #editor.results
+    local pages = math.max(1, math.ceil(count / capacity))
+    editor.page = math.min(pages, math.max(1, editor.page))
+    local start = (editor.page - 1) * capacity
+    local finish = math.min(start + capacity, count)
+    local width = math.floor((layout.w - 24 - (layout.columns - 1) * 18) / layout.columns)
     editor.visible = {}
-    hide(panel, "empty")
-    if #results == 0 then
-        rd_label(panel, "empty", 10, 86, 298, 24, 13, tr(editor.items and "buff_empty" or "wait_catalog"))
+    hide(frame, "empty")
+    if count == 0 then
+        local message = not editor.items and "wait_catalog" or editor.tab == "buff_seen"
+            and editor.query == "" and "buff_unseen" or "buff_empty"
+        fixed_label(frame, "empty", 12, layout.top, layout.w - 24, 26, 13, tr(message), "center")
     end
-    for i = 1, 8 do
-        local entry = results[(editor.page - 1) * 8 + i]
+    for i = 1, 24 do
+        local entry = i <= capacity and editor.results[start + i]
         local name = "buff_row_" .. i
         if entry then
             editor.visible[entry.id] = true
-            local b = action(panel, name, 10, 72 + (i - 1) * 27, 298, 26, "", "pick_" .. entry.id, true)
-            local size = px(22)
+            local x = 12 + math.floor((i - 1) / layout.rows) * (width + 18)
+            local y = layout.top + (i - 1) % layout.rows * layout.step
+            local h = layout.step - 1
+            local b = action(frame, name, x, y, width, h, "", "pick_" .. entry.id, true)
+            local selected = editor.chosen[entry.id]
+            local size = px(23)
             local img = "{img " .. entry.image .. " " .. size .. " " .. size .. "}"
-            rd_label(b, "icon", 0, 1, 24, 24, 14, img)
-            rd_label(b, "title", 29, 3, 220, 22, 14, entry.name)
-            rd_label(b, "value", 255, 3, 42, 22, 14, on_off(chosen[entry.id]))
+            fixed_label(b, "icon", 1, 0, 26, h, 14, img)
+            local text_width = width - 107
+            fixed_label(b, "title", 31, 0, text_width, h, 14, short_title(frame, entry, text_width))
+            local toggle = rd_control(b, "checkbox", "check", width - 73, math.floor((h - 23) / 2), 38, 23)
+            toggle:SetSkinName("skillability_trait_switch")
+            toggle:EnableHitTest(0)
+            toggle:SetCheck(selected and 1 or 0)
+            fixed_label(b, "value", width - 33, 0, 32, h, 13, on_off(selected), "center")
             b:SetTextTooltip(font(14) .. entry.name .. "  #" .. entry.id)
+            mark(b, "line", 0, px(h) - 1, px(width), 1, "315D7883")
         else
-            hide(panel, name)
+            hide(frame, name)
         end
     end
-    action(panel, "prev", 10, 293, 74, 26, "‹", "prev"):SetEnable(editor.page > 1 and 1 or 0)
-    rd_label(panel, "page", 120, 297, 110, 22, 14, editor.page .. " / " .. last)
-    action(panel, "next", 234, 293, 74, 26, "›", "next"):SetEnable(editor.page < last and 1 or 0)
+
+    local y, w = layout.foot + 4, layout.w
+    local mid = math.floor(w / 2)
+    local area = math.min(110, w - 120)
+    local left = mid - math.floor(area / 2)
+    local range = (count == 0 and "0" or (start + 1) .. "–" .. finish) .. " / " .. count
+    local text = editor.page .. " / " .. pages
+    if w < 550 then
+        left, area = 48, w - 96
+        fixed_label(frame, "page", left, y - 2, area, 15, 13, text, "center")
+        fixed_label(frame, "range", left, y + 14, area, 15, 12, "{#c9dce4}" .. range, "center")
+        hide(frame, "total")
+    else
+        local space = left - 79
+        fixed_label(frame, "page", left, y, area, 27, 14, text, "center")
+        fixed_label(frame, "range", 12, y, space, 27, 13, "{#c9dce4}" .. range)
+        local total = state.unsaved and tr("buff_unsaved") or tr("buff_selected") .. "  " .. editor.count
+        fixed_label(frame, "total", w - 12 - space, y, space, 27, 13,
+            (state.unsaved and "{#ffce87}" or "{#99edb4}") .. total, "right")
+    end
+    local arrow = math.min(56, left - 17)
+    action(frame, "prev", left - arrow - 5, y, arrow, 27, "‹", "prev"):SetEnable(editor.page > 1 and 1 or 0)
+    action(frame, "next", left + area + 5, y, arrow, 27, "›", "next"):SetEnable(editor.page < pages and 1 or 0)
+end
+
+local function show_picker(editor)
+    local frame = ui.GetFrame(picker_id)
+    if not frame then
+        frame = assert(ui.CreateNewFrame("notice_on_pc", picker_id, 0, 0, 0, 0))
+        AUTO_CAST(frame)
+        hide(frame, "icon")
+        frame:SetSkinName("blackbox_op_80")
+        frame:SetLayerLevel(102)
+        frame:EnableMove(1)
+        frame:EnableHittestFrame(1)
+        frame:SetEventScript(ui.LBUTTONUP, "MINI_ADDONS_RD_PICKER_MOVED")
+    end
+    local layout = editor.layout
+    if not layout or layout.sw ~= ui.GetClientInitialWidth() or layout.sh ~= ui.GetClientInitialHeight() then
+        local first = layout and (editor.page - 1) * layout.columns * layout.rows or 0
+        layout = picker_layout()
+        editor.layout = layout
+        editor.page = math.floor(first / (layout.columns * layout.rows)) + 1
+        frame:Resize(px(layout.w), px(layout.h))
+        place(frame, (layout.sw - frame:GetWidth()) / 2, (layout.sh - frame:GetHeight()) / 2)
+        picker_header(frame, editor, layout)
+        editor.initialized = true
+    end
+    local title = (layout.w >= 350 and "{#b9d9ef}Ⅱ  Mini RD   " or "") .. "{#ffffff}" .. tr("party_buff")
+    if state.unsaved and layout.w < 550 then title = "{#ffce87}" .. tr("buff_unsaved") end
+    fixed_label(frame, "title", 12, 3, layout.w - 52, 28, 15, title)
+    picker_tabs(frame, editor, layout)
+    picker_rows(frame, editor, layout)
+    frame:ShowWindow(1)
+end
+
+function MINI_ADDONS_RD_PICKER_MOVED(frame)
+    if state.editor then place(frame, frame:GetX(), frame:GetY()) end
+end
+
+local function hide_picker()
+    local frame = ui.GetFrame(picker_id)
+    if frame then frame:ShowWindow(0) end
+    local panel = state.editor and ui.GetFrame(id)
+    if panel then panel:ShowWindow(1) end
+    state.editor = nil
+end
+
+local function open_picker()
+    local ok, items = pcall(catalog)
+    local chosen = unpack_ids(prefs.party_ids)
+    local editor = {items = ok and items or nil, query = "", chosen = chosen, count = 0}
+    for _, entry in ipairs(editor.items or {}) do
+        if chosen[entry.id] then editor.count = editor.count + 1 end
+    end
+    filter_items(editor, editor.count > 0 and "buff_selected" or "buff_all")
+    state.editor, state.view = editor, "buffs"
 end
 
 local function edit_buffs(arg)
     local editor = state.editor
     local n = tonumber(arg:match("^pick_(%d+)$"))
-    if arg == "search" then
-        local field = GET_CHILD_RECURSIVELY(ui.GetFrame(id), "query")
-        editor.query, editor.page = field:GetText():lower(), 1
-    elseif arg == "buff_selected" or arg == "buff_all" then
-        editor.only, editor.page = arg == "buff_selected", 1
+    if arg == "search" or arg == "clear" then
+        local field = GET_CHILD(ui.GetFrame(picker_id), "query", "ui::CEditControl")
+        if arg == "clear" then field:SetText("") end
+        editor.query = field:GetText()
+        MINI_ADDONS_RD_QUERY_CHANGED()
+        filter_items(editor, editor.tab)
+    elseif arg == "buff_selected" or arg == "buff_all" or arg == "buff_seen" then
+        filter_items(editor, arg)
     elseif arg == "prev" or arg == "next" then
         editor.page = editor.page + (arg == "next" and 1 or -1)
     elseif n and editor.visible[n] then
-        local chosen = unpack_ids(prefs.party_ids)
+        local chosen = editor.chosen
+        editor.count = editor.count + (chosen[n] and -1 or 1)
         if chosen[n] then chosen[n] = nil else chosen[n] = true end
         prefs.party_ids = pack_ids(chosen)
         save()
@@ -1661,9 +1922,10 @@ local function render_review(panel)
 end
 
 local function main_view()
+    if state.editor then hide_picker() end
     state.view, state.sources, state.origin, state.source = nil, nil, nil, nil
     state.changes, state.drawn, state.retry = nil, nil, nil
-    state.buff_preview, state.buff_scope, state.buff_only, state.editor = nil, nil, nil, nil
+    state.buff_preview, state.buff_scope, state.buff_only = nil, nil, nil
 end
 
 local function render_header(frame, mutable)
@@ -1671,7 +1933,7 @@ local function render_header(frame, mutable)
     local reason = state.duplicate and "duplicate" or not state.ready and "loading"
         or state.retry and "retry" or state.read_only and "invalid" or state.unsaved and "unsaved"
         or main and prefs.paused and "paused"
-    local title = main and "Mini Addons RD   v0.5.0" or state.view == "buffs" and tr("party_buff")
+    local title = main and "Mini Addons RD   v0.6.0"
         or state.view == "settings" and tr("settings")
         or state.view == "reset" and tr("reset") or tr("import")
     local resume = main and prefs.paused and mutable
@@ -1694,10 +1956,19 @@ local function render()
     local frame = ui.GetFrame(id)
     if not frame then return end
     state.redraw = nil
+    if state.editor then
+        local ok, err = pcall(show_picker, state.editor)
+        if ok then
+            frame:ShowWindow(0)
+            return
+        end
+        print("[Mini Addons RD] Cannot open party buff picker: " .. tostring(err))
+        main_view()
+    end
     local expanded = state.expanded
     local show_shops = state.shop_icons and not expanded and state.active
     local page = pages[state.tab or 1]
-    local height = state.view == "review" and review_height() or state.view == "buffs" and 327
+    local height = state.view == "review" and review_height()
         or state.view and 142 or 38 + 26 * (#page - 1)
     frame:Resize(px(expanded and 318 or show_shops and 122 or 94), px(expanded and (height + 30) or show_shops and 59 or 28))
     place_window(frame, prefs.x or 16, prefs.y or 490, "")
@@ -1718,20 +1989,19 @@ local function render()
         for i = 1, #shops do hide(frame, "shop_" .. i) end
         hide(frame, "shop_close")
     end
-    for _, name in ipairs({"headline", "gear", "back", "resume", "options", "settings", "prompt", "review", "buffs"}) do
+    for _, name in ipairs({"headline", "gear", "back", "resume", "options", "settings", "prompt", "review"}) do
         hide(frame, name)
     end
     if not expanded then return end
     local mutable = state.ready and not state.duplicate
     render_header(frame, mutable)
     local view = state.view
-    local name = not view and "options" or (view == "settings" or view == "review" or view == "buffs") and view or "prompt"
+    local name = not view and "options" or (view == "settings" or view == "review") and view or "prompt"
     local panel = rd_control(frame, "groupbox", name, 0, 29, 318, height)
     panel:SetSkinName("blackbox_op_80")
     panel:EnableScrollBar(0)
     panel:ShowWindow(1)
     if not view then render_tabs(panel, mutable)
-    elseif view == "buffs" then render_buffs(panel)
     elseif view == "settings" then render_settings(panel)
     elseif view == "review" then render_review(panel)
     else render_prompt(panel) end
@@ -1760,7 +2030,15 @@ local function offer_import()
     end
 end
 
+function MINI_ADDONS_RD_ESCAPE()
+    if state.editor then
+        main_view()
+        render()
+    end
+end
+
 function MINI_ADDONS_RD_PANEL()
+    if state.editor then return MINI_ADDONS_RD_ESCAPE() end
     state.expanded = not state.expanded
     main_view()
     offer_import()
@@ -1768,7 +2046,7 @@ function MINI_ADDONS_RD_PANEL()
 end
 
 function MINI_ADDONS_RD_MOVED(frame)
-    if not state.ready or state.duplicate then return end
+    if not state.ready or state.duplicate or state.editor then return end
     save_drag(frame, "")
 end
 
@@ -1809,9 +2087,7 @@ function MINI_ADDONS_RD_ACTION(_, ctrl, arg)
             state.tab = tab
             return render()
         elseif arg == "buff_details" and (state.tab or 1) == 1 then
-            local ok, entries = pcall(catalog)
-            state.editor = {items = ok and entries or nil, page = 1, query = ""}
-            state.view = "buffs"
+            open_picker()
             return render()
         elseif arg == "gear" then
             state.sources, state.view = sources(), "settings"
@@ -1895,12 +2171,14 @@ local function start()
     state.ready = true
     offer_import()
     refresh()
+    pcall(remember_party)
     render()
 end
 
 -- The HUD may receive a party message after RD. Coalesce bursts into one
 -- pass after the native layout has run, without replacing any party handlers.
 function MINI_ADDONS_RD_PARTY()
+    if state.active then pcall(remember_party) end
     if state.active and prefs.party_buff and not state.buff_pending then
         local rd = ui.GetFrame(id)
         if rd then
@@ -1929,6 +2207,12 @@ function MINI_ADDONS_RD_TICK()
         stop_all()
         return render()
     end
+    if state.editor then
+        local layout = state.editor.layout
+        if layout and (layout.sw ~= ui.GetClientInitialWidth() or layout.sh ~= ui.GetClientInitialHeight()) then
+            render()
+        end
+    end
     state.ticks = math.min(6, (state.ticks or 0) + 1)
     if prefs.paused then return end
     local changed = refresh()
@@ -1936,6 +2220,7 @@ function MINI_ADDONS_RD_TICK()
 end
 
 function MINI_ADDONS_RD_START()
+    hide_picker()
     stop_all()
     local frame = ui.GetFrame(id)
     state = {started = true, running = {}}
@@ -1945,6 +2230,8 @@ function MINI_ADDONS_RD_START()
 end
 
 function MINI_ADDONS_RD_ON_INIT(addon, frame)
+    hide_picker()
+    seen = {}
     stop_all()
     prefs, state, status = defaults(), {}, {}
     hide(frame, "headline")
@@ -1953,6 +2240,8 @@ function MINI_ADDONS_RD_ON_INIT(addon, frame)
     language = country == "Japanese" and 1 or country == "kr" and 3 or 2
     frame:SetEventScript(ui.LBUTTONUP, "MINI_ADDONS_RD_MOVED")
     addon:RegisterMsg("GAME_START", "MINI_ADDONS_RD_START")
+    addon:RegisterMsg("ESCAPE_PRESSED", "MINI_ADDONS_RD_ESCAPE")
+    addon:RegisterMsg("BARRACK_GOSELECT", "MINI_ADDONS_RD_CLEAR_SEEN")
     for _, msg in ipairs({"PARTY_BUFFLIST_UPDATE", "PARTY_INST_UPDATE", "PARTY_UPDATE"}) do
         addon:RegisterMsg(msg, "MINI_ADDONS_RD_PARTY")
     end

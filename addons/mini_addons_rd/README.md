@@ -1,6 +1,6 @@
 # Mini Addons RD
 
-**v0.5.0 試用版** · [English](#english)
+**v0.6.0 試用版** · [English](#english)
 
 Tree of Savior の画面表示と操作を 4 つのタブから選べます。New Nexus Addons と Nexus Addons P は不要です。設定の保存にはクライアント付属の `json_imc.lua` を使います。
 
@@ -28,9 +28,14 @@ Tree of Savior の画面表示と操作を 4 つのタブから選べます。Ne
 
 ## PT バフの絞り込み
 
-**表示** タブの **PT バフの絞り込み ›** を押すと、一覧が開きます。名前の一部や ID を入力して **検索** または Enter を押します。行を押して表示したいバフを ON にします。**選択中** には選んだ件数が表示され、押すと選択済みのバフを確認できます。検索を解除するには入力欄を空にして再検索します。
+**表示 → PT バフの絞り込み ›** で移動できる選択ウィンドウが開きます。選択済みのバフがあれば **選択中**、なければ **すべて** から始まります。v0.5.0 の選択はそのまま使えます。
 
-**戻る** で表示タブに戻り、行の右端のスイッチを ON にすると、ほかの PT メンバーの通常バフのうち選んだものだけが表示されます。デバフ、自分のバフ、分離バフはそのままです。標準欄の枠数を上限に左から詰めます。選択が空のとき、OFF にしたとき、一括停止中は標準表示に戻ります。
+- 左列の上から下へ 12 件、続いて右列に 12 件を表示します。画面が狭い場合は列数や行数が減ります。行にカーソルを合わせると名前の全文と ID が表示されます。
+- バフ名の一部や ID を入力し、**検索** または Enter を押します。タブを切り替えても検索条件は残ります。入力欄の **×** で解除できます。
+- **PT で見た** には、ほかの PT メンバーに付いた通常バフが残ります。絞り込みが OFF の間や表示から外したバフも対象です。一括停止中は記録しません。履歴はメモリー内だけに保持し、キャラクター変更、ログアウト、アドオンの再初期化で消えます。タブを押し直すと一覧に新しい候補が加わります。
+- 行を押すたびに ON／OFF が切り替わり、その場で保存されます。**選択中** で OFF にした行は、再検索するかタブを押し直すまで残るので、同じ行を押すと元に戻せます。
+
+ウィンドウ右上の **×** または Esc で表示タブに戻ります。「PT バフの絞り込み」の右端のスイッチを ON にすると、ほかの PT メンバーの通常バフのうち選んだものだけが表示されます。デバフ、自分のバフ、分離バフはそのままです。標準欄の枠数を上限に左から詰めます。選択が空のとき、OFF にしたとき、一括停止中は標準表示に戻ります。
 
 以前の選択を引き継ぐ場合は、**歯車 → 旧設定を引き継ぐ** で移行元を選び、**PT バフのみ** を選択して **バフのみ適用** を押します。既存の 16 項目は変わりません。取り込み前の件数は、旧版で選んだバフのうち現行の PT 欄で使えるものと対象外のものです。使えるバフがない場合や一覧を読めない場合は、PT バフの選択とスイッチを変更しません。
 
@@ -71,11 +76,11 @@ RD を初めて使うアカウントで利用できる旧設定があれば、�
 対象は RD が対応する 17 機能の ON／OFF、入場時ズーム値、PT バフの選択です。旧設定にない値や無効な値は取り込みません。RD の表示サイズ、位置、一括停止状態、キャラクター別のオートキャスト記録はそのまま残ります。
 
 - RD の保存先は `addons/mini_addons_rd/<AID>.json` です。旧設定と他アドオンの設定は変更しません。設定を読めないときは上書きを止めます。ゲーム終了後にファイルを退避し、必要に応じて同名の `.bak` から復元してください。
-- 以前の環境に戻すときは、ゲームを終了して `_mini_addons_rd-💧-v0.5.0.ipf` を `data/` の外に移します。元の IPF は利用するクライアントへの対応を確認してから戻してください。
+- 以前の環境に戻すときは、ゲームを終了して `_mini_addons_rd-💧-v0.6.0.ipf` を `data/` の外に移します。元の IPF は利用するクライアントへの対応を確認してから戻してください。
 
 ## 確認状況
 
-原版 56 項目のうち、上の **17 項目は配布 IPF から読み戻した Lua で模擬試験済み**です。v0.2.0 の実機で判明したレイド記録の重なりと RP ゲージの右寄りを修正しました。v0.3.0 でレイド記録の表示が改善したことを実機で確認しました。v0.3.1 でスイッチと RP の位置を調整しました。v0.4.1 の表示サイズは実機で確認しました。v0.5.0 の PT バフは、3 言語・3 サイズで一覧と取り込みを模擬試験しました。実際の戦闘中の表示や操作は実機未確認です。日本語版の UI 定義・標準関数を照合し、New Nexus Addons v1.3.7 の Indun Panel と Separate Buff Custom の関連関数を前後両方の順で読み込んで試験しました。実際の配置や表示の重なり、他アドオンとの同時動作は確認が必要です。
+原版 56 項目のうち、上の **17 項目は配布 IPF から読み戻した Lua で模擬試験済み**です。v0.2.0 の実機で判明したレイド記録の重なりと RP ゲージの右寄りを修正しました。v0.3.0 でレイド記録の表示が改善したことを実機で確認しました。v0.3.1 でスイッチと RP の位置を調整しました。v0.4.1 の表示サイズは実機で確認しました。v0.5.0 でバフ名とページ数の表示が途中で切れたため、v0.6.0 で選択ウィンドウを作り直しました。3 言語・3 サイズで一覧と取り込みを模擬試験しました。新しい選択ウィンドウと戦闘中の表示は実機未確認です。日本語版の UI 定義・標準関数を照合し、New Nexus Addons v1.3.7 の Indun Panel と Separate Buff Custom の関連関数を前後両方の順で読み込んで試験しました。実際の配置や表示の重なり、他アドオンとの同時動作は確認が必要です。
 
 別の 5 項目には標準 UI で使える機能があります。自分・他キャラクター・ボスのエフェクト濃度の個別保存、CH 名と混雑度の表示、コロニーの復活タイマーです。標準 Lua で模擬確認し、RD には重ねて実装していません。残る 34 項目は未収録です。この版には、所持品の自動使用、報酬受領、装備操作、会話選択、チャット送信の処理はありません。
 
@@ -85,7 +90,7 @@ RD を初めて使うアカウントで利用できる旧設定があれば、�
 
 ## English
 
-Mini Addons RD v0.5.0 runs without either Nexus edition. Exit the game, move any original Mini Addons, Nexus Addons P and older RD IPFs out of `data/` and keep their settings. New Nexus Addons can stay installed. Merge the manual ZIP's `data/` and `addons/` directories into the game directory. **Mini !** means RD detected the original or P and stopped.
+Mini Addons RD v0.6.0 runs without either Nexus edition. Exit the game, move any original Mini Addons, Nexus Addons P and older RD IPFs out of `data/` and keep their settings. New Nexus Addons can stay installed. Merge the manual ZIP's `data/` and `addons/` directories into the game directory. **Mini !** means RD detected the original or P and stopped.
 
 Open **Mini RD**. The underline marks the active tab. Click the gear at the top right for **General settings**. Under **UI size**, select **Small**, **Standard** or **Large**. The lighter segment shows the current size. The panel, launcher, shop buttons and daily quest window resize immediately. Use **Back** to return to the previous tab.
 
@@ -100,7 +105,13 @@ Click the switch next to an option to toggle it. The knob moves left for OFF and
 | Buttons | Hide up to eight instance buttons, show three shop shortcuts below the collapsed RD button in town, hide Kupole potions or the companion menu. |
 | Battle | Local ticket alert for six raids, translucent raid records with saved positioning and space for friends, movable revive window with one-time cursor positioning in mouse mode, per-character auto-cast preference. |
 
-In **Display**, click **Filter party buffs ›** to choose which buffs to show. Search by name or ID and press Enter. Click a row to toggle it. **Selected** shows your choices. Click **Back** and use the switch on the right to enable the filter. Only other members' regular buffs are filtered. Debuffs and your own buffs stay visible. Turning the filter off, clearing the selection or pausing RD restores the standard display.
+Open **Display → Filter party buffs ›**. Your choices carry over from v0.5.0. The picker opens on **Selected** if you have any choices, or **All** otherwise. Read down the left column first, then the right. Each page holds up to 24 entries. Smaller screens show fewer rows or a single column.
+
+- Hover over a row for the full name and ID. Search by name or ID and press Enter. The search stays active across tabs. Click **×** in the search field to clear it.
+- **Seen in party** lists regular buffs observed on other party members, including hidden buffs and buffs seen while the filter is off. Click the tab again to refresh it. Pausing RD stops recording. The history stays in memory and clears on a character change, logout or add-on reload.
+- Click a row to toggle and save it immediately. Unchecked rows in **Selected** stay in place until you search or select a tab again, so a second click restores a choice.
+
+Press Esc or click **×** in the top right to return to **Display**. Use the switch on the right to enable the filter. Only other members' regular buffs are filtered. Debuffs and your own buffs stay visible. Turning the filter off, clearing the selection or pausing RD restores the standard display.
 
 To keep the other 16 options when upgrading, choose **Import settings** under the gear, select the source, then choose **Party buffs only** and **Apply buffs**. The preview shows how many selected buffs are eligible or skipped. An unreadable or empty list leaves your filter unchanged.
 
@@ -108,4 +119,4 @@ On first use, RD offers to import compatible settings for this account or **Star
 
 RD only writes to its own settings directory. It never clicks a revive button, uses tickets or items, equips gear, collects rewards, chooses dialog responses or sends chat. Exit the game and remove the RD IPF to uninstall.
 
-These 17 options have simulation coverage, including selected New Nexus Addons v1.3.7 callbacks in both load orders. The revised raid record was confirmed in game in v0.3.0. The size labels were checked in game in v0.4.1. The party buff filter has simulation coverage only. The Japanese client provides alternatives for five more options, covering three effect opacity settings, channel information and the colony respawn timer. The other 34 original options are absent from this preview. Please include versions and reproduction steps in [reports](https://github.com/rinodrops/TOSAddon/issues).
+These 17 options have simulation coverage, including selected New Nexus Addons v1.3.7 callbacks in both load orders. The revised raid record was confirmed in game in v0.3.0. The size labels were checked in game in v0.4.1. The revised picker and in-combat party buff filtering have simulation coverage only. The Japanese client provides alternatives for five more options, covering three effect opacity settings, channel information and the colony respawn timer. The other 34 original options are absent from this preview. Please include versions and reproduction steps in [reports](https://github.com/rinodrops/TOSAddon/issues).

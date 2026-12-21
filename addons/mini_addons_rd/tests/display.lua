@@ -11,7 +11,9 @@ local function check_layout(parent)
         if c.visible == 1 and c.name ~= "refresh" then
             assert(c.x >= 0 and c.y >= 0 and c.x + c.width <= parent.width
                 and (parent.scroll == 1 or c.y + c.height <= parent.height), c.name .. " is outside " .. parent.name)
-            if not c.image then
+            if parent.name == "mini_addons_rd_buff_picker" and c.name == "hint" then
+                assert(c.hit == 0 and parent.children.query.text == "")
+            elseif not c.image then
                 for _, other in ipairs(visible) do
                     assert(c.x + c.width <= other.x or other.x + other.width <= c.x
                         or c.y + c.height <= other.y or other.y + other.height <= c.y,
@@ -87,7 +89,22 @@ local function widget(name)
     function w:GetLayerLevel() return self.layer end
     function w:SetGravity(x, y) self.horizontal, self.vertical = x, y end
     function w:SetMargin(x, y) self.x, self.y = x, y end
-    function w:SetText(x) self.text = x end
+    function w:EnableResizeByText(v) self.auto_text = v end
+    function w:SetTextFixWidth(v) self.fixed = v end
+    function w:SetTextMaxWidth(v) self.max_text = v end
+    function w:SetTypingScp(fn) self.typing = fn end
+    function w:SetText(x)
+        if self.fixed == 1 then assert(self.auto_text == 0 and self.max_text == self.width, self.name) end
+        self.text = x
+    end
+    function w:GetTextWidth()
+        local size = tonumber(self.text:match("{s(%d+)}")) or 14
+        local width = 0
+        for ch in self.text:gsub("{[^}]*}", ""):gmatch("[^\128-\191][\128-\191]*") do
+            width = width + (#ch == 1 and size * 0.55 or size)
+        end
+        return math.ceil(width)
+    end
     function w:SetPoint(n, m) self.rp, self.maximum = n, m end
     function w:SetSkinName(x) self.skin = x end
     function w:GetSkinName() return self.skin end
@@ -220,7 +237,7 @@ return function(source, helpers, codec, integration, nexus_first)
     end
     local function tick() env[timer.callback]() end
     local function switch(key)
-        if options.visible ~= 1 then return end
+        if ui.visible ~= 1 or options.visible ~= 1 then return end
         local found
         for _, c in pairs(options.children) do
             if c.visible == 1 and c.args[1] == key then
@@ -232,16 +249,18 @@ return function(source, helpers, codec, integration, nexus_first)
     end
     local function press(k)
         local key = k:match("^switch_(.+)$")
-        local b = key and switch(key) or ui.children[k]
-        for _, group in ipairs({"options", "settings", "review", "prompt", "buffs"}) do
-            local parent = ui.children[group]
+        local picker = frames.mini_addons_rd_buff_picker
+        local target = picker and picker.visible == 1 and picker or ui
+        local b = key and switch(key) or target.children[k]
+        for _, group in ipairs({"options", "settings", "review", "prompt"}) do
+            local parent = target.children[group]
             if parent and parent.visible == 1 then b = b or parent.children[k] end
         end
         assert(b, k)
         assert(b.visible == 1 and b.enabled ~= 0, k)
         local previous = b.checked
         if previous then b.checked = 1 - previous end
-        env[b.events[1]](ui, b, b.args[1])
+        env[b.events[1]](target, b, b.args[1])
         if previous then assert(b.checked == 1 - previous, "Expected one toggle for " .. k) end
     end
     local function panel() env.MINI_ADDONS_RD_PANEL() end
@@ -1175,7 +1194,7 @@ return function(source, helpers, codec, integration, nexus_first)
     for _, path in ipairs(sources) do assert(disk[path] == json) end
     assert(panel_settings.always_open == 0 and panel_settings.scale_pct == 85)
     dofile("party_buffs.lua")({
-        env = env, disk = disk, frames = frames, widget = widget, frameset = frame,
+        env = env, disk = disk, frames = frames, widget = widget, frameset = frame, errors = errors,
         events = events, ui = ui, init = init, panel = panel, tick = tick, press = press, pause = pause,
         check_switch = check_switch, layout = check_layout, root = root, allowed = allowed,
         login = function(a, country) aid, locale = a, country end,

@@ -98,18 +98,32 @@ return function(t)
             assert(after.party_ids == "2,13" and after.party_buff)
             for k, v in pairs(previous) do assert(after[k] == v, k) end
             t.check_switch("party_buff", "ON", true)
+            local x, y = ui.x, ui.y
             press("buff_details")
-            local details = ui.children.buffs.children
-            t.layout(ui)
-            assert(details.page.text:find("1 / 3", 1, true))
-            press("next")
-            assert(details.page.text:find("2 / 3", 1, true))
-            press("prev")
-            press("buff_selected")
+            local picker = t.frames.mini_addons_rd_buff_picker
+            assert(picker and picker.visible == 1 and ui.visible == 0, t.errors[2])
+            local details = picker.children
+            assert(picker.width == math.floor(765 * pct / 100 + 0.5))
+            assert(picker.height == math.floor(522 * pct / 100 + 0.5))
+            assert(picker.x == math.floor((1920 - picker.width) / 2))
+            assert(picker.y == math.floor((1080 - picker.height) / 2))
+            t.layout(picker)
+            assert(details.page.text:find("1 / 1", 1, true))
+            assert(details.range.text:find("1–2 / 2", 1, true))
+            assert(details.hint.visible == 1 and details.query.text == "")
             assert(details.buff_row_1.args[1] == "pick_2" and details.buff_row_2.args[1] == "pick_13")
-            assert(details.buff_row_3.visible == 0)
+            assert(not details.buff_row_3 or details.buff_row_3.visible == 0)
             press("buff_all")
+            assert(details.range.text:find("1–17 / 17", 1, true))
+            local left, right = details.buff_row_1, details.buff_row_13
+            assert(left.x < right.x and left.y == right.y and right.args[1] == "pick_13")
+            assert(right.children.check.checked == 1 and right.children.check.hit == 0)
+            assert(left.children.title.text:find("Buff 01") and left.children.title.fixed == 1)
+            assert(left.tip:find("Buff 01  #1", 1, true))
+            t.layout(picker)
             details.query:SetText("[A]")
+            env[details.query.typing]()
+            assert(details.hint.visible == 0)
             env[details.query.events[env.ui.ENTERKEY]]()
             assert(details.buff_row_1.args[1] == "pick_22" and details.buff_row_2.visible == 0)
             press("buff_row_1")
@@ -118,8 +132,11 @@ return function(t)
             details.query:SetText("missing%[")
             press("search")
             assert(details.empty.visible == 1 and details.buff_row_1.visible == 0)
-            t.layout(ui)
+            t.layout(picker)
+            press("clear")
+            assert(details.query.text == "" and details.hint.visible == 1 and details.buff_row_17.visible == 1)
             press("back")
+            assert(picker.visible == 0 and ui.visible == 1 and ui.x == x and ui.y == y)
             t.layout(ui)
             assert(ui.children.options.children.buff_details.visible == 1)
         end
@@ -269,14 +286,71 @@ return function(t)
     row.children.hp.visible = 1
     redraw()
     press("buff_details")
+    local picker = t.frames.mini_addons_rd_buff_picker
+    local details = picker.children
     press("buff_selected")
     press("buff_row_1")
-    press("buff_row_1")
+    assert(details.buff_row_1.args[1] == "pick_2" and details.buff_row_1.children.check.checked == 0)
+    assert(details.buff_selected.text:find("(1)", 1, true) and details.buff_row_2.args[1] == "pick_13")
+    press("buff_row_2")
     assert(base.visible == 1 and overlay.visible == 0)
     press("back")
     t.check_switch("party_buff", "ON", true)
     assert(vim.json.decode(disk[path]).party_ids == "")
     assert(disk[lua] == good and disk[fallback] == '{"4":1}')
+
+    -- Remember only normal buffs on other members, without changing the filter.
+    press("switch_party_buff")
+    t.check_switch("party_buff", "OFF")
+    local saved = disk[path]
+    press("buff_details")
+    press("buff_seen")
+    assert(details.range.text:find("1–13 / 13", 1, true), details.range.text)
+    assert(details.buff_row_1.args[1] == "pick_1" and details.buff_row_13.args[1] == "pick_13")
+    ids = {22, 17, 18, 19, 20, 21}
+    me.GetBuffCount = function() return 1 end
+    me.GetBuffIDByIndex = function() return 16 end
+    t.set_members({me, member})
+    env[t.events.PARTY_BUFFLIST_UPDATE]()
+    assert(not pending and details.buff_row_14.visible == 0)
+    t.set_members({})
+    press("buff_seen")
+    assert(details.buff_row_14.args[1] == "pick_22" and details.buff_row_15.visible == 0)
+    details.query:SetText("22")
+    press("search")
+    press("buff_selected")
+    assert(details.empty.visible == 1)
+    press("buff_seen")
+    assert(details.query.text == "22" and details.buff_row_1.args[1] == "pick_22")
+    press("back")
+    assert(disk[path] == saved)
+    t.pause()
+    ids = {15}
+    t.set_members({member})
+    env[t.events.PARTY_BUFFLIST_UPDATE]()
+    t.set_members({})
+    press("resume")
+    press("buff_details")
+    press("buff_seen")
+    assert(details.range.text:find("1–14 / 14", 1, true) and details.buff_row_14.args[1] == "pick_22")
+    press("back")
+    local old_session = env.session.GetMySession
+    env.session.GetMySession = function() return {GetCID = function() return "994" end} end
+    env[t.events.GAME_START]()
+    t.panel()
+    press("buff_details")
+    press("buff_seen")
+    assert(details.empty.visible == 1)
+    t.set_members({member})
+    env[t.events.PARTY_UPDATE]()
+    t.set_members({})
+    press("buff_seen")
+    assert(details.buff_row_1.args[1] == "pick_15" and details.buff_row_2.visible == 0)
+    env[t.events.BARRACK_GOSELECT]()
+    press("buff_seen")
+    assert(details.empty.visible == 1)
+    press("back")
+    env.session.GetMySession = old_session
 
     -- First-use import combines the selection with the original switches.
     t.set_members({})
@@ -297,7 +371,80 @@ return function(t)
     t.check_switch("party_buff", "ON", true)
     t.check_switch("pt_info", "ON", true)
     press("buff_details")
-    assert(ui.children.buffs.children.buff_selected.text:find("(0)", 1, true))
+    assert(details.buff_selected.text:find("(0)", 1, true))
     press("back")
+    -- Recycle a short caption for a long name with a distinguishing suffix.
+    local selected, prefix = {}, "[ヒロイックスキル] " .. string.rep("同じ接頭辞", 5)
+    for i = 1, 68 do
+        selected[i] = 1000 + i
+        define(selected[i], i <= 24 and string.format("0A%02d", i) or prefix .. string.format("末尾%02d", i))
+    end
+    for i = 1, 2333 do define(2000 + i, "Same name") end
+    first.party_ids = table.concat(selected, ",")
+    local file = t.root .. "878.json"
+    local getw, geth = env.ui.GetClientInitialWidth, env.ui.GetClientInitialHeight
+    for _, pct in ipairs({100, 115, 130}) do
+        first.ui_scale = pct
+        disk[file] = vim.json.encode(first)
+        local before = disk[file]
+        t.init()
+        t.panel()
+        local ox, oy = ui.x, ui.y
+        press("buff_details")
+        assert(details.buff_selected.text:find("(68)", 1, true))
+        assert(details.page.text:find("1 / 3", 1, true) and details.range.text:find("1–24 / 68", 1, true))
+        assert(details.prev.enabled == 0 and details.buff_row_13.args[1] == "pick_1013")
+        local one = details.buff_row_1
+        assert(one.children.title.text:find("A01"))
+        press("next")
+        t.layout(picker)
+        local title = one.children.title
+        assert(title.text:find("ヒロ") and title.text:find("…") and title.text:find("末尾25"))
+        assert(title:GetTextWidth() <= title.width and one.tip:find(prefix .. "末尾25  #1025", 1, true))
+        assert(details.buff_row_2.children.title.text:find("末尾26"))
+        press("next")
+        assert(details.page.text:find("3 / 3", 1, true) and details.range.text:find("49–68 / 68", 1, true))
+        assert(details.next.enabled == 0 and details.buff_row_20.visible == 1 and details.buff_row_21.visible == 0)
+        press("prev")
+        press("prev")
+        assert(title.text:find("A01") and not title.text:find("…"))
+        press("buff_all")
+        assert(details.page.text:find("1 / 101", 1, true) and details.page.fixed == 1)
+        if pct == 115 then
+            for i = 1, 100 do press("next") end
+            assert(details.page.text:find("101 / 101", 1, true) and details.page:GetTextWidth() < details.page.width)
+            assert(details.range.text:find("2401–2418 / 2418", 1, true))
+            assert(details.range:GetTextWidth() < details.range.width)
+        end
+        details.query:SetText("sAmE nAmE")
+        press("search")
+        assert(one.tip:find("Same name  #2001", 1, true))
+        assert(details.buff_row_2.tip:find("Same name  #2002", 1, true))
+        press("clear")
+        env.MINI_ADDONS_RD_ACTION(nil, nil, "buff_details")
+        assert(t.frames.mini_addons_rd_buff_picker == picker and picker.visible == 1)
+        picker:SetPos(-7, 2000)
+        env[picker.events[env.ui.LBUTTONUP]](picker)
+        assert(picker.x == 0 and picker.y == 1080 - picker.height)
+        for _, viewport in ipairs({{800, 600}, {640, 480}, {320, 240}}) do
+            local sw, sh = unpack(viewport)
+            env.ui.GetClientInitialWidth = function() return sw end
+            env.ui.GetClientInitialHeight = function() return sh end
+            t.tick()
+            assert(picker.visible == 1 and picker.width <= sw and picker.height <= sh, t.errors[2])
+            t.layout(picker)
+            if sw <= 640 then assert(details.divider.visible == 0 and details.buff_row_13.visible == 0) end
+            assert(details.page:GetTextWidth() <= details.page.width)
+            if details.range.visible == 1 then assert(details.range:GetTextWidth() <= details.range.width) end
+        end
+        env.ui.GetClientInitialWidth, env.ui.GetClientInitialHeight = getw, geth
+        t.tick()
+        assert(details.divider.visible == 1 and details.buff_row_24.visible == 1)
+        env[t.events.ESCAPE_PRESSED]()
+        env[t.events.ESCAPE_PRESSED]()
+        assert(picker.visible == 0 and ui.visible == 1 and ui.x == ox and ui.y == oy)
+        assert(disk[file] == before)
+    end
+    print("PASS party buff picker, 68 selections, 101 pages, narrow layouts and session history")
     print("PASS party buff filter, import formats, search and restoration")
 end
