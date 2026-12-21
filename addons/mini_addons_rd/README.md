@@ -1,6 +1,6 @@
 # Mini Addons RD
 
-**v0.10.1 試用版** · [English](#english)
+**v0.10.2 試用版** · [English](#english)
 
 Tree of Savior の画面表示と操作を 6 つのタブから選べます。New Nexus Addons と Nexus Addons P は不要です。設定の保存にはクライアント付属の `json_imc.lua` を使います。
 
@@ -9,6 +9,8 @@ Tree of Savior の画面表示と操作を 6 つのタブから選べます。Ne
 1. ゲームを終了します。従来の Mini Addons、Nexus Addons P、以前の RD の IPF があれば `data/` の外に退避します。設定フォルダーは残してください。New Nexus Addons の IPF と設定はそのままで構いません。
 2. 手動導入用 ZIP の `data/` と `addons/` をゲームの同名フォルダーに統合します。`source/` は開発用です。IPF だけで導入するときは空の `addons/mini_addons_rd/` も用意します。
 3. ログイン後、**Mini RD**（初期位置は画面左） を押します。新規導入時は全項目 OFF です。使いたい行の右にあるスイッチを押してください。左端の二本線をドラッグするとボタンを移動できます。
+
+v0.10.2 で Mini RD の右横の × を廃止しました。商店ボタンの表示は **ボタン → 街で商店ボタンを表示** で切り替えます。更新前の ON/OFF はそのまま引き継ぎます。
 
 v0.10.0 から更新すると、CH 切替窓は本体と同じサイズで始まります。その後は別々に変更できます。
 
@@ -112,7 +114,7 @@ RD のスイッチは ON のままです。オレンジ色の ON にカーソル
 | 画面 | 自動マッチ画面を背面に | マッチング中だけ標準の表示順を下げます。終了・停止時に復元します。ほかのアドオンが変更した表示順を優先します。少人数入場には同意しません。 |
 | 画面 | CH 切替の常設窓 | 現在の CH と各 CH の人数を 5 列で表示します。選択したときだけ移動を要求します。 |
 | ボタン | インスタンスの小ボタン非表示 | インスタンス内で既存の小ボタンを隠します。対象は旧配置を含め最大 8 個です。右下の新メニューは残します。 |
-| ボタン | 街で商店ボタンを表示 | 設定を閉じると Mini RD の下にマーケットと商店 2 種のボタンが出ます。押したときだけ標準の処理を呼びます。× で次の入場まで隠せます。 |
+| ボタン | 街で商店ボタンを表示 | ON にすると、利用できる街で設定画面を閉じたときに Mini RD の下にマーケットと商店 2 種のボタンが出ます。各ボタンを押すと対応する画面が開きます。OFF にすると、街への再入場や再ログイン後も非表示のままです。 |
 | ボタン | クポルポーション欄を隠す | 表示を隠します。位置の記憶には未対応です。 |
 | ボタン | ペットメニューを隠す | コンパニオン用のリングメニューを閉じます。 |
 | ボタン | 街で選択曲を再生 | ON にして街の標準 BGM プレイヤーで曲を再生します。次の街への入場時に曲名と行が一致すれば一度だけ再生します。手動停止やリスト変更後は再生を見送ります。 |
@@ -154,11 +156,11 @@ RD を初めて使うアカウントで利用できる旧設定があれば、�
 対象は RD が対応する 38 機能の ON／OFF、入場時ズーム値、PT バフの選択です。旧設定にない値や無効な値は取り込みません。RD の表示サイズ、位置、一括停止状態、キャラクター別のオートキャスト記録はそのまま残ります。前回のヴェルニケの階層と BGM の選曲は RD で記憶した値を使います。
 
 - RD の保存先は `addons/mini_addons_rd/<AID>.json` です。旧設定と他アドオンの設定は変更しません。設定を読めないときは上書きを止めます。ゲーム終了後にファイルを退避し、必要に応じて同名の `.bak` から復元してください。
-- 以前の環境に戻すときは、ゲームを終了して `_mini_addons_rd-💧-v0.10.1.ipf` を `data/` の外に移します。元の IPF は利用するクライアントへの対応を確認してから戻してください。
+- 以前の環境に戻すときは、ゲームを終了して `_mini_addons_rd-💧-v0.10.2.ipf` を `data/` の外に移します。元の IPF は利用するクライアントへの対応を確認してから戻してください。
 
 ## 確認状況
 
-原版 56 項目のうち、上の **38 項目は配布 IPF から読み戻した Lua で模擬試験済み**です。v0.2.0 の実機で判明したレイド記録の重なりと RP ゲージの右寄りを修正しました。v0.3.0 でレイド記録の表示が改善したことを実機で確認しました。v0.3.1 でスイッチと RP の位置を調整しました。v0.4.1 の表示サイズは実機で確認しました。v0.5.0 でバフ名とページ数の表示が途中で切れたため、v0.6.0 で選択ウィンドウを作り直し、実機で外観を確認しました。3 言語・3 サイズで一覧と取り込みを模擬試験しました。v0.8.0 の実機試用で問題の報告はありませんでした。戦闘中の PT バフの絞り込みと v0.7.0～v0.8.0 各機能の個別確認は未完了です。v0.9.0 の実機で、PT 募集リンクが入力欄の下に表示され、タブの文字がマウス操作で左右にずれる現象が報告されました。v0.9.1 の実機試用でチャット入力欄とタブの修正を確認しました。v0.10.0 の実機でクラペダの 10 CH が 3 段になることを確認しました。v0.10.1 の 5 列配置とサイズの独立は模擬試験済みで、実機未確認です。日本語版の実際のボス通知と告知は、受信形式によって検出できない場合があります。日本語版の UI 定義・標準関数を照合し、New Nexus Addons v1.3.7 の Indun Panel、Quickslot Operate、Separate Buff Custom、Inventory Plus、Archeology Helper、No Check の関連関数を前後両方の順で読み込んで試験しました。実際の配置や表示の重なり、他アドオンとの同時動作は確認が必要です。
+原版 56 項目のうち、上の **38 項目は配布 IPF から読み戻した Lua で模擬試験済み**です。v0.2.0 の実機で判明したレイド記録の重なりと RP ゲージの右寄りを修正しました。v0.3.0 でレイド記録の表示が改善したことを実機で確認しました。v0.3.1 でスイッチと RP の位置を調整しました。v0.4.1 の表示サイズは実機で確認しました。v0.5.0 でバフ名とページ数の表示が途中で切れたため、v0.6.0 で選択ウィンドウを作り直し、実機で外観を確認しました。3 言語・3 サイズで一覧と取り込みを模擬試験しました。v0.8.0 の実機試用で問題の報告はありませんでした。戦闘中の PT バフの絞り込みと v0.7.0～v0.8.0 各機能の個別確認は未完了です。v0.9.0 の実機で、PT 募集リンクが入力欄の下に表示され、タブの文字がマウス操作で左右にずれる現象が報告されました。v0.9.1 の実機試用でチャット入力欄とタブの修正を確認しました。v0.10.0 の実機でクラペダの 10 CH が 3 段になることを確認しました。v0.10.1 の CH 窓の 5 列配置とサイズの独立、v0.10.2 の商店ボタンの表示切り替えは模擬試験済みで、実機未確認です。日本語版の実際のボス通知と告知は、受信形式によって検出できない場合があります。日本語版の UI 定義・標準関数を照合し、New Nexus Addons v1.3.7 の Indun Panel、Quickslot Operate、Separate Buff Custom、Inventory Plus、Archeology Helper、No Check の関連関数を前後両方の順で読み込んで試験しました。実際の配置や表示の重なり、他アドオンとの同時動作は確認が必要です。
 
 別の 5 項目には標準 UI で使える機能があります。自分・他キャラクター・ボスのエフェクト濃度の個別保存、CH 名と混雑度の表示、コロニーの復活タイマーです。標準 Lua で模擬確認し、RD には重ねて実装していません。残る 13 項目は未収録です。この版には、所持品の自動使用、報酬受領、装備操作、会話選択、チャット本文の自動送信はありません。
 
@@ -168,7 +170,7 @@ RD を初めて使うアカウントで利用できる旧設定があれば、�
 
 ## English
 
-Mini Addons RD v0.10.1 runs without either Nexus edition. Exit the game, move any original Mini Addons, Nexus Addons P and older RD IPFs out of `data/` and keep their settings. New Nexus Addons can stay installed. Merge the manual ZIP's `data/` and `addons/` directories into the game directory. **Mini !** means RD detected the original or P and stopped.
+Mini Addons RD v0.10.2 runs without either Nexus edition. Exit the game, move any original Mini Addons, Nexus Addons P and older RD IPFs out of `data/` and keep their settings. New Nexus Addons can stay installed. Merge the manual ZIP's `data/` and `addons/` directories into the game directory. **Mini !** means RD detected the original or P and stopped.
 
 Open **Mini RD**. The underline marks the active tab. Click the gear at the top right for **General settings**. Under **UI size**, select **Small**, **Standard** or **Large**. The lighter segment shows the current size. The panel, launcher, shop buttons and daily quest window resize immediately. The channel switcher has its own size setting. Use **Back** to return to the previous tab.
 
@@ -184,6 +186,8 @@ Click the switch next to an option to toggle it. The knob moves left for OFF and
 | Battle | Local ticket alert for six raids, translucent raid records with saved positioning and space for friends, movable revive window with one-time cursor positioning in mouse mode, per-character auto-cast preference, party death and revival alerts, Velnice floor memory and round notifications, weekly boss builds. |
 | Gear | Missing ark and seal alerts for 17 hard raid IDs, a local alert for five pieces with Vakarine’s Blessing, skill tooltips and material placement in the dedicated skill enchant window. Rolls and choices are manual. This tab also includes bag slot decorations, ichor OR search, option ranges and a crafting helper. |
 | Chat | Extend the drag area for extra chat windows, add member info to context menus, and show map, party and inventory buttons next to the chat input. Switch group chats, filter notices and track field bosses or Baubas. |
+
+**Tools → Shop buttons in town** controls the three shortcuts below Mini RD when the settings panel is closed. Turn it off to keep them hidden across map changes and logins. The update keeps your saved choice and removes the temporary hide button (×) next to Mini RD.
 
 **Gear → Option ranges** shows known caps on ichors, belts and shoulders. Selecting an option opens the game's list of possible rolls and ranges. You still choose whether to reroll and which result to keep.
 
@@ -221,4 +225,4 @@ On first use, RD offers to import compatible settings for this account or **Star
 
 RD only writes to its own settings directory. It never clicks a revive button, uses tickets or items, equips gear, collects rewards, chooses dialog responses or sends chat messages automatically. Exit the game and remove the RD IPF to uninstall.
 
-These 38 options have simulation coverage, including selected New Nexus Addons v1.3.7 callbacks in both load orders. The revised raid record was confirmed in game in v0.3.0. The size labels were checked in game in v0.4.1. The v0.6.0 picker layout was checked in game. No problems were reported during a v0.8.0 play session. Individual checks of the v0.7.0 and v0.8.0 additions and party buff filtering in combat remain incomplete. In-game feedback on v0.9.0 identified misplaced chat links and shifting tab labels. The v0.9.1 fixes were checked in game. In v0.10.0, Klaipeda’s ten channels took three rows in game. The five-column layout and independent window size in v0.10.1 have simulation coverage and await in-game testing. Live Japanese boss and system messages may use different formats. The Japanese client provides alternatives for five more options, covering three effect opacity settings, channel information and the colony respawn timer. The other 13 original options are absent from this preview. Please include versions and reproduction steps in [reports](https://github.com/rinodrops/TOSAddon/issues).
+These 38 options have simulation coverage, including selected New Nexus Addons v1.3.7 callbacks in both load orders. The revised raid record was confirmed in game in v0.3.0. The size labels were checked in game in v0.4.1. The v0.6.0 picker layout was checked in game. No problems were reported during a v0.8.0 play session. Individual checks of the v0.7.0 and v0.8.0 additions and party buff filtering in combat remain incomplete. In-game feedback on v0.9.0 identified misplaced chat links and shifting tab labels. The v0.9.1 fixes were checked in game. In v0.10.0, Klaipeda’s ten channels took three rows in game. The v0.10.1 channel layout and size controls and the v0.10.2 shop shortcut changes have simulation coverage and await in-game testing. Live Japanese boss and system messages may use different formats. The Japanese client provides alternatives for five more options, covering three effect opacity settings, channel information and the colony respawn timer. The other 13 original options are absent from this preview. Please include versions and reproduction steps in [reports](https://github.com/rinodrops/TOSAddon/issues).

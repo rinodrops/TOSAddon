@@ -932,7 +932,7 @@ local function modern_shops(menu)
         clear_shops()
         return "wait_shops"
     end
-    if state.shop_icons or state.dismissed_shops then return end
+    if state.shop_icons then return end
     local icons = {}
     for i, shop in ipairs(shops) do
         local c = child(menu, "hudLabel_" .. shop[1])
@@ -973,7 +973,6 @@ features.market_display = {
     end,
     stop = function()
         clear_shops()
-        state.dismissed_shops = nil
         local fold = ui.GetFrame("minimized_folding_button")
         if state.opened_shops and fold and fold:IsVisible() == 1 and map_type() == "City" then
             MINIMIZED_TOTAL_SHOP_BUTTON_CLICK()
@@ -4104,7 +4103,7 @@ local function render_header(frame, mutable)
     local reason = state.duplicate and "duplicate" or not state.ready and "loading"
         or state.retry and "retry" or state.read_only and "invalid" or state.unsaved and "unsaved"
         or main and prefs.paused and "paused"
-    local title = main and "Mini Addons RD   v0.10.1"
+    local title = main and "Mini Addons RD   v0.10.2"
         or state.view == "settings" and tr("settings")
         or state.view == "reset" and tr("reset") or tr("import")
     local resume = main and prefs.paused and mutable
@@ -4155,10 +4154,8 @@ local function render()
                 "MINI_ADDONS_RD_SHOP", tostring(i))
             b:SetTextTooltip(font(14) .. entry.tooltip)
         end
-        button(frame, "shop_close", 94, 0, 27, "×", "MINI_ADDONS_RD_SHOP", "close")
     else
         for i = 1, #shops do hide(frame, "shop_" .. i) end
-        hide(frame, "shop_close")
     end
     for _, name in ipairs({"headline", "gear", "back", "resume", "options", "settings", "prompt", "review"}) do
         hide(frame, name)
@@ -4180,11 +4177,6 @@ end
 
 function MINI_ADDONS_RD_SHOP(_, ctrl, arg)
     if not state.active or state.expanded or not state.shop_icons then return end
-    if arg == "close" then
-        state.dismissed_shops = true
-        clear_shops()
-        return render()
-    end
     local shop = shops[tonumber(arg)]
     if shop and shop_menu() and shops_allowed() and type(_G[shop[2]]) == "function" then
         _G[shop[2]]()

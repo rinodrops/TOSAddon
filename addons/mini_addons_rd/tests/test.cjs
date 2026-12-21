@@ -9,7 +9,7 @@ const { open } = require('../../../tools/ipf.cjs');
 
 const id = 'mini_addons_rd';
 const { files, prefix, manual } = build(id);
-assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.10.1.ipf');
+assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.10.2.ipf');
 assert.equal(files.size, 2);
 const source = files.get(prefix + id + '.lua')().toString();
 const xml = files.get(prefix + id + '.xml')().toString();

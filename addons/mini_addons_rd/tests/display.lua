@@ -967,17 +967,27 @@ return function(source, helpers, codec, integration, nexus_first)
     assert(not ui.children.shop_1 and #calls == 0)
     labels:add("hudLabel_certificateShop", "{img goddess6_shop_btn 24 28} Certificate")
     tick()
-    assert(ui.children.shop_1.visible == 1 and #calls == 0 and shop_calls == 1)
-    panel()
-    scale(130)
-    panel()
-    assert(ui.width == 159 and ui.height == 77 and #calls == 0)
-    assert(ui.children.shop_1.text:find("27 31}", 1, true) and ui.children.shop_1.width == 51)
-    check_layout(ui)
-    panel()
-    scale(100)
-    panel()
-    assert(ui.children.shop_1.text:find("21 24}", 1, true) and ui.children.shop_1.width == 39)
+    local function check_shops(visible, count)
+        assert(not ui.children.shop_close, "Shop shortcuts should have no temporary close button")
+        for i = 1, 3 do assert(ui.children["shop_" .. i].visible == visible) end
+        assert(#calls == count and shop_calls == 1)
+    end
+    check_shops(1, 0)
+    for _, pct in ipairs({130, 115, 100}) do
+        panel()
+        check_shops(0, 0)
+        scale(pct)
+        panel()
+        check_shops(1, 0)
+        local function px(n) return math.floor((n * pct + 50) / 100) end
+        assert(ui.width == px(122) and ui.height == px(59))
+        for i = 1, 3 do
+            local shortcut = ui.children["shop_" .. i]
+            assert(shortcut.text:find(px(21) .. " " .. px(24) .. "}", 1, true))
+            assert(shortcut.width == px(39))
+        end
+        check_layout(ui)
+    end
     local function shortcut(key)
         local c = ui.children["shop_" .. key]
         env[c.events[1]](ui, c, c.args[1])
@@ -986,22 +996,41 @@ return function(source, helpers, codec, integration, nexus_first)
     integrated = true
     shortcut(1)
     tick()
-    assert(ui.children.shop_1.visible == 0 and #calls == 3)
+    check_shops(0, 3)
     integrated = false
     tick()
+    check_shops(1, 3)
     panel()
-    assert(ui.children.shop_1.visible == 0)
+    pause()
     panel()
-    shortcut("close")
+    check_shops(0, 3)
+    panel()
+    press("resume")
+    panel()
     wait_map()
-    assert(ui.children.shop_1.visible == 0 and ui.width == 94)
-    init()
-    wait_map()
-    assert(ui.children.shop_1.visible == 1 and #calls == 3)
-    zone = "Field"
-    tick()
-    assert(ui.children.shop_1.visible == 0 and #calls == 3)
-    zone = "Town"
+    check_shops(1, 3)
+
+    -- The saved switch is the only per-feature visibility choice.
+    for _, enabled in ipairs({false, true}) do
+        local visible = enabled and 1 or 0
+        panel()
+        press("page_3")
+        press("switch_market_display")
+        panel()
+        assert(vim.json.decode(disk[saved]).market_display == enabled)
+        assert(ui.width == (enabled and 122 or 94))
+        check_shops(visible, 3)
+        init()
+        wait_map()
+        check_shops(visible, 3)
+        zone = "Field"
+        tick()
+        check_shops(0, 3)
+        zone = "Town"
+        env[events.GAME_START]()
+        wait_map()
+        check_shops(visible, 3)
+    end
 
     disk[legacy] = originals
     disk[saved] = oldsettings
