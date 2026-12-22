@@ -208,7 +208,8 @@ return function(t)
         end}}, {__index = e})
         setfenv(assert(loadfile("../../skipswitch/src/skipswitch.lua")), ss)()
         local skip, dialog = t.frameset("skipswitch"), t.frameset("dialog")
-        for _, name in ipairs({"SS", "NPC", "BOOK", "addontimer"}) do skip:add(name) end
+        for _, name in ipairs({"SS", "NPC", "BOOK", "addontimer", "grip", "settings", "NPCLabel", "BOOKLabel",
+            "NPC100", "NPC115", "NPC130", "BOOK100", "BOOK115", "BOOK130"}) do skip:add(name) end
         local hooks, opened = {}, 0
         ss.SKIPSWITCH_ON_INIT({RegisterMsg = function(_, k, cb) hooks[k] = ss[cb] end}, skip)
         dialog:SetUserValue("DialogType", 2)

@@ -7,9 +7,21 @@ const { open } = require('../../../tools/ipf.cjs');
 
 const { addon, files, prefix, manual } = build('skipswitch');
 assert.equal(addon.name, 'SkipSwitch');
+assert.equal(addon.fileVersion, 'v1.2.0');
 assert.equal(path.basename(manual), '_skipswitch-💧-' + addon.fileVersion + '.ipf');
 const xml = files.get(prefix + 'skipswitch.xml')().toString();
 assert.match(xml, /<uiframe [^>]*create="open"/);
+assert.match(xml, /<layer layerlevel="101"\/>/);
+assert.doesNotMatch(xml, /topmostlayer="true"/);
+assert.match(xml, /<button name="settings"[^>]+skin="None"/);
+for (const key of ['NPC', 'BOOK']) {
+  assert.match(xml, new RegExp('<button name="' + key + '"[^>]+skin="None"'));
+  for (const [scale, dimensions] of [[100, '38 22'], [115, '44 26'], [130, '50 29']]) {
+    const marker = xml.match(new RegExp('<checkbox name="' + key + scale + '"[^>]+>'))?.[0];
+    assert(marker?.includes('imagesize="' + dimensions + '"'), key + scale);
+    assert(marker.includes('hittest="false"') && marker.includes('skin="skillability_trait_switch"'));
+  }
+}
 assert.match(xml, /<button name="SS"[^>]+LBtnUpScp="SKIPSWITCH_TOGGLE_PANEL"/);
 for (const name of ['NPC', 'BOOK']) {
   assert.match(xml, new RegExp('<button name="' + name + '"[^>]+LBtnUpScp="SKIPSWITCH_TOGGLE_' + name + '"'));

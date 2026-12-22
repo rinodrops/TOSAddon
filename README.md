@@ -13,7 +13,7 @@
 | [CloverFinder RD](addons/cloverfinder_rd/README.md) | 特別な敵をマークと音で通知 | `acutil.lua`、`json.lua` | `cloverfinder_rd-v1.0.0-manual.zip` |
 | [Mini Addons RD](addons/mini_addons_rd/README.md) · [English](addons/mini_addons_rd/README.en.md) · [한국어](addons/mini_addons_rd/README.ko.md) | キャラクターゲージ、PT バフの絞り込み、所持品の表示、報酬受領など 49 項目 | 単独で動作 | `mini_addons_rd-v1.0.0-manual.zip` |
 | [Popup Quest Warp RD](addons/popupquestwarp_rd/README.md) | クエストの行き先、街の帰還石・スクロール、お気に入りを一覧表示 | コマンドのみ `acutil.lua` | `popupquestwarp_rd-v1.0.1-manual.zip` |
-| [SkipSwitch](addons/skipswitch/README.md) | NPC の会話送りとカードブックの確認省略を個別に切り替え | なし | `skipswitch-v1.1.0-manual.zip` |
+| [SkipSwitch](addons/skipswitch/README.md) | NPC の会話送りとカードブックの確認省略を個別に切り替え | なし | `skipswitch-v1.2.0-manual.zip` |
 | [tpJoyExt RD](addons/tpjoyext_rd/README.md) | ゲームパッド用の40枠を上下2段に表示 | `tpUtil`（別途導入） | `tpjoyext_rd-v1.0.0-manual.zip` |
 | [VakarineSwitch](addons/vakarineswitch/README.md)（テスト版） | 復讐用の全身着脱、アニマスの付け替え、HPポーションの継続回復解除 | Vakarine Equip を無効化 | `vakarineswitch-v1.0.10-manual.zip` |
 
@@ -55,6 +55,8 @@ Toukibi さんの Clover Finder v2.0.1 をもとにしています。[コマン�
 **v1.0.0**　Toukibi さんの Popup Quest Warp v1.0.1 を移植しました。一部のメインクエストの開始地点を一覧に加え、スクロールの残数を合算して更新します。旧 IPF を外し、初回起動まで旧設定フォルダーを残してください。[設定の引き継ぎと操作](addons/popupquestwarp_rd/README.md)
 
 ### SkipSwitch
+
+**v1.2.0**　NPC と BOOK がスライドスイッチになりました。歯車か SS の右クリックで「小・標準・大」を選べます。ゲームのウィンドウをバーの手前に開けます。
 
 **v1.1.0**　NPC と BOOK の ON/OFF、パネルの位置と開閉状態を全キャラクター共通で自動保存します。初回は両方 OFF です。**BOOK を ON にすると、再起動後もカードブック使用時の確認を省略します。** [設定の保存とリセット](addons/skipswitch/README.md#設定の保存とリセット)
 
@@ -106,7 +108,7 @@ Select an addon name to open its English guide.
 | [CloverFinder RD](addons/cloverfinder_rd/README.md#english) | Marks special enemies and plays a sound | `acutil.lua` and `json.lua` | `cloverfinder_rd-v1.0.0-manual.zip` |
 | [Mini Addons RD](addons/mini_addons_rd/README.en.md) · [日本語](addons/mini_addons_rd/README.md) · [한국어](addons/mini_addons_rd/README.ko.md) | 49 options including character gauges, party buff filters, bag decorations and reward claims | Standalone | `mini_addons_rd-v1.0.0-manual.zip` |
 | [Popup Quest Warp RD](addons/popupquestwarp_rd/README.md#english) | Lists quest destinations, town stones, scrolls and favorite maps | `acutil.lua` for commands only | `popupquestwarp_rd-v1.0.1-manual.zip` |
-| [SkipSwitch](addons/skipswitch/README.md#english) | Toggles NPC dialogue advancement and card book prompts independently | None | `skipswitch-v1.1.0-manual.zip` |
+| [SkipSwitch](addons/skipswitch/README.md#english) | Toggles NPC dialogue advancement and card book prompts independently | None | `skipswitch-v1.2.0-manual.zip` |
 | [tpJoyExt RD](addons/tpjoyext_rd/README.md#english) | Displays 40 gamepad quickslots in two rows | `tpUtil` (install separately) | `tpjoyext_rd-v1.0.0-manual.zip` |
 | [VakarineSwitch](addons/vakarineswitch/README.md#english) (test build) | Re-equips gear, refreshes Animus and cancels HP potion regeneration for Revenge builds | Disable Vakarine Equip | `vakarineswitch-v1.0.10-manual.zip` |
 
@@ -148,6 +150,8 @@ Based on Clover Finder v2.0.1 by Toukibi. [Commands](addons/cloverfinder_rd/READ
 **v1.0.0** — This port of Toukibi’s Popup Quest Warp v1.0.1 adds eligible main quest starts and updates scroll totals across stacks. Remove the old IPF and keep its settings folder until the first launch. [Migration and controls](addons/popupquestwarp_rd/README.md#english)
 
 #### SkipSwitch for NPC dialogue and card books
+
+**v1.2.0** — NPC and BOOK now use slide switches. Click the gear or right-click SS to choose Small, Standard or Large. Game windows can cover the bar.
 
 **v1.1.0** — SkipSwitch remembers both switches, the panel position and whether the panel is open. All characters using the same game installation share these settings. Both switches default to OFF. **If you turn BOOK on, it keeps skipping the card book prompt after a restart.** [Saving and resetting settings](addons/skipswitch/README.md#saving-and-resetting-settings)
 

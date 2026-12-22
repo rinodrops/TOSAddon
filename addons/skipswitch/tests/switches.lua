@@ -43,7 +43,24 @@ local function session_mock(source, client, order, no_check, storage)
     env._G = env
     s.env = env
     local function window()
-        local f = {visible = 0, values = {}, children = {}}
+        local f = {visible = 0, values = {}, children = {}, events = {}}
+        function f:SetPos(x,y) self.x, self.y = x,y end
+        function f:GetWidth() return self.width end
+        function f:GetHeight() return self.height end
+        function f:SetText(label) self.label = label end
+        function f:SetCheck(v) self.checked = v end
+        function f:EnableHitTest(v) self.hit = v end
+        function f:SetLayerLevel(v) self.layer = v end
+        function f:SetColorTone(v) self.tone = v end
+        function f:SetEventScript(k, v) self.events[k] = v end
+        function f:SetEventScriptArgNumber(k, v) self.arg = v end
+        function f:CreateOrGetControl(kind, key)
+            self.children[key] = self.children[key] or window()
+            return self.children[key]
+        end
+        f.SetOffset, f.SetMargin, f.SetGravity, f.SetTextTooltip = f.SetPos, noop, noop, noop
+        f.SetSkinName, f.SetTitleBarSkin, f.EnableMove, f.EnableHittestFrame = noop, noop, noop, noop
+        f.EnableDrawFrame, f.EnableScrollBar, f.SetImage, f.SetEnableStretch = noop, noop, noop, noop
         function f:IsVisible() return self.visible end
         function f:ShowWindow(v) self.visible = v end
         function f:Resize(w, h) self.width, self.height = w, h end
@@ -77,11 +94,15 @@ local function session_mock(source, client, order, no_check, storage)
     function text:PassAllText() s.fast = s.fast + 1 end
     dialog.children.textlist = text
     s.dialog, s.frames, s.text, s.panel = dialog, frames, text, panel
-    for _, button in ipairs({"NPC", "BOOK", "SS"}) do
-        local control = window()
-        function control:SetText(label) self.label = label end
-        panel.children[button] = control
+    for _, button in ipairs({"NPC", "BOOK", "SS", "grip", "settings", "NPCLabel", "BOOKLabel"}) do
+        panel.children[button] = window()
     end
+    for _, key in ipairs({"NPC", "BOOK"}) do
+        for _, pct in ipairs({100, 115, 130}) do panel.children[key .. pct] = window() end
+    end
+    frames.skipswitch = panel
+    env.AUTO_CAST = noop
+    env.option = {GetCurrentCountry = function() return disk.country end}
     local timer = {}
     function timer:SetUpdateScript(name) self.tick = name end
     function timer:Start(seconds) assert(seconds > 0) end
@@ -89,7 +110,8 @@ local function session_mock(source, client, order, no_check, storage)
     env.GET_CHILD = function(f, name) return f:GetChild(name) end
     env.imcTime = {GetAppTime = function() return s.time end}
     env.ui = {
-        LBUTTONUP = "mouse_up",
+        LBUTTONUP = "mouse_up", RBUTTONUP = "right",
+        CreateNewFrame = function(_, key) frames[key] = window(); return frames[key] end,
         GetClientInitialWidth = function() return disk.width or 1920 end,
         GetClientInitialHeight = function() return disk.height or 1080 end,
         GetFrame = function(name) return frames[name] end, ShowChatFrames = noop, SysMsg = noop,
@@ -186,7 +208,10 @@ local function session_mock(source, client, order, no_check, storage)
         env["SKIPSWITCH_TOGGLE_" .. which](panel)
     end
     function s.state(which)
-        return panel.children[which].label:match("(%u+)$")
+        local scale = ({[64]=100, [74]=115, [83]=130, [320]=100, [368]=115, [416]=130})[panel.width]
+        local mark = panel.children[which .. scale]
+        assert(mark.hit == 0 and mark.visible == panel.children[which].visible)
+        return mark.label:match("(%u+)$")
     end
     function s.open(script, locked)
         local obj = {Script = script, Name = "Test", isLockState = locked, type = 123}
@@ -206,9 +231,9 @@ local function session_mock(source, client, order, no_check, storage)
     s.emit("GAME_START_3SEC")
     if storage then return s end
     assert(panel.visible == 1 and s.state("NPC") == "OFF" and s.state("BOOK") == "OFF")
-    assert(panel.width == 64 and panel.height == 26 and panel.children.NPC.visible == 0)
+    assert(panel.width == 74 and panel.height == 30 and panel.children.NPC.visible == 0)
     s.toggle("PANEL")
-    assert(panel.width == 224 and panel.height == 26 and panel.children.BOOK.visible == 1)
+    assert(panel.width == 368 and panel.height == 30 and panel.children.BOOK.visible == 1)
     return s
 end
 
@@ -216,7 +241,7 @@ local function check_settings(source, client)
     for mask = 0, 3 do
         local disk = installation()
         local s = session_mock(source, client, nil, nil, disk)
-        assert(s.panel.width == 64 and s.state("NPC") == "OFF" and s.state("BOOK") == "OFF")
+        assert(s.panel.width == 74 and s.state("NPC") == "OFF" and s.state("BOOK") == "OFF")
         assert(disk.writes == 0)
         s.toggle("PANEL")
         if mask >= 2 then s.toggle("NPC") end
@@ -241,7 +266,7 @@ local function check_settings(source, client)
 
         disk.width, disk.height = 1280, 720
         restored.emit("GAME_START")
-        assert(restored.panel.x == 1280 - s.panel.width and restored.panel.y == 694)
+        assert(restored.panel.x == 1280 - s.panel.width and restored.panel.y == 690)
         restored.toggle("NPC")
         restored.toggle("BOOK")
         local other = session_mock(source, client, nil, nil, disk)
@@ -266,8 +291,55 @@ local function check_settings(source, client)
         file:close()
         local fresh = session_mock(source, client, nil, nil, disk)
         assert(fresh.state("NPC") == "OFF" and fresh.state("BOOK") == "OFF")
-        assert(fresh.panel.width == 64 and fresh.panel.x == 16 and fresh.panel.y == 527)
+        assert((fresh.panel.width == 64 or fresh.panel.width == 74) and fresh.panel.x == 16 and fresh.panel.y == 527)
     end
+    local file = assert(io.open(disk.path, "w"))
+    file:write('{"npc":true,"book":false,"x":1856,"y":1054}')
+    file:close()
+    disk.country = "Japanese"
+    s = session_mock(source, client, nil, nil, disk)
+    local bar = s.panel
+    assert(bar.width == 64 and bar.x == 1856 and bar.children.settings.visible == 0)
+    s.env[bar.children.SS.events.right](bar)
+    local p = s.frames.skipswitch_sizes
+    local function size(n)
+        local b = p.children["size" .. n]
+        s.env[b.events.mouse_up](p, b, "", b.arg)
+        assert(p.visible == 1 and p.layer == 102 and p.x >= 0 and p.x + p.width <= disk.width)
+        assert(p.y >= 0 and p.y + p.height <= bar.y)
+        assert(s.state("NPC") == "ON" and s.state("BOOK") == "OFF" and s.requests == 0 and s.advanced == 0)
+    end
+    disk.width = 1920
+    assert(p.children.size115.label:find("標準"))
+    size(130)
+    assert(bar.width == 83 and bar.x == 1837)
+    s.toggle("PANEL")
+    assert(p.visible == 0 and bar.width == 416)
+    s.env.SKIPSWITCH_SETTINGS(bar)
+    for _, n in ipairs({100, 115, 130, 115}) do
+        size(n)
+        local c = bar.children
+        assert(c.settings.x + c.settings.width == bar.width and bar.x + bar.width == 1920)
+        assert(c.NPC.x + c.NPC.width == c.BOOK.x and c.BOOK.x + c.BOOK.width == c.settings.x)
+        assert(c["NPC" .. n].checked == 1 and c["BOOK" .. n].checked == 0)
+        assert(p.children["size" .. n .. "Fill"].tone == "FFC6D6DF")
+    end
+    disk.readonly = true
+    size(130)
+    assert(bar.width == 368)
+    disk.readonly, disk.country = false, "English"
+    local again = session_mock(source, client, nil, nil, disk)
+    assert(again.panel.width == 368)
+    again.env.SKIPSWITCH_SETTINGS(again.panel)
+    assert(again.frames.skipswitch_sizes.children.size115.label:find("Standard"))
+    again.toggle("PANEL")
+    again.env.SKIPSWITCH_SETTINGS(again.panel)
+    local menu = again.frames.skipswitch_sizes
+    again.env.SKIPSWITCH_SIZE(menu, menu.children.size100, "", 100)
+    assert(again.panel.x == 1856 and again.panel.y == 1054)
+    disk.width, disk.height = 800, 600
+    again.emit("CHANGE_RESOLUTION")
+    assert(again.panel.x == 736 and again.panel.y == 574 and menu.y + menu.height <= 574)
 end
 
 return function(source, client, codec)
@@ -286,7 +358,7 @@ return function(source, client, codec)
                 s.toggle("PANEL")
                 local tab = s.panel.children.SS.label:gsub("{[^}]+}", "")
                 assert((tab:find("N") ~= nil) == npc_on and (tab:find("B") ~= nil) == book_on)
-                assert(s.panel.width == 64 and s.panel.children.NPC.visible == 0 and s.panel.children.BOOK.visible == 0)
+                assert(s.panel.width == 74 and s.panel.children.NPC.visible == 0 and s.panel.children.BOOK.visible == 0)
                 s.emit(next_msg, "line")
                 s.tick(0.05)
                 assert(s.fast == (npc_on and 1 or 0) and s.advanced == 0)
