@@ -8,11 +8,21 @@ const { build } = require('../../../tools/build.cjs');
 const { open } = require('../../../tools/ipf.cjs');
 
 const id = 'mini_addons_rd';
-const { files, prefix, manual } = build(id);
-assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.21.1.ipf');
+const { addon, files, prefix, manual } = build(id);
+assert.equal(path.basename(manual), '_mini_addons_rd-💧-v1.0.0.ipf');
 assert.equal(files.size, 2);
 const source = files.get(prefix + id + '.lua')().toString();
-assert(source.includes('"Mini Addons RD   v0.21.1"'));
+assert(source.includes(`"Mini Addons RD   ${addon.fileVersion}"`));
+// Every installation guide must point to the same asset as the catalog.
+const archive = addon.releaseTag + '-manual.zip';
+for (const [guide, copies] of [
+  ['../../../README.md', 2], ['../README.md', 1], ['../README.en.md', 1], ['../README.ko.md', 1]
+]) {
+  const doc = fs.readFileSync(path.join(__dirname, guide), 'utf8');
+  const names = doc.match(/mini_addons_rd-v[\d.]+-manual\.zip/g) || [];
+  assert.deepEqual(names, Array(copies).fill(archive), guide);
+}
+console.log('PASS release version, in-game title and manual ZIP references');
 // Check all translations, including rarely reached error and notification paths.
 const catalog = source.split('local messages = {')[1].split('local language =')[0];
 const translations = [...catalog.matchAll(/^\s*(\w+) = \{\s*"([^"]+)"\s*,\s*"([^"]+)"\s*,\s*"([^"]+)"\s*\}/gm)];

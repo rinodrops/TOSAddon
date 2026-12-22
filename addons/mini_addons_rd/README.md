@@ -12,11 +12,13 @@ Mini Addons RD は、Tree of Savior の画面表示や操作を好みに合わ�
 
 ## 導入と更新
 
-1. ゲームを終了します。従来の **Mini Addons**、**Nexus Addons P**、以前の **Mini Addons RD** があれば、該当する IPF を `data/` の外に退避します。旧設定は残します。New Nexus Addons はそのまま使えます。
-2. 手動導入用 ZIP（`-manual.zip`）を展開し、`data/` と `addons/` の中身をゲームの同名フォルダーにまとめます。`source/` のコピーは不要です。IPF だけを入れる場合は、`addons/mini_addons_rd/` も作成します。設定の保存にはゲーム付属の `json_imc.lua` を使います。
+1. ゲームを終了し、旧 **Mini Addons** と **Nexus Addons P** の IPF を `data/` の外に退避します。旧設定は残します。New Nexus Addons はそのまま使えます。
+2. **Addon Manager** で「Mini Addons RD」を検索して導入または更新します。手動で導入する場合は、以前の RD の IPF を退避し、[Releases](https://github.com/rinodrops/TOSAddon/releases) から `mini_addons_rd-v1.0.0-manual.zip` をダウンロードします。`data/` と `addons/` の中身をゲームの同名フォルダーに統合します。`source/` はコピー不要です。
 3. ログイン後、画面左の **Mini RD** を押します。左端の二本線をドラッグして移動できます。最初に旧設定の案内が出たら、下の手順で移行するか **新規で始める** を選びます。
 
-**新規で始める** と全機能が OFF になります。 RD の更新時は前回の設定を使います。再取り込みは不要です。**Mini !** が出たら旧版または P 版との重複で RD が停止しています。ゲームを終了して IPF を確認してください。
+**新規で始める** と全機能が OFF になります。RD の更新時は前回の設定を使います。再取り込みは不要です。設定にはゲーム付属の `json_imc.lua` を使います。IPF だけを導入した場合は `addons/mini_addons_rd/` も作成してください。
+
+**Mini !** が出たら旧版または P 版との重複で RD が停止しています。ゲームを終了して IPF を確認してください。手動導入から Manager に切り替えるときも、RD の IPF は 1 本だけ残してください。
 
 > **消費する機能を有効にする前に**　[自動奉納](#goddess-grace-offers)はシルバー、[RP 補充](#refill-rp-before-entry)は入場画面を開いた時点でエクトナイト、[コインの自動使用](#auto-use-coins)は街で女神の証（サウレ）を使います。[ステータス付与の反復](#repeat-stat-upgrades)は最大費用を確認して開始します。いずれも旧設定の取り込みで新たに有効になることはありません。
 
@@ -358,17 +360,16 @@ RD のスイッチは ON のままです。オレンジ色の ON にカーソル
 
 ## 確認状況と不具合報告
 
-49 項目を対象に、配布 IPF から読み戻した Lua で模擬試験を行っています。実機での確認範囲は次のとおりです。
+配布 IPF から読み戻した Lua で 49 項目を模擬試験しました。日本語版でのプレイ中に確認した範囲と、追加の確認が必要な範囲を分けて記載します。
 
 | 確認範囲 | 項目 |
 | --- | --- |
-| 実機で確認 | レイド記録の配置、表示サイズ、PT バフ選択窓の外観、チャットのリンクとタブの位置、ラガナの非表示・復元と非表示中のクリック無効化、女神の加護の設定画面 |
+| 実機で確認 | 自分と他のプレイヤーのゲージ位置、レイド記録の配置、表示サイズ、PT バフ選択窓の外観、チャットのリンクとタブの位置、ラガナの非表示・復元と非表示中のクリック無効化、女神の加護の設定画面 |
+| 個別の確認が未完了 | 戦闘中の PT バフの絞り込み、所持品の表示加工と検索、装備の通知など |
+| 模擬試験のみ | HP の境界での色と点の切り替え、装備・効果の判定、表示言語の切り替え、現行の PT 欄のバフ対象判定、週ボス・ヴェルニケの報酬受領、イベント中の自動奉納、倉庫の初期選択、少人数入場の確認省略、コインの自動使用、入場前の RP 補充、ステータス付与の反復、ヘアアクセの条件保存 |
 
-| 個別の確認が未完了 | 戦闘中の PT バフの絞り込み、所持品の表示加工と検索、装備の通知など。 |
-| 実機未確認 | キャラクターゲージの配色・目盛り・重なり、表示言語の切り替え、現行の PT 欄に合わせた候補判定、週ボス・ヴェルニケの報酬受領、イベント中の自動奉納、倉庫の初期選択、少人数入場の確認省略、コインの自動使用、入場前の RP 補充、ステータス付与の反復、ヘアアクセの条件保存 |
+日本語版の標準 UI と New Nexus Addons v1.3.7 の関連関数を使い、両方の読み込み順で模擬試験しました。対象は Indun Panel、Dungeon RP Charger、Quickslot Operate、Separate Buff Custom、Continue Reinforce、Inventory Plus、Archeology Helper、No Check、Silent Velnice Ranking です。併用するアドオンや表示設定によっては画面が重なることがあります。日本語版のボス通知と告知は、受信形式によって検出できない場合があります。
 
-日本語版の標準 UI と、New Nexus Addons v1.3.7 の関連関数を使い、読み込み順を入れ替えて試験しています。対象は Indun Panel、Dungeon RP Charger、Quickslot Operate、Separate Buff Custom、Continue Reinforce、Inventory Plus、Archeology Helper、No Check、Silent Velnice Ranking です。実際の画面での重なりや、他のアドオンとの同時動作は未確認です。日本語版のボス通知と告知は、受信形式によって検出できない場合があります。
-
-[不具合の報告先](https://github.com/rinodrops/TOSAddon/issues)には、RD とクライアントのバージョン、併用アドオン、対象機能、再現操作、期待した結果と実際の結果をお知らせください。アカウント ID やキャラクター名は伏せてください。
+不具合は **Discord（`rinodrops`）** または [GitHub Issues](https://github.com/rinodrops/TOSAddon/issues) へお知らせください。RD とクライアントのバージョン、併用アドオン、対象機能、再現手順、期待した結果と実際の結果を添えてください。画像を含め、アカウント ID やキャラクター名は伏せてください。
 
 [原作と変更点](../../NOTICE.md#mini-addons-rd) ・ [P 版のライセンス](LICENSE)

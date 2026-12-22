@@ -3,10 +3,10 @@
     "name": "Mini Addons RD",
     "file": "mini_addons_rd",
     "extension": "ipf",
-    "fileVersion": "v0.21.1",
-    "releaseTag": "mini_addons_rd-v0.21.1",
+    "fileVersion": "v1.0.0",
+    "releaseTag": "mini_addons_rd-v1.0.0",
     "unicode": "💧",
-    "description": "デイリークエスト、PT の場所とバフの絞り込み、所持品の表示加工、女神の加護の二段階自動奉納など 49 項目の試用版です。歯車で日本語・英語・韓国語を選べます。New Nexus Addons や Nexus Addons P は不要です。旧 Mini Addons と P 版は外してください。<br>Standalone preview with 49 options including quest and party displays, bag decorations and optional two-stage Goddess' Grace offers. Use the gear to choose Japanese, English or Korean. Remove the original Mini Addons and Nexus Addons P before use. Neither Nexus edition is required.",
+    "description": "キャラクターゲージ、PT バフの絞り込み、所持品の表示、女神の加護の二段階自動奉納など 49 項目。単独で動作し、New Nexus Addons とも併用できます。日本語・英語・韓国語に対応。旧 Mini Addons と Nexus Addons P は外してください。<br>49 options including character gauges, party buff filters, bag decorations and two-stage Goddess' Grace offers. Works on its own or with New Nexus Addons. Supports Japanese, English and Korean. Remove the original Mini Addons and Nexus Addons P before use.",
     "tags": ["mini_addons", "mini", "quests", "party", "relic", "buff", "rinodrops"]
   },
   {

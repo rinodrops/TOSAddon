@@ -10,11 +10,13 @@ Customize the Tree of Savior interface and common actions with 49 options across
 
 ## Installation and updates
 
-1. Exit the game. Move any IPFs for **the original Mini Addons**, **Nexus Addons P** and **older copies of Mini Addons RD** out of `data/`. Keep their settings. Leave New Nexus Addons in place.
-2. For a manual install, extract the `-manual.zip` archive. Merge `data/` and `addons/` into the matching game folders. You can leave `source/` in the archive. If you install just the IPF, also create `addons/mini_addons_rd/`. RD uses the game’s `json_imc.lua` to save settings.
+1. Exit the game. Move the IPFs for **the original Mini Addons** and **Nexus Addons P** out of `data/`. Keep their settings. You can leave New Nexus Addons in place.
+2. In **Addon Manager**, search for **Mini Addons RD** and install or update it. For a manual installation, move any older RD IPF out of `data/`, then download `mini_addons_rd-v1.0.0-manual.zip` from [Releases](https://github.com/rinodrops/TOSAddon/releases). Merge `data/` and `addons/` into the matching game folders. Leave `source/` in the archive.
 3. After logging in, click **Mini RD** on the left. Drag the two lines on its left edge to move it. If RD finds old settings, follow the steps below or choose **Start fresh**.
 
-Choose **Start fresh** to begin with every feature off. Updating RD keeps your settings. You can skip the import. If **Mini !** appears, RD detected the original or P and paused. Exit the game and check for duplicate IPFs.
+Choose **Start fresh** to begin with every feature off. RD updates keep your settings, so you can skip the import. RD uses the game’s `json_imc.lua` to save settings. If you install only the IPF, also create `addons/mini_addons_rd/`.
+
+If **Mini !** appears, RD detected the original or P and paused. Exit the game and check for duplicate IPFs. When switching from a manual installation to Addon Manager, keep only one RD IPF in `data/`.
 
 > **Before enabling automatic actions**
 >
@@ -291,10 +293,12 @@ Simulations cover 49 options using the Lua extracted from the packaged IPF. We c
 
 | Coverage | Features |
 | --- | --- |
-| Checked in game | Raid record layout, size labels, party buff picker layout, chat link placement, tab captions, hiding and restoring Ragana without leaving a click target, and the Goddess' Grace settings screen. |
+| Checked in the Japanese client | Gauge alignment for your character and other players, raid record layout, size labels, party buff picker layout, chat link placement, tab captions, hiding and restoring Ragana without leaving a click target, and the Goddess' Grace settings screen. |
 | Partially checked | Party buff filtering in combat, bag decorations and search, and equipment alerts still need individual checks. |
-| Simulations only | Character gauge colors, markers and spacing, language switching, current party buff eligibility, weekly boss and Velnice claims, automatic offers during an event, storage focus, the short-party shortcut, coin use, RP refills, repeat stat upgrades and hair enchant presets. |
+| Simulations only | HP color and marker changes at the thresholds, gear and effect detection, language switching, current party buff eligibility, weekly boss and Velnice claims, automatic offers during an event, storage focus, the short-party shortcut, coin use, RP refills, repeat stat upgrades and hair enchant presets. |
 
-Window overlap and other add-on combinations need in-game checks. Some Japanese boss and system messages may use unrecognized formats. In a [bug report](https://github.com/rinodrops/TOSAddon/issues), include the RD and client versions, other add-ons, the option, steps to reproduce, and expected and actual results. Omit account IDs and character names.
+Windows may overlap with some display settings or add-on combinations. Some Japanese boss and system messages may use unrecognized formats.
+
+Report problems on **Discord (`rinodrops`)** or [GitHub Issues](https://github.com/rinodrops/TOSAddon/issues). Include your RD and client versions, other add-ons, the affected option, steps to reproduce, and expected and actual results. Hide account IDs and character names, including in screenshots.
 
 [Credits and changes](../../NOTICE.md#mini-addons-rd) · [Nexus Addons P license](LICENSE)
