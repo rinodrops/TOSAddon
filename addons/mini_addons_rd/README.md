@@ -34,7 +34,7 @@ v0.12.0 では「画面」に 2 項目、「交流」に 1 項目を追加しま
 
 - **画面 → 女神の加護 › → 自動表示**　対象マップで開催を確認すると、一度だけ窓を開きます。自動奉納が OFF ならシルバーは使いません。閉じた窓はマップ移動で開き直しません。
 - **交流 → チーム倉庫にカーソル**　クラペダ・オルシャ・フェディミアンで、個人倉庫とチーム倉庫の選択肢を確認できたときに、最初のカーソル位置をチーム倉庫に合わせます。決定は手動です。すでにカーソルを動かした場合や選択肢が異なる場合は移動しません。SkipSwitch と併用できます。住居とレイドは対象外です。
-- **画面 → 街のラガナを隠す（試験）**　魔神ラガナの幻影の姿を隠し、OFF または一括停止で元に戻します。実機で消去・再表示と、非表示中にクリックできないことを確認しました。名前だけ残る、見えない場所でクリックが反応するなどの症状があれば OFF にしてください。姿が戻らない場合は OFF のままマップに入り直してください。
+- **画面 → 街のラガナを隠す**　魔神ラガナの幻影の姿を隠し、OFF または一括停止で元に戻します。実機で消去・再表示と、非表示中にクリックできないことを確認しました。名前だけ残る、見えない場所でクリックが反応するなどの症状があれば OFF にしてください。姿が戻らない場合は OFF のままマップに入り直してください。
 
 ### 女神の加護の自動奉納
 
@@ -229,7 +229,7 @@ RD は 1 件ずつ受領し、対象の受領結果を確認してから次へ�
 | 画面 | PT 欄の幅を調整 | 表示中のバフ・デバフ欄を残して右側の余白を縮めます。高さは標準のままです。 |
 | 画面 | 自動マッチ画面を背面に | マッチング中だけ標準の表示順を下げます。終了・停止時に復元します。ほかのアドオンが変更した表示順を優先します。少人数入場には同意しません。 |
 | 画面 | 女神の加護 › | 自動表示と[二段階の自動奉納](#女神の加護の自動奉納)を個別に設定します。 |
-| 画面 | 街のラガナを隠す（試験） | 該当する幻影の姿を隠します。OFF で同じ個体の表示を戻します。 |
+| 画面 | 街のラガナを隠す | 該当する幻影の姿を隠します。OFF で同じ個体の表示を戻します。 |
 | 画面 | CH 切替の常設窓 | 現在の CH と各 CH の人数を 5 列で表示します。選択したときだけ移動を要求します。 |
 | ボタン | インスタンスの小ボタン非表示 | インスタンス内で既存の小ボタンを隠します。対象は旧配置を含め最大 8 個です。右下の新メニューは残します。 |
 | ボタン | 街で商店ボタンを表示 | ON にすると、利用できる街で設定画面を閉じたときに Mini RD の下にマーケットと商店 2 種のボタンが出ます。各ボタンを押すと対応する画面が開きます。OFF にすると、街への再入場や再ログイン後も非表示のままです。 |
@@ -386,7 +386,7 @@ RD opens the standard window when the next event starts on an eligible map, even
 
 - **HUD → Goddess' Grace → Auto-open** opens the window once per event on an eligible map. Leave Auto-offer off to keep all bids manual.
 - **Chat → Focus team storage** moves the initial selection to Team Storage in Klaipeda, Orsha and Fedimian when both storage choices match. You still confirm the choice. Manual movement takes priority. SkipSwitch can open the menu. Housing and raid dialogs are excluded.
-- **HUD → Hide Ragana (test)** hides the apparition's model in town. Turning it off or pausing RD restores the same actor. If the name or click target remains, switch it off. If the model stays hidden, reenter the map with this option off.
+- **HUD → Hide Ragana** hides the apparition's model in town. Turning it off or pausing RD restores the same actor. If the name or click target remains, switch it off. If the model stays hidden, reenter the map with this option off.
 
 ### General settings and UI size
 
