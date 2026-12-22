@@ -13,8 +13,8 @@ return function(t)
             c.x, c.y, c.height, c.width = mine and 298 or 147, y, h, mine and 104 or 103
             return c
         end
-        part("pcHpGauge", mine and 29 or 31, 11)
-        part("pcSpGauge", mine and 39 or 43, 8)
+        part("pcHpGauge", mine and 29 or 31, mine and 11 or 12)
+        part("pcSpGauge", mine and 39 or 43, mine and 8 or 13)
         if mine then
             part("pcStaGauge", 47, 11)
             part("pcinfo_bg_L", 30, 60).image = "pcinfo3_bg_L"
@@ -25,6 +25,8 @@ return function(t)
     end
     me, mate = hud("charbaseinfo1_my", true), hud("charbaseinfo1_22")
     nearby, npc = hud("charbaseinfo1_33"), hud("charbaseinfo1_44")
+    mate:add("pcinfo_bg_L").image = "weekboss_default_hud_pcinfo_L"
+    nearby:add("pcinfo_bg_L").image = "unique_pcinfo_gauge_relic_L"
     local mine = {HP=4500, maxHP=10000, SP=601, maxSP=851, Stamina=43000, MaxStamina=55000}
     local party = {hp=4499, maxhp=10000, sp=400, maxsp=750}
     local remote, scans, gear, buff, pc_buff, queries
@@ -103,6 +105,22 @@ return function(t)
         local hp=shown(f,"hp")
         assert(hp and hp.tone==color,tostring(hp and hp.tone) .. " expected " .. color)
     end
+    -- Check the painted edges, not just the enclosing group. On the DX11 HUD
+    -- the native HP fill starts 4 px below the control for self and 6 for peers.
+    local function check_fill(f, key, y, width, height)
+        local b, hp = board(f), f.children.pcHpGauge
+        for _, suffix in ipairs({"_light", "", "_base"}) do
+            local c = shown(f, key .. suffix)
+            if width == 0 then
+                assert(not c, key .. suffix)
+            else
+                local dy = suffix == "_light" and 0 or suffix == "_base" and height-1 or 1
+                assert(c and b.x+c.x == hp.x and c.width == width, key .. suffix .. " width or left edge")
+                assert(b.y+c.y == hp.y+y+dy and c.height == (suffix == "" and height-2 or 1),
+                    key .. suffix .. " height or top edge")
+            end
+        end
+    end
     local normal, red, green = "FFFF8C14","FFFF0035","FF23C572"
     for _, lang in ipairs({"English","Japanese","kr"}) do
         for _, size in ipairs({100,115,130}) do
@@ -151,9 +169,20 @@ return function(t)
             end
             local b=board(f)
             if b and b.visible==1 then
-                local height=i==1 and flags[7] and (flags[5] and 50 or 25) or 18
-                assert(b.y+b.height-5==f.children.pcHpGauge.y+height)
+                local tall=i==1 and flags[7] and flags[5]
+                local height=i==1 and flags[7] and (tall and 50 or 25) or 18
+                local inset=tall and 0 or i==1 and 2 or 4
+                assert(b.y+b.height-5==f.children.pcHpGauge.y+inset+height)
                 assert(b.hit==0 and b.width==f.children.pcHpGauge.width)
+                if fill and not tall then
+                    check_fill(f,"hp",i==1 and 4 or 6,i==3 and 93 or 45,6)
+                end
+                if flags[j+2] then
+                    local rim=shown(f,"perfect_rim")
+                    assert(shown(f,"perfect_dot").x+3==91 and shown(f,"revenge_dot").x+3==45)
+                    local label=shown(f,"hp_value")
+                    assert(rim.y+rim.height <= (label and label.y or f.children.pcHpGauge.y+inset+2-b.y))
+                end
             end
         end
         assert(not board(npc) and not me:GetChild("rd_relic"))
@@ -163,14 +192,42 @@ return function(t)
     end
     assert(shown(me,"sta_value").text:find("43/55") and shown(me,"rp_value").text:find("720/1000"))
     assert(me.children.name.y==83)
+    check_fill(me,"hp",1,45,11)
+    check_fill(me,"rp",37,73,11)
     e.HEADSUPDISPLAY_OPTION.relic_equip=0
     tick()
     assert(not shown(me,"rp") and shown(me,"sta") and me.children.name.y==71)
+    check_fill(me,"sta",25,79,11)
     flip("self_values")
-    assert(board(me).height+board(me).y-5==54)
+    assert(board(me).height+board(me).y-5==56)
+    check_fill(me,"sp",12,71,6)
+    check_fill(me,"sta",19,79,6)
     e.HEADSUPDISPLAY_OPTION.relic_equip=1
     tick()
-    assert(shown(me,"rp") and board(me).height+board(me).y-5==54)
+    assert(shown(me,"rp") and board(me).height+board(me).y-5==56 and me.children.name.y==60)
+    check_fill(me,"sp",11,71,4)
+    check_fill(me,"sta",16,79,4)
+    check_fill(me,"rp",21,73,4)
+    local stack=shown(me,"stack")
+    assert(stack.x==0 and stack.width==101 and board(me).y+stack.y+stack.height==56)
+    -- The last HP pixel sits two clear rows above SP, including on decorated HUDs.
+    for _, hp in ipairs({10000, 5500, 1, 0, 10000}) do
+        mine.HP, party.hp, remote.HP=hp,hp,hp
+        tick()
+        local width=hp==10000 and 101 or hp==5500 and 56 or hp==1 and 1 or 0
+        check_fill(me,"hp",4,width,6)
+        for _, f in ipairs({mate,nearby}) do
+            check_fill(f,"hp",6,width,6)
+            assert(not shown(f,"sp") and f.children.pcSpGauge.y==43)
+            assert(board(f).y+shown(f,"hp_value").y+7==40)
+        end
+        local spark=shown(me,"spark")
+        if hp==1 then assert(spark and spark.x==0) else assert(not spark) end
+    end
+    assert(mate.children.pcinfo_bg_L.image=="weekboss_default_hud_pcinfo_L")
+    assert(nearby.children.pcinfo_bg_L.image=="unique_pcinfo_gauge_relic_L")
+    mine.HP, party.hp, remote.HP=4500,4499,9200
+    tick()
     local function event(key) e[t.events[key]](nil,key) end
     local pending
     t.ui.RunUpdateScript=function(_,fn) pending=fn end
@@ -285,7 +342,9 @@ return function(t)
     external.visible=1
     tick()
     assert(not shown(me,"hp_value") and shown(me,"rp"))
-    local marker=shown(me,"perfect_dot")
+    check_fill(me,"hp",4,45,6)
+    check_fill(me,"rp",21,73,4)
+    local marker=shown(me,"perfect_rim")
     assert(marker and board(me).y+marker.y+marker.height<=hptext.y)
     assert(hptext.y==21 and external.y==58 and me.children.name.y==78)
     hptext.visible, external.visible=0,0
@@ -321,6 +380,7 @@ return function(t)
     event("BARRACK_GOSELECT")
     assert(board(me).visible==0 and board(mate).visible==0)
     assert(#t.errors==1,t.errors[2])
+    print("PASS character gauge alignment, compact rows, decorated HUDs, empty and full fills")
     print("PASS character gauges: 128 combinations, three locales and sizes, HP boundaries, party and field PCs")
     print("PASS equipment, buffs, normalized HP, skin restoration, guild labels, external numbers and cleanup")
 end

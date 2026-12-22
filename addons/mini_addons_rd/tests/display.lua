@@ -430,7 +430,7 @@ return function(source, helpers, codec, integration, nexus_first)
     check_switch("pt_info", "ON")
     local rp = hud.children.rd_gauges
     assert(rp.width == 104 and rp.x == 298 and rp.hit == 0)
-    assert(rp.children.rp.width == 78 and rp.children.rp.y + rp.y == 49)
+    assert(rp.children.rp.width == 77 and rp.children.rp.y + rp.y == 51)
     assert(not rp.children.rp_value and not rp.children.hp)
     do
         local dims = {
@@ -494,7 +494,7 @@ return function(source, helpers, codec, integration, nexus_first)
             assert(settings.ui_scale == pct and settings.x == 1602 and settings.y == 882)
             assert(settings.daily_x == 1662 and settings.daily_y == 1018)
             assert(pt.width == pt_width and pt.height == pt_height and pt.text == pt_text)
-            assert(rp.width == 104 and rp.children.rp.width == 78 and rp.x == 298 and rp.y == 25)
+            assert(rp.width == 104 and rp.children.rp.width == 77 and rp.x == 298 and rp.y == 27)
             assert(panel_settings.scale_pct == 100 and panel_settings.always_open == 1)
             panel()
             assert(ui.width == d[6] and ui.height == d[7])
@@ -546,8 +546,8 @@ return function(source, helpers, codec, integration, nexus_first)
     local title = hud:add("name", "Visible")
     title.y, title.height = 56, 24
     tick()
-    assert(row.children.rd_location.visible == 0 and rp.x == 298 and rp.y == 25)
-    assert(title.y == 58)
+    assert(row.children.rd_location.visible == 0 and rp.x == 298 and rp.y == 27)
+    assert(title.y == 60)
     offline.visible, title.visible = 0, 0
     do
         local function overhead(key, y, h)
@@ -558,13 +558,13 @@ return function(source, helpers, codec, integration, nexus_first)
         local spbar = hud.children.pcSpGauge
         local sta = hud.children.pcStaGauge
         tick()
-        assert(rp.y == 25 and rp.visible == 1 and title.y == 56)
+        assert(rp.y == 27 and rp.visible == 1 and title.y == 56)
         local sptext = overhead("sptext", spbar.y + 19, spbar.height)
         tick()
-        assert(rp.y == 25 and rp.x == 298 and sptext.y == 58)
+        assert(rp.y == 27 and rp.x == 298 and sptext.y == 58)
         title.visible = 1
         tick()
-        assert(rp.y == 25 and title.y == 78 and title.height == 24)
+        assert(rp.y == 27 and title.y == 78 and title.height == 24)
         title.visible = 0
         local guild = overhead("guildName", 68, 24)
         local emblem = overhead("guildEmblem", 58, 30)
@@ -584,7 +584,7 @@ return function(source, helpers, codec, integration, nexus_first)
         end
         tick()
         check_group(10)
-        assert(rp.y == 25 and rp.x == 298 and rp.visible == 1)
+        assert(rp.y == 27 and rp.x == 298 and rp.visible == 1)
         -- Install the live callback when available. It can start after the
         -- first shift, with the stock guild text offset by two pixels.
         function guild:GetTopParentFrame() return hud end
@@ -619,11 +619,11 @@ return function(source, helpers, codec, integration, nexus_first)
         check_group(10)
         sptext.text = "{s16}{ol}85796/85796"
         tick()
-        assert(rp.y == 25)
+        assert(rp.y == 27)
         check_group(15)
         sptext.visible = 0
         tick()
-        assert(rp.y == 25)
+        assert(rp.y == 27)
         check_group(0)
         sptext.visible, sptext.text = 1, "{s11}{ol}85796/85796"
         tick()
@@ -637,7 +637,7 @@ return function(source, helpers, codec, integration, nexus_first)
         press("back")
         hud:Resize(700, 200)
         tick()
-        assert(rp.visible == 1 and rp.y == 25)
+        assert(rp.visible == 1 and rp.y == 27)
         check_group(10)
         sptext.visible = 0
         press("gauge_details")
@@ -681,16 +681,16 @@ return function(source, helpers, codec, integration, nexus_first)
         end
         title.visible = 1
         tick()
-        assert(rp.y == 25 and rp.visible == 1 and rp.x == 298 and title.y == 58)
+        assert(rp.y == 27 and rp.visible == 1 and rp.x == 298 and title.y == 60)
         assert(badge.y == 90 and guild.y == 68 and family.y == 124)
     end
     local other_gauge = hud:add("pcRelicGauge")
     tick()
     assert(row.children.rd_location.visible == 1 and not rp.children.rp)
-    assert(title.y == 58)
+    assert(title.y == 60)
     other_gauge.visible = 0
     tick()
-    assert(rp.x == 298 and rp.y == 25 and rp.children.rp.visible == 1)
+    assert(rp.x == 298 and rp.y == 27 and rp.children.rp.visible == 1)
     press("gauge_details")
     check_switch("relic_gauge", "ON")
     press("back")
@@ -721,12 +721,12 @@ return function(source, helpers, codec, integration, nexus_first)
     press("gauge_details")
     assert(check_switch("relic_gauge", "ON", true) ~= colony_hint)
     press("back")
-    assert(title.y == 58 and not rp.children.rp and rp.children.sta.visible == 1)
+    assert(title.y == 60 and not rp.children.rp and rp.children.sta.visible == 1)
     env.HEADSUPDISPLAY_OPTION.relic_equip = 1
     q = mkquest()
     zone = "Field"
     tick()
-    assert(title.y == 58)
+    assert(title.y == 60)
     pause()
     assert(title.y == 56)
     assert(daily().visible == 0 and box.skin == "blackbox_op_80" and rp.visible == 0)

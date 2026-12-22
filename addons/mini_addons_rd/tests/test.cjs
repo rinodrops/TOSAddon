@@ -9,9 +9,10 @@ const { open } = require('../../../tools/ipf.cjs');
 
 const id = 'mini_addons_rd';
 const { files, prefix, manual } = build(id);
-assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.21.0.ipf');
+assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.21.1.ipf');
 assert.equal(files.size, 2);
 const source = files.get(prefix + id + '.lua')().toString();
+assert(source.includes('"Mini Addons RD   v0.21.1"'));
 // Check all translations, including rarely reached error and notification paths.
 const catalog = source.split('local messages = {')[1].split('local language =')[0];
 const translations = [...catalog.matchAll(/^\s*(\w+) = \{\s*"([^"]+)"\s*,\s*"([^"]+)"\s*,\s*"([^"]+)"\s*\}/gm)];
@@ -176,8 +177,10 @@ if (process.argv[2]) {
     console.log('PASS MiniGaugeText SP anchor');
   }
   const other = data['addon.ipf/charbaseinfo1/charbaseinfo1.xml'].src;
-  assert.match(overhead, /name="pcHpGauge" rect="0 0 104 11"/);
-  assert.match(other, /name="pcHpGauge" rect="0 0 103 12"/);
+  assert.match(overhead, /name="pcHpGauge" rect="0 0 104 11" margin="0 29 0 0"/);
+  assert.match(overhead, /name="pcSpGauge" rect="0 0 104 8" margin="0 39 0 0"/);
+  assert.match(other, /name="pcHpGauge" rect="0 0 103 12" margin="-1 31 0 0"/);
+  assert.match(other, /name="pcSpGauge" rect="0 0 103 13" margin="-1 43 0 0"/);
   for (const hud of [overhead, other]) {
     for (const key of ['pcSpGauge', 'pcShieldGauge', 'pcinfo_bg_L', 'pcinfo_bg_R']) {
       assert(hud.includes('name="' + key + '"'));

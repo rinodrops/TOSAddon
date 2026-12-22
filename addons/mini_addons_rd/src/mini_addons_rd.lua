@@ -1194,20 +1194,17 @@ do
     end
 
     local function strip(box, key, pair, y, w, h, color)
-        local n = math.floor((w - 2) * pair[1] / pair[2] + 0.5)
-        if pair[1] > 0 then n = math.max(n, 1) end
+        local n = math.max(1, math.floor(w * pair[1] / pair[2] + 0.5))
         -- Allocate even an empty fill below its label so refills cannot
         -- obscure text created while a character was dead or out of SP.
-        local empty = n <= 0
-        n = math.max(n, 1)
         local c = colors[color]
-        piece(box, key .. "_light", 1, y, n, 1, c[1])
-        piece(box, key, 1, y + 1, n, h - 2, c[2])
-        piece(box, key .. "_base", 1, y + h - 1, n, 1, c[3])
-        if empty then
+        piece(box, key .. "_light", 0, y, n, 1, c[1])
+        piece(box, key, 0, y + 1, n, h - 2, c[2])
+        piece(box, key .. "_base", 0, y + h - 1, n, 1, c[3])
+        if pair[1] == 0 then
             for _, suffix in ipairs({"_light", "", "_base"}) do hide(box, key .. suffix) end
         elseif color == "revenge" then
-            piece(box, "spark", n, y, 1, h, "FFFFDED1")
+            piece(box, "spark", n - 1, y, 1, h, "FFFFDED1")
         end
     end
 
@@ -1226,7 +1223,7 @@ do
     end
 
     local function dot(box, key, pct, w, y, lit)
-        local x = 1 + math.floor((w - 2) * pct / 100 + 0.5)
+        local x = math.floor(w * pct / 100 + 0.5)
         local tone = key == "perfect" and "FF70FF94" or "FFFF4261"
         if lit then
             piece(box, key .. "_halo", x - 5, y - 3, 10, 6, key == "perfect" and "5070FF94" or "70FF0035")
@@ -1326,9 +1323,15 @@ do
         end
         local count = rp and 4 or sta and 3 or 2
         local tall = count > 2 and numbers
-        local x, top, w = hp:GetX(), hp:GetY(), hp:GetWidth()
+        -- The native 104/103 px controls have different transparent margins.
+        -- Their 101 px fills start at the left edge, 4/6 px below the top.
+        -- Keep two pixels above HP for the frame. Tall rows own their track.
+        local x, w = hp:GetX(), hp:GetWidth()
+        local fill = w - (mine and 3 or 2)
+        local top = hp:GetY() + (tall and 0 or mine and 2 or 4)
         local height = tall and (count * 12 + 2) or count > 2 and 25 or 18
-        local offset = visible(hp_text) and math.max(4, top - hp_text:GetY() + 4) or 4
+        local offset = numbers and (tall and 5 or 6) or 4
+        if visible(hp_text) then offset = math.max(offset, top - hp_text:GetY() + 4) end
         local shield = frame:GetChild("pcShieldGauge")
         local shield_overlap = marks and visible(shield) and shield:GetY() + shield:GetHeight() > top - offset - 4
         if shield_overlap then
@@ -1388,29 +1391,32 @@ do
             for i = 0, box:GetChildCount() - 1 do box:GetChildByIndex(i):ShowWindow(0) end
         end
         local rows = tall and {11, 11, 11, 11} or rp and {6, 4, 4, 4} or {6, 6, 6}
-        local y = pad + (tall and 1 or mine and 2 or 3)
-        local sp_top = count == 2 and pad + sp_y + 1 or y + rows[1] + 1
+        local y = pad + (tall and 1 or 2)
+        -- Preserve the stock two-pixel HP/SP divider unless fitting four
+        -- compact rows or drawing the taller rows with embedded numbers.
+        local sp_top = count == 2 and pad + sp_y + 2 or y + rows[1] + ((tall or rp) and 1 or 2)
         local sta_top, rp_top = sp_top + rows[2] + 1, sp_top + rows[2] + rows[3] + 2
         if sta then
-            piece(box, "stack", 0, tall and pad or sp_top - 1, w, tall and height or pad + height - sp_top + 1, "FF100A08")
-            if mana then strip(box, "sp", mana, sp_top, w, rows[2], "sp") end
-            strip(box, "sta", sta, sta_top, w, rows[3], "sta")
-            if rp then strip(box, "rp", rp, rp_top, w, rows[4], "rp") end
+            local stack_top = tall and pad or y + rows[1]
+            piece(box, "stack", 0, stack_top, fill, pad + height - stack_top, "FF100A08")
+            if mana then strip(box, "sp", mana, sp_top, fill, rows[2], "sp") end
+            strip(box, "sta", sta, sta_top, fill, rows[3], "sta")
+            if rp then strip(box, "rp", rp, rp_top, fill, rows[4], "rp") end
         end
         if tint or tall then
-            if tall then piece(box, "hp_track", 1, y, w - 2, rows[1], "FF250F0A") end
-            strip(box, "hp", health, y, w, rows[1], tint and mode or "hp")
+            if tall then piece(box, "hp_track", 0, y, fill, rows[1], "FF250F0A") end
+            strip(box, "hp", health, y, fill, rows[1], tint and mode or "hp")
         end
         if draw_marks then
-            if high then dot(box, "perfect", 90, w, pad - offset, mode == "perfect") end
-            if low then dot(box, "revenge", 45, w, pad - offset, mode == "revenge") end
+            if high then dot(box, "perfect", 90, fill, pad - offset, mode == "perfect") end
+            if low then dot(box, "revenge", 45, fill, pad - offset, mode == "revenge") end
         end
         if numbers then
             local color = mode == "perfect" and "70FF94" or mode == "revenge" and "FF8C9F" or "FFFFFF"
-            number(box, "hp", health, y + math.floor(rows[1] / 2), w, tint and "FFFFFF" or color)
-            number(box, "sp", mana, sp_top + math.floor(rows[2] / 2), w)
-            if sta then number(box, "sta", sta, sta_top + 5, w) end
-            if rp then number(box, "rp", rp, rp_top + 5, w) end
+            number(box, "hp", health, y + math.floor(rows[1] / 2), fill, tint and "FFFFFF" or color)
+            number(box, "sp", mana, sp_top + math.floor(rows[2] / 2), fill)
+            if sta then number(box, "sta", sta, sta_top + 5, fill) end
+            if rp then number(box, "rp", rp, rp_top + 5, fill) end
         end
         box:SetUserValue("MINI_RD_PAINT", token)
         return note
@@ -7215,7 +7221,7 @@ local function render_header(frame, mutable)
     local reason = state.duplicate and "duplicate" or not state.ready and "loading"
         or state.retry and "retry" or state.read_only and "invalid" or state.unsaved and "unsaved"
         or main and prefs.paused and "paused"
-    local title = main and "Mini Addons RD   v0.21.0"
+    local title = main and "Mini Addons RD   v0.21.1"
         or state.view == "gauges" and tr("gauges")
         or state.view == "coins" and tr("coins")
         or state.view == "goddess" and tr("goddess")
