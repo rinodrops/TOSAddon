@@ -512,6 +512,16 @@ return function(t)
     local r = builds.children
     t.layout(builds)
     assert(r.team1.text:find("Blue") and r.progress.text:find("1 / 3") and #sent == 0)
+    local draft = edit.text
+    press("gear")
+    for _, lang in ipairs({{"en", "Builds", "Insert party invite"}, {"auto", "ビルド集計", "PT 募集リンクを挿入"}}) do
+        press("lang_" .. lang[1])
+        tick()
+        assert(indun.children.rd_builds.text:find(lang[2], 1, true))
+        assert(chat.children.rd_chat_pt.tip:find(lang[3], 1, true) and edit.text == draft)
+        assert(builds.visible == 1 and r.team1.text:find("Blue") and #sent == 0)
+    end
+    press("back")
     click(builds, "rd_tree")
     tick()
     assert(#sent == 0)

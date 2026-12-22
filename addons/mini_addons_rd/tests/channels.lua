@@ -350,6 +350,12 @@ return function(t)
     check_size(100)
     assert(f.width == 220 and f.x == 1700 and f.y == 967 and t.ui.width == 413)
     press("gear")
+    for _, lang in ipairs({{"en","Channels"}, {"ko","채널"}, {"auto","チャンネル"}}) do
+        press("lang_" .. lang[1])
+        tick()
+        assert(f.children.heading.text:find(lang[2], 1, true))
+        assert(f.width == 220 and f.x == 1700 and f.y == 967)
+    end
     press("reset")
     press("second")
     assert(f.x ~= 1700 and f.y ~= 967 and not vim.json.decode(t.disk[path]).channel_x)

@@ -1,6 +1,6 @@
 # Mini Addons RD
 
-**v0.19.0 試用版** · [English](#english)
+**v0.20.0 試用版** · [English](#english)
 
 Tree of Savior の画面表示と操作を 6 つのタブから選べます。New Nexus Addons と Nexus Addons P は不要です。設定の保存にはクライアント付属の `json_imc.lua` を使います。
 
@@ -9,6 +9,8 @@ Tree of Savior の画面表示と操作を 6 つのタブから選べます。Ne
 1. ゲームを終了します。従来の Mini Addons、Nexus Addons P、以前の RD の IPF があれば `data/` の外に退避します。設定フォルダーは残してください。New Nexus Addons の IPF と設定はそのままで構いません。
 2. 手動導入用 ZIP の `data/` と `addons/` をゲームの同名フォルダーに統合します。`source/` は開発用です。IPF だけで導入するときは空の `addons/mini_addons_rd/` も用意します。
 3. ログイン後、**Mini RD**（初期位置は画面左） を押します。新規導入時は自動奉納を含む各機能が OFF です。使いたい行の右にあるスイッチを押してください。左端の二本線をドラッグするとボタンを移動できます。
+
+v0.20.0 では **歯車 → [表示言語](#共通設定と表示サイズ)** を追加しました。日本語・英語・韓国語を同じ IPF で切り替えられます。言語切り替えは模擬試験済みで、実機未確認です。
 
 v0.19.0 では **戦闘 → [ヴェルニケ報酬を自動受領](#ヴェルニケ報酬を自動受領)** を追加しました。初期 OFF です。ON にすると街で先週分を週に 1 回要求します。
 
@@ -69,17 +71,21 @@ v0.8.0 から更新すると、以前の設定と PT バフの選択はそのま
 
 **Mini RD** を開くと、選択したタブに下線が付きます。右上の **歯車** にカーソルを合わせると「Mini RD の共通設定」と表示されます。クリックすると **共通設定** に切り替わり、**戻る** で元のタブに戻ります。
 
+**表示言語** で **自動・日本語・English・한국어** を選びます。初期値の **自動** は日本語版で日本語、韓国語版で韓国語、その他で英語です。手動選択はすぐに反映され、アカウントごとに保存されます。標準画面やゲームから取得するアイテム名・スキル名などは、クライアントの言語のままです。旧設定を取り込んでも表示言語は変わりません。
+
 **表示サイズ** は **小・標準・大** から選びます。選択中のサイズは背景が明るくなります。変更はすぐに反映され、アカウントごとに保存されます。
 
 初めて使うときは **標準** です。更新時は前回のサイズを引き継ぎます。サイズを選べなかった旧版からの更新では、従来の大きさに相当する **小** で開きます。
 
 設定画面、Mini RD ボタン、商店ボタン、デイリー別窓の大きさが一緒に変わります。CH 切替窓のサイズは「画面」で個別に選びます。画面端で拡大すると、窓が収まるように表示位置を調整します。サイズを元に戻すと、ドラッグして保存した位置に戻ります。カメラのズーム、レイド記録、RP ゲージ、標準の PT 欄、他のアドオンの表示は変わりません。
 
-**一括停止** を押すと、各機能の ON／OFF を保ったまま更新を止めます。停止中は通常画面の上部に **再開** が現れます。停止中も共通設定で表示サイズを変更できます。移動済みのカーソルやカメラ、閉じたペットメニューは元に戻りません。
+**一括停止** を押すと、各機能の ON／OFF を保ったまま更新を止めます。停止中は通常画面の上部に **再開** が現れます。停止中も共通設定で表示サイズと言語を変更できます。移動済みのカーソルやカメラ、閉じたペットメニューは元に戻りません。
 
 **位置を戻す** を押し、確認画面で確定すると、Mini RD ボタン、デイリー別窓、レイド記録、CH 切替窓を初期位置に戻します。各機能の設定と表示サイズは維持します。
 
 ## PT バフの絞り込み
+
+> **日本語版パッチ 418851 以降で確認した問題**　標準の PT 欄の仕様変更により、選択一覧が空になり、絞り込みが動作しません。修正版を導入するまではスイッチを OFF にして標準の PT 欄を使ってください。保存済みの選択を消したり、旧設定を取り込み直したりする必要はありません。
 
 **表示 → PT バフの絞り込み ›** で移動できる選択ウィンドウが開きます。選択済みのバフがあれば **選択中**、なければ **すべて** から始まります。v0.5.0 の選択はそのまま使えます。
 
@@ -277,13 +283,34 @@ RD を初めて使うアカウントで利用できる旧設定があれば、�
 週ボス報酬の 2 項目と対象週、女神の加護の全設定、倉庫の初期選択、ラガナの非表示、少人数入場の確認省略、コインの自動使用と対象範囲、入場前の RP 補充、ステータス付与の反復、ヘアアクセの条件保存とプリセット、ヴェルニケ報酬の自動受領と要求記録は取り込みません。対象はほかの 38 機能の ON／OFF、入場時ズーム値、PT バフの選択です。旧設定にない値や無効な値は取り込みません。RD の表示サイズ、位置、一括停止状態、キャラクター別のオートキャスト記録はそのまま残ります。前回のヴェルニケの階層と BGM の選曲は RD で記憶した値を使います。
 
 - RD の保存先は `addons/mini_addons_rd/<AID>.json` です。旧設定と他アドオンの設定は変更しません。設定を読めないときは上書きを止めます。ゲーム終了後にファイルを退避し、必要に応じて同名の `.bak` から復元してください。
-- 以前の環境に戻すときは、ゲームを終了して `_mini_addons_rd-💧-v0.19.0.ipf` を `data/` の外に移します。元の IPF は利用するクライアントへの対応を確認してから戻してください。
+- 以前の環境に戻すときは、ゲームを終了して `_mini_addons_rd-💧-v0.20.0.ipf` を `data/` の外に移します。元の IPF は利用するクライアントへの対応を確認してから戻してください。
 
 ## 確認状況
 
-上の **49 項目は配布 IPF から読み戻した Lua で模擬試験済み**です。会話操作は倉庫のみ対応し、ラガナ非表示は試験機能です。v0.13.0 でラガナの非表示と復元、女神の加護の設定画面を実機で確認しました。女神の加護のイベント中の動作、倉庫の初期選択、少人数入場の確認省略、コインの自動使用、入場前の RP 補充、ステータス付与の反復、ヘアアクセの条件保存、ヴェルニケ報酬の自動受領は実機未確認です。v0.2.0 の実機で判明したレイド記録の重なりと RP ゲージの右寄りを修正しました。v0.3.0 でレイド記録の表示が改善したことを実機で確認しました。v0.3.1 でスイッチと RP の位置を調整しました。v0.4.1 の表示サイズは実機で確認しました。v0.5.0 でバフ名とページ数の表示が途中で切れたため、v0.6.0 で選択ウィンドウを作り直し、実機で外観を確認しました。3 言語・3 サイズで一覧と取り込みを模擬試験しました。v0.8.0 の実機試用で問題の報告はありませんでした。戦闘中の PT バフの絞り込みと v0.7.0～v0.8.0 各機能の個別確認は未完了です。v0.9.0 の実機で、PT 募集リンクが入力欄の下に表示され、タブの文字がマウス操作で左右にずれる現象が報告されました。v0.9.1 の実機試用でチャット入力欄とタブの修正を確認しました。v0.10.0 の実機でクラペダの 10 CH が 3 段になることを確認しました。v0.10.1 の CH 窓の 5 列配置とサイズの独立は模擬試験済みです。v0.10.2 は実機確認の報告がありました。v0.11.0 の週ボス報酬は模擬試験のみで、実際の受領結果は未確認です。日本語版の実際のボス通知と告知は、受信形式によって検出できない場合があります。日本語版の UI 定義・標準関数を照合し、New Nexus Addons v1.3.7 の Indun Panel、Dungeon RP Charger、Quickslot Operate、Separate Buff Custom、Continue Reinforce、Inventory Plus、Archeology Helper、No Check、Silent Velnice Ranking の関連関数を前後両方の順で読み込んで試験しました。実際の配置や表示の重なり、他アドオンとの同時動作は確認が必要です。
+49 項目を対象に、配布 IPF から読み戻した Lua で模擬試験を行っています。実機での確認範囲は次のとおりです。
 
-別の 5 項目には標準 UI で使える機能があります。自分・他キャラクター・ボスのエフェクト濃度の個別保存、CH 名と混雑度の表示、コロニーの復活タイマーです。標準 Lua で模擬確認し、RD には重ねて実装していません。ヘアアクセは RD で条件を保存し、標準 UI で自動付与します。残る 2 項目は未収録です。所持品の自動使用はサウレのコインと RP 補充用のエクトナイトに限ります。ステータス付与は反復開始時に確認した範囲で素材と通貨を使います。報酬受領は週ボスとヴェルニケに限ります。この版には装備の自動着脱、会話の自動決定、チャット本文の自動送信はありません。
+| 確認範囲 | 項目 |
+| --- | --- |
+| 実機で確認 | レイド記録の配置、表示サイズ、PT バフ選択窓の外観、チャットのリンクとタブの位置、ラガナの非表示・復元と非表示中のクリック無効化、女神の加護の設定画面 |
+| 実機で一部確認 | v0.8.0 と v0.10.2 の試用報告があります。v0.7.0〜v0.8.0 で追加した各機能の個別確認と、戦闘中の PT バフの絞り込みは未完了です。 |
+| 実機未確認 | 表示言語の切り替え、週ボス・ヴェルニケの報酬受領、イベント中の自動奉納、倉庫の初期選択、少人数入場の確認省略、コインの自動使用、入場前の RP 補充、ステータス付与の反復、ヘアアクセの条件保存 |
+
+日本語版の標準 UI と、New Nexus Addons v1.3.7 の関連関数を使い、読み込み順を入れ替えて試験しています。対象は Indun Panel、Dungeon RP Charger、Quickslot Operate、Separate Buff Custom、Continue Reinforce、Inventory Plus、Archeology Helper、No Check、Silent Velnice Ranking です。実際の画面での重なりや、他のアドオンとの同時動作は未確認です。日本語版のボス通知と告知は、受信形式によって検出できない場合があります。
+
+**女神の加護の自動奉納はシルバーを消費します。** 所持品の自動使用はサウレのコインと RP 補充用のエクトナイトに限ります。ステータス付与は反復開始時に確認した範囲で素材と通貨を使います。報酬受領は週ボスとヴェルニケに限ります。この版には装備の自動着脱、会話の自動決定、チャット本文の自動送信はありません。
+
+## 原版から変わった点
+
+原版の 56 項目のうち、48 項目に RD の機能が対応します。6 項目は標準機能を利用し、そのうちヘアアクセに条件保存を追加したため、RD の機能一覧は 49 項目です。旧設定から取り込めるスイッチはこのうち 38 項目です。
+
+| 原版の機能 | この版での扱い |
+| --- | --- |
+| 自分・他キャラクター・ボスのエフェクト濃度、CH 表示、コロニー復活タイマー | 標準の個別設定や表示を利用します。RD の CH 切替窓は別に使えます。 |
+| ヘアアクセの自動付与 | 標準の反復機能を使います。RD で条件を保存し、回数は毎回入力します。 |
+| コイン商店の数量上限拡張 | 証商店の交換確認で 10,000 以上を受け付けないため見送りました。標準の上限内で費用を確かめて分けて交換してください。コインの自動使用は別の機能です。 |
+| クールタイム中の連打音抑制 | 原版の方法ではスキル入力も止まり、他のアドオンに操作が伝わらない場合があります。RD は標準の入力と警告音を維持します。 |
+
+原版で設定なしに働いていた補助のうち、EP13 評判商店の右クリック、共通メニューや標準 HUD の強制表示、BGM ボタンの消音、トークンワープの残り時間、FPS 数値入力、出品・強化の初期数量、イベントアイテム・ジェム装着・ロースティングの操作変更は含みません。レイド記録と追加報酬券の通知は「戦闘」で個別に選べます。原版で休止中だった機能も有効にしません。
 
 [不具合の報告先](https://github.com/rinodrops/TOSAddon/issues)には、RD とクライアントのバージョン、併用アドオン、対象機能、再現操作、期待した結果と実際の結果をお知らせください。アカウント ID やキャラクター名は伏せてください。
 
@@ -291,7 +318,11 @@ RD を初めて使うアカウントで利用できる旧設定があれば、�
 
 ## English
 
-Mini Addons RD v0.19.0 runs without either Nexus edition. Exit the game, move any original Mini Addons, Nexus Addons P and older RD IPFs out of `data/` and keep their settings. New Nexus Addons can stay installed. Merge the manual ZIP's `data/` and `addons/` directories into the game directory. **Mini !** means RD detected the original or P and stopped.
+Mini Addons RD v0.20.0 runs without either Nexus edition. Exit the game, move any original Mini Addons, Nexus Addons P and older RD IPFs out of `data/` and keep their settings. New Nexus Addons can stay installed. Merge the manual ZIP's `data/` and `addons/` directories into the game directory. **Mini !** means RD detected the original or P and stopped.
+
+### Display language
+
+Open **Mini RD** and click the gear. The second row under **General settings** offers **Auto**, **日本語**, **English** and **한국어**. Auto uses Japanese on the Japanese client, Korean on the Korean client and English everywhere else. The selection takes effect immediately and is saved per account. Imports keep it. Game windows, item and skill names use the client's language. Language switching has been tested in simulations only.
 
 ### Velnice auto-claim
 
@@ -357,6 +388,8 @@ RD opens the standard window when the next event starts on an eligible map, even
 - **Chat → Focus team storage** moves the initial selection to Team Storage in Klaipeda, Orsha and Fedimian when both storage choices match. You still confirm the choice. Manual movement takes priority. SkipSwitch can open the menu. Housing and raid dialogs are excluded.
 - **HUD → Hide Ragana (test)** hides the apparition's model in town. Turning it off or pausing RD restores the same actor. If the name or click target remains, switch it off. If the model stays hidden, reenter the map with this option off.
 
+### General settings and UI size
+
 Open **Mini RD**. The underline marks the active tab. Click the gear at the top right for **General settings**. Under **UI size**, select **Small**, **Standard** or **Large**. The lighter segment shows the current size. The panel, launcher, shop buttons and daily quest window resize immediately. The channel switcher has its own size setting. Use **Back** to return to the previous tab.
 
 New accounts start at **Standard**. RD saves your choice per account and keeps it when you update. If your version predates the size setting, **Small** preserves your previous layout.
@@ -393,7 +426,7 @@ RD waits for each claim to be confirmed. Close the rewards window to stop a manu
 
 **Chat** lets you move extra chat windows to the screen edges. Choose **Member info** in a supported chat, party, guild, friend or character menu to run the game's `/memberinfo` command for that team. The chat buttons insert your location or a party invitation at the cursor, or toggle your inventory. The three buttons share the original bar with the input field and hide when a long recipient leaves too little space to type. Allow link joining in your party settings first. Dragging an item from the regular bag while chat is open can insert an item link. RD skips this in Inventory Plus category view and during material selection. Left Ctrl + click remains available. The recipient stays the same and you send the message yourself.
 
-**HUD → CH window size** lets you choose **Small**, **Standard** or **Large** even while the switcher is off. It defaults to **Standard** on a fresh install. On upgrade it inherits your current UI size once. RD then saves the two sizes separately for each account.
+**HUD → CH size** lets you choose **Small**, **Standard** or **Large** even while the switcher is off. It defaults to **Standard** on a fresh install. On upgrade it inherits your current UI size once. RD then saves the two sizes separately for each account.
 
 **HUD → Channel switcher** shows up to five channels per row. In Klaipeda, channels 1–5 occupy the first row and 6–10 the second. Population changes update only the affected entries and leave the buttons in place. Drag the header to reposition the window. The gold border marks your current channel. The number below each channel is its population, colored according to the game's traffic level. Hover for details. A click uses the game's channel selection handler. New Nexus **No Check** may skip confirmation. Your current channel, closed channels and stale entries are unavailable.
 
@@ -407,6 +440,8 @@ RD waits for each claim to be confirmed. Close the rewards window to stop a manu
 
 When Inventory Plus handles slot decoration, RD adds only grade borders. When its ichor search is active, RD leaves searches to Inventory Plus. Duplicates dimmed by item merging stay dim. Both RD options pause in category view and resume automatically in bag view.
 
+> **Known issue on the Japanese client since patch 418851** — A change to the party window leaves the picker empty and prevents filtering. Turn the filter off to use the standard party display until a fix is available. Keep your saved selections. There is no need to import them again.
+
 Open **View → Filter party buffs ›**. Your choices carry over from v0.5.0. The picker opens on **Selected** if you have any choices, or **All** otherwise. Read down the left column first, then the right. Each page holds up to 24 entries. Smaller screens show fewer rows or a single column.
 
 - Hover over a row for the full name and ID. Search by name or ID and press Enter. The search stays active across tabs. Click **×** in the search field to clear it.
@@ -417,8 +452,29 @@ Press Esc or click **×** in the top right to return to **View**. Use the switch
 
 To keep your other settings when upgrading, choose **Import settings** under the gear, select the source, then choose **Party buffs only** and **Apply buffs**. The preview shows how many selected buffs are eligible or skipped. An unreadable or empty list leaves your filter unchanged.
 
-On first use, RD offers to import compatible settings for this account or **Start fresh**. Existing RD users keep their settings. To import again, use the gear and **Import settings**. Choose **Original** or **Nexus P** if both are available. Choose **All settings** if prompted. Review the changes across all six tabs and click **Apply all** once, or **Cancel** to keep the current values. RD skips Velnice auto-claim and its request history, hair enchant settings and presets, repeat stat upgrades, RP refill permission, both coin settings, the short-party prompt setting, all Goddess' Grace settings, storage focus, Ragana visibility, both weekly reward switches and the target week. It can import the other 38 switches, the entry zoom level and selected party buffs. Missing or invalid values are skipped. RD keeps its UI size, positions, pause state and individual auto-cast records. A failed save leaves the previous settings active.
+On first use, RD offers to import compatible settings for this account or **Start fresh**. Existing RD users keep their settings. To import again, use the gear and **Import settings**. Choose **Original** or **Nexus P** if both are available. Choose **All settings** if prompted. Review the changes across all six tabs and click **Apply all** once, or **Cancel** to keep the current values. RD skips Velnice auto-claim and its request history, hair enchant settings and presets, repeat stat upgrades, RP refill permission, both coin settings, the short-party prompt setting, all Goddess' Grace settings, storage focus, Ragana visibility, both weekly reward switches and the target week. It can import the other 38 switches, the entry zoom level and selected party buffs. Missing or invalid values are skipped. RD keeps its display language, UI size, positions, pause state and individual auto-cast records. A failed save leaves the previous settings active.
 
-RD writes only to its own settings directory. RD supports weekly boss and Velnice reward claims. RD can spend the selected Saule coins, 10 RP Ectonite and confirmed upgrade costs. RD never clicks a revive button, uses tickets, equips gear, confirms dialog responses or sends chat messages automatically. Exit the game and remove the RD IPF to uninstall.
+RD writes only to its own settings directory. RD supports weekly boss and Velnice reward claims. Automatic offers spend silver. RD can also use the selected Saule coins, 10 RP Ectonite and the materials and currency you approve for stat upgrades. RD never clicks a revive button, uses tickets, equips gear, confirms dialog responses or sends chat messages automatically. Exit the game and remove the RD IPF to uninstall.
 
-These 49 options have simulation coverage, including selected New Nexus Addons v1.3.7 callbacks in both load orders. The revised raid record was confirmed in game in v0.3.0. The size labels were checked in game in v0.4.1. The v0.6.0 picker layout was checked in game. No problems were reported during a v0.8.0 play session. Individual checks of the v0.7.0 and v0.8.0 additions and party buff filtering in combat remain incomplete. In-game feedback on v0.9.0 identified misplaced chat links and shifting tab labels. The v0.9.1 fixes were checked in game. In v0.10.0, Klaipeda’s ten channels took three rows in game. The v0.10.1 channel controls have simulation coverage. In-game testing was reported for v0.10.2. The weekly boss rewards in v0.11.0 have only been tested in simulations. Live Japanese boss and system messages may use different formats. The Japanese client provides alternatives for five more options, covering three effect opacity settings, channel information and the colony respawn timer. Ragana hiding, restoration and the absence of a hidden click target were checked in game, as was the Goddess' Grace settings screen. Actual offers, the short-party shortcut, coin use, RP refills, repeat stat upgrades, hair enchant presets and Velnice claims still need in-game testing. Two other original options are absent from this preview. Please include versions and reproduction steps in [reports](https://github.com/rinodrops/TOSAddon/issues).
+### Test coverage
+
+Simulations exercise all 49 options using the Lua from the packaged IPF. They include selected New Nexus Addons v1.3.7 callbacks in both load orders.
+
+- **Checked in game** — Raid record layout, size labels, the party buff picker layout, chat link placement, tab captions, hiding and restoring Ragana without leaving a click target, and the Goddess' Grace settings screen.
+- **Partially checked** — Players tried v0.8.0 and v0.10.2. Individual checks of the v0.7.0 and v0.8.0 additions and party buff filtering in combat remain incomplete.
+- **Simulations only** — Language switching, weekly boss and Velnice claims, automatic offers during an event, storage focus, the short-party shortcut, coin use, RP refills, repeat stat upgrades and hair enchant presets.
+
+Live Japanese boss and system messages may use different formats. Please include versions and reproduction steps in [reports](https://github.com/rinodrops/TOSAddon/issues).
+
+### Changes from the original
+
+RD covers 48 of the original 56 options. The game provides six, including hair enchant repeats. RD's hair preset helper brings its total to 49. Imports cover 38 switches.
+
+| Original option | Current behavior |
+| --- | --- |
+| Effect opacity for yourself, others and bosses, channel display and colony respawn timer | Use the game's settings and indicators. RD's channel switcher is optional. |
+| Automatic hair enchanting | The game repeats the enchantment. RD saves conditions. Set the attempt count each time. |
+| Higher coin shop quantity limit | Certificate shops reject quantities above 9,999 at review. Split large orders manually and check each cost. Auto-use coins is independent. |
+| Silence cooldown warnings | The original method drops skill input and can prevent other add-ons from seeing it. RD keeps the game's input handling and warning sounds. |
+
+RD omits the old EP13 reputation shop shortcut, forced changes to shared menus and the HUD, the BGM mute shortcut, token warp countdown, numeric FPS entry, preset listing and enhancement quantities, and special handling for event items, gem insertion and roasting. Raid records and ticket alerts have separate Battle switches. Dormant options remain inactive.

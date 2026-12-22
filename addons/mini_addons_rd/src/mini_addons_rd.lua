@@ -263,7 +263,9 @@ local messages = {
     wait_catalog = {"バフ情報を取得できないため標準表示を維持します。", "Buff data unavailable. Keeping the game layout.", "버프 정보가 없어 기본 표시를 유지합니다."},
     display = {"表示", "View", "표시"},
     ui_scale = {"表示サイズ", "UI size", "UI 크기"},
-    channel_scale = {"CH 窓のサイズ", "CH window size", "채널 창 크기"},
+    ui_language = {"表示言語", "Language", "표시 언어"},
+    lang_auto = {"自動", "Auto", "자동"},
+    channel_scale = {"CH 窓のサイズ", "CH size", "채널 창 크기"},
     scale_100 = {"小", "Small", "작게"},
     scale_115 = {"標準", "Standard", "기본"},
     scale_130 = {"大", "Large", "크게"},
@@ -286,7 +288,7 @@ local messages = {
     daily_quest = {"デイリークエストの別窓", "Daily quest window", "일일 퀘스트 창"},
     pt_info = {"PT メンバーのマップと CH", "Party map and channel", "파티원 맵과 채널"},
     relic_gauge = {"レリックの RP ゲージ", "Relic RP gauge", "렐릭 RP 게이지"},
-    separated_buff = {"分離バフの背景を隠す", "Hide separated buff background", "분리 버프 배경 숨기기"},
+    separated_buff = {"分離バフの背景を隠す", "Hide split buff background", "분리 버프 배경 숨기기"},
     pause = {"一括停止", "Pause all", "모두 중지"},
     resume = {"再開", "Resume", "다시 시작"},
     settings = {"共通設定", "General settings", "공통 설정"},
@@ -339,6 +341,12 @@ local messages = {
 }
 local language = 2
 local function tr(key) return messages[key][language] end
+local languages = {ja = 1, en = 2, ko = 3}
+local language_names = {"日本語", "English", "한국어"}
+local function select_language(code)
+    local country = option.GetCurrentCountry()
+    language = languages[code] or (country == "Japanese" and 1 or country == "kr" and 3 or 2)
+end
 local scales = {100, 115, 130}
 local function valid_scale(value)
     for _, percent in ipairs(scales) do
@@ -442,7 +450,8 @@ local function buff_preview(source)
 end
 
 local function defaults()
-    local options = {version = 2, paused = false, zoom = 336, ui_scale = 115, channel_scale = 115, party_ids = ""}
+    local options = {version = 2, paused = false, zoom = 336, ui_scale = 115, channel_scale = 115,
+        ui_language = "auto", party_ids = ""}
     options.weekly_boss_reward, options.keep_first, options.reward_week = false, false, "previous"
     options.coin_use, options.coin_scope = false, "new"
     options.bet_enabled, options.bet_first, options.bet_second = false, true, true
@@ -571,6 +580,7 @@ local function load_prefs()
     end
     if (data.version ~= 1 and data.version ~= 2) or type(data.paused) ~= "boolean" then return false end
     local valid = defaults()
+    if data.version == 2 and languages[data.ui_language] then valid.ui_language = data.ui_language end
     -- Older RD settings without a valid size used the small layout.
     valid.ui_scale = valid_scale(data.ui_scale) and data.ui_scale or 100
     -- Inherit the old window size once, before either setting can change.
@@ -3536,7 +3546,7 @@ do
             edit:SetTextAlign("left", "center")
             edit:SetMaxLen(24)
             if not editor.scale then edit:SetText("") end
-            editor.scale = prefs.ui_scale
+            editor.scale, editor.language = prefs.ui_scale, language
             button(panel, "save", 286, 41, 94, tr("hair_save"), event, "save", 27)
             for i = 1, rows do
                 local index = (editor.page - 1) * rows + i
@@ -3666,14 +3676,15 @@ do
             if not back or back:GetX() < 30 + w then release() return "wait_ui" end
             local top = back:GetY() + math.floor((back:GetHeight() - h) / 2)
             local b = f:GetChild("rd_hair")
-            if not b or b:GetWidth() ~= w then
+            if not b or b:GetWidth() ~= w or state.hair_language ~= language then
                 b = button(f, "rd_hair", 0, 0, 126, tr("hair_title"), event, "open", 26)
+                state.hair_language = language
             end
             fit(b, 24, top, w, h)
             local editor = state.hair
             if editor then
                 if not same(ctx, editor) or ui.GetFrame(window):IsVisible() ~= 1 then close()
-                elseif editor.scale ~= prefs.ui_scale then draw(f, editor) end
+                elseif editor.scale ~= prefs.ui_scale or editor.language ~= language then draw(f, editor) end
             end
         end}
     end
@@ -4025,16 +4036,18 @@ do
             local name = "rd_" .. link[1]
             local left = first + step * (i - 1)
             local b = f:GetChild(name)
+            local update_hint = not b or state.link_language ~= language
             if not b then
                 b = control(f, "button", name, left, y, 34, 34)
                 b:SetSkinName("None")
                 b:SetText("{img " .. link[2] .. " 31 31}")
-                b:SetTextTooltip(font(14) .. tr(link[1]))
                 b:SetEventScript(ui.LBUTTONUP, "MINI_ADDONS_RD_LINK")
                 b:SetEventScriptArgString(ui.LBUTTONUP, link[1])
             end
+            if update_hint then b:SetTextTooltip(font(14) .. tr(link[1])) end
             fit(b, left, y, 34, 34)
         end
+        state.link_language = language
     end
 
     -- Both stock callbacks can replace the input width. Refit immediately
@@ -4306,7 +4319,7 @@ do
             local map, current = session.GetMapID(), session.loginInfo.GetChannel()
             if not map or not current then hide_channels() return "wait_channels" end
             local private = GET_PRIVATE_CHANNEL_ACTIVE_STATE() == true
-            local signature = {map, current, prefs.channel_scale, private and 1 or 0}
+            local signature = {map, current, prefs.channel_scale, language, private and 1 or 0}
             local entries, seen_ids = {}, {}
             for i = 0, zones:GetZoneInstCount() - 1 do
                 local z = zones:GetZoneInstByIndex(i)
@@ -4815,9 +4828,13 @@ do
         if not btn then
             btn = control(f, "button", "rd_builds", f:GetWidth() - 228, 8, 126, 28)
             btn:SetSkinName("test_gray_button")
-            btn:SetText("{ol}{s15}" .. tr("weekly"))
             btn:SetEventScript(ui.LBUTTONUP, "MINI_ADDONS_RD_BUILDS")
             btn:SetEventScriptArgString(ui.LBUTTONUP, "open")
+            b.language = nil
+        end
+        if b.language ~= language then
+            btn:SetText("{ol}{s15}" .. tr("weekly"))
+            b.language, b.dirty = language, true
         end
         btn:ShowWindow(1)
         local scan = b.scan
@@ -5529,9 +5546,11 @@ do
         end
         AUTO_CAST(b)
         if b:GetX() ~= x or b:GetY() ~= y then fit(b, x, y, 154, 40) end
-        if b:IsVisible() == 0 or b:GetEventScriptArgString(ui.LBUTTONUP) ~= tostring(week) then
+        if b:IsVisible() == 0 or b:GetEventScriptArgString(ui.LBUTTONUP) ~= tostring(week)
+            or state.claim_language ~= language then
             b:SetEventScriptArgString(ui.LBUTTONUP, tostring(week))
             b:SetText("{ol}{s15}" .. tr("claim_later"))
+            state.claim_language = language
         end
         local snapshot, point = damage(week, true, f)
         local busy = state.reward_run ~= nil
@@ -6203,10 +6222,28 @@ local function edit_buffs(arg)
     end
 end
 
+-- Divide the available pixels evenly so rounded segment edges always meet.
+local function segments(panel, prefix, options, value, left, y, mutable, size, caption)
+    local x0, right, top, height = px(left), px(308), px(y), px(27)
+    mark(panel, prefix .. "track", x0, top, right - x0, height, "FF727E87")
+    for i, option in ipairs(options) do
+        local x = x0 + math.floor((right - x0) * (i - 1) / #options)
+        local edge = x0 + math.floor((right - x0) * i / #options)
+        local selected = option == value
+        local name = prefix .. option
+        mark(panel, name .. "_fill", x + 1, top + 1, edge - x - 1, height - 2,
+            selected and "FFC6D6DF" or "FF232B32")
+        local c = action(panel, name, 0, y, 74, 27, "", name, true)
+        fit(c, x, top, edge - x, height)
+        c:SetEnable(mutable and 1 or 0)
+        c:SetText("{s" .. px(size) .. "}{b}" .. (selected and "{#15232c}" or "{#e3e9ed}") .. caption(option))
+    end
+end
+
 -- Both selectors follow the main panel's geometry, even when the CH window
 -- has a different size. The HUD row is also available while that window is off.
 local function render_size(panel, prefix, value, left, y, mutable)
-    local hint, track = prefix .. "hint", prefix .. "track"
+    local hint, track = prefix .. "hint", prefix .. "scale_track"
     if not y then
         hide(panel, hint)
         hide(panel, track)
@@ -6218,21 +6255,8 @@ local function render_size(panel, prefix, value, left, y, mutable)
         return
     end
     rd_label(panel, hint, 10, y + 4, left - 12, 22, 14, tr(prefix == "" and "ui_scale" or "channel_scale"))
-    local x0, right, top, height = px(left), px(308), px(y), px(27)
-    mark(panel, track, x0, top, right - x0, height, "FF727E87")
-    for i, pct in ipairs(scales) do
-        local x = x0 + math.floor((right - x0) * (i - 1) / #scales)
-        local edge = x0 + math.floor((right - x0) * i / #scales)
-        local selected = pct == value
-        local key = "scale_" .. pct
-        local name = prefix .. key
-        mark(panel, name .. "_fill", x + 1, top + 1, edge - x - 1, height - 2,
-            selected and "FFC6D6DF" or "FF232B32")
-        local c = action(panel, name, 0, y, 74, 27, "", name, true)
-        fit(c, x, top, edge - x, height)
-        c:SetEnable(mutable and 1 or 0)
-        c:SetText("{s" .. px(14) .. "}{b}" .. (selected and "{#15232c}" or "{#e3e9ed}") .. tr(key))
-    end
+    segments(panel, prefix .. "scale_", scales, value, left, y, mutable, 14,
+        function(pct) return tr("scale_" .. pct) end)
 end
 
 -- Numeric edits are a draft until Save or Enter. Repainting the panel must
@@ -6411,7 +6435,8 @@ local function render_tabs(panel, mutable)
         c:ShowWindow(page[1] == "hud" and 1 or 0)
         c:SetEnable(mutable and 1 or 0)
     end
-    render_size(panel, "channel_", prefs.channel_scale, 122, page[1] == "hud" and 35 + (#page - 1) * 26, mutable)
+    render_size(panel, "channel_", prefs.channel_scale, language == 2 and 94 or 122,
+        page[1] == "hud" and 35 + (#page - 1) * 26, mutable)
 end
 
 -- Reuse the same native switch controls as the tabs. Clear the previous
@@ -6460,8 +6485,11 @@ end
 
 local function render_settings(panel)
     render_size(panel, "", prefs.ui_scale, 86, 6, true)
+    rd_label(panel, "language", 10, 43, 74, 22, 14, tr("ui_language"))
+    segments(panel, "lang_", {"auto", "ja", "en", "ko"}, prefs.ui_language, 86, 39, not state.read_only, 13,
+        function(code) return language_names[languages[code]] or tr("lang_auto") end)
     for i, arg in ipairs({"reset", "import", "pause"}) do
-        local y = 38 + (i - 1) * 33
+        local y = 71 + (i - 1) * 33
         local text = arg == "pause" and ("{#ffd9a6}" .. tr(prefs.paused and "resume" or "pause")) or tr(arg)
         mark(panel, "rule_" .. i, px(10), px(y), px(298), 1, "49D0C8B6")
         local c = action(panel, arg, 10, y + 1, 298, 31, "", arg, true)
@@ -6572,7 +6600,7 @@ local function render_header(frame, mutable)
     local reason = state.duplicate and "duplicate" or not state.ready and "loading"
         or state.retry and "retry" or state.read_only and "invalid" or state.unsaved and "unsaved"
         or main and prefs.paused and "paused"
-    local title = main and "Mini Addons RD   v0.19.0"
+    local title = main and "Mini Addons RD   v0.20.0"
         or state.view == "coins" and tr("coins")
         or state.view == "goddess" and tr("goddess")
         or state.view == "rewards" and tr("rewards")
@@ -6610,7 +6638,7 @@ local function render()
     local expanded = state.expanded
     local show_shops = state.shop_icons and not expanded and state.active
     local page = pages[state.tab or 1]
-    local height = state.view == "review" and review_height()
+    local height = state.view == "review" and review_height() or state.view == "settings" and 175
         or state.view == "goddess" and 220 or (state.view == "rewards" or state.view == "coins") and 148 or state.view and 142
         or 38 + 26 * (#page - 1) + (page[1] == "hud" and 30 or (page[1] == "content" or page[1] == "equipment") and 26 or 0)
     frame:Resize(px(expanded and 318 or show_shops and 122 or 94), px(expanded and (height + 30) or show_shops and 59 or 28))
@@ -6826,6 +6854,15 @@ function MINI_ADDONS_RD_ACTION(_, ctrl, arg)
             refresh()
         end
         return render()
+    elseif view == "settings" and arg:match("^lang_") then
+        local code = arg:sub(6)
+        if state.left_map or tostring(session.loginInfo.GetAID()) ~= state.aid then return end
+        if state.read_only or code == prefs.ui_language or (code ~= "auto" and not languages[code]) then return end
+        -- A language change only repaints RD. Never restart gameplay features.
+        if commit_changes({{key = "ui_language", after = code}}) then
+            select_language(code)
+        end
+        return render()
     elseif view == "settings" and scale then
         if not valid_scale(scale) or scale == prefs.ui_scale then return end
         prefs.ui_scale = scale
@@ -6867,6 +6904,7 @@ local function start()
         local ok, valid = pcall(load_prefs)
         state.read_only = not ok or not valid
     end
+    select_language(prefs.ui_language)
     state.ready = true
     state.reward_entry = prefs.weekly_boss_reward and not prefs.paused and not state.read_only
     state.coin_entry = prefs.coin_use and prefs.coin_scope == "all" and not prefs.paused and not state.read_only
@@ -6934,6 +6972,7 @@ function MINI_ADDONS_RD_START()
     local frame = ui.GetFrame(id)
     state = {started = true, running = {}}
     prefs, status = defaults(), {}
+    select_language("auto")
     hide(frame, "headline")
     start()
 end
@@ -6946,8 +6985,7 @@ function MINI_ADDONS_RD_ON_INIT(addon, frame)
     prefs, state, status = defaults(), {}, {}
     hide(frame, "headline")
     hide(frame, "options")
-    local country = option.GetCurrentCountry()
-    language = country == "Japanese" and 1 or country == "kr" and 3 or 2
+    select_language("auto")
     frame:SetEventScript(ui.LBUTTONUP, "MINI_ADDONS_RD_MOVED")
     addon:RegisterMsg("GAME_START", "MINI_ADDONS_RD_START")
     addon:RegisterMsg("ITEM_PICK", "MINI_ADDONS_RD_COIN_PICK")

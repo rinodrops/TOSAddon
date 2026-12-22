@@ -196,6 +196,18 @@ return function(t)
             goals()
             press("rd_hair")
             local before = state()
+            if locale == "Japanese" and size == 115 then
+                panel():GetChild("preset_name"):SetText("Draft 1")
+                t.press("gear")
+                for _, lang in ipairs({{"ko","프리셋","새로 저장"}, {"auto","プリセット","新規保存"}}) do
+                    t.press("lang_" .. lang[1])
+                    t.tick()
+                    assert(f:GetChild("rd_hair").text:find(lang[2], 1, true))
+                    assert(panel():GetChild("save").text:find(lang[3], 1, true))
+                    assert(panel():GetChild("preset_name"):GetText() == "Draft 1" and state() == before)
+                end
+                t.press("back")
+            end
             save("[A] 魔法|20%")
             local raw = vim.json.decode(t.disk[path]).hair_presets
             assert(raw and not raw:find("251") and not raw:find("907") and state() == before)

@@ -9,9 +9,23 @@ const { open } = require('../../../tools/ipf.cjs');
 
 const id = 'mini_addons_rd';
 const { files, prefix, manual } = build(id);
-assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.19.0.ipf');
+assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.20.0.ipf');
 assert.equal(files.size, 2);
 const source = files.get(prefix + id + '.lua')().toString();
+// Check all translations, including rarely reached error and notification paths.
+const catalog = source.split('local messages = {')[1].split('local language =')[0];
+const translations = [...catalog.matchAll(/^\s*(\w+) = \{\s*"([^"]+)"\s*,\s*"([^"]+)"\s*,\s*"([^"]+)"\s*\}/gm)];
+assert.equal(translations.length, (catalog.match(/^\s*\w+ = \{/gm) || []).length);
+const keys = new Set(translations.map(row => row[1]));
+assert.equal(keys.size, translations.length);
+for (const [, key, ja, en, ko] of translations) {
+  const formats = s => s.match(/%[-+0-9.]*[sdfi%]/g) || [];
+  assert.deepEqual(formats(en), formats(ja), key);
+  assert.deepEqual(formats(ko), formats(ja), key);
+  assert.doesNotMatch(en, /[ぁ-んァ-ヶ一-龠가-힣]/, key);
+}
+for (const [, key] of source.matchAll(/\btr\("(\w+)"\)/g)) assert(keys.has(key), key);
+console.log('PASS ' + keys.size + ' Japanese, English and Korean message triples');
 assert.doesNotMatch(source, /ReqSoloDungeon(?:Ranking|Reward\s*\()|SOLODUNGEON_SCOREBOARD_OPEN/);
 assert.doesNotMatch(source, /RequestBidFieldBossWorldEvent|GODPROTECTION_AUTO_START|world\.Leave|control\.Dialog(?:Item)?Select\s*\(\s*\d|session\.SetSelectDlgList/);
 assert.doesNotMatch(source, /RequestAcceptAbsoluteRewardAll|RequestAccpetClassRankingReward/);
@@ -59,38 +73,44 @@ function fixtures(base) {
   const wanted = {
     310779: ['addon.ipf/chat/chat.xml'],
     325831: ['addon.ipf/chatpopup_main/chatpopup_main.lua'],
-    346206: ['ui.ipf/uiscp/chat.lua', 'addon.ipf/chat/chat.lua'],
+    340085: ['addon.ipf/indun_editmsgbox/indun_editmsgbox.lua'],
+    346206: ['addon.ipf/chat/chat.lua', 'ui.ipf/uiscp/chat.lua'],
+    362229: ['addon.ipf/bgmplayer/bgmplayer.lua'],
+    367699: ['addon.ipf/reroll_item_option/reroll_item_option.lua',
+      'addon.ipf/restart_contents/restart_contents.xml'],
+    378067: ['addon.ipf/charbaseinfo1_my/charbaseinfo1_my.xml', 'addon.ipf/weeklyboss_reward/weeklyboss_reward.xml'],
+    383844: ['addon.ipf/weeklyboss_reward/weeklyboss_reward.lua'],
+    389073: ['shared.ipf/script/shared_enchant_special_option.lua', 'shared.ipf/script/shared_item_relic.lua'],
     402201: ['ui.ipf/uiscp/link.lua'],
-    402785: ['addon.ipf/dialog/dialog.lua'],
     406198: ['shared.ipf/script/shared_upgrade_equip.lua'],
     406368: ['addon.ipf/godprotection/godprotection.xml'],
     407247: ['shared.ipf/script/lib_recipe.lua'],
-    340085: ['addon.ipf/indun_editmsgbox/indun_editmsgbox.lua'],
-    362229: ['addon.ipf/solo_d_timer/solo_d_timer.lua', 'addon.ipf/bgmplayer/bgmplayer.lua'],
-    418851: ['addon.ipf/indunenter/indunenter.lua', 'addon.ipf/indunenter/indunenter.xml', 'ui.ipf/uiscp/base.lua',
-      'addon.ipf/solodungeonrankingpage/solodungeonrankingpage.xml', 'addon.ipf/induninfo/induninfo_v3.lua',
-      'addon.ipf/hairenchant_option/hairenchant_option.lua',
-      'addon.ipf/goddess_equip_manager/goddess_equip_manager.lua', 'addon.ipf/goddess_equip_manager/goddess_equip_manager.xml',
-      'addon.ipf/inventory/inventory.lua', 'shared.ipf/script/sharedscript.lua'],
-    411371: ['ui.ipf/uiscp/zoneinst_lib.lua', 'addon.ipf/godprotection/godprotection.lua'],
-    417448: ['addon.ipf/minimized_godprotection_button/minimized_godprotection_button.lua'],
+    411371: ['addon.ipf/godprotection/godprotection.lua', 'ui.ipf/uiscp/zoneinst_lib.lua'],
     413920: ['addon.ipf/chat_grouplist/chat_grouplist.lua'],
-    367699: ['addon.ipf/reroll_item_option/reroll_item_option.lua', 'addon.ipf/restart_contents/restart_contents.xml'],
-    378067: ['addon.ipf/charbaseinfo1_my/charbaseinfo1_my.xml', 'addon.ipf/weeklyboss_reward/weeklyboss_reward.xml'],
-    383844: ['addon.ipf/weeklyboss_reward/weeklyboss_reward.lua'],
-    389073: ['shared.ipf/script/shared_item_relic.lua', 'shared.ipf/script/shared_enchant_special_option.lua'],
-    417421: ['addon.ipf/hairenchant_option/hairenchant_option.xml', 'addon.ipf/high_hairenchant/high_hairenchant.lua',
-      'addon.ipf/solodungeonrankingpage/solodungeonrankingpage.lua',
-      'addon.ipf/relicmanager/relicmanager.lua', 'ui.ipf/baseskinset/itemicon.xml', 'addon.ipf/dialogselect/dialogselect.lua', 'addon.ipf/notice/notice.lua', 'addon.ipf/itemcraft/itemCraft.lua', 'addon.ipf/party/party.lua', 'addon.ipf/reroll_item/reroll_item.lua',
-      'addon.ipf/induninfo/induninfo.lua', 'addon.ipf/questinfoset_2/questinfoset_2.lua', 'addon.ipf/buff_separatedlist/buff_separatedlist.xml',
-      'addon.ipf/restart/restart.lua', 'addon.ipf/headsupdisplay/headsupdisplay.lua',
-      'addon.ipf/raid_record/raid_record.xml', 'addon.ipf/raid_record/raid_record.lua',
+    417421: ['addon.ipf/buff_separatedlist/buff_separatedlist.xml', 'addon.ipf/dialogselect/dialogselect.lua',
+      'addon.ipf/hairenchant_option/hairenchant_option.xml', 'addon.ipf/high_hairenchant/high_hairenchant.lua',
+      'addon.ipf/induninfo/induninfo.lua', 'addon.ipf/itemcraft/itemCraft.lua', 'addon.ipf/notice/notice.lua',
+      'addon.ipf/questinfoset_2/questinfoset_2.lua', 'addon.ipf/raid_record/raid_record.lua',
+      'addon.ipf/raid_record/raid_record.xml', 'addon.ipf/relicmanager/relicmanager.lua',
+      'addon.ipf/reroll_item/reroll_item.lua', 'addon.ipf/restart/restart.lua',
+      'addon.ipf/solodungeonrankingpage/solodungeonrankingpage.lua', 'ui.ipf/baseskinset/itemicon.xml',
       'ui.ipf/baseskinset/skillability_trait_controls.xml'],
-    417551: ['addon.ipf/induninfo_class_selector/induninfo_class_selector.lua', 'ui.ipf/uiscp/lib_ui.lua', 'addon.ipf/sysmenu/sysmenu.xml', 'ui.ipf/baseskinset/baseskinset.xml'],
+    417448: ['addon.ipf/minimized_godprotection_button/minimized_godprotection_button.lua'],
+    417551: ['addon.ipf/induninfo_class_selector/induninfo_class_selector.lua', 'ui.ipf/uiscp/lib_ui.lua'],
+    417723: ['addon.ipf/channel/channel.lua', 'addon.ipf/chatframe/chatframe.lua',
+      'addon.ipf/petcommand/petcommand.lua'],
     417731: ['ui.ipf/baseskinset/sacred_frame.xml'],
-    417723: ['addon.ipf/chatframe/chatframe.lua', 'addon.ipf/common_skill_enchant/common_skill_enchant.lua', 'addon.ipf/partyinfo/partyinfo.lua', 'ui.ipf/uixml/controlset.xml',
-      'addon.ipf/channel/channel.lua', 'addon.ipf/systemoption/systemoption.lua', 'addon.ipf/sysmenu/sysmenu.lua',
-      'addon.ipf/petcommand/petcommand.lua', 'shared.ipf/script/inventory_item_tags.lua']
+    418851: ['addon.ipf/common_skill_enchant/common_skill_enchant.lua', 'addon.ipf/dialog/dialog.lua',
+      'addon.ipf/goddess_equip_manager/goddess_equip_manager.lua',
+      'addon.ipf/goddess_equip_manager/goddess_equip_manager.xml',
+      'addon.ipf/hairenchant_option/hairenchant_option.lua', 'addon.ipf/headsupdisplay/headsupdisplay.lua',
+      'addon.ipf/indunenter/indunenter.lua', 'addon.ipf/indunenter/indunenter.xml',
+      'addon.ipf/induninfo/induninfo_v3.lua', 'addon.ipf/party/party.lua', 'addon.ipf/partyinfo/partyinfo.lua',
+      'addon.ipf/solo_d_timer/solo_d_timer.lua', 'addon.ipf/solodungeonrankingpage/solodungeonrankingpage.xml',
+      'addon.ipf/sysmenu/sysmenu.lua', 'addon.ipf/sysmenu/sysmenu.xml', 'shared.ipf/script/inventory_item_tags.lua',
+      'shared.ipf/script/sharedscript.lua', 'ui.ipf/baseskinset/baseskinset.xml', 'ui.ipf/uiscp/base.lua',
+      'ui.ipf/uixml/controlset.xml'],
+    418936: ['addon.ipf/inventory/inventory.lua', 'addon.ipf/systemoption/systemoption.lua']
   };
   for (const [rev, names] of Object.entries(wanted)) {
     const archive = open(path.join(base, 'patch', rev + '_001001.ipf')).files;
@@ -163,6 +183,8 @@ if (process.argv[2]) {
   };
   const party = data['addon.ipf/partyinfo/partyinfo.lua'].src;
   assert.match(party, /addon:RegisterMsg\("PARTY_BUFFLIST_UPDATE", "ON_PARTYINFO_BUFFLIST_UPDATE"\)/);
+  assert(/^function IS_PARTY_INFO_SHOWICON\(/m.test(party),
+    'RD calls IS_PARTY_INFO_SHOWICON but this client no longer defines it. Check party_buff_display.');
   assert.doesNotMatch(source, /function (?:ON_PARTYINFO_|IS_PARTY_INFO_SHOWICON)|(?:loadfile|loadstring)\s*\(/);
   const stock = name => data['addon.ipf/' + name + '/' + name + '.lua'].src;
   const goddess = data['addon.ipf/godprotection/godprotection.xml'].src;

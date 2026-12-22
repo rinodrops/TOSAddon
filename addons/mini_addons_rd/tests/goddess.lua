@@ -173,6 +173,16 @@ return function(t)
         step(1)
         assert(calls[i] == 20 and #calls == i)
         if i == 1 then
+            -- Switching the language while an offer is awaiting a receipt
+            -- must preserve the timer, stage, deduplication key and count.
+            local token = saved().bet_event
+            t.panel()
+            press("gear")
+            press("lang_ko")
+            assert(saved().ui_language == "ko" and saved().bet_event == token)
+            assert(timer and auto.enabled == 0 and opened == 1 and #calls == 1)
+            press("back")
+            t.panel()
             event("FIELD_BOSS_WORLD_EVENT_START")
             step(1)
             receipt("OTHER")

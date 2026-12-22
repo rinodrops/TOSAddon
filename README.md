@@ -11,7 +11,7 @@
 | アドオン | 主な機能 | 必要なもの | 手動導入用 ZIP |
 | --- | --- | --- | --- |
 | [CloverFinder RD](addons/cloverfinder_rd/README.md) | 特別な敵をマークと音で通知 | `acutil.lua`、`json.lua` | `cloverfinder_rd-v1.0.0-manual.zip` |
-| [Mini Addons RD](addons/mini_addons_rd/README.md)（試用版） | PT バフの絞り込み、所持品加工、週ボス・ヴェルニケ報酬など 49 項目 | Nexus 不要 | `mini_addons_rd-v0.19.0-manual.zip` |
+| [Mini Addons RD](addons/mini_addons_rd/README.md)（試用版） | PT バフの絞り込み、所持品加工、週ボス・ヴェルニケ報酬など 49 項目 | Nexus 不要 | `mini_addons_rd-v0.20.0-manual.zip` |
 | [Popup Quest Warp RD](addons/popupquestwarp_rd/README.md) | クエストの行き先、街の帰還石・スクロール、お気に入りを一覧表示 | コマンドのみ `acutil.lua` | `popupquestwarp_rd-v1.0.1-manual.zip` |
 | [SkipSwitch](addons/skipswitch/README.md) | NPC の会話送りとカードブックの確認省略を個別に切り替え | なし | `skipswitch-v1.1.0-manual.zip` |
 | [tpJoyExt RD](addons/tpjoyext_rd/README.md) | ゲームパッド用の40枠を上下2段に表示 | `tpUtil`（別途導入） | `tpjoyext_rd-v1.0.0-manual.zip` |
@@ -33,6 +33,8 @@ CloverFinder RD には、Addon Manager が導入する `release/lua/acutil.lua` 
 ## リリースノート
 
 ### Mini Addons RD
+
+**v0.20.0 試用版**　[共通設定](addons/mini_addons_rd/README.md#共通設定と表示サイズ)で表示言語を自動・日本語・English・한국어から選べます。アカウント別に保存します。[原版から変わった点](addons/mini_addons_rd/README.md#原版から変わった点)もまとめました。言語切り替えは模擬試験済みで、実機未確認です。
 
 **v0.19.0 試用版**　**戦闘 → [ヴェルニケ報酬を自動受領](addons/mini_addons_rd/README.md#ヴェルニケ報酬を自動受領)** を追加しました。初期 OFF です。月曜 9 時以降に街で先週分を週 1 回要求します。未参加・受領済みの場合も要求することがあります。模擬試験済みで、実機未確認です。
 
@@ -127,7 +129,7 @@ Select an addon name to open its English guide.
 | Addon | What it does | Requires | Manual ZIP |
 | --- | --- | --- | --- |
 | [CloverFinder RD](addons/cloverfinder_rd/README.md#english) | Marks special enemies and plays a sound | `acutil.lua` and `json.lua` | `cloverfinder_rd-v1.0.0-manual.zip` |
-| [Mini Addons RD](addons/mini_addons_rd/README.md#english) (preview) | 49 options including party buff filters, weekly boss and Velnice rewards | No Nexus dependency | `mini_addons_rd-v0.19.0-manual.zip` |
+| [Mini Addons RD](addons/mini_addons_rd/README.md#english) (preview) | 49 options including party buff filters, weekly boss and Velnice rewards | No Nexus dependency | `mini_addons_rd-v0.20.0-manual.zip` |
 | [Popup Quest Warp RD](addons/popupquestwarp_rd/README.md#english) | Lists quest destinations, town stones, scrolls and favorite maps | `acutil.lua` for commands only | `popupquestwarp_rd-v1.0.1-manual.zip` |
 | [SkipSwitch](addons/skipswitch/README.md#english) | Toggles NPC dialogue advancement and card book prompts independently | None | `skipswitch-v1.1.0-manual.zip` |
 | [tpJoyExt RD](addons/tpjoyext_rd/README.md#english) | Displays 40 gamepad quickslots in two rows | `tpUtil` (install separately) | `tpjoyext_rd-v1.0.0-manual.zip` |
@@ -149,6 +151,8 @@ CloverFinder RD requires `release/lua/acutil.lua` and `release/lua/json.lua`. Ad
 ### Release notes
 
 #### Mini Addons RD
+
+**v0.20.0 preview** adds a [language selector](addons/mini_addons_rd/README.md#display-language) under the gear. Choose Auto, Japanese, English or Korean per account. Tested in simulations only. See [changes from the original](addons/mini_addons_rd/README.md#changes-from-the-original).
 
 **v0.19.0 preview** adds [Velnice auto-claim](addons/mini_addons_rd/README.md#velnice-auto-claim) under **Battle**. It starts off. From Monday 09:00 server time, RD requests last week's reward in town once per week. It may send a request even if you skipped the week or already claimed. Tested in simulations only.
 

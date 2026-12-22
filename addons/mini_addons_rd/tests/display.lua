@@ -1295,6 +1295,7 @@ return function(source, helpers, codec, integration, nexus_first)
         fail = function(value) failed_rename = value end,
         nexus = nexus_state, forbid = forbid
     }
+    dofile("language.lua")(test_context)
     dofile("party_buffs.lua")(test_context)
     dofile("adventure.lua")(test_context)
     dofile("inventory.lua")(test_context)

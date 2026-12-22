@@ -5,6 +5,7 @@ return function(source)
     local native = {
         system_option_setting = {Settings = {pc_id = {}}},
         config = {
+            GetServiceNation = function() return "GLOBAL_JPN" end,
             SetMyEffectTransparency = function(n) values.my = n end,
             SetOtherEffectTransparency = function(n) values.other = n end,
             SetBossMonsterEffectTransparency = function(n) values.boss = n end,
@@ -15,6 +16,7 @@ return function(source)
             SetEvolutionStoneEffect = function() end
         },
         get_evolution_stone_effect_value = function() return 0 end,
+        COLONY_PERF_ACTIVE = function() return false end,
         session = {
             GetMySession = function() return {GetCID = function() return cid end} end,
             loginInfo = {GetChannel = function() return 3 end},
@@ -39,6 +41,9 @@ return function(source)
         return {
             SetLevel = function(c, n) c.level = n end,
             GetLevel = function(c) return c.level end,
+            AdjustFontSizeByWidth = function() end,
+            GetWidth = function() return 120 end,
+            GetTextWidth = function() return 98 end,
             SetTextByKey = function(c, key, v) c[key] = v end,
             SetText = function(c, v) c.text = v end
         }
