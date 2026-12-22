@@ -11,6 +11,7 @@
 | アドオン | 主な機能 | 必要なもの | 手動導入用 ZIP |
 | --- | --- | --- | --- |
 | [CloverFinder RD](addons/cloverfinder_rd/README.md) | 特別な敵をマークと音で通知 | `acutil.lua`、`json.lua` | `cloverfinder_rd-v1.0.0-manual.zip` |
+| [Mini Addons RD](addons/mini_addons_rd/README.md) · [English](addons/mini_addons_rd/README.en.md) · [한국어](addons/mini_addons_rd/README.ko.md) | キャラクターゲージ、PT バフの絞り込み、所持品の表示、報酬受領など 49 項目 | 単独で動作 | `mini_addons_rd-v1.0.0-manual.zip` |
 | [Popup Quest Warp RD](addons/popupquestwarp_rd/README.md) | クエストの行き先、街の帰還石・スクロール、お気に入りを一覧表示 | コマンドのみ `acutil.lua` | `popupquestwarp_rd-v1.0.1-manual.zip` |
 | [SkipSwitch](addons/skipswitch/README.md) | NPC の会話送りとカードブックの確認省略を個別に切り替え | なし | `skipswitch-v1.1.0-manual.zip` |
 | [tpJoyExt RD](addons/tpjoyext_rd/README.md) | ゲームパッド用の40枠を上下2段に表示 | `tpUtil`（別途導入） | `tpjoyext_rd-v1.0.0-manual.zip` |
@@ -20,7 +21,7 @@
 
 ## インストール
 
-ゲームを終了し、旧版をお使いの場合は[リリースノート](#リリースノート)で移行手順を確認してください。導入方法は2通りです。
+ゲームを終了し、旧版をお使いの場合は各アドオンの説明書や[リリースノート](#リリースノート)で移行手順を確認してください。導入方法は2通りです。
 
 - **Addon Manager**　表のアドオン名で検索し、使いたいものをインストールします。
 - **手動導入**　[Releases](https://github.com/rinodrops/TOSAddon/releases) で公開済みのバージョンを確認し、該当する `-manual.zip` を展開します。中の `data/` と `addons/` をゲームの同名フォルダーに統合します。`source/` がある場合、ゲームにコピーする必要はありません。
@@ -39,6 +40,13 @@ CloverFinder RD には、Addon Manager が導入する `release/lua/acutil.lua` 
 - **動作確認**　`/clover test` で自分の頭上に4秒間マークが出て、効果音が鳴ります。テストではパーティーチャットに送信しません。
 
 Toukibi さんの Clover Finder v2.0.1 をもとにしています。[コマンド一覧](addons/cloverfinder_rd/README.md#コマンド) ・ [原作とライセンス](NOTICE.md#cloverfinder-rd)
+
+### Mini Addons RD
+
+**v1.0.0**　norisan さんの Mini Addons を現行 UI に対応させました。自分と他のプレイヤーの HP 表示を別々に設定でき、PT バフは一覧から選べます。単独でも New Nexus Addons と一緒でも使えます。歯車から日本語・英語・韓国語を選べます。
+
+- **旧版からの移行**　旧 Mini Addons と Nexus Addons P の IPF を外し、設定フォルダーを残してください。初回に移行元を選んで変更点を確認できます。新規で始めると全機能が OFF です。
+- **自動操作**　自動奉納、コイン使用、入場前の RP 補充、報酬の自動受領は RD で個別に有効にします。[使い方と消費条件](addons/mini_addons_rd/README.md) ・ [実機での確認範囲](addons/mini_addons_rd/README.md#testing-and-support) ・ [原作とライセンス](NOTICE.md#mini-addons-rd)
 
 ### Popup Quest Warp RD
 
@@ -96,6 +104,7 @@ Select an addon name to open its English guide.
 | Addon | What it does | Requires | Manual ZIP |
 | --- | --- | --- | --- |
 | [CloverFinder RD](addons/cloverfinder_rd/README.md#english) | Marks special enemies and plays a sound | `acutil.lua` and `json.lua` | `cloverfinder_rd-v1.0.0-manual.zip` |
+| [Mini Addons RD](addons/mini_addons_rd/README.en.md) · [日本語](addons/mini_addons_rd/README.md) · [한국어](addons/mini_addons_rd/README.ko.md) | 49 options including character gauges, party buff filters, bag decorations and reward claims | Standalone | `mini_addons_rd-v1.0.0-manual.zip` |
 | [Popup Quest Warp RD](addons/popupquestwarp_rd/README.md#english) | Lists quest destinations, town stones, scrolls and favorite maps | `acutil.lua` for commands only | `popupquestwarp_rd-v1.0.1-manual.zip` |
 | [SkipSwitch](addons/skipswitch/README.md#english) | Toggles NPC dialogue advancement and card book prompts independently | None | `skipswitch-v1.1.0-manual.zip` |
 | [tpJoyExt RD](addons/tpjoyext_rd/README.md#english) | Displays 40 gamepad quickslots in two rows | `tpUtil` (install separately) | `tpjoyext_rd-v1.0.0-manual.zip` |
@@ -105,7 +114,7 @@ Every installed IPF filename includes **💧**. The **RD** suffix identifies for
 
 ### Installation
 
-Close the game first. If you use an older addon, check the [release notes](#release-notes) for migration instructions. Choose one installation method.
+Close the game first. If you use an older addon, check its guide or the [release notes](#release-notes) for migration instructions. Choose one installation method.
 
 - **Addon Manager** — Search for the addon by its name in the table and install it.
 - **Manual installation** — Check [Releases](https://github.com/rinodrops/TOSAddon/releases) for published versions. Download the matching `-manual.zip`, extract it and merge the `data/` and `addons/` folders into the matching folders in your game directory. Leave any `source/` folder outside the game directory.
@@ -124,6 +133,13 @@ CloverFinder RD requires `release/lua/acutil.lua` and `release/lua/json.lua`. Ad
 - **Preview** — Enter `/clover test` to see a four-second marker above your character and hear the sound. This sends no party message.
 
 Based on Clover Finder v2.0.1 by Toukibi. [Commands](addons/cloverfinder_rd/README.md#commands) · [Credits and license](addons/cloverfinder_rd/README.md#license)
+
+#### Mini Addons RD
+
+**v1.0.0** — This release adapts norisan’s Mini Addons to the current UI. Customize your own HP display separately from other players’ gauges and choose which party buffs to show. RD works on its own or with New Nexus Addons. Use the gear menu to choose Japanese, English or Korean.
+
+- **Migration** — Remove the IPFs for the original Mini Addons and Nexus Addons P. Keep their settings folders. On first launch, choose a source and review the changes or start fresh with all features off.
+- **Automatic actions** — Enable offers, coin use, RP refills and reward claims individually in RD. [Guide and costs](addons/mini_addons_rd/README.en.md) · [In-game testing](addons/mini_addons_rd/README.en.md#testing-and-support) · [Credits and license](NOTICE.md#mini-addons-rd)
 
 #### Popup Quest Warp RD for quest and town travel
 
