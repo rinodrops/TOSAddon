@@ -11,7 +11,7 @@
 | アドオン | 主な機能 | 必要なもの | 手動導入用 ZIP |
 | --- | --- | --- | --- |
 | [CloverFinder RD](addons/cloverfinder_rd/README.md) | 特別な敵をマークと音で通知 | `acutil.lua`、`json.lua` | `cloverfinder_rd-v1.0.0-manual.zip` |
-| [Mini Addons RD](addons/mini_addons_rd/README.md)（試用版） | PT バフの絞り込み、所持品加工、週ボス報酬など 46 項目 | Nexus 不要 | `mini_addons_rd-v0.16.0-manual.zip` |
+| [Mini Addons RD](addons/mini_addons_rd/README.md)（試用版） | PT バフの絞り込み、所持品加工、週ボス報酬など 47 項目 | Nexus 不要 | `mini_addons_rd-v0.17.0-manual.zip` |
 | [Popup Quest Warp RD](addons/popupquestwarp_rd/README.md) | クエストの行き先、街の帰還石・スクロール、お気に入りを一覧表示 | コマンドのみ `acutil.lua` | `popupquestwarp_rd-v1.0.1-manual.zip` |
 | [SkipSwitch](addons/skipswitch/README.md) | NPC の会話送りとカードブックの確認省略を個別に切り替え | なし | `skipswitch-v1.1.0-manual.zip` |
 | [tpJoyExt RD](addons/tpjoyext_rd/README.md) | ゲームパッド用の40枠を上下2段に表示 | `tpUtil`（別途導入） | `tpjoyext_rd-v1.0.0-manual.zip` |
@@ -33,6 +33,8 @@ CloverFinder RD には、Addon Manager が導入する `release/lua/acutil.lua` 
 ## リリースノート
 
 ### Mini Addons RD
+
+**v0.17.0 試用版**　**装備 → [ステータス付与の反復](addons/mini_addons_rd/README.md#ステータス付与の反復)** を追加しました。初期 OFF です。装備管理で目標ランクと最大回数を選び、素材ごとの最大消費量を確認して開始します。失敗や結果不明で停止します。模擬試験済みで、実機未確認です。
 
 **v0.16.0 試用版**　**戦闘 → [入場前に RP を補充](addons/mini_addons_rd/README.md#入場前に-rp-を補充)** を追加しました。初期 OFF です。街で入場画面を開くと、満タンに必要な数だけ 10 RP のエクトナイトを使います。入場を取りやめても素材は戻りません。模擬試験済みで、実機未確認です。
 
@@ -121,7 +123,7 @@ Select an addon name to open its English guide.
 | Addon | What it does | Requires | Manual ZIP |
 | --- | --- | --- | --- |
 | [CloverFinder RD](addons/cloverfinder_rd/README.md#english) | Marks special enemies and plays a sound | `acutil.lua` and `json.lua` | `cloverfinder_rd-v1.0.0-manual.zip` |
-| [Mini Addons RD](addons/mini_addons_rd/README.md#english) (preview) | 46 options including party buff filtering and weekly boss rewards | No Nexus dependency | `mini_addons_rd-v0.16.0-manual.zip` |
+| [Mini Addons RD](addons/mini_addons_rd/README.md#english) (preview) | 47 options including party buff filtering and weekly boss rewards | No Nexus dependency | `mini_addons_rd-v0.17.0-manual.zip` |
 | [Popup Quest Warp RD](addons/popupquestwarp_rd/README.md#english) | Lists quest destinations, town stones, scrolls and favorite maps | `acutil.lua` for commands only | `popupquestwarp_rd-v1.0.1-manual.zip` |
 | [SkipSwitch](addons/skipswitch/README.md#english) | Toggles NPC dialogue advancement and card book prompts independently | None | `skipswitch-v1.1.0-manual.zip` |
 | [tpJoyExt RD](addons/tpjoyext_rd/README.md#english) | Displays 40 gamepad quickslots in two rows | `tpUtil` (install separately) | `tpjoyext_rd-v1.0.0-manual.zip` |
@@ -143,6 +145,8 @@ CloverFinder RD requires `release/lua/acutil.lua` and `release/lua/json.lua`. Ad
 ### Release notes
 
 #### Mini Addons RD
+
+**v0.17.0 preview** adds [Repeat stat upgrades](addons/mini_addons_rd/README.md#repeat-stat-upgrades) under **Gear**. It starts off. Choose a target rank and attempt limit, then confirm the maximum costs in the equipment manager. A failed or unverified attempt stops the run. Tested in simulations only.
 
 **v0.16.0 preview** adds [Refill RP before entry](addons/mini_addons_rd/README.md#refill-rp-before-entry) under **Battle**. The switch starts off. Opening the entry window in town spends enough 10 RP Ectonite to fill your relic. Canceling entry does not return the materials. Tested in simulations only.
 

@@ -1,6 +1,6 @@
 # Mini Addons RD
 
-**v0.16.0 試用版** · [English](#english)
+**v0.17.0 試用版** · [English](#english)
 
 Tree of Savior の画面表示と操作を 6 つのタブから選べます。New Nexus Addons と Nexus Addons P は不要です。設定の保存にはクライアント付属の `json_imc.lua` を使います。
 
@@ -9,6 +9,8 @@ Tree of Savior の画面表示と操作を 6 つのタブから選べます。Ne
 1. ゲームを終了します。従来の Mini Addons、Nexus Addons P、以前の RD の IPF があれば `data/` の外に退避します。設定フォルダーは残してください。New Nexus Addons の IPF と設定はそのままで構いません。
 2. 手動導入用 ZIP の `data/` と `addons/` をゲームの同名フォルダーに統合します。`source/` は開発用です。IPF だけで導入するときは空の `addons/mini_addons_rd/` も用意します。
 3. ログイン後、**Mini RD**（初期位置は画面左） を押します。新規導入時は自動奉納を含む各機能が OFF です。使いたい行の右にあるスイッチを押してください。左端の二本線をドラッグするとボタンを移動できます。
+
+v0.17.0 では **装備 → [ステータス付与の反復](#ステータス付与の反復)** を追加しました。初期 OFF です。素材ごとの最大消費量を確認してから開始します。
 
 v0.16.0 では **戦闘 → [入場前に RP を補充](#入場前に-rp-を補充)** を追加しました。初期 OFF です。旧設定を取り込んでも有効になりません。
 
@@ -122,6 +124,17 @@ RD のスイッチは ON のままです。オレンジ色の ON にカーソル
 - **装備 → オプション数値表** を ON にし、オプション設定でイコル、ベルト、ショルダーを選びます。現在値と再抽選結果の横に、判明した上限を表示します。変更対象の行を選ぶと標準の候補表が開き、最小値と最大値を確認できます。手動で閉じた表は同じ行を選択している間は開き直しません。再抽選や結果の選択は手動です。
 - **装備 → 製造素材と数量をセット** は、レシピを開いたときに素材を登録し、手持ちで作れる最大数を初期値にします。製造前に数量を確認してください。数を手入力した後は上書きしません。素材が不足している場合や、ロック中の素材、個体や代替品の選択が必要な素材がある場合は全体を手動でセットしてください。**製造は自動で開始しません。**
 
+## ステータス付与の反復
+
+**装備 → ステータス付与の反復** を ON にすると、装備管理のアップグレード欄に反復用の操作が表示されます。ON にしただけで素材を消費することはありません。標準の単発ボタンも使えます。
+
+1. 武器、防具、ベルト、肩装備など、標準画面でステータスを付与できる装備を 1 点選びます。首飾り・指輪、通常強化、スキル錬成、旧単独画面は対象外です。
+2. **目標ランク**（初期 20）と **最大回数**（初期 5）をそれぞれ 1～20 で指定します。例えばランク 17 から目標 20、最大 5 回で開始し、3 回目に 20 に達するとそこで終了します。
+3. **反復開始** を押し、装備名、ランク、回数と、各素材・通貨の **1 回分 / 最大消費量** を確認します。最大消費量は単価 × 最大回数です。承認後、毎回 1 回分を確認して実行します。最大回数分をまとめて確保する必要はありません。
+4. 途中でやめるには **停止** を押します。**送信済みの 1 回は取り消せません。** 応答を待つ間は再開できないことがあります。
+
+成功通知と同じ装備のランク上昇を確認して次へ進みます。目標・回数上限に達したとき、失敗、結果不明、費用変更、材料不足、装備の変更やロック、手動操作、タブ移動、画面閉鎖、一括停止でも止まります。再開にはもう一度確認が必要です。目標・回数と実行途中の状態はファイルに保存しません。
+
 ## 入場前に RP を補充
 
 **戦闘 → 入場前に RP を補充** を ON にすると、街で次に標準の入場画面を開いたときに、装備中のレリックの RP を満タンにします。**画面を開いた時点でエクトナイトを消費するため、入場を取りやめても素材は戻りません。** 画面を開いたまま ON にした場合は、次に開いたときから有効です。
@@ -171,7 +184,7 @@ RD は 1 件ずつ受領し、対象の受領結果を確認してから次へ�
 - 金枠が現在の CH です。ボタンの上段は CH 番号、下段は人数で、標準の混雑度に合わせて白・黄・赤で表示します。カーソルを合わせると標準の CH 情報が表示されます。
 - 移動したい CH をクリックすると、ゲームの CH 選択処理を呼びます。New Nexus の **No Check** が有効なときは確認なしで移動する場合があります。現在の CH、閉鎖中の CH、情報の更新待ちのときは移動できません。移動制限中は窓を隠します。
 
-## 46 項目の動作と制限
+## 47 項目の動作と制限
 
 | タブ | スイッチ | 動作 |
 | --- | --- | --- |
@@ -212,6 +225,7 @@ RD は 1 件ずつ受領し、対象の受領結果を確認してから次へ�
 | 装備 | イコルの OR 検索 | 確定した検索語のいずれかに一致するオプションを持つイコルを強調します。 |
 | 装備 | オプション数値表 | 上限を表示して、変更対象を選ぶと標準の候補表を開きます。 |
 | 装備 | 製造素材と数量をセット | レシピを開いたときに素材と数量を入力します。 |
+| 装備 | [ステータス付与の反復](#ステータス付与の反復) | 装備管理で目標ランク、回数と費用を確認し、選んだ 1 点に繰り返し付与します。 |
 | 装備 | [コインの自動使用](#コインの自動使用) | 街で女神の証（サウレ）を使います。対象範囲を選べます。 |
 | 交流 | 追加チャット窓の移動拡張 | 追加したチャット窓を画面端まで動かせます。 |
 | 交流 | メンバー情報を追加 | 右クリックメニューから相手の情報を照会できます。 |
@@ -234,16 +248,16 @@ RD を初めて使うアカウントで利用できる旧設定があれば、�
 2. 全タブを取り込む場合は、範囲の選択肢があれば **全項目** を選びます。**現在 → 引き継ぎ後** の一覧で、ON から OFF になる項目も確認してください。変更点が多い場合は一覧をスクロールできます。
 3. **まとめて適用** で全タブの変更を一度に保存します。**キャンセル** や画面を閉じる操作では取り込みません。変更がない場合は適用ボタンを表示しません。保存失敗時は既存の設定を維持します。
 
-週ボス報酬の 2 項目と対象週、女神の加護の全設定、倉庫の初期選択、ラガナの非表示、少人数入場の確認省略、コインの自動使用と対象範囲、入場前の RP 補充は取り込みません。対象はほかの 38 機能の ON／OFF、入場時ズーム値、PT バフの選択です。旧設定にない値や無効な値は取り込みません。RD の表示サイズ、位置、一括停止状態、キャラクター別のオートキャスト記録はそのまま残ります。前回のヴェルニケの階層と BGM の選曲は RD で記憶した値を使います。
+週ボス報酬の 2 項目と対象週、女神の加護の全設定、倉庫の初期選択、ラガナの非表示、少人数入場の確認省略、コインの自動使用と対象範囲、入場前の RP 補充、ステータス付与の反復は取り込みません。対象はほかの 38 機能の ON／OFF、入場時ズーム値、PT バフの選択です。旧設定にない値や無効な値は取り込みません。RD の表示サイズ、位置、一括停止状態、キャラクター別のオートキャスト記録はそのまま残ります。前回のヴェルニケの階層と BGM の選曲は RD で記憶した値を使います。
 
 - RD の保存先は `addons/mini_addons_rd/<AID>.json` です。旧設定と他アドオンの設定は変更しません。設定を読めないときは上書きを止めます。ゲーム終了後にファイルを退避し、必要に応じて同名の `.bak` から復元してください。
-- 以前の環境に戻すときは、ゲームを終了して `_mini_addons_rd-💧-v0.16.0.ipf` を `data/` の外に移します。元の IPF は利用するクライアントへの対応を確認してから戻してください。
+- 以前の環境に戻すときは、ゲームを終了して `_mini_addons_rd-💧-v0.17.0.ipf` を `data/` の外に移します。元の IPF は利用するクライアントへの対応を確認してから戻してください。
 
 ## 確認状況
 
-上の **46 項目は配布 IPF から読み戻した Lua で模擬試験済み**です。会話操作は倉庫のみ対応し、ラガナ非表示は試験機能です。v0.13.0 でラガナの非表示と復元、女神の加護の設定画面を実機で確認しました。女神の加護のイベント中の動作、倉庫の初期選択、少人数入場の確認省略、コインの自動使用、入場前の RP 補充は実機未確認です。v0.2.0 の実機で判明したレイド記録の重なりと RP ゲージの右寄りを修正しました。v0.3.0 でレイド記録の表示が改善したことを実機で確認しました。v0.3.1 でスイッチと RP の位置を調整しました。v0.4.1 の表示サイズは実機で確認しました。v0.5.0 でバフ名とページ数の表示が途中で切れたため、v0.6.0 で選択ウィンドウを作り直し、実機で外観を確認しました。3 言語・3 サイズで一覧と取り込みを模擬試験しました。v0.8.0 の実機試用で問題の報告はありませんでした。戦闘中の PT バフの絞り込みと v0.7.0～v0.8.0 各機能の個別確認は未完了です。v0.9.0 の実機で、PT 募集リンクが入力欄の下に表示され、タブの文字がマウス操作で左右にずれる現象が報告されました。v0.9.1 の実機試用でチャット入力欄とタブの修正を確認しました。v0.10.0 の実機でクラペダの 10 CH が 3 段になることを確認しました。v0.10.1 の CH 窓の 5 列配置とサイズの独立は模擬試験済みです。v0.10.2 は実機確認の報告がありました。v0.11.0 の週ボス報酬は模擬試験のみで、実際の受領結果は未確認です。日本語版の実際のボス通知と告知は、受信形式によって検出できない場合があります。日本語版の UI 定義・標準関数を照合し、New Nexus Addons v1.3.7 の Indun Panel、Dungeon RP Charger、Quickslot Operate、Separate Buff Custom、Inventory Plus、Archeology Helper、No Check の関連関数を前後両方の順で読み込んで試験しました。実際の配置や表示の重なり、他アドオンとの同時動作は確認が必要です。
+上の **47 項目は配布 IPF から読み戻した Lua で模擬試験済み**です。会話操作は倉庫のみ対応し、ラガナ非表示は試験機能です。v0.13.0 でラガナの非表示と復元、女神の加護の設定画面を実機で確認しました。女神の加護のイベント中の動作、倉庫の初期選択、少人数入場の確認省略、コインの自動使用、入場前の RP 補充、ステータス付与の反復は実機未確認です。v0.2.0 の実機で判明したレイド記録の重なりと RP ゲージの右寄りを修正しました。v0.3.0 でレイド記録の表示が改善したことを実機で確認しました。v0.3.1 でスイッチと RP の位置を調整しました。v0.4.1 の表示サイズは実機で確認しました。v0.5.0 でバフ名とページ数の表示が途中で切れたため、v0.6.0 で選択ウィンドウを作り直し、実機で外観を確認しました。3 言語・3 サイズで一覧と取り込みを模擬試験しました。v0.8.0 の実機試用で問題の報告はありませんでした。戦闘中の PT バフの絞り込みと v0.7.0～v0.8.0 各機能の個別確認は未完了です。v0.9.0 の実機で、PT 募集リンクが入力欄の下に表示され、タブの文字がマウス操作で左右にずれる現象が報告されました。v0.9.1 の実機試用でチャット入力欄とタブの修正を確認しました。v0.10.0 の実機でクラペダの 10 CH が 3 段になることを確認しました。v0.10.1 の CH 窓の 5 列配置とサイズの独立は模擬試験済みです。v0.10.2 は実機確認の報告がありました。v0.11.0 の週ボス報酬は模擬試験のみで、実際の受領結果は未確認です。日本語版の実際のボス通知と告知は、受信形式によって検出できない場合があります。日本語版の UI 定義・標準関数を照合し、New Nexus Addons v1.3.7 の Indun Panel、Dungeon RP Charger、Quickslot Operate、Separate Buff Custom、Continue Reinforce、Inventory Plus、Archeology Helper、No Check の関連関数を前後両方の順で読み込んで試験しました。実際の配置や表示の重なり、他アドオンとの同時動作は確認が必要です。
 
-別の 5 項目には標準 UI で使える機能があります。自分・他キャラクター・ボスのエフェクト濃度の個別保存、CH 名と混雑度の表示、コロニーの復活タイマーです。標準 Lua で模擬確認し、RD には重ねて実装していません。残る 5 項目は未収録です。所持品の自動使用はサウレのコインと RP 補充用のエクトナイトに限ります。この版には、週ボス以外の報酬受領、装備操作、会話の自動決定、チャット本文の自動送信はありません。
+別の 5 項目には標準 UI で使える機能があります。自分・他キャラクター・ボスのエフェクト濃度の個別保存、CH 名と混雑度の表示、コロニーの復活タイマーです。標準 Lua で模擬確認し、RD には重ねて実装していません。残る 4 項目は未収録です。所持品の自動使用はサウレのコインと RP 補充用のエクトナイトに限ります。ステータス付与は反復開始時に確認した範囲で素材と通貨を使います。この版には、週ボス以外の報酬受領、装備の自動着脱、会話の自動決定、チャット本文の自動送信はありません。
 
 [不具合の報告先](https://github.com/rinodrops/TOSAddon/issues)には、RD とクライアントのバージョン、併用アドオン、対象機能、再現操作、期待した結果と実際の結果をお知らせください。アカウント ID やキャラクター名は伏せてください。
 
@@ -251,7 +265,18 @@ RD を初めて使うアカウントで利用できる旧設定があれば、�
 
 ## English
 
-Mini Addons RD v0.16.0 runs without either Nexus edition. Exit the game, move any original Mini Addons, Nexus Addons P and older RD IPFs out of `data/` and keep their settings. New Nexus Addons can stay installed. Merge the manual ZIP's `data/` and `addons/` directories into the game directory. **Mini !** means RD detected the original or P and stopped.
+Mini Addons RD v0.17.0 runs without either Nexus edition. Exit the game, move any original Mini Addons, Nexus Addons P and older RD IPFs out of `data/` and keep their settings. New Nexus Addons can stay installed. Merge the manual ZIP's `data/` and `addons/` directories into the game directory. **Mini !** means RD detected the original or P and stopped.
+
+### Repeat stat upgrades
+
+Enable **Gear → Repeat stat upgrades** to add controls to the equipment manager's Upgrade tab. The switch starts off. Enabling it does not spend materials. The standard single-attempt button stays available.
+
+1. Select one eligible weapon, armor piece, belt or shoulder item. Necklaces, rings, regular reinforcement, skill enchantment and the old standalone window are excluded.
+2. Set **Target rank** (default 20) and **Max attempts** (default 5). Each accepts 1–20.
+3. Click **Start repeats**. Check the gear, current and target ranks, attempt limit and cost per material or currency. The maximum is the cost per attempt multiplied by the limit. Confirm to begin. RD checks funds for one attempt at a time.
+4. Click **Stop** to end the run. **An attempt already submitted cannot be canceled.** The start button may stay disabled while a result is pending.
+
+RD waits for a success message and a higher rank on the same item. It stops at either limit and on failure, an uncertain result, a cost change, insufficient materials, a locked or replaced item, manual intervention, a tab change, window closure or Pause. Restarting requires a new confirmation. The two numbers and run progress are never saved to disk.
 
 ### Refill RP before entry
 
@@ -298,7 +323,7 @@ Click the switch next to an option to toggle it. The knob moves left for OFF and
 | HUD | Zoom once on map entry, character name, hide quest list, trim party panel width, lower the standard window during matchmaking without accepting entry, and switch channels from a movable window. |
 | Tools | Hide up to eight instance buttons, show three shop shortcuts below the collapsed RD button in town, hide Kupole potions or the companion menu, resume a previously played song on the next town visit if the playlist still matches. |
 | Battle | Local ticket alert for six raids, translucent raid records with saved positioning and space for friends, movable revive window with one-time cursor positioning in mouse mode, per-character auto-cast preference, party death and revival alerts, Velnice floor memory and round notifications, weekly boss builds, [short-party entry](#short-party-entry), [RP refills](#refill-rp-before-entry) and two [weekly boss reward options](#weekly-boss-rewards). |
-| Gear | Missing ark and seal alerts for 17 hard raid IDs, a local alert for five pieces with Vakarine’s Blessing, skill tooltips and material placement in the dedicated skill enchant window. Rolls and choices are manual. This tab also includes bag slot decorations, ichor OR search, option ranges, a crafting helper and [Auto-use coins](#auto-use-coins). |
+| Gear | Missing ark and seal alerts for 17 hard raid IDs, a local alert for five pieces with Vakarine’s Blessing, skill tooltips and material placement in the dedicated skill enchant window. Rolls and choices are manual. This tab also includes bag slot decorations, ichor OR search, option ranges, a crafting helper, [Repeat stat upgrades](#repeat-stat-upgrades) and [Auto-use coins](#auto-use-coins). |
 | Chat | Extend the drag area for extra chat windows, add member info to context menus, and show map, party and inventory buttons next to the chat input. Switch group chats, filter notices and track field bosses or Baubas. |
 
 **Tools → Shop buttons in town** controls the three shortcuts below Mini RD when the settings panel is closed. Turn it off to keep them hidden across map changes and logins. The update keeps your saved choice and removes the temporary hide button (×) next to Mini RD.
@@ -346,8 +371,8 @@ Press Esc or click **×** in the top right to return to **View**. Use the switch
 
 To keep your other settings when upgrading, choose **Import settings** under the gear, select the source, then choose **Party buffs only** and **Apply buffs**. The preview shows how many selected buffs are eligible or skipped. An unreadable or empty list leaves your filter unchanged.
 
-On first use, RD offers to import compatible settings for this account or **Start fresh**. Existing RD users keep their settings. To import again, use the gear and **Import settings**. Choose **Original** or **Nexus P** if both are available. Choose **All settings** if prompted. Review the changes across all six tabs and click **Apply all** once, or **Cancel** to keep the current values. RD skips RP refill permission, both coin settings, the short-party prompt setting, all Goddess' Grace settings, storage focus, Ragana visibility, both weekly reward switches and the target week. It can import the other 38 switches, the entry zoom level and selected party buffs. Missing or invalid values are skipped. RD keeps its UI size, positions, pause state and individual auto-cast records. A failed save leaves the previous settings active.
+On first use, RD offers to import compatible settings for this account or **Start fresh**. Existing RD users keep their settings. To import again, use the gear and **Import settings**. Choose **Original** or **Nexus P** if both are available. Choose **All settings** if prompted. Review the changes across all six tabs and click **Apply all** once, or **Cancel** to keep the current values. RD skips repeat stat upgrades, RP refill permission, both coin settings, the short-party prompt setting, all Goddess' Grace settings, storage focus, Ragana visibility, both weekly reward switches and the target week. It can import the other 38 switches, the entry zoom level and selected party buffs. Missing or invalid values are skipped. RD keeps its UI size, positions, pause state and individual auto-cast records. A failed save leaves the previous settings active.
 
-RD writes only to its own settings directory. Weekly boss rewards are the only supported claims. RD never clicks a revive button, uses tickets or items other than the selected Saule coins and 10 RP Ectonite, equips gear, confirms dialog responses or sends chat messages automatically. Exit the game and remove the RD IPF to uninstall.
+RD writes only to its own settings directory. Weekly boss rewards are the only supported claims. RD can spend the selected Saule coins, 10 RP Ectonite and confirmed upgrade costs. RD never clicks a revive button, uses tickets, equips gear, confirms dialog responses or sends chat messages automatically. Exit the game and remove the RD IPF to uninstall.
 
-These 46 options have simulation coverage, including selected New Nexus Addons v1.3.7 callbacks in both load orders. The revised raid record was confirmed in game in v0.3.0. The size labels were checked in game in v0.4.1. The v0.6.0 picker layout was checked in game. No problems were reported during a v0.8.0 play session. Individual checks of the v0.7.0 and v0.8.0 additions and party buff filtering in combat remain incomplete. In-game feedback on v0.9.0 identified misplaced chat links and shifting tab labels. The v0.9.1 fixes were checked in game. In v0.10.0, Klaipeda’s ten channels took three rows in game. The v0.10.1 channel controls have simulation coverage. In-game testing was reported for v0.10.2. The weekly boss rewards in v0.11.0 have only been tested in simulations. Live Japanese boss and system messages may use different formats. The Japanese client provides alternatives for five more options, covering three effect opacity settings, channel information and the colony respawn timer. Ragana hiding, restoration and the absence of a hidden click target were checked in game, as was the Goddess' Grace settings screen. Actual offers, the short-party shortcut, coin use and RP refills still need in-game testing. Five other original options are absent from this preview. Please include versions and reproduction steps in [reports](https://github.com/rinodrops/TOSAddon/issues).
+These 47 options have simulation coverage, including selected New Nexus Addons v1.3.7 callbacks in both load orders. The revised raid record was confirmed in game in v0.3.0. The size labels were checked in game in v0.4.1. The v0.6.0 picker layout was checked in game. No problems were reported during a v0.8.0 play session. Individual checks of the v0.7.0 and v0.8.0 additions and party buff filtering in combat remain incomplete. In-game feedback on v0.9.0 identified misplaced chat links and shifting tab labels. The v0.9.1 fixes were checked in game. In v0.10.0, Klaipeda’s ten channels took three rows in game. The v0.10.1 channel controls have simulation coverage. In-game testing was reported for v0.10.2. The weekly boss rewards in v0.11.0 have only been tested in simulations. Live Japanese boss and system messages may use different formats. The Japanese client provides alternatives for five more options, covering three effect opacity settings, channel information and the colony respawn timer. Ragana hiding, restoration and the absence of a hidden click target were checked in game, as was the Goddess' Grace settings screen. Actual offers, the short-party shortcut, coin use, RP refills and repeat stat upgrades still need in-game testing. Four other original options are absent from this preview. Please include versions and reproduction steps in [reports](https://github.com/rinodrops/TOSAddon/issues).

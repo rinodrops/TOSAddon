@@ -32,7 +32,7 @@ local pages = {
     {"hud", "auto_zoom", "pc_name", "quest_hide", "party_info", "automatch_layer", "auto_gacha", "goodbye_ragana", "channel_info"},
     {"buttons", "mini_btn", "market_display", "cupole_portion", "pet_ring", "bgm"},
     {"content", "multiple_item", "raid_record", "restart_move", "auto_cast", "chat_recv", "velnice", "boss_rank", "under_staff", "rp_charge"},
-    {"equipment", "equip_info", "vakarine", "enchant_tooltip", "skill_enchant", "inventory_mod", "icor_status_search", "reroll_option", "auto_craft"},
+    {"equipment", "equip_info", "vakarine", "enchant_tooltip", "skill_enchant", "inventory_mod", "icor_status_search", "reroll_option", "auto_craft", "status_upgrade"},
     {"social", "chat_frame", "memberinfo", "chat_new_btn", "group_chat", "chat_system", "event_shout", "baubas_call", "dialog_ctrl"}
 }
 local keys, max_rows = {}, 0
@@ -112,6 +112,28 @@ local messages = {
     baubas = {"バウバス", "Baubas", "맹화의 바우바"},
     reroll_option = {"オプション数値表", "Option ranges", "옵션 수치표"},
     auto_craft = {"製造素材と数量をセット", "Fill crafting materials", "제작 재료 및 수량 등록"},
+    status_upgrade = {"ステータス付与の反復", "Repeat stat upgrades", "장비 능력치 반복 부여"},
+    upgrade_hint = {"装備管理のアップグレード欄に反復操作を追加します。{nl}最大消費量を確認してから開始します。",
+        "Adds repeat controls to the equipment upgrade tab.{nl}Review the maximum cost before starting.",
+        "장비 관리의 업그레이드 탭에 반복 기능을 추가합니다.{nl}최대 소모량을 확인한 후 시작합니다."},
+    upgrade_goal = {"目標ランク", "Target rank", "목표 랭크"},
+    upgrade_limit = {"最大回数", "Max attempts", "최대 횟수"},
+    upgrade_start = {"反復開始", "Start repeats", "반복 시작"},
+    upgrade_stop = {"停止", "Stop", "중지"},
+    upgrade_review = {"ランク %d → %d　最大 %d 回{nl}必要量（1回分 / 最大）",
+        "Rank %d → %d, up to %d attempts{nl}Cost (each / maximum)",
+        "랭크 %d → %d, 최대 %d회{nl}소모량 (1회 / 최대)"},
+    upgrade_ask = {"反復を開始しますか？{nl}停止しても送信済みの1回は取り消せません。",
+        "Start repeats?{nl}Stopping cannot cancel a submitted attempt.",
+        "반복을 시작하시겠습니까?{nl}중지해도 이미 요청한 시도는 취소되지 않습니다."},
+    upgrade_done = {"ステータス付与を終了しました（ランク %d、%d 回）。",
+        "Stat upgrades finished (rank %d, %d attempts).", "능력치 부여 완료 (랭크 %d, %d회)."},
+    upgrade_changed = {"装備・素材・操作条件を確認できないため、反復を中止しました。",
+        "Repeats canceled. Check the gear, materials and current screen.",
+        "반복을 취소했습니다. 장비, 재료 및 현재 화면을 확인하세요."},
+    upgrade_failed = {"付与に失敗したか、結果を確認できないため、反復を停止しました。",
+        "Repeats stopped. The upgrade failed or could not be verified.",
+        "업그레이드에 실패했거나 결과를 확인할 수 없어 반복을 중지했습니다."},
     boss_rank = {"週ボスのビルド集計", "Weekly boss builds", "주간 보스 빌드 집계"},
     under_staff = {"少人数入場の確認を省略", "Skip short-party prompt", "소수 입장 확인 생략"},
     rp_charge = {"入場前に RP を補充", "Refill RP before entry", "입장 전 RP 충전"},
@@ -494,7 +516,7 @@ local optional = {
     automatch_layer = true, bgm = true, chat_recv = true, velnice = true,
     equip_info = true, vakarine = true, enchant_tooltip = true, skill_enchant = true,
     inventory_mod = true, icor_status_search = true,
-    reroll_option = true, auto_craft = true, boss_rank = true, under_staff = true, rp_charge = true,
+    reroll_option = true, auto_craft = true, boss_rank = true, under_staff = true, rp_charge = true, status_upgrade = true,
     chat_frame = true, memberinfo = true, chat_new_btn = true,
     channel_info = true, group_chat = true, chat_system = true, event_shout = true, baubas_call = true
 }
@@ -524,7 +546,7 @@ local function load_prefs()
             valid.party_ids = pack_ids(unpack_ids(data.party_ids))
         elseif optional[key] then
             if data[key] ~= nil and type(data[key]) ~= "boolean" then return false end
-            local opt_in = key == "under_staff" or key == "rp_charge"
+            local opt_in = key == "under_staff" or key == "rp_charge" or key == "status_upgrade"
             valid[key] = data.version == 2 and data[key] == true and not (opt_in and state.recovered)
         elseif i <= 4 or data.version == 2 then
             if type(data[key]) ~= "boolean" then return false end
@@ -2446,6 +2468,7 @@ local function render_switch(panel, row, y, key, mutable)
     if tip ~= "" then value = "{#ffce87}ON{/}" end
     if key == "under_staff" and tip == "" then tip = tr("under_hint") end
     if key == "rp_charge" then tip = (tip ~= "" and tip .. "{nl}" or "") .. tr("rp_hint") end
+    if key == "status_upgrade" then tip = (tip ~= "" and tip .. "{nl}" or "") .. tr("upgrade_hint") end
     if active then
         hide(panel, fallback)
         fit(active, px(234), px(y), px(74), px(23))
@@ -2946,6 +2969,263 @@ do
             if not zone_ready() then return "wait_ui" end
             if not bind("rp_charge", show, opened) then release() return "held" end
             return progress()
+        end}
+    end
+
+    -- Keep the standard one-shot button and use its original handler for each
+    -- authorized attempt. Only the integrated equipment tab owns these controls.
+    do
+        local key, exec = "status_upgrade", "GODDESS_MGR_UPG_EXEC"
+        local watched = {exec, "GODDESS_EQUIP_MANAGER_CLOSE", "GODDESS_MGR_TAB_CHANGE",
+            "GODDESS_MGR_UPG_CLEAR", "GODDESS_MGR_UPG_UPDATE"}
+        local busy = {"common_equip_upgrade", "common_acc_upgrade", "common_skill_enchant", "itemcraft",
+            "warehouse", "accountwarehouse", "exchange", "exchangeagreebox", "market", "market_sell",
+            "shop", "godprotection", "silver_gacha", "reroll_item"}
+        local goal, limit, serial = 20, 5, 0
+        local function settling()
+            return state.upgrade_until and imcTime.GetAppTime() < state.upgrade_until
+        end
+
+        local function cancel(reason)
+            local run = state.upgrade
+            -- A stopped request still owns its result. Do not let a fresh
+            -- confirmation reuse the previous rank until the response settles.
+            if run and run.phase == "waiting" then state.upgrade_until = run.deadline end
+            if run and run.phase == "success" then state.upgrade_until = run.resume end
+            state.upgrade = nil
+            if run and reason then ui.SysMsg(tr(reason)) end
+        end
+
+        local function manual(before, ...)
+            cancel()
+            if before == hooks[exec].original then state.upgrade_until = imcTime.GetAppTime() + 10 end
+            return before(...)
+        end
+
+        local function screen()
+            local f = ui.GetFrame("goddess_equip_manager")
+            if not f or f:IsVisible() ~= 1 then return end
+            local main, tab = child(f, "main_tab"), child(f, "reforge_tab")
+            local bg = child(f, "ref_upgrade_bg")
+            if main and main:GetSelectItemIndex() == 0 and tab and tab:GetSelectItemIndex() == 1
+                and bg and bg:IsVisible() == 1 then return f, bg end
+        end
+
+        local function selection(f)
+            local slot = child(f, "ref_slot")
+            local guid = slot and slot:GetUserValue("ITEM_GUID")
+            local icon = slot and slot:GetIcon()
+            if not icon or not guid or guid == "None" or guid == "" or guid == "0"
+                or icon:GetInfo():GetIESID() ~= guid then return end
+            local inv = session.GetInvItemByGuid(guid)
+            local bag = ui.GetFrame("inventory")
+            if not inv or inv:GetIESID() ~= guid or inv.isLockState ~= false
+                or not bag or IS_TEMP_LOCK(bag, inv) ~= false then return end
+            local obj = GetIES(inv:GetObject())
+            if not obj or GODDESS_MGR_UPG_GET_MODE(obj) ~= "EQUIP" then return end
+            local rank = tonumber(TryGetProp(obj, "UpgradeRank"))
+            if not rank or rank < 0 or rank > 20 or rank % 1 ~= 0 then return end
+            return obj, rank, guid
+        end
+
+        local function context(run)
+            if not enabled(key) or state.duplicate or state.read_only or state.unsaved or state.upgrade_save_failed
+                or not zone_ready() or state.bet or state.bet_start or state.bet_opening or state.reward_run
+                or state.rp_pending or state.rp_native or state.coins and state.coins.pending then return end
+            for _, name in ipairs(watched) do
+                if not hooks[name] or _G[name] ~= hooks[name].callback then return end
+            end
+            local f, bg = screen()
+            if not f then return end
+            for _, name in ipairs(busy) do
+                local other = ui.GetFrame(name)
+                if other and other:IsVisible() ~= 0 then return end
+            end
+            local player, map = session.GetMySession(), session.GetMapName()
+            local cid = player and tostring(player:GetCID())
+            if not cid or not cid:match("^%d+$") or cid == "0" or not map or map == "" or map == "None"
+                or tostring(session.loginInfo.GetAID()) ~= state.aid then return end
+            local obj, rank, guid = selection(f)
+            local class = obj and TryGetProp(obj, "ClassName")
+            local btn = child(bg, "upg_do_btn")
+            if not class or class == "None" or not btn or btn:IsVisible() ~= 1
+                or btn:GetEventScript(ui.LBUTTONUP) ~= exec then return end
+            if run and (run.frame ~= f or run.cid ~= cid or run.map ~= map
+                or run.guid ~= guid or run.class ~= class) then return end
+            return {frame=f, bg=bg, btn=btn, cid=cid, map=map, obj=obj, rank=rank, guid=guid, class=class}
+        end
+
+        -- Copy the quote, including account currencies. A shared price table
+        -- can change in place. Never use the displayed text to infer a cost.
+        local function quote(c, previous)
+            if c.btn:IsEnable() ~= 1 or shared_upgrade_equip.is_valid_item(c.obj) ~= true then return end
+            local cost = shared_upgrade_equip.get_cost(c.obj)
+            if type(cost) ~= "table" or not next(cost) then return end
+            local amounts, lines = {}, {}
+            for name, n in pairs(cost) do
+                if type(name) ~= "string" or type(n) ~= "number" or n <= 0 or n % 1 ~= 0
+                    or n > 100000000 or previous and previous[name] ~= n then return end
+                local coin = IS_ACCOUNT_COIN(name)
+                local mat = GetClass("Item", coin and "dummy_" .. name or name)
+                local text = mat and TryGetProp(mat, "Name")
+                if not text or text == "None" then return end
+                local have
+                if coin == true then
+                    have = tonumber(TryGetProp(GetMyAccountObj(), name))
+                elseif coin == false then
+                    have = tonumber((GET_INV_ITEM_COUNT_BY_PROPERTY({{Name="ClassName", Value=name}}, true)))
+                end
+                if not have or have < n then return end
+                amounts[name] = n
+                if not previous then
+                    lines[#lines+1] = string.format("%s  %d / %d", dic.getTranslatedStr(text), n, n * limit)
+                end
+            end
+            if previous then
+                for name in pairs(previous) do if not amounts[name] then return end end
+            else
+                table.sort(lines)
+            end
+            return amounts, table.concat(lines, "{nl}")
+        end
+
+        local function available()
+            local effect = ui.GetFrame("result_effect_ui")
+            return ui.CheckHoldedUI() == false and ui.GetFirstMsgBox() == nil
+                and (not effect or effect:IsVisible() == 0)
+        end
+
+        local function review()
+            local c = context()
+            if not c or c.rank >= goal or settling() or not available() then return end
+            local amounts, lines = quote(c)
+            local name = TryGetProp(c.obj, "Name")
+            if not amounts or not name or name == "None" then return end
+            local message = dic.getTranslatedStr(name) .. "{nl}" .. string.format(tr("upgrade_review"), c.rank, goal, limit)
+                .. "{nl}" .. lines .. "{nl}" .. tr("upgrade_ask")
+            serial = serial + 1
+            state.upgrade = {frame=c.frame, cid=c.cid, map=c.map, class=c.class, guid=c.guid, rank=c.rank,
+                goal=goal, limit=limit, amounts=amounts, attempts=0, phase="review", token=serial}
+            local callback = "MINI_ADDONS_RD_UPGRADE_CONFIRM(" .. serial
+            ui.MsgBox(message, callback .. ",1)", callback .. ",0)")
+            return true
+        end
+
+        function MINI_ADDONS_RD_UPGRADE_CONFIRM(token, yes)
+            local run = state.upgrade
+            if not run or run.phase ~= "review" or token ~= run.token then return end
+            if yes ~= 1 or not enabled(key) then return cancel() end
+            -- Defer until the dialog has closed. Revalidate the quote on that tick.
+            run.phase, run.deadline = "ready", imcTime.GetAppTime() + 3
+        end
+
+        function MINI_ADDONS_RD_UPGRADE_RESULT(_, msg, result, before)
+            local run = state.upgrade
+            if msg ~= "COMMON_EQUIP_UPGRADE_RESULT" then return end
+            if not run then
+                if settling() then state.upgrade_until = imcTime.GetAppTime() + 2 end
+                return
+            end
+            if not enabled(key) or run.phase ~= "waiting" or result ~= "SUCCESS"
+                or tonumber(before) ~= run.rank or imcTime.GetAppTime() >= run.deadline then
+                return cancel("upgrade_failed")
+            end
+            -- The inventory update may arrive on either side of this message.
+            run.phase, run.resume = "success", imcTime.GetAppTime() + 2
+        end
+
+        local function progress(run)
+            local c = context(run)
+            if not c or c.rank < run.rank then return cancel("upgrade_changed") end
+            if run.phase == "review" then
+                if c.rank ~= run.rank or not ui.GetFirstMsgBox() then cancel() end
+                return
+            end
+            local now = imcTime.GetAppTime()
+            if now >= run.deadline then return cancel("upgrade_failed") end
+            if run.phase == "waiting" then return end
+            if run.phase == "success" then
+                if c.rank == run.rank then return end
+                if c.rank >= run.goal or run.attempts >= run.limit then
+                    cancel()
+                    return ui.SysMsg(string.format(tr("upgrade_done"), c.rank, run.attempts))
+                end
+                run.rank, run.phase = c.rank, "ready"
+            end
+            if c.rank ~= run.rank or c.rank >= run.goal or run.attempts >= run.limit
+                or ui.GetFirstMsgBox() then return cancel("upgrade_changed") end
+            if run.resume and now < run.resume or not available() then return end
+            if not quote(c, run.amounts) then return cancel("upgrade_changed") end
+            run.attempts = run.attempts + 1
+            run.phase, run.deadline = "waiting", now + 10
+            hooks[exec].original(c.bg, c.btn)
+        end
+
+        local function draw(f, bg)
+            local run = state.upgrade
+            local obj, rank = selection(f)
+            local native = child(bg, "upg_do_btn")
+            local ready = obj and rank < goal and not settling() and shared_upgrade_equip.is_valid_item(obj) == true
+                and native and native:IsEnable() == 1
+            local width, height = px(554), px(30)
+            local top = 523 - math.floor(height / 2)
+            local box = fit(control(bg, "groupbox", "rd_upgrade", 12, top, width, height), 12, top, width, height)
+            box:SetSkinName("None")
+            box:EnableScrollBar(0)
+            box:ShowWindow(1)
+            local function action(name, x, w, caption, active)
+                local b = button(box, name, x, 1, w, caption, "MINI_ADDONS_RD_UPGRADE", name, 28)
+                b:SetEnable(active and 1 or 0)
+            end
+            local function stepper(x, name, value)
+                fixed_label(box, name, x, 0, 104, 30, 14, tr("upgrade_" .. name), "center")
+                action(name .. "_minus", x + 106, 30, "-", not run and value > 1)
+                fixed_label(box, name .. "_value", x + 138, 0, 34, 30, 15, tostring(value), "center")
+                action(name .. "_plus", x + 174, 30, "+", not run and value < 20)
+            end
+            stepper(0, "goal", goal)
+            stepper(212, "limit", limit)
+            local text = run and (tr("upgrade_stop") .. " " .. run.attempts .. "/" .. limit) or tr("upgrade_start")
+            action("repeat_upgrade", 428, 126, text, run or ready)
+        end
+
+        function MINI_ADDONS_RD_UPGRADE(_, ctrl, arg)
+            if not enabled(key) then return end
+            local f, bg = screen()
+            local box = bg and bg:GetChild("rd_upgrade")
+            if not box or not ctrl or ctrl:GetName() ~= arg or not box:GetChild(arg)
+                or ctrl:IsEnable() ~= 1 then return end
+            if state.upgrade then
+                if arg ~= "repeat_upgrade" then return end
+                cancel()
+            elseif arg == "repeat_upgrade" then
+                local ok, opened = pcall(review)
+                if not ok or not opened then cancel() ui.SysMsg(tr("upgrade_changed")) end
+            elseif arg == "goal_minus" or arg == "goal_plus" then
+                goal = math.max(1, math.min(20, goal + (arg == "goal_plus" and 1 or -1)))
+            elseif arg == "limit_minus" or arg == "limit_plus" then
+                limit = math.max(1, math.min(20, limit + (arg == "limit_plus" and 1 or -1)))
+            end
+            draw(f, bg)
+        end
+
+        local function release()
+            cancel()
+            unbind(key)
+            goal, limit = 20, 5
+            local bg = child(ui.GetFrame("goddess_equip_manager"), "ref_upgrade_bg")
+            if bg and bg:GetChild("rd_upgrade") then bg:RemoveChild("rd_upgrade") end
+        end
+
+        features.status_upgrade = {stop = release, update = function()
+            if state.read_only or state.unsaved or state.upgrade_save_failed then release() return "unsaved" end
+            local f, bg = screen()
+            if not f then release() return end
+            for _, name in ipairs(watched) do
+                if not bind(key, name, manual) then release() return "held" end
+            end
+            if state.upgrade then progress(state.upgrade) end
+            draw(f, bg)
         end}
     end
 
@@ -4883,7 +5163,8 @@ do
     end
 
     local function blocked()
-        if state.bet or state.bet_start or state.bet_opening or state.view == "coins" or state.rp_pending then return true end
+        if state.bet or state.bet_start or state.bet_opening or state.view == "coins" or state.rp_pending
+            or state.upgrade then return true end
         for _, name in ipairs(busy) do
             local frame = ui.GetFrame(name)
             if frame and frame:IsVisible() ~= 0 then return true end
@@ -5100,7 +5381,7 @@ function MINI_ADDONS_RD_CLEAR_SEEN()
     stop("icor_status_search")
     for _, key in ipairs({"reroll_option", "auto_craft", "boss_rank", "chat_frame", "memberinfo", "chat_new_btn",
         "channel_info", "group_chat", "chat_system", "event_shout", "baubas_call",
-        "auto_gacha", "goodbye_ragana", "dialog_ctrl", "under_staff", "rp_charge"}) do stop(key) end
+        "auto_gacha", "goodbye_ragana", "dialog_ctrl", "under_staff", "rp_charge", "status_upgrade"}) do stop(key) end
 end
 
 -- Keep plain names and image keys only while browsing. Reuse at most 24 rows.
@@ -5729,7 +6010,7 @@ local function render_header(frame, mutable)
     local reason = state.duplicate and "duplicate" or not state.ready and "loading"
         or state.retry and "retry" or state.read_only and "invalid" or state.unsaved and "unsaved"
         or main and prefs.paused and "paused"
-    local title = main and "Mini Addons RD   v0.16.0"
+    local title = main and "Mini Addons RD   v0.17.0"
         or state.view == "coins" and tr("coins")
         or state.view == "goddess" and tr("goddess")
         or state.view == "rewards" and tr("rewards")
@@ -5906,6 +6187,15 @@ function MINI_ADDONS_RD_ACTION(_, ctrl, arg)
             prefs.channel_scale = channel_scale
         elseif (arg == "minus" or arg == "plus") and state.tab == 2 then
             prefs.zoom = math.max(1, math.min(700, prefs.zoom + (arg == "minus" and -10 or 10)))
+        elseif arg == "status_upgrade" then
+            if state.tab ~= 5 or state.read_only then return render() end
+            if not commit_changes({{key = arg, after = not prefs.status_upgrade}}) then
+                state.upgrade_save_failed = true
+            else
+                state.upgrade_save_failed = nil
+            end
+            refresh({arg})
+            return render()
         elseif arg == "rp_charge" then
             if state.tab ~= 4 or state.read_only then return render() end
             if not commit_changes({{key = arg, after = not prefs.rp_charge}}) then
@@ -6091,6 +6381,7 @@ function MINI_ADDONS_RD_ON_INIT(addon, frame)
     addon:RegisterMsg("ITEM_PICK", "MINI_ADDONS_RD_COIN_PICK")
     addon:RegisterMsg("RELIC_AUTO_CHARGE", "MINI_ADDONS_RD_RP_EVENT")
     addon:RegisterMsg("MSG_SUCCESS_RELIC_CHARGE", "MINI_ADDONS_RD_RP_EVENT")
+    addon:RegisterMsg("COMMON_EQUIP_UPGRADE_RESULT", "MINI_ADDONS_RD_UPGRADE_RESULT")
     addon:RegisterMsg("ESCAPE_PRESSED", "MINI_ADDONS_RD_ESCAPE")
     addon:RegisterMsg("BARRACK_GOSELECT", "MINI_ADDONS_RD_CLEAR_SEEN")
     addon:RegisterMsg("ZONE_TRAFFICS", "MINI_ADDONS_RD_TRAFFIC")

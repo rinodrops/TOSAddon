@@ -9,7 +9,7 @@ const { open } = require('../../../tools/ipf.cjs');
 
 const id = 'mini_addons_rd';
 const { files, prefix, manual } = build(id);
-assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.16.0.ipf');
+assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.17.0.ipf');
 assert.equal(files.size, 2);
 const source = files.get(prefix + id + '.lua')().toString();
 assert.doesNotMatch(source, /RequestBidFieldBossWorldEvent|GODPROTECTION_AUTO_START|world\.Leave|control\.Dialog(?:Item)?Select\s*\(\s*\d|session\.SetSelectDlgList/);
@@ -31,7 +31,10 @@ const license = fs.readFileSync(path.join(__dirname, '../LICENSE'), 'utf8');
 assert(source.includes(license.replace(/\r\n/g, '\n').trim()));
 const query = 'ui.Chat("/memberinfo " .. name)';
 assert.equal(source.split(query).length, 2);
-assert.doesNotMatch(source, /ReqUnderstaffEnterAllowMode|ui\.MsgBox|indun_panel_understaff_req\s*=[^=]|Indun_panel_understaff_allow\s*\(/);
+const upgradePrompt = 'ui.MsgBox(message, callback .. ",1)", callback .. ",0)")';
+assert.equal(source.split(upgradePrompt).length, 2);
+assert.doesNotMatch(source.replace(upgradePrompt, ''), /ReqUnderstaffEnterAllowMode|ui\.MsgBox|indun_panel_understaff_req\s*=[^=]|Indun_panel_understaff_allow\s*\(/);
+assert.doesNotMatch(source, /ReqExecuteTx_Item|UPGRADE_ACC|["']UPGRADE_EQUIP["']|COMMON_EQUIP_UPGRADE_PROGRESS/);
 const readOnly = source.replace(/\bnx\.indun_panel_understaff_req\b|_G\.Indun_panel_understaff_allow\b/g, '');
 const coinUse = 'INV_ICON_USE(inv)';
 assert.equal(source.split(coinUse).length, 2);
@@ -57,11 +60,13 @@ function fixtures(base) {
     346206: ['ui.ipf/uiscp/chat.lua', 'addon.ipf/chat/chat.lua'],
     402201: ['ui.ipf/uiscp/link.lua'],
     402785: ['addon.ipf/dialog/dialog.lua'],
+    406198: ['shared.ipf/script/shared_upgrade_equip.lua'],
     406368: ['addon.ipf/godprotection/godprotection.xml'],
     407247: ['shared.ipf/script/lib_recipe.lua'],
     340085: ['addon.ipf/indun_editmsgbox/indun_editmsgbox.lua'],
     362229: ['addon.ipf/solo_d_timer/solo_d_timer.lua', 'addon.ipf/bgmplayer/bgmplayer.lua'],
     418851: ['addon.ipf/indunenter/indunenter.lua', 'addon.ipf/indunenter/indunenter.xml', 'ui.ipf/uiscp/base.lua',
+      'addon.ipf/goddess_equip_manager/goddess_equip_manager.lua', 'addon.ipf/goddess_equip_manager/goddess_equip_manager.xml',
       'addon.ipf/inventory/inventory.lua', 'shared.ipf/script/sharedscript.lua'],
     411371: ['ui.ipf/uiscp/zoneinst_lib.lua', 'addon.ipf/godprotection/godprotection.lua'],
     417448: ['addon.ipf/minimized_godprotection_button/minimized_godprotection_button.lua'],
@@ -219,7 +224,23 @@ if (process.argv[2]) {
     assert(data['ui.ipf/baseskinset/itemicon.xml'].src.includes('name="icon_item_SauleCertificateCoin_' + value + '"'));
   }
   const base = data['ui.ipf/uiscp/base.lua'].src;
+  const manager = stock('goddess_equip_manager');
+  const managerXml = data['addon.ipf/goddess_equip_manager/goddess_equip_manager.xml'].src;
+  assert.match(managerXml, /name="ref_upgrade_bg"[^>]*rect="0 0 1010 548"/);
+  assert.match(managerXml, /name="upg_do_btn" parent="ref_upgrade_bg"[^>]*margin="818 505 0 0"[^>]*LBtnUpScp="GODDESS_MGR_UPG_EXEC"/);
+  assert.match(manager, /RegisterMsg\('COMMON_EQUIP_UPGRADE_RESULT', 'GODDESS_MGR_ON_UPGRADE_RESULT'\)/);
+  assert.match(manager, /SetUserValue\('UPG_LAST_BEFORE_RANK', arg_num\)/);
+  for (const name of ['GODDESS_EQUIP_MANAGER_CLOSE', 'GODDESS_MGR_TAB_CHANGE', 'GODDESS_MGR_UPG_CLEAR', 'GODDESS_MGR_UPG_UPDATE']) {
+    assert(manager.includes('function ' + name + '('), name);
+  }
   const helpers = [
+    'function TEST_STATUS_UPGRADE()',
+    data['shared.ipf/script/shared_upgrade_equip.lua'].src.replace(/^\uFEFF/, ''),
+    ...functions(stock('inventory'), 'IS_TEMP_LOCK'),
+    ...functions(manager, 'GODDESS_MGR_UPG_GET_MODE'),
+    select(manager, /^local function GODDESS_MGR_UPG_GET_COST\([^]*?^end\b/m),
+    ...functions(manager, 'GODDESS_MGR_RENDER_MAT_LIST', 'GODDESS_MGR_UPG_EXEC'),
+    'end',
     'function TEST_RP_CHARGE()',
     ...functions(stock('indunenter'), 'SHOW_INDUNENTER_DIALOG', 'INDUNENTER_INIT_REENTER_UNDERSTAFF_BUTTON', 'INDUNENTER_SET_ENABLE'),
     ...functions(shared, 'IS_NO_EQUIPITEM'),
@@ -302,6 +323,8 @@ if (process.argv[2]) {
   const nexus = Object.entries(addons).find(([k]) => k.endsWith('/_nexus_addons.lua'));
   if (nexus) {
     const callbacks = [
+      ...functions(nexus[1].src, 'Continue_reinforce_v2_tab_open', 'Continue_reinforce_v2_on',
+        'Continue_reinforce_v2_stop', 'Continue_reinforce_v2_on_tab', 'Continue_reinforce_v2_on_reg_item'),
       ...functions(nexus[1].src, 'No_check_SELECT_ZONE_MOVE_CHANNEL', 'Archeology_helper_DRAW_CHAT_MSG', 'Indun_panel_CHAT_SYSTEM', 'Indun_panel_understaff_allow',
         'Inventory_plus_invtree_MSG', 'Pick_item_tracker_ITEMMSG_ITEM_COUNT', 'Dungeon_rp_charger_auto_charge',
         'dungeon_rp_charger_on_init'),
