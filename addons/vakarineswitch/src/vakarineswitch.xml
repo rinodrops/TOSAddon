@@ -1,23 +1,30 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<uiframe name="vakarineswitch" x="0" y="0" width="224" height="26" create="open">
+<uiframe name="vakarineswitch" x="0" y="0" width="320" height="26" create="open">
     <frame layout_gravity="left top" margin="16 320 0 0"/>
-    <skin frameskin="chat_window"/>
+    <skin frameskin="blackbox_op_80"/>
     <draw drawtitlebar="false"/>
-    <layer topmostlayer="true" layerlevel="101"/>
+    <layer layerlevel="101"/>
     <input moveable="true" hittestframe="true" moveintitlebar="false"/>
     <option visible="true" alwaysVisible="true" hideable="false" closebutton="false"/>
     <controls>
+        <checkbox name="gearAuto100" rect="0 0 74 23" imagesize="38 22" resizebytext="false" skin="skillability_trait_switch" hittest="false" visible="false"/>
+        <checkbox name="gearAuto115" rect="0 0 85 26" imagesize="44 26" resizebytext="false" skin="skillability_trait_switch" hittest="false" visible="false"/>
+        <checkbox name="gearAuto130" rect="0 0 96 30" imagesize="50 29" resizebytext="false" skin="skillability_trait_switch" hittest="false" visible="false"/>
+        <checkbox name="neckAuto100" rect="0 0 74 23" imagesize="38 22" resizebytext="false" skin="skillability_trait_switch" hittest="false" visible="false"/>
+        <checkbox name="neckAuto115" rect="0 0 85 26" imagesize="44 26" resizebytext="false" skin="skillability_trait_switch" hittest="false" visible="false"/>
+        <checkbox name="neckAuto130" rect="0 0 96 30" imagesize="50 29" resizebytext="false" skin="skillability_trait_switch" hittest="false" visible="false"/>
         <richtext name="grip" rect="0 0 12 26" textalign="center center" resizebytext="false" hittest="false" caption="{ol}{s12}{#9adffd}||"/>
-        <richtext name="hp" rect="12 0 60 26" textalign="center center" resizebytext="false" hittest="true" caption="{ol}{s12}HP --%"/>
-        <picture name="gearbg" rect="0 0 26 26" margin="72 0 0 0" layout_gravity="left top" stretch="true" hittest="false"/>
-        <picture name="gear" rect="0 0 26 26" margin="72 0 0 0" layout_gravity="left top" stretch="true" hittest="true"/>
-        <button name="gearAuto" rect="99 0 32 26" skin="test_gray_button" caption="OFF"/>
-        <picture name="neckbg" rect="0 0 26 26" margin="135 0 0 0" layout_gravity="left top" stretch="true" hittest="false"/>
-        <picture name="neck" rect="0 0 26 26" margin="135 0 0 0" layout_gravity="left top" stretch="true" hittest="true"/>
-        <button name="neckAuto" rect="162 0 32 26" skin="test_gray_button" caption="OFF"/>
-        <picture name="pot" rect="0 0 26 26" margin="198 0 0 0" layout_gravity="left top" stretch="true" hittest="true"/>
-        <picture name="bottle" rect="0 0 16 20" margin="203 3 0 0" layout_gravity="left top" stretch="true" hittest="false"/>
-        <picture name="slash" rect="0 0 24 24" margin="199 1 0 0" layout_gravity="left top" stretch="true" hittest="false"/>
+        <richtext name="hp" rect="12 0 56 26" textalign="center center" resizebytext="false" hittest="true" caption="{ol}{s12}HP --%"/>
+        <picture name="gearbg" rect="0 0 26 26" margin="68 0 0 0" layout_gravity="left top" stretch="true" hittest="false"/>
+        <picture name="gear" rect="0 0 26 26" margin="68 0 0 0" layout_gravity="left top" stretch="true" hittest="true"/>
+        <button name="gearAuto" rect="94 0 73 26" skin="None" caption=""/>
+        <picture name="neckbg" rect="0 0 26 26" margin="167 0 0 0" layout_gravity="left top" stretch="true" hittest="false"/>
+        <picture name="neck" rect="0 0 26 26" margin="167 0 0 0" layout_gravity="left top" stretch="true" hittest="true"/>
+        <button name="neckAuto" rect="193 0 73 26" skin="None" caption=""/>
+        <picture name="pot" rect="0 0 26 26" margin="266 0 0 0" layout_gravity="left top" stretch="true" hittest="true"/>
+        <picture name="bottle" rect="0 0 16 20" margin="271 3 0 0" layout_gravity="left top" stretch="true" hittest="false"/>
+        <picture name="slash" rect="0 0 24 24" margin="267 1 0 0" layout_gravity="left top" stretch="true" hittest="false"/>
+        <button name="settings" rect="292 0 28 26" skin="None" caption=""/>
         <timer name="addontimer" rect="0 0 10 10"/>
     </controls>
 </uiframe>

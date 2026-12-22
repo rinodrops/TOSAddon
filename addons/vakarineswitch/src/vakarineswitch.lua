@@ -1,6 +1,6 @@
 -- VakarineSwitch by rinodrops. Equipment changes are acknowledged by item identity.
 local folder = "../addons/vakarineswitch/"
-local version = "v1.0.11"
+local version = "v1.0.12"
 local notice_name, settings_name = "vakarineswitch_notice", "vakarineswitch_options"
 local animus = "NECK04_103"
 local slots = {"RH", "LH", "RH_SUB", "LH_SUB", "SHIRT", "PANTS", "GLOVES", "BOOTS",
@@ -23,7 +23,10 @@ local potions = {
     [4724] = "Drug_Heal100HP_Dot2", [7544] = "Steam_Drug_Heal100HP_Dot"
 }
 local jp, bar, cid, prefs, zone, travel, auto, job, recovery
-local layout = {x = 16, y = 320, lock = false}
+local layout = {x = 16, y = 320, lock = false, ui_scale = 115}
+local scales = {100, 115, 130}
+local placed_x, placed_y
+local function px(n) return math.floor((n * layout.ui_scale + 50) / 100) end
 local notice, next_hp, next_scan, next_check, next_watch = nil, 0, 0, 0, 0
 local set_count, revenge, last_label = 0, 0
 local start_signal, tick_stage
@@ -143,8 +146,12 @@ local function load_layout(legacy)
     if bad or not source then return end
     local point = type(source.x) == "number" and type(source.y) == "number"
         and math.abs(source.x) < math.huge and math.abs(source.y) < math.huge
-    if not point and source.lock ~= true then return end
+    if not saved and not point and source.lock ~= true then
+        layout.ui_scale = 100
+        return
+    end
     layout = {x = point and math.floor(source.x) or 16, y = point and math.floor(source.y) or 320,
+        ui_scale = (source.ui_scale == 115 or source.ui_scale == 130) and source.ui_scale or 100,
         lock = source.lock == true}
     -- Only import an old character position until the shared file exists.
     if not saved then save("layout", layout) end
@@ -380,7 +387,7 @@ local function display_hp(stat)
         local direct = effect and prop(GetClassByType("Buff", 552), "ClassName", "") == "RevengeState_buff"
         active = hp > 0 and (direct or revenge > 0 and pct <= (set_count >= 4 and 45 or 35))
     end
-    local label = "{ol}{s12}" .. (active and "{#ff9926}" or "{#ffffff}") .. "HP " .. text
+    local label = "{ol}{s" .. px(12) .. "}" .. (active and "{#ff9926}" or "{#ffffff}") .. "HP " .. text
     if label ~= last_label then
         child(bar, "hp", "CRichText"):SetText(label)
         last_label = label
@@ -436,6 +443,11 @@ local function place(c, x, y, w, h)
     c:SetOffset(x, y)
 end
 
+-- Round adjacent edges together so icons and switches never share a pixel.
+local function fit(c, x, y, w, h)
+    place(c, px(x), px(y), px(x + w) - px(x), px(y + h) - px(y))
+end
+
 local function fill(f, name, x, y, w, h, color)
     local pic = control(f, "picture", name, x, y, w, h)
     image(pic, "fullwhite", color, false)
@@ -446,8 +458,29 @@ end
 local function paint_bar()
     local gear_conflict, pot_conflict = check_conflicts()
     for _, key in ipairs({"gearAuto", "neckAuto"}) do
-        local on = prefs[key] and not gear_conflict
-        child(bar, key, "CButton"):SetText("{ol}{s12}" .. (on and "{#a2ffbc}ON" or "{#e6e8ea}OFF"))
+        local on = prefs[key]
+        local x = key == "gearAuto" and 94 or 193
+        local text = key == "gearAuto" and t("全装備の自動着脱（入場後）", "Auto re-equip after entry")
+            or t("アニマス自動（入場後・退場後）", "Auto Animus after entry and exit")
+        if gear_conflict then
+            text = text .. "{nl}" .. gear_conflict .. t(" を OFF にすると使用できます。", " must be disabled first.")
+        end
+        local target = child(bar, key, "CButton")
+        target:SetTextTooltip(text)
+        fit(target, x, 0, 73, 26)
+        for _, scale in ipairs(scales) do
+            local c = child(bar, key .. scale, "CCheckBox")
+            if scale == layout.ui_scale then
+                fit(c, x, 1, 73, 23)
+                c:SetCheck(on and 1 or 0)
+                local tone = not on and "D6DDE1" or gear_conflict and "FFCE87" or "99EDB4"
+                c:SetText("{ol}{s" .. px(13) .. "}{#" .. tone .. "}" .. (on and "ON" or "OFF"))
+                c:EnableHitTest(0)
+                c:ShowWindow(1)
+            else
+                c:ShowWindow(0)
+            end
+        end
     end
     child(bar, "slash", "CPicture"):ShowWindow(prefs.pot and not pot_conflict and 1 or 0)
     bar:EnableMove(layout.lock and 0 or 1)
@@ -461,16 +494,18 @@ local function screen_size()
         w, h = width, height
     end
     -- Do not persist a transient window size during a resolution change.
-    if w and h and w >= 224 and h >= 26 then return w, h end
+    if w and h and w >= px(320) and h >= px(26) then return w, h end
 end
 
 local function position(x, y)
     local w, h = screen_size()
     if not w then return end
-    x = bound(math.floor(x or layout.x), w - 224)
-    y = bound(math.floor(y or layout.y), h - 26)
+    local dragged = x ~= nil and (x ~= placed_x or y ~= placed_y)
+    x = bound(math.floor(x or layout.x), w - px(320))
+    y = bound(math.floor(y or layout.y), h - px(26))
     if bar:GetX() ~= x or bar:GetY() ~= y then bar:SetPos(x, y) end
-    if layout.x ~= x or layout.y ~= y then
+    placed_x, placed_y = x, y
+    if dragged and (layout.x ~= x or layout.y ~= y) then
         layout.x, layout.y = x, y
         save("layout", layout)
     end
@@ -480,10 +515,10 @@ local function near_bar(f, x, h, above)
     local width, height = screen_size()
     if not width then return end
     local y = bar:GetY()
-    if above and y >= h + 4 or y + 30 + h > height then
+    if above and y >= h + 4 or y + px(26) + 4 + h > height then
         y = y - h - 4
     else
-        y = y + 30
+        y = y + px(26) + 4
     end
     f:SetPos(bound(x, width - f:GetWidth()), bound(y, height - h))
 end
@@ -499,12 +534,15 @@ local function place_settings()
 end
 
 local function outline(red)
-    for i, rect in ipairs({{135, 0, 26, 2}, {135, 24, 26, 2}, {135, 2, 2, 22}, {159, 2, 2, 22}}) do
+    for i, rect in ipairs({{167, 0, 26, 2}, {167, 24, 26, 2}, {167, 2, 2, 22}, {191, 2, 2, 22}}) do
         local edge = bar:GetChild("alert" .. i)
         if red and not edge then
             edge = fill(bar, "alert" .. i, rect[1], rect[2], rect[3], rect[4], "FFFF534C")
         end
-        if edge then edge:ShowWindow(red and 1 or 0) end
+        if edge then
+            if red then fit(edge, rect[1], rect[2], rect[3], rect[4]) end
+            edge:ShowWindow(red and 1 or 0)
+        end
     end
 end
 
@@ -521,15 +559,15 @@ local function draw_notice()
     local ink = red and "FFF3F0" or green and "ABF5B6" or "FFDB7E"
     local label = (green and "✓ " or "! ") .. notice.message
     local length = #label - select(2, label:gsub("[\128-\191]", ""))
-    local width = math.min(screen_size() or 224, math.max(116, 20 + length * (jp and 13 or 8)))
+    local width = math.min(screen_size() or px(320), px(math.max(116, 20 + length * (jp and 13 or 8))))
     local popup = surface(notice_name, false)
-    popup:Resize(width, 26)
-    fill(popup, "background", 0, 0, width, 26, tone)
-    local line = control(popup, "richtext", "result", 7, 4, width - 14, 20)
-    line:Resize(width - 14, 20)
+    popup:Resize(width, px(26))
+    fill(popup, "background", 0, 0, width, px(26), tone)
+    local line = control(popup, "richtext", "result", px(7), px(4), width - px(14), px(20))
+    place(line, px(7), px(4), width - px(14), px(20))
     line:EnableHitTest(0)
-    line:SetText("{ol}{s13}{#" .. ink .. "}" .. label)
-    line:AdjustFontSizeByWidth(width - 14)
+    line:SetText("{ol}{s" .. px(13) .. "}{#" .. ink .. "}" .. label)
+    line:AdjustFontSizeByWidth(width - px(14))
     outline(notice.outline)
     notice.w = width
     popup:ShowWindow(1)
@@ -539,7 +577,7 @@ end
 local function position_notice()
     local popup = ui.GetFrame(notice_name)
     if not notice.w or not popup or not popup:GetChild("result") then popup = draw_notice() end
-    near_bar(popup, bar:GetX() + math.min(224 - notice.w, 148 - math.floor(notice.w / 2)), 26, true)
+    near_bar(popup, bar:GetX() + math.min(px(320) - notice.w, px(180) - math.floor(notice.w / 2)), px(26), true)
 end
 
 local function place_notice()
@@ -581,11 +619,19 @@ local function combat_notice()
 end
 
 local function layout_icons()
-    for key, x in pairs({gearbg = 72, gear = 72, neckbg = 135, neck = 135, pot = 198}) do
-        place(child(bar, key, "CPicture"), x, 0, 26, 26)
+    bar:Resize(px(320), px(26))
+    local grip = child(bar, "grip", "CRichText")
+    fit(grip, 0, 0, 12, 26)
+    grip:SetText("{ol}{s" .. px(12) .. "}{#9adffd}||")
+    fit(child(bar, "hp", "CRichText"), 12, 0, 56, 26)
+    for key, x in pairs({gearbg = 68, gear = 68, neckbg = 167, neck = 167, pot = 266}) do
+        fit(child(bar, key, "CPicture"), x, 0, 26, 26)
     end
-    place(child(bar, "bottle", "CPicture"), 203, 3, 16, 20)
-    place(child(bar, "slash", "CPicture"), 199, 1, 24, 24)
+    fit(child(bar, "bottle", "CPicture"), 271, 3, 16, 20)
+    fit(child(bar, "slash", "CPicture"), 267, 1, 24, 24)
+    local settings = child(bar, "settings", "CButton")
+    fit(settings, 292, 0, 28, 26)
+    settings:SetText("{img option_icon " .. px(18) .. " " .. px(18) .. "}")
 end
 
 local function setup_bar()
@@ -594,8 +640,8 @@ local function setup_bar()
         gear = t("全装備を着直し、ネックレスが対象なら最後にアニマスを装着",
             "Re-equip gear and finish with Animus if the necklace is included"),
         neck = t("アニマスを装着し直す", "Equip or re-equip Animus now"),
-        gearAuto = t("全装備の自動着脱（入場後）", "Auto re-equip after entry"),
-        neckAuto = t("アニマス自動（入場後・退場後）", "Auto Animus after entry and exit"),
+        gearAuto = "", neckAuto = "",
+        settings = t("VakarineSwitch の共通設定", "VakarineSwitch settings"),
         pot = t("HPポーションの継続回復を付与・更新時に解除。即時回復は残ります。",
             "Cancel HP potion regeneration on application and refresh. The initial heal remains."),
         hp = t("オレンジは復讐の条件成立。右クリックで設定", "Orange indicates Revenge conditions. Right-click for settings.")
@@ -604,7 +650,8 @@ local function setup_bar()
         local c = bar:GetChild(key)
         c:SetTextTooltip(text)
         c:SetEventScript(right, "VAKARINESWITCH_SETTINGS")
-        if key ~= "hp" then c:SetEventScript(ui.LBUTTONUP, "VAKARINESWITCH_CLICK") end
+        if key == "settings" then c:SetEventScript(ui.LBUTTONUP, "VAKARINESWITCH_SETTINGS")
+        elseif key ~= "hp" then c:SetEventScript(ui.LBUTTONUP, "VAKARINESWITCH_CLICK") end
     end
     local function pic(key, sprite, color, hit) image(child(bar, key, "CPicture"), sprite, color, hit) end
     pic("gearbg", "fullwhite", "FFFAF6EC")
@@ -1167,8 +1214,8 @@ end
 
 -- Match the HUD menu header, divider and hover colors on the client's black skin.
 local menu_tones = {
-    header = "613D3024", divider = "76BFA47A", hover = "FF756542",
-    section = "303D3024", clear = "00000000", inactive = "FF090F12", active = "FF0E2023"
+    header = "613D3024", divider = "68D0C8B6", hover = "FF756542",
+    section = "00000000", clear = "00000000"
 }
 
 function VAKARINESWITCH_ROW_TONE(parent, ctrl, tone)
@@ -1180,21 +1227,21 @@ local function menu_controls(panel)
     for i = 0, panel:GetChildCount() - 1 do panel:GetChildByIndex(i):ShowWindow(0) end
     local c = {}
     local function make(kind, key, x, y, w, h)
-        local field = control(panel, kind, key, x, y, w, h)
-        place(field, x, y, w, h)
+        local field = control(panel, kind, key, px(x), px(y), px(w), px(h))
+        fit(field, x, y, w, h)
         field:ShowWindow(1)
         return field
     end
     function c.text(key, x, y, w, text, tone, size)
         local label = make("richtext", key, x, y, w, 18)
         label:EnableHitTest(0)
-        label:SetText("{ol}{s" .. (size or 12) .. "}{#" .. (tone or "FFFFFF") .. "}" .. text)
-        label:AdjustFontSizeByWidth(w)
+        label:SetText("{ol}{s" .. px(size or 13) .. "}{#" .. (tone or "FFFFFF") .. "}" .. text)
+        label:AdjustFontSizeByWidth(px(w))
     end
     function c.pic(key, x, y, w, h, sprite, tone)
         local p = make("picture", key, x, y, w, h)
         image(p, sprite, tone or "FFFFFFFF", false)
-        place(p, x, y, w, h)
+        fit(p, x, y, w, h)
         return p
     end
     function c.box(key, x, y, w, h, tone)
@@ -1214,7 +1261,7 @@ local function menu_controls(panel)
     function c.button(key, x, y, w, text, enabled)
         local b = make("button", key, x, y, w, 25)
         b:SetSkinName("test_gray_button")
-        b:SetText("{ol}{s12}" .. (enabled and "{#FFFFFF}" or "{#A5ABB2}") .. text)
+        b:SetText("{ol}{s" .. px(12) .. "}" .. (enabled and "{#FFFFFF}" or "{#A5ABB2}") .. text)
         b:SetEnable(enabled and 1 or 0)
         b:SetEventScript(ui.LBUTTONUP, "VAKARINESWITCH_OPTION")
         menu.enabled[key] = enabled
@@ -1226,15 +1273,35 @@ local function menu_controls(panel)
     function c.section(key, y, h)
         local opened = menu.section == key
         local button = c.row(key, 7, y, 306, h, opened and menu_tones.header or menu_tones.section)
+        c.box(key .. "Line", 10, y + h - 1, 300, 1, "76BFA47A")
         c.pic(key .. "Arrow", 293, y + math.floor((h - 12) / 2), 12, 12,
             opened and "guild_arrow_down" or "grey_arrow_right")
         return button
     end
     function c.switch(key, x, y, caption, on, tip)
-        c.row(key, x, y, 150, 26):SetTextTooltip(tip)
-        c.text(key .. "Label", x + 7, y + 5, 94, caption)
-        c.box(key .. "Track", x + 103, y + 3, 43, 20, on and menu_tones.active or menu_tones.inactive)
-        c.text(key .. "State", x + 112, y + 5, 32, on and "ON" or "OFF", on and "ADFFCE" or "E6E8EA")
+        c.row(key, x, y, 150, 30):SetTextTooltip(tip)
+        c.text(key .. "Label", x + 4, y + 6, 72, caption, "FFFFFF", jp and 14 or 12)
+        local track = make("checkbox", key .. "Track", x + 78, y + 4, 38, 22)
+        track:SetSkinName("skillability_trait_switch")
+        track:EnableHitTest(0)
+        track:SetCheck(on and 1 or 0)
+        c.text(key .. "State", x + 120, y + 6, 30, on and "ON" or "OFF", on and "99EDB4" or "D6DDE1")
+    end
+    function c.sizes(y)
+        c.box("sizeLine", 10, y, 300, 1, "76BFA47A")
+        c.text("sizeLabel", 11, y + 9, 93, t("表示サイズ", "UI size"), "FFFFFF", 14)
+        c.box("sizeTrack", 109, y + 5, 201, 27, "FF727E87")
+        local labels = jp and {"小", "標準", "大"} or {"Small", "Standard", "Large"}
+        for i, scale in ipairs(scales) do
+            local x, key = 109 + (i - 1) * 67, "size" .. scale
+            local active = scale == layout.ui_scale
+            c.box(key .. "Fill", x + 1, y + 6, i == 3 and 65 or 66, 25, active and "FFC6D6DF" or "FF232B32")
+            local b = make("button", key, x, y + 5, 67, 27)
+            b:SetSkinName("None")
+            b:SetText("{s" .. px(jp and 14 or 13) .. "}{b}" .. (active and "{#15232C}" or "{#E3E9ED}") .. labels[i])
+            b:SetTextTooltip(t("全キャラクター共通", "Shared by all characters"))
+            b:SetEventScript(ui.LBUTTONUP, "VAKARINESWITCH_OPTION")
+        end
     end
     return c
 end
@@ -1338,11 +1405,10 @@ local function show_settings()
     bg:EnableDrawFrame(1)
     bg:EnableScrollBar(0)
     bg:EnableHitTest(0)
-    bg:SetSkinName("blackbox_op_50")
+    bg:SetSkinName("blackbox_op_80")
     bg:ShowWindow(1)
-    c.box("headerBg", 5, 4, 310, 23, menu_tones.header)
     c.box("headerLine", 14, 27, 292, 1, menu_tones.divider)
-    c.text("header", 10, 6, 258, "VakarineSwitch  " .. version, "F2EFE6", 13)
+    c.text("header", 10, 5, 258, "VakarineSwitch", "B9D9EF", 15)
     c.button("close", 285, 2, 28, "X", true)
     local y = 30
     if view.missing then
@@ -1354,22 +1420,34 @@ local function show_settings()
     local current = view.current and view.current.name
         or (view.worn == "" and t("未装着", "Empty") or t("読み込み中", "Loading"))
     local wide = #current - select(2, current:gsub("[\128-\191]", "")) > (jp and 8 or 15)
-    c.icon("currentIcon", 13, y + 4, 30, view.current)
-    c.text("wornLabel", 49, y + 1, 104, t("装着中", "Equipped"), "C5CDD2")
-    c.text("current", 49, y + 18, wide and 260 or 109, current, "FFFFFF", 13)
-    local can_return = view.id and view.selected and not view.regular and (not view.missing or view.return_only) and not broken
-    c.button("returnNormal", wide and 8 or 161, y + (wide and 38 or 6), wide and 304 or 151,
-        view.regular and t("通常のネックレス装着中", "Regular equipped")
-            or t("通常のネックレスに戻す", "Equip regular necklace"), can_return)
-    y = draw_necklaces(c, y + (wide and 67 or 41))
+    -- On short screens give the open detail list priority over the equipment
+    -- summary. Keep the recovery warning and both section headers accessible.
+    local _, height = screen_size()
+    local summary = wide and 67 or 41
+    local extra = menu.section == "slots" and 183 or menu.section == "necklaces" and 153 or 0
+    if not height or extra == 0 or px(y + summary + 46 + 32 + extra + 68) <= height then
+        c.icon("currentIcon", 13, y + 4, 30, view.current)
+        c.text("wornLabel", 49, y + 1, 104, t("装着中", "Equipped"), "C5CDD2")
+        c.text("current", 49, y + 18, wide and 260 or 109, current, "FFFFFF", 13)
+        local can_return = view.id and view.selected and not view.regular and (not view.missing or view.return_only) and not broken
+        c.button("returnNormal", wide and 8 or 161, y + (wide and 38 or 6), wide and 304 or 151,
+            view.regular and t("通常のネックレス装着中", "Regular equipped")
+                or t("通常のネックレスに戻す", "Equip regular necklace"), can_return)
+        y = y + summary
+    end
+    y = draw_necklaces(c, y)
     y = draw_slots(c, y)
-    c.switch("lock", 7, y, t("位置固定", "Lock position"), layout.lock,
-        t("全キャラクター共通", "Shared by all characters"))
-    c.switch("sound", 163, y, t("成功音", "Success sound"), prefs.sound,
-        t("ON にすると成功音を1回再生します", "Turn on to preview the sound once"))
-    local h = y + 33
-    panel:Resize(320, h)
-    place(bg, 0, 0, 320, h)
+    if not height or px(y + 68) <= height then
+        c.switch("lock", 7, y, t("位置固定", "Lock bar"), layout.lock,
+            t("全キャラクター共通", "Shared by all characters"))
+        c.switch("sound", 163, y, t("成功音", "Sound"), prefs.sound,
+            t("ON にすると成功音を1回再生します", "Turn on to preview the sound once"))
+        y = y + 30
+    end
+    c.sizes(y)
+    local h = px(y + 38)
+    panel:Resize(px(320), h)
+    place(bg, 0, 0, px(320), h)
     near_bar(panel, bar:GetX(), h, false)
     panel:ShowWindow(1)
 end
@@ -1403,10 +1481,36 @@ function VAKARINESWITCH_SETTINGS()
     end
 end
 
+-- Restoring the HUD is independent of travel, queued swaps and recovery.
+local function refresh_bar()
+    layout_icons()
+    position()
+    paint_bar()
+    last_label, next_hp = nil, 0
+    if not zone or not zone.started then display_hp(nil) end
+    bar:ShowWindow(1)
+    place_settings()
+    if notice then
+        notice.w = nil
+        place_notice()
+    end
+end
+
 local function option_action(key)
     if not menu then return end
     if key == "close" then menu = nil; hide_surface(settings_name); return end
     if job then return end
+    for _, scale in ipairs(scales) do
+        if key == "size" .. scale then
+            if layout.ui_scale == scale then return end
+            local old = layout.ui_scale
+            layout.ui_scale = scale
+            if not save("layout", layout) then layout.ui_scale = old; return end
+            refresh_bar()
+            show_settings()
+            return
+        end
+    end
     if key == "necklaces" or key == "slots" then
         if menu.section == key then menu.section = nil else menu.section = key end
         menu.page = 1
@@ -1509,21 +1613,6 @@ local function depart()
     -- Some loading screens recreate the Lua state. Only a real departure arms a transfer.
     if (prefs.gearAuto or prefs.neckAuto) and cid == identity() then save("travel", travel) end
     hide_surface(settings_name)
-end
-
--- Restoring the HUD is independent of travel, queued swaps and recovery.
-local function refresh_bar()
-    position()
-    layout_icons()
-    paint_bar()
-    last_label, next_hp = nil, 0
-    if not zone or not zone.started then display_hp(nil) end
-    bar:ShowWindow(1)
-    place_settings()
-    if notice then
-        notice.w = nil
-        place_notice()
-    end
 end
 
 local function enter_zone(destination)
@@ -1682,7 +1771,10 @@ local function on_event(msg)
         return
     end
     if msg == "CHANGE_RESOLUTION" then
-        if prefs and not leaving and cid == identity() then refresh_bar() end
+        if prefs and not leaving and cid == identity() then
+            refresh_bar()
+            if menu then show_settings() end
+        end
         return
     end
     if msg == "MOVE_ZONE" then depart() else arrive(msg) end

@@ -8,11 +8,11 @@
 
 1. New Nexus Addons の設定で **Vakarine Equip 本体を OFF** にします。右クリックで自動着脱だけを切ると、バフの処理が残ることがあります。Auto Keeper の装備着脱とポーション解除も無効にします。
 2. ゲームを終了します。旧 Vakarine Helper と旧版の `_vakarineswitch-💧-*.ipf` は `data/` の外に退避し、テスト版 ZIP 内の `data/` と `addons/` をゲームの同名フォルダーに統合します。設定と復元記録は残してください。
-3. `data/_vakarineswitch-💧-v1.0.11.ipf` と **`addons/vakarineswitch/`** を確認し、ゲームを起動します。空フォルダーが展開されなかった場合は手動で作成してください。前提アドオンはありません。
+3. `data/_vakarineswitch-💧-v1.0.12.ipf` と **`addons/vakarineswitch/`** を確認し、ゲームを起動します。空フォルダーが展開されなかった場合は手動で作成してください。前提アドオンはありません。
 
 ## バーの操作
 
-**バーの位置と位置固定は、同じゲームフォルダーを使う全キャラクターで共通です。** 3つのスイッチ、対象部位、通常のネックレスの登録、成功音、復元記録はキャラクター別です。復讐やヴァカリネの恩恵がないキャラクターにもバーが表示されます。
+**バーの位置・位置固定・表示サイズは、同じゲームフォルダーを使う全キャラクターで共通です。** 3つのスイッチ、対象部位、通常のネックレスの登録、成功音、復元記録はキャラクター別です。復讐やヴァカリネの恩恵がないキャラクターにもバーが表示されます。
 
 新規導入時は画面左端から16、上から320の位置に表示されます。旧版から更新すると、共通設定がない場合に最初に読み込んだ保存済みの位置と固定状態を引き継ぎます。位置は左端の二本線で変更できます。画面の再初期化後はバーを再表示し、解像度が変わってはみ出した場合は、固定中でも画面内に戻します。
 
@@ -22,7 +22,7 @@
 | 鎧をクリック | 全身着脱を1回実行し、ネックレスが対象なら最後にアニマスを装着。右の ON/OFF はレイド入場後の自動着脱 |
 | ネックレスをクリック | アニマスを装着または付け直し。右の ON/OFF は入場後と退場後の自動実行 |
 | 白い小瓶をクリック | 黄色い斜線がある間、HP ポーションの継続回復を付与・更新時に解除 |
-| バーを右クリック | 通常のネックレスの登録・解除、通常のネックレスに戻す、復元、対象部位、位置固定、成功音 |
+| 歯車をクリック、またはバーを右クリック | 表示サイズ、通常のネックレスの登録・解除、通常のネックレスに戻す、復元、対象部位、位置固定、成功音 |
 
 **鎧ボタンで手動着脱する場合**は、全身着脱で下げた HP 率を保つため、自動スイッチが両方 OFF でも最後にアニマスを着けます。通常のネックレスからは直接アニマスに替え、アニマスを装着中なら同じ個体を付け直します。装着できるアニマスがない場合や候補が複数ある場合は元のネックレスを戻して理由を表示します。ネックレスを対象から外すと、鎧ボタンではネックレスを変更しません。
 
@@ -36,7 +36,11 @@
 - **斜線ありの間は低 HP でも継続回復を止めます。** 飲んだ瞬間の回復や既に起きた回復は残るため、HP が必ず45%以下に収まる保証はありません。HP・SP 複合回復、リバイブ、ヒールは対象外です。ポーションを自動で使用する機能はありません。
 - HP のオレンジは復讐の目安です。状態バフを取得できない場合は復讐の数値と HP 比率で判定します。通常は35%以下、ヴァカリネの恩恵が4つ以上なら45%以下です。
 
-## 右クリック設定
+## 設定
+
+歯車または右クリックで開き、**表示サイズ** で小・標準・大を選びます。新規導入時は「標準」、以前の設定を引き継いだときは「小」から始まります。位置を固定していてもサイズはすぐに反映されます。画面端での一時的な位置補正は保存位置に影響しません。
+
+自動着脱はアイコンの右のスライドスイッチで切り替えます。ON が橙色のときは他のアドオンと競合しているため休止中です。スイッチにカーソルを合わせると競合先を確認できます。所持品などのウィンドウをバーの手前に開けます。
 
 設定画面にはゲーム標準の半透明の黒い背景を使っています。見出しや部位、スイッチにカーソルを合わせると、その行が淡い金色になります。
 
@@ -74,15 +78,15 @@ VakarineSwitch is a team test build for Revenge users. All three switches start 
 
 1. Disable **Vakarine Equip itself** in New Nexus Addons. Disabling only its automatic gear changes can leave buff handling active. Disable overlapping gear and potion features in Auto Keeper.
 2. Close the game. Move Vakarine Helper and any older `_vakarineswitch-💧-*.ipf` outside `data/`. Merge the ZIP's `data/` and `addons/` directories into the game directory. Keep your settings and recovery files.
-3. Check for `data/_vakarineswitch-💧-v1.0.11.ipf` and **`addons/vakarineswitch/`**. Create the settings directory if your ZIP tool skipped it. Start the game. No other addon is required.
+3. Check for `data/_vakarineswitch-💧-v1.0.12.ipf` and **`addons/vakarineswitch/`**. Create the settings directory if your ZIP tool skipped it. Start the game. No other addon is required.
 
 ### Controls
 
-**All characters using the same game directory share the bar position and position lock** in `addons/vakarineswitch/layout.json`. Each character keeps separate switches, slot exclusions, necklace registration, sound preferences and recovery records. The bar also appears on characters without Revenge or Vakarine’s Grace.
+**All characters using the same game directory share the bar position, position lock and UI size** in `addons/vakarineswitch/layout.json`. Each character keeps separate switches, slot exclusions, necklace registration, sound preferences and recovery records. The bar also appears on characters without Revenge or Vakarine’s Grace.
 
 New installations start 16 pixels from the left and 320 pixels from the top. On upgrade, the first saved character layout loaded becomes the shared layout unless a shared file already exists. The bar reappears after a UI reset and moves back on screen after a resolution change, even when locked.
 
-- Drag the two lines on the left. Right-click the bar for settings, slot exclusions, position lock, sound, necklace registration and recovery.
+- Drag the two lines on the left. Click the gear or right-click the bar for UI size, slot exclusions, position lock, sound, necklace registration and recovery.
 - Click the armor to re-equip gear once. To help keep your HP percentage low, this manual action equips Animus last even with both automatic switches off. It goes straight from a regular necklace to Animus or re-equips the same Animus you were wearing. If no single usable Animus can be selected, it restores the original necklace and explains why. Excluding the necklace leaves it untouched.
 - The switch next to the armor controls automatic gear changes after raid entry. Turn on both switches to finish that automatic swap with Animus. The 13 slots include both weapon sets, armor, shoulder, belt, both bracelets and the necklace. Leave inventory space for all selected items.
 - Click the necklace to equip or refresh Animus. Its switch runs after raid entry and after returning to town or the field. For necklace-only JSR runs, use armor OFF and necklace ON. Refresh manually after a duel, statue buff or Lifeline as needed. Both switches ON combine the entry actions. Excluding the necklace from full gear does not disable the separate Animus action.
@@ -93,7 +97,11 @@ New installations start 16 pixels from the left and 320 pixels from the top. On 
 
 After a map change, the bar shows `HP --%` until the game sends `GAME_START_3SEC`. HP and gear checks begin then. Automatic swaps run once when equipment and inventory are ready. The addon checks every 0.2 seconds, up to 25 times over five seconds. A timeout, combat or a manual swap while waiting cancels that automatic swap.
 
-### Right-click settings
+### Settings
+
+Click the gear or right-click the bar to select **Small**, **Standard** or **Large** under **UI size**. New installations start at Standard. Existing layouts without a size start at Small. The change takes effect immediately, even when the bar is locked. Fitting the bar on screen preserves its saved position.
+
+Use the slide switches next to the equipment icons to toggle automatic swaps. An orange ON means another addon is blocking that action. Hover over the switch to identify the conflict. Game windows can cover the bar.
 
 The settings panel uses the game's translucent black menu background. Hover over a section heading, gear slot or switch to highlight it in pale gold.
 

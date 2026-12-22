@@ -34,6 +34,7 @@ local function window(name)
     function f:GetHeight() return self.h end
     function f:SetImage(key) self.image = key end
     function f:SetColorTone(tone) self.tone = tone end
+    function f:SetCheck(v) self.checked = v end
     function f:SetEnable(value) self.enabled = value end
     function f:EnableHitTest(value) self.hit = value end
     function f:SetTextTooltip(value) self.tooltip = value end
@@ -389,6 +390,70 @@ return function(source, names, json, client)
             end
         end
     end
+    for _, country in ipairs({"Japanese", "English"}) do
+        local s = start()
+        s.country = country
+        s.init()
+        assert(s.bar.w == 368 and s.bar.h == 30)
+        s.bar:SetPos(432, 570)
+        s.env.VAKARINESWITCH_DRAG_END()
+        s.click("settings")
+        local p = s.frames.vakarineswitch_options
+        assert(p and p.visible == 1 and p.w == 368)
+        assert(p.children.size115.text:find(country == "Japanese" and "標準" or "Standard"))
+        s.option("lock")
+        s.option("slots")
+        local function check(n)
+            s.option("size" .. n)
+            local function px(v) return math.floor((v * n + 50) / 100) end
+            assert(s.bar.w == px(320) and s.bar.h == px(26) and p.w == s.bar.w)
+            assert(s.bar.move == 0 and s.bar.x == math.min(432, 800 - px(320)))
+            assert(p.visible == 1 and p.children.NECKLabel.visible == 1)
+            assert(p.children["size" .. n .. "Fill"].tone == "FFC6D6DF")
+            in_bounds(p, 800, 600)
+            local controls = s.bar.children
+            local edge = 0
+            for _, key in ipairs({"grip", "hp", "gear", "gearAuto", "neck", "neckAuto", "pot", "settings"}) do
+                local b = controls[key]
+                assert(b.x == edge and b.y == 0 and b.h == s.bar.h, key)
+                edge = edge + b.w
+            end
+            assert(edge == s.bar.w)
+            for _, key in ipairs({"gearAuto","neckAuto"}) do
+                for _, scale in ipairs({100,115,130}) do
+                    local c = controls[key .. scale]
+                    assert(c.visible == (scale == n and 1 or 0))
+                    if n == scale then assert(c.hit == 0 and c.checked == 0 and c.x == controls[key].x) end
+                end
+            end
+            assert(s.sound == 0 and #s.requests == 0 and #s.removed == 0 and not s.log)
+            assert(not s.disk["settings_100.json"] and not s.disk["recovery_100.json"])
+        end
+        for _, n in ipairs({130,100,115,100,130}) do check(n) end
+        s.width, s.height = 640, 480
+        s.event("CHANGE_RESOLUTION")
+        in_bounds(p, 640, 480)
+        assert(p.children.NECKLabel.visible == 1)
+        s.option("slots")
+        assert(p.children.current.visible == 1)
+        s.readonly = true
+        s.option("size100")
+        assert(s.bar.w == 416 and p.children.size130Fill.tone == "FFC6D6DF")
+        s.readonly = false
+        s = start(s)
+        local layout = codec.decode(s.disk["layout.json"])
+        assert(layout.x == 432 and layout.y == 570 and layout.ui_scale == 130)
+        assert(s.bar.w == 416 and s.bar.x == 224 and s.bar.y == 446)
+        s.cid = "200"; s.event("GAME_START")
+        assert(s.bar.w == 416 and s.bar.move == 0 and #s.requests == 0)
+        s.click("gearAuto")
+        s.env.ADDONS.Rakka = {VAKARINE_HELPER = {}}
+        s.tick(0.6)
+        assert(s.bar.children.gearAuto130.checked == 1 and s.bar.children.gearAuto130.text:find("FFCE87"))
+        assert(s.bar.children.gearAuto.tooltip:find("Vakarine Helper"))
+        s.click("gearAuto")
+        assert(s.bar.children.gearAuto130.checked == 0 and #s.requests == 0)
+    end
     do
         local s, scans = start(), 0
         alternatives(s)
@@ -402,10 +467,10 @@ return function(source, names, json, client)
         local bg = c.background
         local function check_skin()
             assert(p.skin == "None" and p.order[1] == bg and bg.kind == "groupbox")
-            assert(bg.skin == "blackbox_op_50" and bg.hit == 0 and bg.draw == 1 and bg.scrollbar == 0)
+            assert(bg.skin == "blackbox_op_80" and bg.hit == 0 and bg.draw == 1 and bg.scrollbar == 0)
             assert(bg.visible == 1 and bg.w == p.w and bg.h == p.h and bg.x == 0 and bg.y == 0)
-            assert(c.headerBg.tone == "613D3024" and c.headerLine.tone == "76BFA47A")
-            assert(c.headerBg.hit == 0 and c.headerLine.hit == 0)
+            assert(c.header.text:find("B9D9EF") and c.headerLine.tone == "68D0C8B6")
+            assert(c.header.hit == 0 and c.headerLine.hit == 0)
         end
         local function hover(key, base)
             assert(c[key].tone == base and c[key].events[1] == "VAKARINESWITCH_OPTION")
@@ -415,7 +480,7 @@ return function(source, names, json, client)
             assert(c[key].tone == base)
         end
         check_skin()
-        hover("necklaces", "303D3024")
+        hover("necklaces", "00000000")
         hover("lock", "00000000")
         hover("sound", "00000000")
         assert(c.currentIcon.tone == "FFFFFFFF" and c.registeredIconBg.tone == "FFE7E1D1")
@@ -427,14 +492,14 @@ return function(source, names, json, client)
         assert(p.h > h and c.register.enabled == 0 and c.forget.enabled == 0)
         check_skin()
         hover("necklaces", "613D3024")
-        hover("slots", "303D3024")
+        hover("slots", "00000000")
         assert(c.candidate1.text:find("青いしずく") and c.candidate1Level.text:find("540"))
         assert(c.candidate1Check.visible == 1 and c.candidate2Level.text:find("480"))
         s.option("slots")
         assert(c.register.visible == 0 and c.candidate1.visible == 0 and c.NECKLabel.text:find("ネックレス"))
         assert(c.RH.y == c.LH.y and c.RH_SUB.y == c.LH_SUB.y and c.RH_SUB.y > c.RH.y)
         check_skin()
-        hover("necklaces", "303D3024")
+        hover("necklaces", "00000000")
         hover("slots", "613D3024")
         hover("NECK", "00000000")
         assert(c.NECKCheck.image == "hero_btn_check_on" and c.slotCount.text:find("13 / 13"))
@@ -560,9 +625,9 @@ return function(source, names, json, client)
         local s = start()
         local c = s.panel().children
         assert(s.sound == 0 and c.soundState.text:find("OFF"))
-        assert(c.soundTrack.tone == "FF090F12")
+        assert(c.soundTrack.checked == 0 and c.soundTrack.hit == 0 and c.soundTrack.skin == "skillability_trait_switch")
         s.option("sound")
-        assert(c.soundTrack.tone == "FF0E2023" and c.lockTrack.tone == "FF090F12")
+        assert(c.soundTrack.checked == 1 and c.lockTrack.checked == 0)
         assert(s.sound == 1 and c.soundState.text:find("ON") and #s.requests == 0)
         s.option("close"); s = start(s); s.panel()
         assert(s.sound == 1)
@@ -719,6 +784,10 @@ return function(source, names, json, client)
         s.destroy("vakarineswitch_notice"); s.init(); s.tick(0.6)
         s.result("アニマス未復帰")
         assert(s.bar.children.alert1.visible == 1 and s.disk["recovery_200.json"] == record)
+        s.option("size130")
+        assert(s.bar.children.alert1.x == s.bar.children.neck.x and s.bar.children.alert1.w == s.bar.children.neck.w)
+        assert(s.frames.vakarineswitch_notice.h == 34 and s.frames.vakarineswitch_notice.hit == 0)
+        assert(s.disk["recovery_200.json"] == record and #s.requests == 1)
         s.destroy("vakarineswitch_notice"); s.tick(0.3)
         s.result("アニマス未復帰")
         s.battle = 0; s.option("recover"); s.complete(); s.result("アニマス再装着")
@@ -980,14 +1049,14 @@ return function(source, names, json, client)
         s.disk["settings_100.json"] = old
         s.disk["settings_200.json"] = codec.encode({cid = "200", x = 17, y = 18, lock = false})
         s = start(s)
-        assert(s.bar.x == 576 and s.bar.y == 500 and s.bar.move == 0)
+        assert(s.bar.x == 480 and s.bar.y == 500 and s.bar.move == 0)
         local shared = codec.decode(s.disk["layout.json"])
-        assert(shared.x == 576 and shared.y == 500 and shared.lock == true)
-        for key in pairs(shared) do assert(key == "x" or key == "y" or key == "lock") end
+        assert(shared.x == 750 and shared.ui_scale == 100 and shared.y == 500 and shared.lock == true)
+        for key in pairs(shared) do assert(key == "x" or key == "y" or key == "lock" or key == "ui_scale") end
         assert(s.disk["settings_100.json"] == old)
         s.cid = "200"; s.event("GAME_START")
-        assert(s.bar.x == 576 and s.bar.y == 500 and s.bar.move == 0)
-        assert(s.bar.children.gearAuto.text:find("OFF") and s.bar.children.neckAuto.text:find("OFF"))
+        assert(s.bar.x == 480 and s.bar.y == 500 and s.bar.move == 0)
+        assert(s.bar.children.gearAuto100.text:find("OFF") and s.bar.children.neckAuto100.text:find("OFF"))
         assert(s.bar.children.slash.visible == 0)
         s.option("lock")
         s.option("slots")
@@ -995,7 +1064,7 @@ return function(source, names, json, client)
         s.bar:SetPos(219, 144); s.env.VAKARINESWITCH_DRAG_END()
         s.cid = "100"; s = start(s)
         assert(s.bar.x == 219 and s.bar.y == 144 and s.bar.move == 1)
-        assert(s.bar.children.gearAuto.text:find("ON") and s.bar.children.neckAuto.text:find("ON"))
+        assert(s.bar.children.gearAuto100.text:find("ON") and s.bar.children.neckAuto100.text:find("ON"))
         assert(s.bar.children.slash.visible == 1)
         s.click("gearAuto")
         local prefs = codec.decode(s.disk["settings_100.json"])
@@ -1006,22 +1075,23 @@ return function(source, names, json, client)
         local s = start()
         s.bar:SetPos(650, 595); s.env.VAKARINESWITCH_DRAG_END()
         s.option("lock")
-        assert(s.bar.x == 576 and s.bar.y == 574)
+        assert(s.bar.x == 432 and s.bar.y == 570)
         s.width, s.height = 0, 0
         s.event("CHANGE_RESOLUTION"); s.tick(0.6)
-        assert(codec.decode(s.disk["layout.json"]).x == 576)
+        assert(codec.decode(s.disk["layout.json"]).x == 432)
         s.width, s.height = 640, 480
         s.event("CHANGE_RESOLUTION")
-        assert(s.bar.x == 416 and s.bar.y == 454 and s.bar.move == 0)
+        assert(s.bar.x == 272 and s.bar.y == 450 and s.bar.move == 0)
         local panel = s.frames.vakarineswitch_options
         assert(panel.x + panel.w <= 640 and panel.y >= 0 and panel.y + panel.h <= 480)
         if client then
             s.scene_width, s.scene_height = 300, 200
             s.tick(0.6)
-            assert(s.bar.x == 376 and s.bar.y == 374)
+            assert(s.bar.x == 232 and s.bar.y == 370)
         end
         local corrected = codec.decode(s.disk["layout.json"])
-        assert(corrected.x == s.bar.x and corrected.y == s.bar.y and corrected.lock)
+        assert(corrected.x == 432 and corrected.y == 570 and corrected.lock)
+        s.width, s.height, s.scene_width, s.scene_height = 800, 600, nil, nil
         s.bar:SetPos(-500, 3000); s.tick(0.6)
         assert(s.bar.x == corrected.x and s.bar.y == corrected.y)
         s.option("lock")
@@ -1035,7 +1105,7 @@ return function(source, names, json, client)
         s.click("neckAuto"); s.move("raid"); s.complete()
         assert(#s.requests == 2)
         s.init(); s.event("GAME_START"); s.event("ZONE_ENTER_COMPLETE"); s.tick(0.6)
-        assert(s.bar.visible == 1 and s.bar.children.neckAuto.text:find("ON"))
+        assert(s.bar.visible == 1 and s.bar.children.neckAuto115.text:find("ON"))
         s.bar:ShowWindow(0); s.event("GAME_START_3SEC")
         assert(s.bar.visible == 1)
         s.bar:ShowWindow(0); s.tick(0.6)
@@ -1129,11 +1199,11 @@ return function(source, names, json, client)
     for mask = 0, 7 do
         local g, n, p = mask % 2 == 1, math.floor(mask / 2) % 2 == 1, mask >= 4
         local s = start()
-        for key, x in pairs({gear = 72, neck = 135, pot = 198, bottle = 203, slash = 199}) do
+        for key, x in pairs({gear = 78, neck = 192, pot = 306, bottle = 312, slash = 307}) do
             local pic = s.bar.children[key]
-            assert(pic.left == x and pic.x == x and pic.w + x <= 224 and pic.h + pic.y <= 26)
+            assert(pic.left == x and pic.x == x and pic.w + x <= 368 and pic.h + pic.y <= 30)
         end
-        assert(s.bar.children.gearAuto.text:find("OFF") and s.bar.children.slash.visible == 0)
+        assert(s.bar.children.gearAuto115.text:find("OFF") and s.bar.children.slash.visible == 0)
         if g then s.click("gearAuto") end
         if n then s.click("neckAuto") end
         if p then s.click("pot") end
@@ -1327,14 +1397,14 @@ return function(source, names, json, client)
     end
     s.bar:SetPos(990, -40); s.env.VAKARINESWITCH_DRAG_END()
     s.click("gearAuto"); s.option("lock"); s = start(s)
-    assert(s.bar.x == 576 and s.bar.y == 0 and s.bar.move == 0)
+    assert(s.bar.x == 432 and s.bar.y == 0 and s.bar.move == 0)
     -- A new character can have neither Revenge nor Vakarine bonuses.
     s.revenge = 0
     for _, e in pairs(s.worn) do e.RandomOption_1, e.RandomOption_2 = nil, nil end
     s.cid = "200"; s.event("GAME_START"); s.tick(0.3)
-    assert(s.bar.visible == 1 and s.bar.x == 576 and s.bar.y == 0)
+    assert(s.bar.visible == 1 and s.bar.x == 432 and s.bar.y == 0)
     assert(s.bar.children.hp.text:find("ffffff"))
-    assert(s.bar.children.gearAuto.text:find("OFF") and s.bar.move == 0)
+    assert(s.bar.children.gearAuto115.text:find("OFF") and s.bar.move == 0)
     s.country = "Korean"; s = start(s); s.click("neck"); s.complete(); s.result("Animus re-equipped")
     s.country = "Unknown"; s = start(s); s.battle = 1; s.click("gear"); s.result("in combat")
     print("PASS VakarineSwitch " .. (client and "with client helpers" or "with simulated session"))

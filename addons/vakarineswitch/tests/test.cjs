@@ -6,13 +6,24 @@ const { build } = require('../../../tools/build.cjs');
 const { open } = require('../../../tools/ipf.cjs');
 
 const { addon, files, prefix, manual } = build('vakarineswitch');
-assert.equal(path.basename(manual), '_vakarineswitch-💧-v1.0.11.ipf');
+assert.equal(path.basename(manual), '_vakarineswitch-💧-v1.0.12.ipf');
 const xml = files.get(prefix + 'vakarineswitch.xml')().toString();
 const lua = files.get(prefix + 'vakarineswitch.lua')().toString();
 assert(lua.includes('local version = "' + addon.fileVersion + '"'));
-assert.match(xml, /width="224" height="26"/);
+assert.match(xml, /width="320" height="26"/);
+assert.match(xml, /<layer layerlevel="101"\/>/);
+assert.doesNotMatch(xml, /topmostlayer="true"/);
+assert.match(xml, /<button name="settings"[^>]+skin="None"/);
+for (const key of ['gearAuto', 'neckAuto']) {
+  assert.match(xml, new RegExp('<button name="' + key + '"[^>]+skin="None"'));
+  for (const [scale, dimensions] of [[100, '38 22'], [115, '44 26'], [130, '50 29']]) {
+    const marker = xml.match(new RegExp('<checkbox name="' + key + scale + '"[^>]+>'))?.[0];
+    assert(marker?.includes('imagesize="' + dimensions + '"'), key + scale);
+    assert(marker.includes('hittest="false"') && marker.includes('skin="skillability_trait_switch"'));
+  }
+}
 assert.match(xml, /<picture name="slash"[^>]+hittest="false"/);
-const names = [...xml.matchAll(/<(?:button|picture|timer|richtext) name="(\w+)"/g)].map(m => m[1]);
+const names = [...xml.matchAll(/<(?:button|picture|timer|richtext|checkbox) name="(\w+)"/g)].map(m => m[1]);
 const quote = s => {
   assert(!s.includes(']======]'));
   return '[======[' + s + ']======]';
