@@ -11,7 +11,7 @@
 | アドオン | 主な機能 | 必要なもの | 手動導入用 ZIP |
 | --- | --- | --- | --- |
 | [CloverFinder RD](addons/cloverfinder_rd/README.md) | 特別な敵をマークと音で通知 | `acutil.lua`、`json.lua` | `cloverfinder_rd-v1.0.0-manual.zip` |
-| [Mini Addons RD](addons/mini_addons_rd/README.md)（試用版） | PT バフの絞り込み、所持品加工、週ボス・ヴェルニケ報酬など 49 項目 | Nexus 不要 | `mini_addons_rd-v0.20.0-manual.zip` |
+| [Mini Addons RD](addons/mini_addons_rd/README.md) · [English](addons/mini_addons_rd/README.en.md) · [한국어](addons/mini_addons_rd/README.ko.md) | PT バフの絞り込み、所持品加工、週ボス・ヴェルニケ報酬など 49 項目 | Nexus 不要 | `mini_addons_rd-v0.20.0-manual.zip` |
 | [Popup Quest Warp RD](addons/popupquestwarp_rd/README.md) | クエストの行き先、街の帰還石・スクロール、お気に入りを一覧表示 | コマンドのみ `acutil.lua` | `popupquestwarp_rd-v1.0.1-manual.zip` |
 | [SkipSwitch](addons/skipswitch/README.md) | NPC の会話送りとカードブックの確認省略を個別に切り替え | なし | `skipswitch-v1.1.0-manual.zip` |
 | [tpJoyExt RD](addons/tpjoyext_rd/README.md) | ゲームパッド用の40枠を上下2段に表示 | `tpUtil`（別途導入） | `tpjoyext_rd-v1.0.0-manual.zip` |
@@ -21,7 +21,7 @@
 
 ## インストール
 
-ゲームを終了し、旧版をお使いの場合は[リリースノート](#リリースノート)で移行手順を確認してください。導入方法は2通りです。
+ゲームを終了し、旧版をお使いの場合は各アドオンの説明書や[リリースノート](#リリースノート)で移行手順を確認してください。導入方法は2通りです。
 
 - **Addon Manager**　表のアドオン名で検索し、使いたいものをインストールします。
 - **手動導入**　[Releases](https://github.com/rinodrops/TOSAddon/releases) で公開済みのバージョンを確認し、該当する `-manual.zip` を展開します。中の `data/` と `addons/` をゲームの同名フォルダーに統合します。`source/` がある場合、ゲームにコピーする必要はありません。
@@ -31,38 +31,6 @@
 CloverFinder RD には、Addon Manager が導入する `release/lua/acutil.lua` と `release/lua/json.lua` が必要です。
 
 ## リリースノート
-
-### Mini Addons RD
-
-**v0.20.0 試用版**　[共通設定](addons/mini_addons_rd/README.md#共通設定と表示サイズ)で表示言語を自動・日本語・English・한국어から選べます。アカウント別に保存します。標準の PT 欄の変更で[バフの選択一覧](addons/mini_addons_rd/README.md#pt-バフの絞り込み)が空になる問題も修正しました。[原版から変わった点](addons/mini_addons_rd/README.md#原版から変わった点)もまとめました。言語切り替えと PT バフの修正は模擬試験済みで、実機未確認です。
-
-**v0.19.0 試用版**　**戦闘 → [ヴェルニケ報酬を自動受領](addons/mini_addons_rd/README.md#ヴェルニケ報酬を自動受領)** を追加しました。初期 OFF です。月曜 9 時以降に街で先週分を週 1 回要求します。未参加・受領済みの場合も要求することがあります。模擬試験済みで、実機未確認です。
-
-**v0.18.0 試用版**　**装備 → [ヘアアクセの条件保存](addons/mini_addons_rd/README.md#ヘアアクセの条件保存)** を追加しました。初期 OFF です。自動付与条件に名前を付け、標準画面で呼び出せます。適用後は今回の回数を入力して手動で開始します。模擬試験済みで、実機未確認です。
-
-**v0.17.0 試用版**　**装備 → [ステータス付与の反復](addons/mini_addons_rd/README.md#ステータス付与の反復)** を追加しました。初期 OFF です。装備管理で目標ランクと最大回数を選び、素材ごとの最大消費量を確認して開始します。失敗や結果不明で停止します。模擬試験済みで、実機未確認です。
-
-**v0.16.0 試用版**　**戦闘 → [入場前に RP を補充](addons/mini_addons_rd/README.md#入場前に-rp-を補充)** を追加しました。初期 OFF です。街で入場画面を開くと、満タンに必要な数だけ 10 RP のエクトナイトを使います。入場を取りやめても素材は戻りません。模擬試験済みで、実機未確認です。
-
-**v0.15.0 試用版**　**装備 → [コインの自動使用](addons/mini_addons_rd/README.md#コインの自動使用)** を追加しました。初期 OFF です。対象は女神の証（サウレ）の額面付き7種です。「所持分も含む」を選ぶと、街への入場時や設定変更後にバッグの対象品も使います。模擬試験済みで、実機未確認です。
-
-**v0.14.0 試用版**　**戦闘 → 少人数入場の確認を省略** を追加しました。初期 OFF です。通常の自動マッチング中に「4人以下入場」を押したときだけ、最後の確認を省きます。Indun Panel の自動同意を優先します。模擬試験済みで、実機未確認です。
-
-**v0.13.0 試用版**　**画面 → 女神の加護** に[二段階の自動奉納](addons/mini_addons_rd/README.md#女神の加護の自動奉納)を追加しました。初期 OFF です。有効にするとゲーム内のシルバーを消費します。既定は 20 倍を 10 回、その後 1 倍で連続奉納です。各段階を個別に無効にできます。模擬試験済みで、実機未確認です。
-
-**v0.12.0 試用版**　女神の加護の自動表示、チーム倉庫へのカーソル移動、「街のラガナを隠す」を追加しました。すべて初期 OFF です。この版では奉納や会話の決定は手動です。3 項目は模擬試験済みで、実機未確認です。[使い方と制限](addons/mini_addons_rd/README.md#街で使う-3-つの機能)
-
-**v0.11.0 試用版**　**戦闘 → 週ボス報酬** に「自動受領」と「1段目を残す」を追加しました。どちらも初期 OFF です。週と受領状況を確認できた報酬だけを 1 件ずつ処理します。受領処理は模擬試験済みで、実機未確認です。[対象と停止方法](addons/mini_addons_rd/README.md#週ボス報酬)
-
-**v0.10.2 試用版**　Mini RD の右横にあった商店ボタンを一時的に隠す × を廃止しました。表示の切り替えは **ボタン → 街で商店ボタンを表示** にまとめました。現在の ON/OFF はそのまま引き継ぎます。模擬試験済みで、実機未確認です。[操作と設定](addons/mini_addons_rd/README.md)
-
-**v0.10.1 試用版**　CH 切替窓を 5 列にし、クラペダの 10 CH を 2 段に収めました。**画面 → CH 窓のサイズ** で本体と別に小・標準・大を選べます。更新時は本体のサイズを引き継ぎます。人数が変わったときは該当する CH の表示だけを更新します。模擬試験済みで、実機未確認です。[操作と設定](addons/mini_addons_rd/README.md#ch-切替の常設窓)
-
-**v0.10.0 試用版**　「画面」に4列の CH 切替窓を追加しました。「交流」ではグループチャット切替、一部のシステム通知の非表示、フィールドボス通知、バウバス通知を個別に選べます。v0.9.1 の設定を引き継ぎ、追加した 5 項目はすべて OFF で始まります。通知は自分のチャット欄にだけ表示します。実機ではクラペダの 10 CH が 3 段になることを確認しました。[操作・制限と移行](addons/mini_addons_rd/README.md) ・ [出典](NOTICE.md#mini-addons-rd)
-
-**v0.9.1 試用版**　チャットのリンクボタンを使うと入力内容が下にずれる問題に対応しました。標準の外枠を保ち、宛先が長く入力欄が狭いときは追加ボタンを一時的に隠します。設定と PT バフ選択のタブは、文字と下線の中心を固定しました。v0.9.0 の設定は引き継がれます。実機試用ではチャット欄とタブに問題は見られませんでした。[操作・制限と移行](addons/mini_addons_rd/README.md) ・ [出典](NOTICE.md#mini-addons-rd)
-
-**v0.9.0 試用版**　「装備」にオプション数値表と製造素材・数量の設定、「戦闘」に週ボスのビルド集計を追加しました。「交流」から追加チャット窓の移動範囲、メンバー情報、チャットのリンクボタンを選べます。全 33 項目とも Nexus は不要です。v0.8.0 の設定を維持し、追加 6 項目は OFF で始まります。再抽選・製造の確定と本文の送信は手動です。
 
 ### CloverFinder RD
 
@@ -129,7 +97,7 @@ Select an addon name to open its English guide.
 | Addon | What it does | Requires | Manual ZIP |
 | --- | --- | --- | --- |
 | [CloverFinder RD](addons/cloverfinder_rd/README.md#english) | Marks special enemies and plays a sound | `acutil.lua` and `json.lua` | `cloverfinder_rd-v1.0.0-manual.zip` |
-| [Mini Addons RD](addons/mini_addons_rd/README.md#english) (preview) | 49 options including party buff filters, weekly boss and Velnice rewards | No Nexus dependency | `mini_addons_rd-v0.20.0-manual.zip` |
+| [Mini Addons RD](addons/mini_addons_rd/README.en.md) · [日本語](addons/mini_addons_rd/README.md) · [한국어](addons/mini_addons_rd/README.ko.md) | 49 options including party buff filters, weekly boss and Velnice rewards | No Nexus dependency | `mini_addons_rd-v0.20.0-manual.zip` |
 | [Popup Quest Warp RD](addons/popupquestwarp_rd/README.md#english) | Lists quest destinations, town stones, scrolls and favorite maps | `acutil.lua` for commands only | `popupquestwarp_rd-v1.0.1-manual.zip` |
 | [SkipSwitch](addons/skipswitch/README.md#english) | Toggles NPC dialogue advancement and card book prompts independently | None | `skipswitch-v1.1.0-manual.zip` |
 | [tpJoyExt RD](addons/tpjoyext_rd/README.md#english) | Displays 40 gamepad quickslots in two rows | `tpUtil` (install separately) | `tpjoyext_rd-v1.0.0-manual.zip` |
@@ -139,7 +107,7 @@ Every installed IPF filename includes **💧**. The **RD** suffix identifies for
 
 ### Installation
 
-Close the game first. If you use an older addon, check the [release notes](#release-notes) for migration instructions. Choose one installation method.
+Close the game first. If you use an older addon, check its guide or the [release notes](#release-notes) for migration instructions. Choose one installation method.
 
 - **Addon Manager** — Search for the addon by its name in the table and install it.
 - **Manual installation** — Check [Releases](https://github.com/rinodrops/TOSAddon/releases) for published versions. Download the matching `-manual.zip`, extract it and merge the `data/` and `addons/` folders into the matching folders in your game directory. Leave any `source/` folder outside the game directory.
@@ -149,38 +117,6 @@ Close the game first. If you use an older addon, check the [release notes](#rele
 CloverFinder RD requires `release/lua/acutil.lua` and `release/lua/json.lua`. Addon Manager supplies both files.
 
 ### Release notes
-
-#### Mini Addons RD
-
-**v0.20.0 preview** adds a [language selector](addons/mini_addons_rd/README.md#display-language) under the gear. Choose Auto, Japanese, English or Korean per account. The [party buff filter](addons/mini_addons_rd/README.md#party-buff-filter) now follows the updated party window rules, fixing an empty picker. Both changes have been tested in simulations only. See [changes from the original](addons/mini_addons_rd/README.md#changes-from-the-original).
-
-**v0.19.0 preview** adds [Velnice auto-claim](addons/mini_addons_rd/README.md#velnice-auto-claim) under **Battle**. It starts off. From Monday 09:00 server time, RD requests last week's reward in town once per week. It may send a request even if you skipped the week or already claimed. Tested in simulations only.
-
-**v0.18.0 preview** adds [Hair enchant presets](addons/mini_addons_rd/README.md#hair-enchant-presets) under **Gear**. It starts off. Save named conditions, apply them in the standard window, enter a new attempt count and start manually. Tested in simulations only.
-
-**v0.17.0 preview** adds [Repeat stat upgrades](addons/mini_addons_rd/README.md#repeat-stat-upgrades) under **Gear**. It starts off. Choose a target rank and attempt limit, then confirm the maximum costs in the equipment manager. A failed or unverified attempt stops the run. Tested in simulations only.
-
-**v0.16.0 preview** adds [Refill RP before entry](addons/mini_addons_rd/README.md#refill-rp-before-entry) under **Battle**. The switch starts off. Opening the entry window in town spends enough 10 RP Ectonite to fill your relic. Canceling entry does not return the materials. Tested in simulations only.
-
-**v0.15.0 preview** adds [Auto-use coins](addons/mini_addons_rd/README.md#auto-use-coins) under **Gear**. This option starts off and covers seven Saule certificate denominations. **Include held** also uses eligible coins already in your inventory on town entry or after setup. Tested in simulations only.
-
-**v0.14.0 preview** adds [Skip short-party prompt](addons/mini_addons_rd/README.md#short-party-entry) under **Battle**. The switch starts off. It skips the last confirmation only when you click the button during regular auto matching. Indun Panel keeps its own automatic consent. Tested in simulations only.
-
-**v0.13.0 preview** adds [two-stage Goddess' Grace offers](addons/mini_addons_rd/README.md#two-stage-goddess-grace-offers). Auto-offer starts off and spends silver when enabled. The default sequence makes ten offers at 20× and continues at 1×. Each stage has its own switch. Only simulations have been run.
-
-**v0.12.0 preview** adds automatic display of Goddess' Grace, initial focus on Team Storage and the Hide Ragana option. All three start off and have simulation coverage only. Bids and dialog confirmation are manual in that version. [Details](addons/mini_addons_rd/README.md#english)
-
-**v0.11.0 preview** adds **Auto-claim** and **Keep the first tier** under **Battle → Weekly boss rewards**. Both start off. RD checks the week and eligibility before claiming one reward at a time. The new controls have simulation coverage and await in-game testing. [Scope and controls](addons/mini_addons_rd/README.md#weekly-boss-rewards)
-
-**v0.10.2 preview** removes the × next to Mini RD that temporarily hid the shop shortcuts. Use **Tools → Shop buttons in town** to show or hide them. The update keeps your saved choice. This change has simulation coverage and awaits in-game testing. [Settings](addons/mini_addons_rd/README.md#english)
-
-**v0.10.1 preview** fits Klaipeda’s ten channels into two rows of five. Choose **Small**, **Standard** or **Large** under **HUD → CH window size**. The switcher inherits your current UI size on upgrade and saves its own size from then on. Population changes update only the affected entries. These changes have simulation coverage and await in-game testing. [Settings](addons/mini_addons_rd/README.md#english)
-
-**v0.10.0 preview** adds a four-column channel switcher to HUD. Chat gains group switching, a system message filter and separate local alerts for field bosses and Baubas. Updates preserve v0.9.1 settings. All five additions start off. In-game testing showed that the ten channels in Klaipeda took three rows. [Installation and limitations](addons/mini_addons_rd/README.md#english)
-
-**v0.9.1 preview** keeps chat text and links inside the original input bar. The extra buttons hide when a long recipient leaves too little room to type. The settings and party buff tabs now center their labels over the underline independently of mouse state. Existing settings carry over. An in-game check found no further chat alignment or tab movement issues. [Installation and limitations](addons/mini_addons_rd/README.md#english)
-
-**v0.9.0 preview** adds option ranges, a crafting helper, weekly boss builds and a Chat tab with three switches for popup placement, member info and link buttons. All 33 options work independently of Nexus. Updates from v0.8.0 keep your preferences and start all six new switches off. You confirm rolls, start crafting and send messages yourself.
 
 #### CloverFinder RD for special enemies
 

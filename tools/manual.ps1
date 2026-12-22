@@ -28,6 +28,9 @@ if ($Id -in @('cloverfinder_rd', 'popupquestwarp_rd', 'mini_addons_rd')) {
     [IO.File]::WriteAllText($single, $json, [Text.UTF8Encoding]::new($false))
     $files['source/addons.json'] = $single
     if ($Id -eq 'mini_addons_rd') {
+        foreach ($guide in @('README.en.md', 'README.ko.md')) {
+            $files["source/addons/$Id/$guide"] = Join-Path $root "addons/$Id/$guide"
+        }
         $files['source/NOTICE.md'] = Join-Path $root 'NOTICE.md'
     }
 }
