@@ -9,7 +9,7 @@ const { open } = require('../../../tools/ipf.cjs');
 
 const id = 'mini_addons_rd';
 const { files, prefix, manual } = build(id);
-assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.14.0.ipf');
+assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.15.0.ipf');
 assert.equal(files.size, 2);
 const source = files.get(prefix + id + '.lua')().toString();
 assert.doesNotMatch(source, /RequestBidFieldBossWorldEvent|GODPROTECTION_AUTO_START|world\.Leave|control\.Dialog(?:Item)?Select\s*\(\s*\d|session\.SetSelectDlgList/);
@@ -33,7 +33,9 @@ const query = 'ui.Chat("/memberinfo " .. name)';
 assert.equal(source.split(query).length, 2);
 assert.doesNotMatch(source, /ReqUnderstaffEnterAllowMode|ui\.MsgBox|indun_panel_understaff_req\s*=[^=]|Indun_panel_understaff_allow\s*\(/);
 const readOnly = source.replace(/\bnx\.indun_panel_understaff_req\b|_G\.Indun_panel_understaff_allow\b/g, '');
-assert.doesNotMatch(readOnly.replace(query, ''), /Indun_panel_|INVENTORY_TOTAL_LIST_GET|ICON_USE|UseByGUID|DialogTransaction|BroadMsg|inventory_accpropinv|g_invenTypeStrList|ReqChangeProperty|RequestWeeklyBossRankingInfoList|CRAFT_DETAIL_CRAFT_EXEC|ui\.Chat\s*\(|RUN_GAMEEXIT_TIMER|loadstring|dofile\(/i);
+const coinUse = 'INV_ICON_USE(inv)';
+assert.equal(source.split(coinUse).length, 2);
+assert.doesNotMatch(readOnly.replace(query, '').replace(coinUse, ''), /Indun_panel_|INVENTORY_TOTAL_LIST_GET|ICON_USE|UseByGUID|DialogTransaction|BroadMsg|inventory_accpropinv|g_invenTypeStrList|ReqChangeProperty|RequestWeeklyBossRankingInfoList|CRAFT_DETAIL_CRAFT_EXEC|ui\.Chat\s*\(|RUN_GAMEEXIT_TIMER|loadstring|dofile\(/i);
 
 const quote = text => {
   assert(!text.includes(']======]'));
@@ -56,7 +58,8 @@ function fixtures(base) {
     407247: ['shared.ipf/script/lib_recipe.lua'],
     340085: ['addon.ipf/indun_editmsgbox/indun_editmsgbox.lua'],
     362229: ['addon.ipf/solo_d_timer/solo_d_timer.lua', 'addon.ipf/bgmplayer/bgmplayer.lua'],
-    418851: ['addon.ipf/indunenter/indunenter.lua', 'addon.ipf/indunenter/indunenter.xml'],
+    418851: ['addon.ipf/indunenter/indunenter.lua', 'addon.ipf/indunenter/indunenter.xml', 'ui.ipf/uiscp/base.lua',
+      'addon.ipf/inventory/inventory.lua', 'shared.ipf/script/sharedscript.lua'],
     411371: ['ui.ipf/uiscp/zoneinst_lib.lua', 'addon.ipf/godprotection/godprotection.lua'],
     417448: ['addon.ipf/minimized_godprotection_button/minimized_godprotection_button.lua'],
     413920: ['addon.ipf/chat_grouplist/chat_grouplist.lua'],
@@ -64,16 +67,16 @@ function fixtures(base) {
     378067: ['addon.ipf/charbaseinfo1_my/charbaseinfo1_my.xml', 'addon.ipf/weeklyboss_reward/weeklyboss_reward.xml'],
     383844: ['addon.ipf/weeklyboss_reward/weeklyboss_reward.lua'],
     389073: ['shared.ipf/script/shared_item_relic.lua'],
-    417421: ['addon.ipf/dialogselect/dialogselect.lua', 'addon.ipf/notice/notice.lua', 'addon.ipf/itemcraft/itemCraft.lua', 'addon.ipf/party/party.lua', 'addon.ipf/reroll_item/reroll_item.lua',
+    417421: ['ui.ipf/baseskinset/itemicon.xml', 'addon.ipf/dialogselect/dialogselect.lua', 'addon.ipf/notice/notice.lua', 'addon.ipf/itemcraft/itemCraft.lua', 'addon.ipf/party/party.lua', 'addon.ipf/reroll_item/reroll_item.lua',
       'addon.ipf/induninfo/induninfo.lua', 'addon.ipf/questinfoset_2/questinfoset_2.lua', 'addon.ipf/buff_separatedlist/buff_separatedlist.xml',
       'addon.ipf/restart/restart.lua', 'addon.ipf/headsupdisplay/headsupdisplay.lua',
       'addon.ipf/raid_record/raid_record.xml', 'addon.ipf/raid_record/raid_record.lua',
       'ui.ipf/baseskinset/skillability_trait_controls.xml'],
     417551: ['addon.ipf/induninfo_class_selector/induninfo_class_selector.lua', 'ui.ipf/uiscp/lib_ui.lua', 'addon.ipf/sysmenu/sysmenu.xml', 'ui.ipf/baseskinset/baseskinset.xml'],
     417731: ['ui.ipf/baseskinset/sacred_frame.xml'],
-    417723: ['shared.ipf/script/sharedscript.lua', 'addon.ipf/chatframe/chatframe.lua', 'addon.ipf/common_skill_enchant/common_skill_enchant.lua', 'addon.ipf/partyinfo/partyinfo.lua', 'ui.ipf/uixml/controlset.xml',
+    417723: ['addon.ipf/chatframe/chatframe.lua', 'addon.ipf/common_skill_enchant/common_skill_enchant.lua', 'addon.ipf/partyinfo/partyinfo.lua', 'ui.ipf/uixml/controlset.xml',
       'addon.ipf/channel/channel.lua', 'addon.ipf/systemoption/systemoption.lua', 'addon.ipf/sysmenu/sysmenu.lua',
-      'addon.ipf/petcommand/petcommand.lua', 'addon.ipf/inventory/inventory.lua', 'shared.ipf/script/inventory_item_tags.lua']
+      'addon.ipf/petcommand/petcommand.lua', 'shared.ipf/script/inventory_item_tags.lua']
   };
   for (const [rev, names] of Object.entries(wanted)) {
     const archive = open(path.join(base, 'patch', rev + '_001001.ipf')).files;
@@ -206,7 +209,18 @@ if (process.argv[2]) {
   for (const name of ['understaffEnterAllowBtn', 'smallUnderstaffEnterAllowBtn']) {
     assert.match(entry, new RegExp('name="' + name + '"[^>]+LBtnUpScp="INDUNENTER_REQ_UNDERSTAFF_ENTER_ALLOW"'));
   }
+  const shared = data['shared.ipf/script/sharedscript.lua'].src;
+  assert.match(shared, /SEASON_COIN_PREFIX_NAME = 'SauleCertificateCoin'/);
+  assert.match(shared, /return 1000000, '11202091'/);
+  for (const value of ['1p', '100p', '1000p', '5000p', '10000p', '50000p', '1M']) {
+    assert(data['ui.ipf/baseskinset/itemicon.xml'].src.includes('name="icon_item_SauleCertificateCoin_' + value + '"'));
+  }
+  const base = data['ui.ipf/uiscp/base.lua'].src;
   const helpers = [
+    'function TEST_COINS()',
+    select(base, /^ function RUN_CLIENT_SCP\(invItem\)[^]*?^ function INV_ICON_USE\(invItem\)[^]*?^ end\b/m),
+    ...functions(stock('inventory'), 'IS_TEMP_LOCK'),
+    'end',
     'function TEST_UNDERSTAFF()',
     ...functions(stock('indunenter'), 'INDUNENTER_REQ_UNDERSTAFF_ENTER_ALLOW', '_INDUNENTER_REQ_UNDERSTAFF_ENTER_ALLOW',
       'INDUNENTER_UNDERSTAFF_BTN_ENABLE', 'INDUNENTER_CHECK_UNDERSTAFF_MODE_WITH_PARTY', 'INDUNENTER_AUTOMATCH_TYPE'),
@@ -278,7 +292,8 @@ if (process.argv[2]) {
   const nexus = Object.entries(addons).find(([k]) => k.endsWith('/_nexus_addons.lua'));
   if (nexus) {
     const callbacks = [
-      ...functions(nexus[1].src, 'No_check_SELECT_ZONE_MOVE_CHANNEL', 'Archeology_helper_DRAW_CHAT_MSG', 'Indun_panel_CHAT_SYSTEM', 'Indun_panel_understaff_allow'),
+      ...functions(nexus[1].src, 'No_check_SELECT_ZONE_MOVE_CHANNEL', 'Archeology_helper_DRAW_CHAT_MSG', 'Indun_panel_CHAT_SYSTEM', 'Indun_panel_understaff_allow',
+        'Inventory_plus_invtree_MSG', 'Pick_item_tracker_ITEMMSG_ITEM_COUNT'),
       select(nexus[1].src, /^function Inventory_plus_on\([^]*?^function Inventory_plus_merge_set\([^]*?^end\b/m),
       select(nexus[1].src, /^local INV_PLUS_PIC = [^]*?^function Inventory_plus_INV_FIXED_APPLY_FILTER\([^]*?^end\b/m),
       select(nexus[1].src, /^function Indun_panel_always_init\([^]*?^end\b/m),

@@ -41,6 +41,17 @@ for _, page in ipairs(pages) do
     for i = 2, #page do keys[#keys + 1] = page[i] end
 end
 local messages = {
+    coins = {"コインの自動使用", "Auto-use coins", "코인 자동 사용"},
+    coin_use = {"街で自動使用", "Auto-use in town", "마을에서 자동 사용"},
+    coin_scope = {"対象範囲", "Scope", "사용 범위"},
+    coin_new = {"新規取得分", "New only", "새로 획득"},
+    coin_all = {"所持分も含む", "Include held", "보유분 포함"},
+    coin_target = {"女神の証（サウレ）の額面付き7種", "Saule certificates · 7 denominations", "여신의 증표(사울레) 7종"},
+    coin_new_hint = {"街で新たに取得した分だけを使います。", "Only new coins received in town.", "마을에서 새로 얻은 코인만 사용합니다."},
+    coin_mix_hint = {"所持分とまとまった場合は使いません。", "Stacks merged with old coins are skipped.", "기존 보유분과 합쳐지면 사용하지 않습니다."},
+    coin_all_hint = {"街への入場時と設定変更後に所持分も使用。", "Includes coins held on arrival or setup.", "마을 입장 및 설정 변경 시 보유분도 사용합니다."},
+    coin_close_hint = {"設定変更後は Mini RD を閉じると開始。", "Close Mini RD to apply changes.", "설정 변경 후 Mini RD를 닫으면 시작합니다."},
+    coin_stopped = {"処理を停止しました。再開は OFF → ON。", "Stopped. Switch off and on to resume.", "중단됨. 껐다 켜면 다시 시작합니다."},
     goddess = {"女神の加護", "Goddess' Grace", "여신의 가호"},
     show_goddess = {"自動表示", "Auto-open", "자동 표시"},
     bet_enabled = {"自動奉納", "Auto-offer", "자동 봉헌"},
@@ -366,6 +377,7 @@ end
 local function defaults()
     local options = {version = 2, paused = false, zoom = 336, ui_scale = 115, channel_scale = 115, party_ids = ""}
     options.weekly_boss_reward, options.keep_first, options.reward_week = false, false, "previous"
+    options.coin_use, options.coin_scope = false, "new"
     options.bet_enabled, options.bet_first, options.bet_second = false, true, true
     options.bet_rate1, options.bet_count1 = 20, 10
     options.bet_rate2, options.bet_count2 = 1, 99999998
@@ -508,6 +520,10 @@ local function load_prefs()
         end
     end
     if data.version == 2 then
+        if not state.recovered and (data.coin_scope == "all" or data.coin_scope == "new") then
+            valid.coin_scope = data.coin_scope
+            valid.coin_use = data.coin_use == true
+        end
         -- Only RD can opt in. Incomplete or recovered settings cannot authorize a claim.
         if data.reward_week == "previous" or data.reward_week == "current" then
             valid.reward_week = data.reward_week
@@ -679,6 +695,7 @@ end
 
 local features = {}
 local rewards = {}
+local coins = {}
 local function hide(frame, name)
     local c = child(frame, name)
     if c then c:ShowWindow(0) end
@@ -1854,6 +1871,10 @@ do
     end
 
     function MINI_ADDONS_RD_MATERIAL_CHANGED(_, msg)
+        if state.coins and msg and msg:match("^INV_ITEM_") then
+            state.coins.dirty = true
+            if msg == "INV_ITEM_LIST_GET" then state.coins.reload = true end
+        end
         state.material_checked = nil
         if msg and msg ~= "ACCOUNT_UPDATE" then state.bag_dirty = true end
     end
@@ -2130,7 +2151,8 @@ do
         end
     end
 
-    function MINI_ADDONS_RD_BAG_CHANGED()
+    function MINI_ADDONS_RD_BAG_CHANGED(_, msg)
+        if state.coins and msg == "INV_REARRANGE_RESULT" then state.coins.reload = true end
         state.bag_dirty = true
     end
 
@@ -2340,6 +2362,7 @@ end
 
 local function stop_all()
     state.active = false
+    state.coins, state.coin_entry = nil, nil
     for _, key in ipairs(keys) do stop(key) end
 end
 
@@ -4586,6 +4609,208 @@ do
 end
 end
 
+-- Keep observations local to one character in one town. A pickup reports a
+-- type and quantity, while the native use path takes a whole inventory GUID.
+do
+    local values = {1, 100, 1000, 5000, 10000, 50000, 1000000}
+    local busy = {"warehouse", "accountwarehouse", "exchange", "exchangeagreebox", "market", "market_sell",
+        "market_cabinet", "shop", "earthtowershop", "personal_shop_target", "personal_shop_register",
+        "godprotection", "silver_gacha"}
+
+    local function denomination(id)
+        if not id or id < 11202085 or id > 11202091 or id % 1 ~= 0 then return end
+        local value = values[id - 11202084]
+        local cls = GetClassByType("Item", id)
+        if cls and cls.ClassName == "SauleCertificateCoin_" .. value .. "p" then return value end
+    end
+
+    local function identity()
+        if tostring(session.loginInfo.GetAID()) ~= state.aid or not shops_allowed() or map_type() ~= "City" then return end
+        local player = session.GetMySession()
+        local cid = player and tostring(player:GetCID())
+        if cid and cid:match("^%d+$") and cid ~= "0" then return cid .. "/" .. session.GetMapName() end
+    end
+
+    local function blocked()
+        if state.bet or state.bet_start or state.bet_opening or state.view == "coins" then return true end
+        for _, name in ipairs(busy) do
+            local frame = ui.GetFrame(name)
+            if frame and frame:IsVisible() ~= 0 then return true end
+        end
+        local stats = info.GetStat(session.GetMyHandle())
+        return not stats or not stats.HP or stats.HP <= 0
+    end
+
+    local function snapshot()
+        local bag = session.GetInvItemList()
+        local ids = bag:GetGuidList()
+        local stacks = {}
+        for i = 0, ids:Count() - 1 do
+            local guid = ids:Get(i)
+            local inv = bag:GetItemByGuid(guid)
+            if not inv then return end
+            local value = denomination(inv.type)
+            if value and inv.count > 0 and inv:GetIESID() == guid then
+                stacks[guid] = {guid = guid, id = inv.type, count = inv.count, value = value}
+            end
+        end
+        return stacks
+    end
+
+    local function stop()
+        state.coins, state.coin_entry = nil, nil
+        state.coin_error, state.redraw = true, true
+    end
+
+    function coins.change(arg)
+        local key, value
+        if arg == "coin_use" then
+            key, value = arg, not prefs.coin_use
+        elseif arg == "coin_new" or arg == "coin_all" then
+            key, value = "coin_scope", arg:sub(6)
+            if prefs.coin_scope == value then return end
+        else return end
+        local pending = state.coins and state.coins.pending
+        if not commit_changes({{key = key, after = value}}) then return stop() end
+        state.coins = nil
+        if not prefs.coin_use then state.coin_error = nil
+        elseif pending then return stop() end
+        state.coin_setup = prefs.coin_use
+        state.coin_entry = prefs.coin_use and prefs.coin_scope == "all" and not prefs.paused
+    end
+
+    local function pickup(run, id, count)
+        if not denomination(id) or not count or count <= 0 or count % 1 ~= 0 then return end
+        if identity() ~= run.owner or state.reward_run or blocked() then run.reload = true return end
+        -- Duplicate messages never add quantities or extend a matching window.
+        local old, now = run.picks[id], imcTime.GetAppTime()
+        if not old or old.until_time < now then run.picks[id] = {count = count, until_time = now + 2}
+        elseif old.count ~= count then old.count = 0 end
+        run.dirty = true
+    end
+
+    function MINI_ADDONS_RD_COIN_PICK(_, _, id, count)
+        local run = state.coins
+        if run and not pcall(pickup, run, tonumber(id), tonumber(count)) then stop() end
+    end
+
+    -- Either the inventory change or ITEM_PICK can arrive first. Ambiguous
+    -- matches, transfers and old stacks never qualify as a new-only pickup.
+    local function reconcile(run, bag, now)
+        for id, pick in pairs(run.picks) do
+            if now > pick.until_time then run.picks[id] = nil end
+        end
+        for id, change in pairs(run.changes) do
+            local stack = bag[change.guid]
+            if now > change.until_time or not stack or stack.count ~= change.count then run.changes[id] = nil end
+        end
+        for guid, stack in pairs(bag) do
+            local old = run.bag[guid]
+            if not old or stack.count > old.count and prefs.coin_scope == "all" then
+                local id = stack.id
+                stack.added = stack.count - (old and old.count or 0)
+                stack.until_time = now + 2
+                if run.changes[id] then stack.added = 0 end
+                run.changes[id] = stack
+            end
+        end
+        run.bag = bag
+        for id, change in pairs(run.changes) do
+            local pick = run.picks[id]
+            if pick then
+                if change.added == pick.count and pick.count > 0 then
+                    run.queue[change.guid] = change
+                end
+                run.changes[id], run.picks[id] = nil, nil
+            end
+        end
+    end
+
+    local function balance()
+        local account = GetMyAccountObj()
+        return account and tonumber(TryGetProp(account, "SauleCertificate", "None"))
+    end
+
+    local function send(run, stack, now)
+        local guid = stack.guid
+        local inv = session.GetInvItemByGuid(guid)
+        run.queue[guid] = nil
+        if not inv or inv:GetIESID() ~= guid or inv.type ~= stack.id or inv.count ~= stack.count then return end
+        local obj = GetIES(inv:GetObject())
+        local inventory = ui.GetFrame("inventory")
+        if not inventory or inv.isLockState ~= false or IS_TEMP_LOCK(inventory, inv) ~= false
+            or not obj or obj.ClassID ~= stack.id or denomination(stack.id) ~= stack.value
+            or obj.ClassName ~= "SauleCertificateCoin_" .. stack.value .. "p" or obj.Usable ~= "YES"
+            or IS_INVENTORY_REWARD_BOX(obj) or item.GetCoolDown(stack.id) ~= 0 then return end
+        local before = balance()
+        if not before or before < 0 or state.reward_run or blocked() or identity() ~= run.owner then return end
+        run.pending = {stack = stack, before = before, deadline = now + 8}
+        INV_ICON_USE(inv)
+    end
+
+    local function update(run, now)
+        if run.pending and now > run.pending.deadline then return stop() end
+        if not run.dirty and not run.pending and not next(run.queue) then return end
+        local bag = snapshot()
+        if not bag then return stop() end
+        run.dirty = nil
+        reconcile(run, bag, now)
+        if run.pending then
+            local pending = run.pending
+            local old = pending.stack
+            local current = bag[old.guid]
+            local used = old.count - (current and current.count or 0)
+            if used < 0 or current and current.id ~= old.id then return stop() end
+            if used == 0 then return end
+            local after = balance()
+            if not after or after == pending.before then return end
+            if after - pending.before ~= used * old.value then return stop() end
+            run.pending = nil
+            if current then run.queue[old.guid] = current end
+            return
+        end
+        local first
+        for _, stack in pairs(run.queue) do
+            if not first or stack.value < first.value then first = stack end
+        end
+        if first then send(run, first, now) end
+    end
+
+    local function tick()
+        if state.coin_setup and state.expanded then return end
+        state.coin_setup = nil
+        local owner, run = identity(), state.coins
+        if not owner or run and (run.owner ~= owner or run.reload) or blocked() then
+            if run and run.pending then return stop() end
+            state.coins, state.coin_entry = nil, nil
+            return
+        end
+        -- A weekly claim may start on the same town tick. Wait for it to
+        -- finish before taking the initial snapshot or spending held coins.
+        if state.reward_run then
+            if run and run.pending then return stop() end
+            state.coins = nil
+            return
+        end
+        if not run then
+            local bag = snapshot()
+            if not bag then return end
+            run = {owner = owner, bag = bag, picks = {}, changes = {}, queue = {}}
+            if state.coin_entry and prefs.coin_scope == "all" then
+                for guid, stack in pairs(bag) do run.queue[guid] = stack end
+            end
+            state.coins, state.coin_entry = run, nil
+            return
+        end
+        update(run, imcTime.GetAppTime())
+    end
+
+    function coins.tick()
+        if not state.active or not prefs.coin_use or state.coin_error or not zone_ready() then return end
+        if state.read_only or state.unsaved or not pcall(tick) then stop() end
+    end
+end
+
 -- Session-only history. Member names and member IDs are never recorded.
 -- Keep observations across GAME_START only while this Lua session and the
 -- current character both survive the map change.
@@ -4616,6 +4841,7 @@ local function remember_party()
 end
 
 function MINI_ADDONS_RD_CLEAR_SEEN()
+    state.coins, state.coin_entry = nil, nil
     rewards.cancel()
     seen = {}
     state.left_map, state.bag_checked = true, nil
@@ -5043,10 +5269,17 @@ local function render_tabs(panel, mutable)
     for _, key in ipairs(keys) do hide(panel, "name_" .. key) end
     hide(panel, "buff_details")
     hide(panel, "reward_details")
+    hide(panel, "coin_details")
     hide(panel, "goddess_details")
-    if page[1] == "content" then
-        local b = action(panel, "reward_details", 10, 34 + (#page - 1) * 26, 298, 23, "", "reward_details", true)
-        rd_label(b, "caption", 0, 1, 265, 22, 14, tr("rewards"))
+    if page[1] == "content" or page[1] == "equipment" then
+        local coin = page[1] == "equipment"
+        local name = coin and "coin_details" or "reward_details"
+        local b = action(panel, name, 10, 34 + (#page - 1) * 26, 298, 23, "", name, true)
+        rd_label(b, "caption", 0, 1, coin and 202 or 265, 22, 14, tr(coin and "coins" or "rewards"))
+        if coin then
+            local value = state.coin_error and "{#ffce87}!" or on_off(prefs.coin_use)
+            fixed_label(b, "summary", 208, 1, 61, 22, 13, value, "right")
+        end
         rd_label(b, "arrow", 278, 0, 20, 22, 15, "{#ffe6a1}›")
         b:SetEnable(mutable and 1 or 0)
     end
@@ -5099,6 +5332,21 @@ local function render_options(panel, mutable, detail)
     if not detail then return render_tabs(panel, mutable) end
     local last = prefs.reward_week == "previous"
     local can_edit = mutable and not state.read_only
+    if detail == "coins" then
+        local all = prefs.coin_scope == "all"
+        rd_label(panel, "coin_switch", 10, 7, 218, 22, 14, tr("coin_use"))
+        render_switch(panel, 1, 6, "coin_use", can_edit)
+        rd_label(panel, "coin_scope", 10, 36, 78, 22, 14, tr("coin_scope"))
+        choice(panel, "coin_new", 90, 34, 109, tr("coin_new"), not all)
+        choice(panel, "coin_all", 199, 34, 109, tr("coin_all"), all)
+        for _, name in ipairs({"coin_new", "coin_all"}) do panel:GetChild(name):SetEnable(can_edit and 1 or 0) end
+        rd_label(panel, "coin_target", 10, 64, 298, 19, 13, "{#ffe6a1}" .. tr("coin_target"))
+        rd_label(panel, "coin_hint", 10, 84, 298, 19, 12, tr(all and "coin_all_hint" or "coin_new_hint"))
+        rd_label(panel, "coin_more", 10, 104, 298, 19, 12, tr(all and "coin_close_hint" or "coin_mix_hint"))
+        local note = state.coin_error and "coin_stopped" or prefs.paused and "paused" or not all and "coin_close_hint"
+        rd_label(panel, "coin_note", 10, 124, 298, 19, 12, note and "{#ffce87}" .. tr(note) or "")
+        return
+    end
     rd_label(panel, "auto_label", 10, 7, 218, 22, 14, tr("weekly_boss_reward"))
     render_switch(panel, 1, 6, "weekly_boss_reward", can_edit)
     rd_label(panel, "week_label", 10, 36, 105, 22, 14, tr("reward_week"))
@@ -5230,7 +5478,8 @@ local function render_header(frame, mutable)
     local reason = state.duplicate and "duplicate" or not state.ready and "loading"
         or state.retry and "retry" or state.read_only and "invalid" or state.unsaved and "unsaved"
         or main and prefs.paused and "paused"
-    local title = main and "Mini Addons RD   v0.14.0"
+    local title = main and "Mini Addons RD   v0.15.0"
+        or state.view == "coins" and tr("coins")
         or state.view == "goddess" and tr("goddess")
         or state.view == "rewards" and tr("rewards")
         or state.view == "settings" and tr("settings")
@@ -5268,8 +5517,8 @@ local function render()
     local show_shops = state.shop_icons and not expanded and state.active
     local page = pages[state.tab or 1]
     local height = state.view == "review" and review_height()
-        or state.view == "goddess" and 220 or state.view == "rewards" and 148 or state.view and 142
-        or 38 + 26 * (#page - 1) + (page[1] == "hud" and 30 or page[1] == "content" and 26 or 0)
+        or state.view == "goddess" and 220 or (state.view == "rewards" or state.view == "coins") and 148 or state.view and 142
+        or 38 + 26 * (#page - 1) + (page[1] == "hud" and 30 or (page[1] == "content" or page[1] == "equipment") and 26 or 0)
     frame:Resize(px(expanded and 318 or show_shops and 122 or 94), px(expanded and (height + 30) or show_shops and 59 or 28))
     place_window(frame, prefs.x or 16, prefs.y or 490, "")
     local grip = fit(frame:GetChild("grip"), 0, 0, px(14), px(28))
@@ -5294,7 +5543,7 @@ local function render()
     local mutable = state.ready and not state.duplicate
     render_header(frame, mutable)
     local view = state.view
-    local name = (not view or view == "rewards" or view == "goddess") and "options"
+    local name = (not view or view == "rewards" or view == "goddess" or view == "coins") and "options"
         or (view == "settings" or view == "review") and view or "prompt"
     local panel = rd_control(frame, "groupbox", name, 0, 29, 318, height)
     panel:SetSkinName("blackbox_op_80")
@@ -5387,6 +5636,9 @@ function MINI_ADDONS_RD_ACTION(_, ctrl, arg)
         elseif arg == "goddess_details" and state.tab == 2 then
             state.view = "goddess"
             return render()
+        elseif arg == "coin_details" and state.tab == 5 then
+            state.view = "coins"
+            return render()
         elseif arg == "reward_details" and state.tab == 4 then
             state.view = "rewards"
             return render()
@@ -5413,6 +5665,9 @@ function MINI_ADDONS_RD_ACTION(_, ctrl, arg)
         return render()
     elseif view == "goddess" and not state.read_only then
         bet.change(arg)
+        return render()
+    elseif view == "coins" and not state.read_only then
+        coins.change(arg)
         return render()
     elseif view == "rewards" and not state.read_only then
         if arg == "weekly_boss_reward" or arg == "keep_first" then
@@ -5455,6 +5710,7 @@ function MINI_ADDONS_RD_ACTION(_, ctrl, arg)
         prefs.ui_scale = scale
     elseif view == "settings" and arg == "pause" then
         prefs.paused = not prefs.paused
+        state.coins, state.coin_entry = nil, nil
         rewards.cancel()
         main_view()
     elseif view == "settings" and arg == "reset" then
@@ -5492,6 +5748,7 @@ local function start()
     end
     state.ready = true
     state.reward_entry = prefs.weekly_boss_reward and not prefs.paused and not state.read_only
+    state.coin_entry = prefs.coin_use and prefs.coin_scope == "all" and not prefs.paused and not state.read_only
     offer_import()
     refresh()
     pcall(remember_party)
@@ -5544,6 +5801,7 @@ function MINI_ADDONS_RD_TICK()
     if prefs.paused then return end
     rewards.tick()
     local changed = refresh()
+    coins.tick()
     if state.redraw or (changed and state.expanded and not state.view) then render() end
 end
 
@@ -5570,6 +5828,7 @@ function MINI_ADDONS_RD_ON_INIT(addon, frame)
     language = country == "Japanese" and 1 or country == "kr" and 3 or 2
     frame:SetEventScript(ui.LBUTTONUP, "MINI_ADDONS_RD_MOVED")
     addon:RegisterMsg("GAME_START", "MINI_ADDONS_RD_START")
+    addon:RegisterMsg("ITEM_PICK", "MINI_ADDONS_RD_COIN_PICK")
     addon:RegisterMsg("ESCAPE_PRESSED", "MINI_ADDONS_RD_ESCAPE")
     addon:RegisterMsg("BARRACK_GOSELECT", "MINI_ADDONS_RD_CLEAR_SEEN")
     addon:RegisterMsg("ZONE_TRAFFICS", "MINI_ADDONS_RD_TRAFFIC")
