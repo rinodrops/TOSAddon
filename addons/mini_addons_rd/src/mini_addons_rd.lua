@@ -31,7 +31,7 @@ local pages = {
     {"display", "daily_quest", "pt_info", "relic_gauge", "separated_buff", "party_buff"},
     {"hud", "auto_zoom", "pc_name", "quest_hide", "party_info", "automatch_layer", "auto_gacha", "goodbye_ragana", "channel_info"},
     {"buttons", "mini_btn", "market_display", "cupole_portion", "pet_ring", "bgm"},
-    {"content", "multiple_item", "raid_record", "restart_move", "auto_cast", "chat_recv", "velnice", "boss_rank", "under_staff", "rp_charge"},
+    {"content", "multiple_item", "raid_record", "restart_move", "auto_cast", "chat_recv", "velnice", "boss_rank", "under_staff", "rp_charge", "solodun_reward"},
     {"equipment", "equip_info", "vakarine", "enchant_tooltip", "skill_enchant", "inventory_mod", "icor_status_search", "reroll_option", "auto_craft", "status_upgrade", "hair_enchant"},
     {"social", "chat_frame", "memberinfo", "chat_new_btn", "group_chat", "chat_system", "event_shout", "baubas_call", "dialog_ctrl"}
 }
@@ -80,6 +80,19 @@ local messages = {
     wait_storage = {"街の倉庫でチーム倉庫に合わせます。決定は手動です。", "Focuses team storage in town. Confirm manually.", "마을에서 팀 창고에 커서를 맞춥니다. 직접 확인하세요."},
     rewards = {"週ボス報酬", "Weekly boss rewards", "주간 보스 보상"},
     weekly_boss_reward = {"自動受領", "Auto-claim", "자동 수령"},
+    solodun_reward = {"ヴェルニケ報酬を自動受領", "Velnice auto-claim", "베르니케 보상 자동 수령"},
+    solo_hint = {"月曜9時以降、街で先週分を週1回要求します。{nl}未参加・受領済みでも要求する場合があります。{nl}未受領のときは標準の順位画面で確認してください。",
+        "Request last week's reward in town once per week from Monday 09:00.{nl}A request is possible even if you skipped the week or already claimed.{nl}Check the ranking window if the reward is missing.",
+        "월요일 오전 9시부터 마을에서 지난주 보상을 주 1회 요청합니다.{nl}미참여 또는 이미 수령한 경우에도 요청할 수 있습니다.{nl}미수령 시 순위 창에서 확인하세요."},
+    solo_sent = {"ヴェルニケの先週分の報酬を要求しました。", "Requested last week's Velnice reward.", "지난주 베르니케 보상 수령을 요청했습니다."},
+    solo_recorded = {"今週の要求を記録済みです。", "This week's request has been recorded.", "이번 주 요청을 기록했습니다."},
+    solo_early = {"月曜9時の受領開始を待っています。", "Waiting for Monday 09:00 server time.", "월요일 오전 9시까지 기다립니다."},
+    solo_clock = {"サーバー時刻を確認できません。", "Server time is unavailable.", "서버 시간을 확인할 수 없습니다."},
+    solo_busy = {"街で操作できるようになると要求します。", "Waiting until you can act in town.", "마을에서 조작할 수 있을 때 요청합니다."},
+    solo_save = {"要求の記録を保存できないため、自動受領を停止しました。",
+        "Auto-claim stopped. Could not save the request record.", "요청을 저장할 수 없어 자동 수령을 중지했습니다."},
+    solo_error = {"ヴェルニケ報酬の要求を確認できません。順位画面で確認してください。",
+        "Velnice request unconfirmed. Check the ranking window.", "베르니케 요청을 확인할 수 없습니다. 순위 창에서 확인하세요."},
     reward_week = {"対象週", "Claim for", "대상 주차"},
     previous = {"先週", "Last week", "지난주"},
     current_week = {"今週", "This week", "이번 주"},
@@ -538,7 +551,7 @@ local optional = {
     equip_info = true, vakarine = true, enchant_tooltip = true, skill_enchant = true,
     inventory_mod = true, icor_status_search = true,
     reroll_option = true, auto_craft = true, boss_rank = true, under_staff = true, rp_charge = true, status_upgrade = true,
-    hair_enchant = true,
+    hair_enchant = true, solodun_reward = true,
     chat_frame = true, memberinfo = true, chat_new_btn = true,
     channel_info = true, group_chat = true, chat_system = true, event_shout = true, baubas_call = true
 }
@@ -569,6 +582,7 @@ local function load_prefs()
         elseif optional[key] then
             if data[key] ~= nil and type(data[key]) ~= "boolean" then return false end
             local opt_in = key == "under_staff" or key == "rp_charge" or key == "status_upgrade" or key == "hair_enchant"
+                or key == "solodun_reward"
             valid[key] = data.version == 2 and data[key] == true and not (opt_in and state.recovered)
         elseif i <= 4 or data.version == 2 then
             if type(data[key]) ~= "boolean" then return false end
@@ -578,6 +592,10 @@ local function load_prefs()
     if data.version == 2 then
         if data.hair_presets ~= nil and type(data.hair_presets) ~= "string" then return false end
         valid.hair_presets = data.hair_presets
+        if data.solodun_week ~= nil then
+            if type(data.solodun_week) ~= "string" or not data.solodun_week:match("^%d%d%d%d%d%d%d%d$") then return false end
+            valid.solodun_week = data.solodun_week
+        end
         if not state.recovered and (data.coin_scope == "all" or data.coin_scope == "new") then
             valid.coin_scope = data.coin_scope
             valid.coin_use = data.coin_use == true
@@ -2469,7 +2487,8 @@ local function switch_tip(key)
     if prefs.paused then return tr("paused") end
     local reason = status[key]
     if not reason then return "" end
-    if reason == "frames_only" or reason == "limited_plus" or reason == "held" or reason == "failed" then
+    if reason == "frames_only" or reason == "limited_plus" or reason == "held" or reason == "failed"
+        or reason == "solo_save" or reason == "solo_error" then
         return tr(reason)
     end
     return tr("waiting") .. "  " .. tr(key) .. "{nl}" .. tr(reason)
@@ -2495,6 +2514,10 @@ local function render_switch(panel, row, y, key, mutable)
     if key == "rp_charge" then tip = (tip ~= "" and tip .. "{nl}" or "") .. tr("rp_hint") end
     if key == "status_upgrade" then tip = (tip ~= "" and tip .. "{nl}" or "") .. tr("upgrade_hint") end
     if key == "hair_enchant" then tip = (tip ~= "" and tip .. "{nl}" or "") .. tr("hair_hint") end
+    if key == "solodun_reward" then
+        if tip == "" and prefs[key] and state.solo_recorded then tip = tr("solo_recorded") end
+        tip = (tip ~= "" and tip .. "{nl}" or "") .. tr("solo_hint")
+    end
     if active then
         hide(panel, fallback)
         fit(active, px(234), px(y), px(74), px(23))
@@ -5563,6 +5586,118 @@ do
         if not state.active or not (prefs.keep_first or state.reward_entry or state.reward_run) then return end
         if state.unsaved or state.read_only or not pcall(update) then rewards.cancel("claim_stop") end
     end
+
+    -- Velnice resets at 06:00 on Monday. The new claim window opens
+    -- three hours later. The native request has no week argument or receipt.
+    local key, claim = "solodun_reward", "SOLODUNGEON_RANKINGPAGE_GET_REWARD"
+    local busy_frames = {"solodungeonrankingpage", window, "weeklyboss_reward_class_select",
+        "induninfo", "indunenter", "warehouse", "accountwarehouse", "exchange", "exchangeagreebox",
+        "market", "market_sell", "market_cabinet", "shop", "earthtowershop", "personal_shop_target",
+        "personal_shop_register", "godprotection", "silver_gacha", "goddess_equip_manager",
+        "relicmanager", "itemcraft"}
+
+    local function claim_week()
+        local now = geTime.GetServerSystemTime()
+        if not now or now.wDayOfWeek < 0 or now.wDayOfWeek > 6 or now.wHour < 0 or now.wHour > 23
+            or now.wMinute < 0 or now.wMinute > 59 or now.wSecond < 0 or now.wSecond > 59 then
+            return nil, "solo_clock"
+        end
+        local passed = ((now.wDayOfWeek + 6) % 7) * 86400 + (now.wHour - 6) * 3600
+            + now.wMinute * 60 + now.wSecond
+        if passed < 0 then passed = passed + 7 * 86400 end
+        if passed < 3 * 3600 then return nil, "solo_early" end
+        local start = imcTime.AddSec(now, -passed)
+        if not start or start.wYear < 2015 or start.wYear > 9999 or start.wMonth < 1 or start.wMonth > 12
+            or start.wDay < 1 or start.wDay > 31 or start.wDayOfWeek ~= 1 then return nil, "solo_clock" end
+        return string.format("%04d%02d%02d", start.wYear, start.wMonth, start.wDay)
+    end
+
+    local function recorded(week)
+        return prefs.solodun_week and prefs.solodun_week >= week
+    end
+
+    local function record(week)
+        if not commit_changes({{key = "solodun_week", after = week}}) then
+            state.solo_failed = "solo_save"
+            ui.SysMsg(tr("solo_save"))
+            return false
+        end
+        state.solo_recorded = true
+        if state.expanded then state.redraw = true end
+        return true
+    end
+
+    local function observe()
+        local week = claim_week()
+        if week and not recorded(week) and tostring(session.loginInfo.GetAID()) == state.aid then
+            record(week)
+        end
+    end
+
+    local function manual(before, ...)
+        -- Never block a manual claim, even if the observer cannot save.
+        pcall(observe)
+        return before(...)
+    end
+
+    features.solodun_reward = {
+        stop = function()
+            unbind(key)
+            state.solo_owner, state.solo_recorded, state.solo_reason = nil, nil, nil
+        end,
+        update = function()
+            if not bind(key, claim, manual) then return "held" end
+            state.solo_owner = state.solo_owner or identity()
+            return state.solo_failed or state.solo_reason
+        end
+    }
+
+    local function idle()
+        if not zone_ready() or not state.solo_owner or identity() ~= state.solo_owner or not town()
+            or state.reward_entry or state.reward_run or state.rp_open or state.rp_pending or state.rp_native
+            or state.bet or state.bet_start or state.bet_opening or state.upgrade
+            or state.coins and (state.coins.pending or next(state.coins.queue))
+            or ui.CheckHoldedUI() ~= false or ui.GetFirstMsgBox() then return false end
+        for _, name in ipairs(busy_frames) do
+            if visible(name) then return false end
+        end
+        local stats = info.GetStat(session.GetMyHandle())
+        return stats and stats.HP > 0
+    end
+
+    local function request()
+        local ok, week, reason = pcall(claim_week)
+        if not ok then return "solo_clock" end
+        if not week then return reason end
+        if recorded(week) then
+            state.solo_recorded = true
+            if state.solo_error_week == week then return "solo_error" end
+            return
+        end
+        state.solo_recorded = nil
+        if not idle() then return "solo_busy" end
+        local hook = hooks[claim]
+        local button = child(ui.GetFrame("solodungeonrankingpage"), "getRewardBtn")
+        if not hook or _G[claim] ~= hook.callback or not soloDungeonClient
+            or button and button:GetEventScript(ui.LBUTTONUP) ~= claim
+            or type(soloDungeonClient.ReqSoloDungeonReward) ~= "function" then return "held" end
+        if not record(week) then return "solo_save" end
+        local sent, result = pcall(hook.original)
+        if not sent or result == false then
+            state.solo_error_week = week
+            ui.SysMsg(tr("solo_error"))
+            return "solo_error"
+        end
+        ui.SysMsg(tr("solo_sent"))
+    end
+
+    -- Only a timer tick may dispatch. Rendering and preference changes cannot.
+    function rewards.solo_tick()
+        if not enabled(key) or state.solo_failed or state.read_only or state.unsaved then return end
+        local ok, reason = pcall(request)
+        if not ok then reason = "solo_busy" end
+        state.solo_reason = reason
+    end
 end
 end
 
@@ -5807,7 +5942,8 @@ function MINI_ADDONS_RD_CLEAR_SEEN()
     stop("icor_status_search")
     for _, key in ipairs({"reroll_option", "auto_craft", "boss_rank", "chat_frame", "memberinfo", "chat_new_btn",
         "channel_info", "group_chat", "chat_system", "event_shout", "baubas_call",
-        "auto_gacha", "goodbye_ragana", "dialog_ctrl", "under_staff", "rp_charge", "status_upgrade", "hair_enchant"}) do stop(key) end
+        "auto_gacha", "goodbye_ragana", "dialog_ctrl", "under_staff", "rp_charge", "status_upgrade", "hair_enchant",
+        "solodun_reward"}) do stop(key) end
 end
 
 -- Keep plain names and image keys only while browsing. Reuse at most 24 rows.
@@ -6436,7 +6572,7 @@ local function render_header(frame, mutable)
     local reason = state.duplicate and "duplicate" or not state.ready and "loading"
         or state.retry and "retry" or state.read_only and "invalid" or state.unsaved and "unsaved"
         or main and prefs.paused and "paused"
-    local title = main and "Mini Addons RD   v0.18.0"
+    local title = main and "Mini Addons RD   v0.19.0"
         or state.view == "coins" and tr("coins")
         or state.view == "goddess" and tr("goddess")
         or state.view == "rewards" and tr("rewards")
@@ -6613,6 +6749,15 @@ function MINI_ADDONS_RD_ACTION(_, ctrl, arg)
             prefs.channel_scale = channel_scale
         elseif (arg == "minus" or arg == "plus") and state.tab == 2 then
             prefs.zoom = math.max(1, math.min(700, prefs.zoom + (arg == "minus" and -10 or 10)))
+        elseif arg == "solodun_reward" then
+            if state.tab ~= 4 or state.read_only then return render() end
+            if commit_changes({{key = arg, after = not prefs.solodun_reward}}) then
+                state.solo_failed = nil
+            else
+                state.solo_failed = "solo_save"
+            end
+            refresh({arg})
+            return render()
         elseif arg == "status_upgrade" then
             if state.tab ~= 5 or state.read_only then return render() end
             if not commit_changes({{key = arg, after = not prefs.status_upgrade}}) then
@@ -6778,6 +6923,7 @@ function MINI_ADDONS_RD_TICK()
     rewards.tick()
     local changed = refresh()
     coins.tick()
+    rewards.solo_tick()
     if state.redraw or (changed and state.expanded and not state.view) then render() end
 end
 

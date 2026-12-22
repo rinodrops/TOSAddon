@@ -9,9 +9,10 @@ const { open } = require('../../../tools/ipf.cjs');
 
 const id = 'mini_addons_rd';
 const { files, prefix, manual } = build(id);
-assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.18.0.ipf');
+assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.19.0.ipf');
 assert.equal(files.size, 2);
 const source = files.get(prefix + id + '.lua')().toString();
+assert.doesNotMatch(source, /ReqSoloDungeon(?:Ranking|Reward\s*\()|SOLODUNGEON_SCOREBOARD_OPEN/);
 assert.doesNotMatch(source, /RequestBidFieldBossWorldEvent|GODPROTECTION_AUTO_START|world\.Leave|control\.Dialog(?:Item)?Select\s*\(\s*\d|session\.SetSelectDlgList/);
 assert.doesNotMatch(source, /RequestAcceptAbsoluteRewardAll|RequestAccpetClassRankingReward/);
 const xml = files.get(prefix + id + '.xml')().toString();
@@ -67,6 +68,7 @@ function fixtures(base) {
     340085: ['addon.ipf/indun_editmsgbox/indun_editmsgbox.lua'],
     362229: ['addon.ipf/solo_d_timer/solo_d_timer.lua', 'addon.ipf/bgmplayer/bgmplayer.lua'],
     418851: ['addon.ipf/indunenter/indunenter.lua', 'addon.ipf/indunenter/indunenter.xml', 'ui.ipf/uiscp/base.lua',
+      'addon.ipf/solodungeonrankingpage/solodungeonrankingpage.xml', 'addon.ipf/induninfo/induninfo_v3.lua',
       'addon.ipf/hairenchant_option/hairenchant_option.lua',
       'addon.ipf/goddess_equip_manager/goddess_equip_manager.lua', 'addon.ipf/goddess_equip_manager/goddess_equip_manager.xml',
       'addon.ipf/inventory/inventory.lua', 'shared.ipf/script/sharedscript.lua'],
@@ -78,6 +80,7 @@ function fixtures(base) {
     383844: ['addon.ipf/weeklyboss_reward/weeklyboss_reward.lua'],
     389073: ['shared.ipf/script/shared_item_relic.lua', 'shared.ipf/script/shared_enchant_special_option.lua'],
     417421: ['addon.ipf/hairenchant_option/hairenchant_option.xml', 'addon.ipf/high_hairenchant/high_hairenchant.lua',
+      'addon.ipf/solodungeonrankingpage/solodungeonrankingpage.lua',
       'addon.ipf/relicmanager/relicmanager.lua', 'ui.ipf/baseskinset/itemicon.xml', 'addon.ipf/dialogselect/dialogselect.lua', 'addon.ipf/notice/notice.lua', 'addon.ipf/itemcraft/itemCraft.lua', 'addon.ipf/party/party.lua', 'addon.ipf/reroll_item/reroll_item.lua',
       'addon.ipf/induninfo/induninfo.lua', 'addon.ipf/questinfoset_2/questinfoset_2.lua', 'addon.ipf/buff_separatedlist/buff_separatedlist.xml',
       'addon.ipf/restart/restart.lua', 'addon.ipf/headsupdisplay/headsupdisplay.lua',
@@ -242,7 +245,13 @@ if (process.argv[2]) {
   assert.match(hairXml, /name="repeatStart"[^>]*LBtnUpScp="AUTOOPTION_START_BTN"/);
   assert.match(stock('high_hairenchant'), /function HIGH_HAIRENCHANT_IS_REPEATING\(\)/);
   assert.match(stock('hairenchant_option'), /list:AddItem\(j \+ 1, name, cls.ClassID\)/);
+  const solo = stock('solodungeonrankingpage');
+  assert.match(data['addon.ipf/solodungeonrankingpage/solodungeonrankingpage.xml'].src,
+    /name="getRewardBtn"[^>]*LBtnUpScp="SOLODUNGEON_RANKINGPAGE_GET_REWARD"/);
+  assert.match(solo, /function SOLODUNGEON_RANKINGPAGE_GET_REWARD\(\)\s*soloDungeonClient\.ReqSoloDungeonReward\(\)\s*end/);
+  assert.match(data['addon.ipf/induninfo/induninfo_v3.lua'].src, /imcTime\.AddSec\(now, -passed\)/);
   const helpers = [
+    ...functions(solo, 'SOLODUNGEON_RANKINGPAGE_GET_REWARD'),
     'function TEST_HAIR_PRESETS()',
     select(hair, /^shared_enchant_special_option\.get_item_rank = function\([^]*?^end\b/m),
     select(hair, /^shared_enchant_special_option\.get_enchant_item_grade = function\([^]*?^end\b/m),
@@ -338,6 +347,7 @@ if (process.argv[2]) {
   const nexus = Object.entries(addons).find(([k]) => k.endsWith('/_nexus_addons.lua'));
   if (nexus) {
     const callbacks = [
+      ...functions(nexus[1].src, 'Silent_velnice_ranking_keypress'),
       ...functions(nexus[1].src, 'Continue_reinforce_v2_tab_open', 'Continue_reinforce_v2_on',
         'Continue_reinforce_v2_stop', 'Continue_reinforce_v2_on_tab', 'Continue_reinforce_v2_on_reg_item'),
       ...functions(nexus[1].src, 'No_check_SELECT_ZONE_MOVE_CHANNEL', 'Archeology_helper_DRAW_CHAT_MSG', 'Indun_panel_CHAT_SYSTEM', 'Indun_panel_understaff_allow',

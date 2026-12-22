@@ -173,6 +173,17 @@ return function(t)
         end
     end
     print("PASS RP charge UI sizes, locales, activation, native dialog, Quickslot and material priority")
+    reset(true)
+    reopen()
+    assert(#requests == 1)
+    f:ShowWindow(0)
+    local claims = t.watch_velnice()
+    advance(2)
+    assert(claims() == 0)
+    bag[care], bag[normal].count, points = nil, 64, 1000
+    event("MSG_SUCCESS_RELIC_CHARGE")
+    advance(2)
+    assert(claims() == 1)
     for _, case in ipairs({{0,100}, {648,36}, {990,1}, {999,1}, {1000,0}}) do
         reset(true, case[1])
         reopen()
