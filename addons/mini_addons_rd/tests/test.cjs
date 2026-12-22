@@ -9,7 +9,7 @@ const { open } = require('../../../tools/ipf.cjs');
 
 const id = 'mini_addons_rd';
 const { files, prefix, manual } = build(id);
-assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.15.0.ipf');
+assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.16.0.ipf');
 assert.equal(files.size, 2);
 const source = files.get(prefix + id + '.lua')().toString();
 assert.doesNotMatch(source, /RequestBidFieldBossWorldEvent|GODPROTECTION_AUTO_START|world\.Leave|control\.Dialog(?:Item)?Select\s*\(\s*\d|session\.SetSelectDlgList/);
@@ -20,7 +20,7 @@ assert.match(xml, /<timer name="refresh"/);
 assert.match(xml, /LBtnUpScp="MINI_ADDONS_RD_PANEL"/);
 assert.match(xml, /<groupbox name="options"/);
 const switches = [...xml.matchAll(/<checkbox name="toggle_(\d+)_(\d)"[^>]+\/>/g)];
-assert.equal(new Set(switches.map(m => m[1] + '_' + m[2])).size, 24);
+assert.equal(new Set(switches.map(m => m[1] + '_' + m[2])).size, 27);
 for (const [tag, pct] of switches) {
   assert(tag.includes('parent="options"') && tag.includes('skin="skillability_trait_switch"'));
   assert(tag.includes('visible="false"') && tag.includes('resizebytext="false"'));
@@ -35,7 +35,10 @@ assert.doesNotMatch(source, /ReqUnderstaffEnterAllowMode|ui\.MsgBox|indun_panel_
 const readOnly = source.replace(/\bnx\.indun_panel_understaff_req\b|_G\.Indun_panel_understaff_allow\b/g, '');
 const coinUse = 'INV_ICON_USE(inv)';
 assert.equal(source.split(coinUse).length, 2);
-assert.doesNotMatch(readOnly.replace(query, '').replace(coinUse, ''), /Indun_panel_|INVENTORY_TOTAL_LIST_GET|ICON_USE|UseByGUID|DialogTransaction|BroadMsg|inventory_accpropinv|g_invenTypeStrList|ReqChangeProperty|RequestWeeklyBossRankingInfoList|CRAFT_DETAIL_CRAFT_EXEC|ui\.Chat\s*\(|RUN_GAMEEXIT_TIMER|loadstring|dofile\(/i);
+const rpUse = 'item.DialogTransaction("RELIC_CHARGE_RP", list)';
+assert.equal(source.split(rpUse).length, 2);
+assert.doesNotMatch(source, /ReqMoveToIndun|ReqRaidAutoUIOpen|config\.SetRelicAutoCharge|\.dungeon_rp_charger\.use\s*=[^=]/);
+assert.doesNotMatch(readOnly.replace(query, '').replace(coinUse, '').replace(rpUse, ''), /Indun_panel_|INVENTORY_TOTAL_LIST_GET|ICON_USE|UseByGUID|DialogTransaction|BroadMsg|inventory_accpropinv|g_invenTypeStrList|ReqChangeProperty|RequestWeeklyBossRankingInfoList|CRAFT_DETAIL_CRAFT_EXEC|ui\.Chat\s*\(|RUN_GAMEEXIT_TIMER|loadstring|dofile\(/i);
 
 const quote = text => {
   assert(!text.includes(']======]'));
@@ -67,7 +70,7 @@ function fixtures(base) {
     378067: ['addon.ipf/charbaseinfo1_my/charbaseinfo1_my.xml', 'addon.ipf/weeklyboss_reward/weeklyboss_reward.xml'],
     383844: ['addon.ipf/weeklyboss_reward/weeklyboss_reward.lua'],
     389073: ['shared.ipf/script/shared_item_relic.lua'],
-    417421: ['ui.ipf/baseskinset/itemicon.xml', 'addon.ipf/dialogselect/dialogselect.lua', 'addon.ipf/notice/notice.lua', 'addon.ipf/itemcraft/itemCraft.lua', 'addon.ipf/party/party.lua', 'addon.ipf/reroll_item/reroll_item.lua',
+    417421: ['addon.ipf/relicmanager/relicmanager.lua', 'ui.ipf/baseskinset/itemicon.xml', 'addon.ipf/dialogselect/dialogselect.lua', 'addon.ipf/notice/notice.lua', 'addon.ipf/itemcraft/itemCraft.lua', 'addon.ipf/party/party.lua', 'addon.ipf/reroll_item/reroll_item.lua',
       'addon.ipf/induninfo/induninfo.lua', 'addon.ipf/questinfoset_2/questinfoset_2.lua', 'addon.ipf/buff_separatedlist/buff_separatedlist.xml',
       'addon.ipf/restart/restart.lua', 'addon.ipf/headsupdisplay/headsupdisplay.lua',
       'addon.ipf/raid_record/raid_record.xml', 'addon.ipf/raid_record/raid_record.lua',
@@ -217,6 +220,13 @@ if (process.argv[2]) {
   }
   const base = data['ui.ipf/uiscp/base.lua'].src;
   const helpers = [
+    'function TEST_RP_CHARGE()',
+    ...functions(stock('indunenter'), 'SHOW_INDUNENTER_DIALOG', 'INDUNENTER_INIT_REENTER_UNDERSTAFF_BUTTON', 'INDUNENTER_SET_ENABLE'),
+    ...functions(shared, 'IS_NO_EQUIPITEM'),
+    select(relic, /^shared_item_relic\.get_rp_material_name_list = function\([^]*?^shared_item_relic\.get_rp_material_value_list = function\([^]*?^end\b/m),
+    select(stock('relicmanager'), /^local function RELICMANAGER_GET_EQUIP_RELIC\([^]*?^end\b/m),
+    ...functions(stock('relicmanager'), 'RELIC_AUTO_CHARGE', 'RELICMANAGER_RPMAT_COUNT_CHANGE'),
+    'end',
     'function TEST_COINS()',
     select(base, /^ function RUN_CLIENT_SCP\(invItem\)[^]*?^ function INV_ICON_USE\(invItem\)[^]*?^ end\b/m),
     ...functions(stock('inventory'), 'IS_TEMP_LOCK'),
@@ -293,7 +303,8 @@ if (process.argv[2]) {
   if (nexus) {
     const callbacks = [
       ...functions(nexus[1].src, 'No_check_SELECT_ZONE_MOVE_CHANNEL', 'Archeology_helper_DRAW_CHAT_MSG', 'Indun_panel_CHAT_SYSTEM', 'Indun_panel_understaff_allow',
-        'Inventory_plus_invtree_MSG', 'Pick_item_tracker_ITEMMSG_ITEM_COUNT'),
+        'Inventory_plus_invtree_MSG', 'Pick_item_tracker_ITEMMSG_ITEM_COUNT', 'Dungeon_rp_charger_auto_charge',
+        'dungeon_rp_charger_on_init'),
       select(nexus[1].src, /^function Inventory_plus_on\([^]*?^function Inventory_plus_merge_set\([^]*?^end\b/m),
       select(nexus[1].src, /^local INV_PLUS_PIC = [^]*?^function Inventory_plus_INV_FIXED_APPLY_FILTER\([^]*?^end\b/m),
       select(nexus[1].src, /^function Indun_panel_always_init\([^]*?^end\b/m),

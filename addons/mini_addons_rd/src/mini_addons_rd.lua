@@ -31,7 +31,7 @@ local pages = {
     {"display", "daily_quest", "pt_info", "relic_gauge", "separated_buff", "party_buff"},
     {"hud", "auto_zoom", "pc_name", "quest_hide", "party_info", "automatch_layer", "auto_gacha", "goodbye_ragana", "channel_info"},
     {"buttons", "mini_btn", "market_display", "cupole_portion", "pet_ring", "bgm"},
-    {"content", "multiple_item", "raid_record", "restart_move", "auto_cast", "chat_recv", "velnice", "boss_rank", "under_staff"},
+    {"content", "multiple_item", "raid_record", "restart_move", "auto_cast", "chat_recv", "velnice", "boss_rank", "under_staff", "rp_charge"},
     {"equipment", "equip_info", "vakarine", "enchant_tooltip", "skill_enchant", "inventory_mod", "icor_status_search", "reroll_option", "auto_craft"},
     {"social", "chat_frame", "memberinfo", "chat_new_btn", "group_chat", "chat_system", "event_shout", "baubas_call", "dialog_ctrl"}
 }
@@ -114,6 +114,17 @@ local messages = {
     auto_craft = {"製造素材と数量をセット", "Fill crafting materials", "제작 재료 및 수량 등록"},
     boss_rank = {"週ボスのビルド集計", "Weekly boss builds", "주간 보스 빌드 집계"},
     under_staff = {"少人数入場の確認を省略", "Skip short-party prompt", "소수 입장 확인 생략"},
+    rp_charge = {"入場前に RP を補充", "Refill RP before entry", "입장 전 RP 충전"},
+    rp_hint = {"街で入場画面を開くと10 RPのエクトナイトを使います。{nl}入場を取りやめても素材は戻りません。",
+        "Opening the entry window in town spends 10 RP Ectonite.{nl}Canceling entry does not return the materials.",
+        "마을에서 입장 창을 열면 10 RP 엑토나이트를 사용합니다.{nl}입장을 취소해도 재료는 반환되지 않습니다."},
+    rp_short = {"RP 補充に必要なエクトナイトが足りません（必要数 %d 個）。",
+        "Not enough Ectonite to refill RP (%d required).", "RP 충전에 필요한 엑토나이트가 부족합니다 (%d개 필요)."},
+    rp_other = {"ほかの補充処理を優先します。", "Another RP refill takes priority.", "다른 RP 충전을 우선합니다."},
+    rp_result = {"RP と素材の更新を確認しています。", "Checking RP and material counts.", "RP와 재료 수량을 확인하고 있습니다."},
+    rp_done = {"RP を補充しました（%d 個使用）。", "RP refilled (%d used).", "RP 충전 완료 (%d개 사용)."},
+    rp_unknown = {"補充結果を確認できません。このマップでは再試行しません。",
+        "Refill unconfirmed. No retry on this map.", "충전 결과를 확인할 수 없어 이 맵에서는 재시도하지 않습니다."},
     under_hint = {"自動マッチング中に「4人以下入場」を押したときだけ確認を省きます。{nl}PT 同時入場と Indun Panel の自動同意は対象外です。",
         "Skip confirmation only when you click the short-party button during auto matching.{nl}Party entry and Indun Panel auto-consent are excluded.",
         "자동 매칭 중 ‘4인 이하 입장’을 직접 누를 때만 확인을 생략합니다.{nl}파티 동시 입장 및 Indun Panel 자동 동의는 제외됩니다."},
@@ -483,7 +494,7 @@ local optional = {
     automatch_layer = true, bgm = true, chat_recv = true, velnice = true,
     equip_info = true, vakarine = true, enchant_tooltip = true, skill_enchant = true,
     inventory_mod = true, icor_status_search = true,
-    reroll_option = true, auto_craft = true, boss_rank = true, under_staff = true,
+    reroll_option = true, auto_craft = true, boss_rank = true, under_staff = true, rp_charge = true,
     chat_frame = true, memberinfo = true, chat_new_btn = true,
     channel_info = true, group_chat = true, chat_system = true, event_shout = true, baubas_call = true
 }
@@ -513,7 +524,8 @@ local function load_prefs()
             valid.party_ids = pack_ids(unpack_ids(data.party_ids))
         elseif optional[key] then
             if data[key] ~= nil and type(data[key]) ~= "boolean" then return false end
-            valid[key] = data.version == 2 and data[key] == true and not (key == "under_staff" and state.recovered)
+            local opt_in = key == "under_staff" or key == "rp_charge"
+            valid[key] = data.version == 2 and data[key] == true and not (opt_in and state.recovered)
         elseif i <= 4 or data.version == 2 then
             if type(data[key]) ~= "boolean" then return false end
             valid[key] = data[key]
@@ -2433,6 +2445,7 @@ local function render_switch(panel, row, y, key, mutable)
     local tip = switch_tip(key)
     if tip ~= "" then value = "{#ffce87}ON{/}" end
     if key == "under_staff" and tip == "" then tip = tr("under_hint") end
+    if key == "rp_charge" then tip = (tip ~= "" and tip .. "{nl}" or "") .. tr("rp_hint") end
     if active then
         hide(panel, fallback)
         fit(active, px(234), px(y), px(74), px(23))
@@ -2695,6 +2708,244 @@ do
             end
             local f = ui.GetFrame("indunenter")
             if not f or f:GetUserValue("AUTOMATCH_MODE") ~= "YES" then match = nil end
+        end}
+    end
+
+    -- Observe a genuine opening, after the client and any existing Quickslot
+    -- handler have finished. Never call or postpone an entry function.
+    do
+        local show = "SHOW_INDUNENTER_DIALOG"
+        local script = "MINI_ADDONS_RD_RP_CHECK"
+        local limits = {"Colony_Limit_Relic_Release_Buff", "GuildRaid_Limit_Relic_Release_Buff",
+            "Colony_Limit_Relic_Release_Buff2", "GoddessRaid_Limit_Relic_Release_Buff"}
+        local busy = {"relicmanager", "warehouse", "accountwarehouse", "exchange", "exchangeagreebox",
+            "market", "market_sell", "market_cabinet", "shop", "earthtowershop", "personal_shop_target",
+            "personal_shop_register", "godprotection", "silver_gacha", "itemcraft", "common_skill_enchant",
+            "goddess_equip_manager", "common_equip_upgrade", "reroll_item"}
+
+        local function unknown()
+            state.rp_open, state.rp_pending, state.rp_uncertain = nil, nil, true
+        end
+
+        local function owner()
+            local player = session.GetMySession()
+            local cid = player and tostring(player:GetCID())
+            if cid and cid:match("^%d+$") and cid ~= "0" and tostring(session.loginInfo.GetAID()) == state.aid then
+                return cid .. "/" .. session.GetMapName()
+            end
+        end
+
+        local function relic()
+            local gear = session.GetEquipItemBySpot(item.GetEquipSpotNum("RELIC"))
+            local obj = gear and GetIES(gear:GetObject())
+            if not obj or IS_NO_EQUIPITEM(obj) ~= 0 then return end
+            local guid = gear:GetIESID()
+            if guid and guid ~= "None" and guid ~= "0" and guid ~= "" then return guid end
+        end
+
+        local function points()
+            local pc = GetMyPCObject()
+            local account = GetMyAccountObj()
+            if not pc or not account then return end
+            local rp, cap = shared_item_relic.get_rp(pc)
+            -- The stock helper supplies zero if the account property is missing.
+            if type(rp) == "number" and type(cap) == "number" and rp >= 0 and rp <= cap and cap > 0
+                and rp % 1 == 0 and cap % 1 == 0 and tonumber(TryGetProp(account, "RP")) == rp then
+                return rp, cap, pc
+            end
+        end
+
+        local function reserved(id, rp)
+            local nx = nexus()
+            if not nx then return _G._NEXUS_ADDONS_ON_INIT ~= nil end
+            local entry = nx.ip_entry
+            if entry and (entry.indun_type ~= id or entry.step ~= "ui" or entry.wait_send) then return true end
+            if rp >= 200 then return false end
+            local setting = nx.settings and nx.settings.dungeon_rp_charger
+            if setting and setting.use == 0 then return false end
+            local frame = ui.GetFrame("_nexus_addons")
+            -- The timer can outlive the Sanctuary map. Do not stop or replace it.
+            return not frame or not setting or setting.use ~= 1 or frame:GetChild("dungeon_rp_charger_timer") ~= nil
+        end
+
+        local function entry(id)
+            if not enabled("rp_charge") or state.rp_save_failed or state.read_only or state.unsaved
+                or state.rp_pending or state.rp_native or state.rp_uncertain or not zone_ready()
+                or state.bet or state.bet_start or state.bet_opening or state.reward_run
+                or state.coins and state.coins.pending or not shops_allowed() or map_type() ~= "City"
+                or not hooks[show] or _G[show] ~= hooks[show].callback or ui.CheckHoldedUI() ~= false then return end
+            local f = ui.GetFrame("indunenter")
+            if not f or f:IsVisible() ~= 1 or not id or id <= 0 or f:GetUserIValue("INDUN_TYPE") ~= id
+                or f:GetUserValue("FRAME_MODE") ~= "BIG" or f:GetUserValue("AUTOMATCH_MODE") ~= "NO"
+                or f:GetUserValue("WITHMATCH_MODE") ~= "NO" or f:GetUserValue("AUTOMATCH_FIND") ~= "NO"
+                or tonumber(f:GetUserValue("ENABLE_REENTER")) ~= 0 or child(f, "reEnterBtn"):IsVisible() ~= 0 then return end
+            local can_enter = false
+            for _, name in ipairs({"enterBtn", "autoMatchBtn", "withBtn"}) do
+                local button = child(f, name)
+                if button and button:IsVisible() == 1 and button:IsEnable() == 1 then can_enter = true end
+            end
+            if not can_enter then return end
+            for _, name in ipairs(busy) do
+                local window = ui.GetFrame(name)
+                if window and window:IsVisible() ~= 0 then return end
+            end
+            local rp, cap, pc = points()
+            if not rp or rp == cap or reserved(id, rp) then return end
+            for _, buff in ipairs(limits) do
+                if IsBuffApplied(pc, buff) ~= "NO" then return end
+            end
+            local who, gear = owner(), relic()
+            if not who or not gear or session.GetItemIDList():Count() ~= 0 then return end
+            return {owner = who, gear = gear, id = id, rp = rp, cap = cap, need = math.ceil((cap - rp) / 10)}
+        end
+
+        local function materials(run)
+            local names = shared_item_relic.get_rp_material_name_list()
+            local values = shared_item_relic.get_rp_material_value_list()
+            local inventory = ui.GetFrame("inventory")
+            if not inventory then return end
+            local valid = {}
+            for i, name in ipairs(names) do valid[name] = values[i] end
+            local remaining, parts = run.need, {}
+            for _, name in ipairs({"misc_Ectonite_Care", "misc_Ectonite"}) do
+                if valid[name] ~= 10 then return end
+                local inv = session.GetInvItemByName(name)
+                if inv and inv.isLockState == false and IS_TEMP_LOCK(inventory, inv) == false and inv.count > 0 then
+                    local guid, obj = inv:GetIESID(), GetIES(inv:GetObject())
+                    if not guid or guid == "" or guid == "None" or guid == "0" or not obj
+                        or obj.ClassName ~= name or inv.count % 1 ~= 0 then return end
+                    local take = math.min(remaining, inv.count)
+                    parts[#parts + 1] = {guid = guid, name = name, count = inv.count, take = take}
+                    remaining = remaining - take
+                    if remaining == 0 then return parts end
+                end
+            end
+            return false
+        end
+
+        local function own_list(list, parts)
+            local expected = {}
+            for _, part in ipairs(parts) do expected[part.guid] = true end
+            for i = 0, list:Count() - 1 do
+                local guid = list:PtrAt(i).ItemID
+                if not expected[guid] then return false end
+                expected[guid] = nil
+            end
+            return true
+        end
+
+        local function dispatch(parts)
+            session.ResetItemList()
+            for _, part in ipairs(parts) do session.AddItemID(part.guid, part.take) end
+            local list = session.GetItemIDList()
+            if list:Count() ~= #parts or not own_list(list, parts) then return false end
+            return item.DialogTransaction("RELIC_CHARGE_RP", list)
+        end
+
+        local function send(run)
+            local now = imcTime.GetAppTime()
+            if now > run.expires then return end
+            local current = entry(run.id)
+            if not current or current.owner ~= run.owner or current.gear ~= run.gear
+                or current.rp ~= run.rp or current.cap ~= run.cap then return end
+            local parts = materials(run)
+            if parts == false then return ui.SysMsg(string.format(tr("rp_short"), run.need)) end
+            if not parts or session.GetItemIDList():Count() ~= 0 then return end
+            for _, part in ipairs(parts) do
+                local inv = session.GetInvItemByGuid(part.guid)
+                if not inv or inv:GetIESID() ~= part.guid or inv.count ~= part.count or inv.isLockState ~= false
+                    or GetIES(inv:GetObject()).ClassName ~= part.name or IS_TEMP_LOCK(ui.GetFrame("inventory"), inv) ~= false then return end
+            end
+            run.parts, run.deadline = parts, now + 8
+            state.rp_pending = run
+            -- Touch only an empty transaction list. Do not clear a replacement
+            -- installed by another callback while the request was dispatched.
+            local ok, result = pcall(dispatch, parts)
+            local list = session.GetItemIDList()
+            if list:Count() > 0 and own_list(list, parts) then session.ResetItemList() end
+            if not ok or result == false then unknown() end
+        end
+
+        function MINI_ADDONS_RD_RP_CHECK()
+            local run = state.rp_open
+            state.rp_open = nil
+            if run and not pcall(send, run) then unknown() end
+            return 0
+        end
+
+        local function prepare(id)
+            state.rp_open = nil
+            local run = entry(tonumber(id))
+            if not run then return end
+            run.expires = imcTime.GetAppTime() + 0.25
+            state.rp_open = run
+            ui.GetFrame("mini_addons_rd"):RunUpdateScript(script, 0.01)
+        end
+
+        local function hidden()
+            local f = ui.GetFrame("indunenter")
+            return f and f:IsVisible() == 0
+        end
+
+        local function opened(before, ...)
+            local ok, closed = pcall(hidden)
+            local result = pack(before(...))
+            if ok and closed and not pcall(prepare, ...) then state.rp_open = nil end
+            return unpack(result, 1, result.n)
+        end
+
+        local function notice(msg)
+            if msg == "RELIC_AUTO_CHARGE" then
+                if config.GetRelicAutoCharge() == 0 then return end
+                state.rp_open = nil
+                if state.rp_pending then return unknown() end
+                local rp, cap = points()
+                if rp and rp < cap and relic() then state.rp_native = {rp = rp} end
+            elseif msg == "MSG_SUCCESS_RELIC_CHARGE" then
+                state.rp_open = nil
+                local waiting = state.rp_pending or state.rp_native
+                if waiting then waiting.ack = true end
+            end
+        end
+
+        function MINI_ADDONS_RD_RP_EVENT(_, msg)
+            if (enabled("rp_charge") or state.rp_native) and not pcall(notice, msg) then unknown() end
+        end
+
+        local function progress()
+            local native, run = state.rp_native, state.rp_pending
+            if native then
+                if native.ack and (points() or 0) > native.rp then state.rp_native = nil
+                else return "rp_other" end
+            end
+            if not run then return end
+            if imcTime.GetAppTime() > run.deadline or owner() ~= run.owner or relic() ~= run.gear then
+                unknown()
+                return "rp_unknown"
+            end
+            local rp, cap = points()
+            if not run.ack or rp ~= run.cap or cap ~= run.cap then return "rp_result" end
+            for _, part in ipairs(run.parts) do
+                local inv = session.GetInvItemByGuid(part.guid)
+                if (inv and inv.count or 0) ~= part.count - part.take then return "rp_result" end
+            end
+            state.rp_pending = nil
+            ui.SysMsg(string.format(tr("rp_done"), run.need))
+        end
+
+        local function release()
+            unbind("rp_charge")
+            if state.rp_open then ui.GetFrame(id):StopUpdateScript(script) end
+            state.rp_open = nil
+            if state.rp_pending then unknown() end
+        end
+
+        features.rp_charge = {stop = release, update = function()
+            if state.rp_save_failed or state.read_only or state.unsaved then release() return "unsaved" end
+            if state.rp_uncertain then release() return "rp_unknown" end
+            if not zone_ready() then return "wait_ui" end
+            if not bind("rp_charge", show, opened) then release() return "held" end
+            return progress()
         end}
     end
 
@@ -4632,7 +4883,7 @@ do
     end
 
     local function blocked()
-        if state.bet or state.bet_start or state.bet_opening or state.view == "coins" then return true end
+        if state.bet or state.bet_start or state.bet_opening or state.view == "coins" or state.rp_pending then return true end
         for _, name in ipairs(busy) do
             local frame = ui.GetFrame(name)
             if frame and frame:IsVisible() ~= 0 then return true end
@@ -4849,7 +5100,7 @@ function MINI_ADDONS_RD_CLEAR_SEEN()
     stop("icor_status_search")
     for _, key in ipairs({"reroll_option", "auto_craft", "boss_rank", "chat_frame", "memberinfo", "chat_new_btn",
         "channel_info", "group_chat", "chat_system", "event_shout", "baubas_call",
-        "auto_gacha", "goodbye_ragana", "dialog_ctrl", "under_staff"}) do stop(key) end
+        "auto_gacha", "goodbye_ragana", "dialog_ctrl", "under_staff", "rp_charge"}) do stop(key) end
 end
 
 -- Keep plain names and image keys only while browsing. Reuse at most 24 rows.
@@ -5478,7 +5729,7 @@ local function render_header(frame, mutable)
     local reason = state.duplicate and "duplicate" or not state.ready and "loading"
         or state.retry and "retry" or state.read_only and "invalid" or state.unsaved and "unsaved"
         or main and prefs.paused and "paused"
-    local title = main and "Mini Addons RD   v0.15.0"
+    local title = main and "Mini Addons RD   v0.16.0"
         or state.view == "coins" and tr("coins")
         or state.view == "goddess" and tr("goddess")
         or state.view == "rewards" and tr("rewards")
@@ -5655,6 +5906,15 @@ function MINI_ADDONS_RD_ACTION(_, ctrl, arg)
             prefs.channel_scale = channel_scale
         elseif (arg == "minus" or arg == "plus") and state.tab == 2 then
             prefs.zoom = math.max(1, math.min(700, prefs.zoom + (arg == "minus" and -10 or 10)))
+        elseif arg == "rp_charge" then
+            if state.tab ~= 4 or state.read_only then return render() end
+            if not commit_changes({{key = arg, after = not prefs.rp_charge}}) then
+                state.rp_save_failed = true
+            else
+                state.rp_save_failed = nil
+            end
+            refresh({"rp_charge"})
+            return render()
         elseif features[arg] and arg ~= "auto_gacha" then
             prefs[arg] = not prefs[arg]
         else
@@ -5829,6 +6089,8 @@ function MINI_ADDONS_RD_ON_INIT(addon, frame)
     frame:SetEventScript(ui.LBUTTONUP, "MINI_ADDONS_RD_MOVED")
     addon:RegisterMsg("GAME_START", "MINI_ADDONS_RD_START")
     addon:RegisterMsg("ITEM_PICK", "MINI_ADDONS_RD_COIN_PICK")
+    addon:RegisterMsg("RELIC_AUTO_CHARGE", "MINI_ADDONS_RD_RP_EVENT")
+    addon:RegisterMsg("MSG_SUCCESS_RELIC_CHARGE", "MINI_ADDONS_RD_RP_EVENT")
     addon:RegisterMsg("ESCAPE_PRESSED", "MINI_ADDONS_RD_ESCAPE")
     addon:RegisterMsg("BARRACK_GOSELECT", "MINI_ADDONS_RD_CLEAR_SEEN")
     addon:RegisterMsg("ZONE_TRAFFICS", "MINI_ADDONS_RD_TRAFFIC")
