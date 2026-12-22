@@ -3,10 +3,10 @@
     "name": "Mini Addons RD",
     "file": "mini_addons_rd",
     "extension": "ipf",
-    "fileVersion": "v0.13.0",
-    "releaseTag": "mini_addons_rd-v0.13.0",
+    "fileVersion": "v0.14.0",
+    "releaseTag": "mini_addons_rd-v0.14.0",
     "unicode": "💧",
-    "description": "デイリークエスト、PT の場所とバフの絞り込み、所持品の表示加工、女神の加護の二段階自動奉納など 43 項目の試用版です。New Nexus Addons や Nexus Addons P は不要です。旧 Mini Addons と P 版は外してください。<br>Standalone preview with 43 options including quest and party displays, bag decorations and optional two-stage Goddess' Grace offers. Remove the original Mini Addons and Nexus Addons P before use. Neither Nexus edition is required.",
+    "description": "デイリークエスト、PT の場所とバフの絞り込み、所持品の表示加工、女神の加護の二段階自動奉納など 44 項目の試用版です。New Nexus Addons や Nexus Addons P は不要です。旧 Mini Addons と P 版は外してください。<br>Standalone preview with 44 options including quest and party displays, bag decorations and optional two-stage Goddess' Grace offers. Remove the original Mini Addons and Nexus Addons P before use. Neither Nexus edition is required.",
     "tags": ["mini_addons", "mini", "quests", "party", "relic", "buff", "rinodrops"]
   },
   {

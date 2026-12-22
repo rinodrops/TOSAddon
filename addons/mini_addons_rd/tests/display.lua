@@ -452,7 +452,7 @@ return function(source, helpers, codec, integration, nexus_first)
                         if pct == 115 then assert(c.width == 85 and c.height == 26) end
                     end
                 end
-                assert(shown == ({5, 7, 5, 7, 8, 8})[i])
+                assert(shown == ({5, 7, 5, 8, 8, 8})[i])
                 if controls.channel_hint then
                     for name, c in pairs(controls) do
                         if name:match("^channel_") then assert(c.visible == (i == 2 and 1 or 0), name) end
@@ -1145,7 +1145,7 @@ return function(source, helpers, codec, integration, nexus_first)
     assert(migrated.guild_notice == nil and migrated.baubas_call and not migrated.event_shout)
     for _, k in ipairs(fields) do
         if k == "weekly_boss_reward" or k == "keep_first" or k == "auto_gacha"
-            or k == "dialog_ctrl" or k == "goodbye_ragana" then
+            or k == "dialog_ctrl" or k == "goodbye_ragana" or k == "under_staff" then
             assert(migrated[k] == false)
         elseif k == "party_buff" then
             assert(migrated[k] == false and migrated.party_ids == "")
@@ -1303,6 +1303,7 @@ return function(source, helpers, codec, integration, nexus_first)
     dofile("rewards.lua")(test_context)
     dofile("town.lua")(test_context)
     dofile("goddess.lua")(test_context)
+    dofile("understaff.lua")(test_context)
     assert(#denied == 0 and #errors == 1, errors[2])
     print("PASS Mini Addons RD gear, tabs, all-tab import, switches, RP clearance, 100%, 115%, 130% UI scale: " .. (integration and (nexus_first and "Nexus first" or "RD first")
         or helpers and "client helpers" or "standalone"))

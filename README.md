@@ -11,7 +11,7 @@
 | アドオン | 主な機能 | 必要なもの | 手動導入用 ZIP |
 | --- | --- | --- | --- |
 | [CloverFinder RD](addons/cloverfinder_rd/README.md) | 特別な敵をマークと音で通知 | `acutil.lua`、`json.lua` | `cloverfinder_rd-v1.0.0-manual.zip` |
-| [Mini Addons RD](addons/mini_addons_rd/README.md)（試用版） | PT バフの絞り込み、所持品加工、週ボス報酬など 43 項目 | Nexus 不要 | `mini_addons_rd-v0.13.0-manual.zip` |
+| [Mini Addons RD](addons/mini_addons_rd/README.md)（試用版） | PT バフの絞り込み、所持品加工、週ボス報酬など 44 項目 | Nexus 不要 | `mini_addons_rd-v0.14.0-manual.zip` |
 | [Popup Quest Warp RD](addons/popupquestwarp_rd/README.md) | クエストの行き先、街の帰還石・スクロール、お気に入りを一覧表示 | コマンドのみ `acutil.lua` | `popupquestwarp_rd-v1.0.1-manual.zip` |
 | [SkipSwitch](addons/skipswitch/README.md) | NPC の会話送りとカードブックの確認省略を個別に切り替え | なし | `skipswitch-v1.1.0-manual.zip` |
 | [tpJoyExt RD](addons/tpjoyext_rd/README.md) | ゲームパッド用の40枠を上下2段に表示 | `tpUtil`（別途導入） | `tpjoyext_rd-v1.0.0-manual.zip` |
@@ -33,6 +33,8 @@ CloverFinder RD には、Addon Manager が導入する `release/lua/acutil.lua` 
 ## リリースノート
 
 ### Mini Addons RD
+
+**v0.14.0 試用版**　**戦闘 → 少人数入場の確認を省略** を追加しました。初期 OFF です。通常の自動マッチング中に「4人以下入場」を押したときだけ、最後の確認を省きます。Indun Panel の自動同意を優先します。模擬試験済みで、実機未確認です。
 
 **v0.13.0 試用版**　**画面 → 女神の加護** に[二段階の自動奉納](addons/mini_addons_rd/README.md#女神の加護の自動奉納)を追加しました。初期 OFF です。有効にするとゲーム内のシルバーを消費します。既定は 20 倍を 10 回、その後 1 倍で連続奉納です。各段階を個別に無効にできます。模擬試験済みで、実機未確認です。
 
@@ -115,7 +117,7 @@ Select an addon name to open its English guide.
 | Addon | What it does | Requires | Manual ZIP |
 | --- | --- | --- | --- |
 | [CloverFinder RD](addons/cloverfinder_rd/README.md#english) | Marks special enemies and plays a sound | `acutil.lua` and `json.lua` | `cloverfinder_rd-v1.0.0-manual.zip` |
-| [Mini Addons RD](addons/mini_addons_rd/README.md#english) (preview) | 43 options including party buff filtering and weekly boss rewards | No Nexus dependency | `mini_addons_rd-v0.13.0-manual.zip` |
+| [Mini Addons RD](addons/mini_addons_rd/README.md#english) (preview) | 44 options including party buff filtering and weekly boss rewards | No Nexus dependency | `mini_addons_rd-v0.14.0-manual.zip` |
 | [Popup Quest Warp RD](addons/popupquestwarp_rd/README.md#english) | Lists quest destinations, town stones, scrolls and favorite maps | `acutil.lua` for commands only | `popupquestwarp_rd-v1.0.1-manual.zip` |
 | [SkipSwitch](addons/skipswitch/README.md#english) | Toggles NPC dialogue advancement and card book prompts independently | None | `skipswitch-v1.1.0-manual.zip` |
 | [tpJoyExt RD](addons/tpjoyext_rd/README.md#english) | Displays 40 gamepad quickslots in two rows | `tpUtil` (install separately) | `tpjoyext_rd-v1.0.0-manual.zip` |
@@ -137,6 +139,8 @@ CloverFinder RD requires `release/lua/acutil.lua` and `release/lua/json.lua`. Ad
 ### Release notes
 
 #### Mini Addons RD
+
+**v0.14.0 preview** adds [Skip short-party prompt](addons/mini_addons_rd/README.md#short-party-entry) under **Battle**. The switch starts off. It skips the last confirmation only when you click the button during regular auto matching. Indun Panel keeps its own automatic consent. Tested in simulations only.
 
 **v0.13.0 preview** adds [two-stage Goddess' Grace offers](addons/mini_addons_rd/README.md#two-stage-goddess-grace-offers). Auto-offer starts off and spends silver when enabled. The default sequence makes ten offers at 20× and continues at 1×. Each stage has its own switch. Only simulations have been run.
 

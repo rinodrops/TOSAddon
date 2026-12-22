@@ -9,7 +9,7 @@ const { open } = require('../../../tools/ipf.cjs');
 
 const id = 'mini_addons_rd';
 const { files, prefix, manual } = build(id);
-assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.13.0.ipf');
+assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.14.0.ipf');
 assert.equal(files.size, 2);
 const source = files.get(prefix + id + '.lua')().toString();
 assert.doesNotMatch(source, /RequestBidFieldBossWorldEvent|GODPROTECTION_AUTO_START|world\.Leave|control\.Dialog(?:Item)?Select\s*\(\s*\d|session\.SetSelectDlgList/);
@@ -31,7 +31,9 @@ const license = fs.readFileSync(path.join(__dirname, '../LICENSE'), 'utf8');
 assert(source.includes(license.replace(/\r\n/g, '\n').trim()));
 const query = 'ui.Chat("/memberinfo " .. name)';
 assert.equal(source.split(query).length, 2);
-assert.doesNotMatch(source.replace(query, ''), /Indun_panel_|INVENTORY_TOTAL_LIST_GET|ICON_USE|UseByGUID|DialogTransaction|BroadMsg|inventory_accpropinv|g_invenTypeStrList|ReqChangeProperty|RequestWeeklyBossRankingInfoList|CRAFT_DETAIL_CRAFT_EXEC|ui\.Chat\s*\(|RUN_GAMEEXIT_TIMER|loadstring|dofile\(/i);
+assert.doesNotMatch(source, /ReqUnderstaffEnterAllowMode|ui\.MsgBox|indun_panel_understaff_req\s*=[^=]|Indun_panel_understaff_allow\s*\(/);
+const readOnly = source.replace(/\bnx\.indun_panel_understaff_req\b|_G\.Indun_panel_understaff_allow\b/g, '');
+assert.doesNotMatch(readOnly.replace(query, ''), /Indun_panel_|INVENTORY_TOTAL_LIST_GET|ICON_USE|UseByGUID|DialogTransaction|BroadMsg|inventory_accpropinv|g_invenTypeStrList|ReqChangeProperty|RequestWeeklyBossRankingInfoList|CRAFT_DETAIL_CRAFT_EXEC|ui\.Chat\s*\(|RUN_GAMEEXIT_TIMER|loadstring|dofile\(/i);
 
 const quote = text => {
   assert(!text.includes(']======]'));
@@ -54,7 +56,7 @@ function fixtures(base) {
     407247: ['shared.ipf/script/lib_recipe.lua'],
     340085: ['addon.ipf/indun_editmsgbox/indun_editmsgbox.lua'],
     362229: ['addon.ipf/solo_d_timer/solo_d_timer.lua', 'addon.ipf/bgmplayer/bgmplayer.lua'],
-    409316: ['addon.ipf/indunenter/indunenter.lua'],
+    418851: ['addon.ipf/indunenter/indunenter.lua', 'addon.ipf/indunenter/indunenter.xml'],
     411371: ['ui.ipf/uiscp/zoneinst_lib.lua', 'addon.ipf/godprotection/godprotection.lua'],
     417448: ['addon.ipf/minimized_godprotection_button/minimized_godprotection_button.lua'],
     413920: ['addon.ipf/chat_grouplist/chat_grouplist.lua'],
@@ -200,7 +202,15 @@ if (process.argv[2]) {
   assert.match(stock('induninfo_class_selector'), /function GET_JOB_LIST\(baseJobID\)/);
   assert.match(craft, /"EACHMATERIALITEM_" \.\. i,/);
   const functions = (s, ...names) => names.map(name => select(s, new RegExp('^function ' + name + '\\([^]*?^end\\b', 'm')));
+  const entry = data['addon.ipf/indunenter/indunenter.xml'].src;
+  for (const name of ['understaffEnterAllowBtn', 'smallUnderstaffEnterAllowBtn']) {
+    assert.match(entry, new RegExp('name="' + name + '"[^>]+LBtnUpScp="INDUNENTER_REQ_UNDERSTAFF_ENTER_ALLOW"'));
+  }
   const helpers = [
+    'function TEST_UNDERSTAFF()',
+    ...functions(stock('indunenter'), 'INDUNENTER_REQ_UNDERSTAFF_ENTER_ALLOW', '_INDUNENTER_REQ_UNDERSTAFF_ENTER_ALLOW',
+      'INDUNENTER_UNDERSTAFF_BTN_ENABLE', 'INDUNENTER_CHECK_UNDERSTAFF_MODE_WITH_PARTY', 'INDUNENTER_AUTOMATCH_TYPE'),
+    'end',
     'function TEST_GODDESS()',
     select(stock('godprotection'), /^local max_godprotection_multivalue = [^]*?^local function GODPROTECTION_MULTI_COUNT_UPDATE\([^]*?^end\b/m),
     ...functions(stock('godprotection'), 'GODPROTECTION_DO_OPEN', 'GODPROTECTION_MULTI_COUNT_TYPING',
@@ -268,7 +278,7 @@ if (process.argv[2]) {
   const nexus = Object.entries(addons).find(([k]) => k.endsWith('/_nexus_addons.lua'));
   if (nexus) {
     const callbacks = [
-      ...functions(nexus[1].src, 'No_check_SELECT_ZONE_MOVE_CHANNEL', 'Archeology_helper_DRAW_CHAT_MSG', 'Indun_panel_CHAT_SYSTEM'),
+      ...functions(nexus[1].src, 'No_check_SELECT_ZONE_MOVE_CHANNEL', 'Archeology_helper_DRAW_CHAT_MSG', 'Indun_panel_CHAT_SYSTEM', 'Indun_panel_understaff_allow'),
       select(nexus[1].src, /^function Inventory_plus_on\([^]*?^function Inventory_plus_merge_set\([^]*?^end\b/m),
       select(nexus[1].src, /^local INV_PLUS_PIC = [^]*?^function Inventory_plus_INV_FIXED_APPLY_FILTER\([^]*?^end\b/m),
       select(nexus[1].src, /^function Indun_panel_always_init\([^]*?^end\b/m),

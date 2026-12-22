@@ -31,7 +31,7 @@ local pages = {
     {"display", "daily_quest", "pt_info", "relic_gauge", "separated_buff", "party_buff"},
     {"hud", "auto_zoom", "pc_name", "quest_hide", "party_info", "automatch_layer", "auto_gacha", "goodbye_ragana", "channel_info"},
     {"buttons", "mini_btn", "market_display", "cupole_portion", "pet_ring", "bgm"},
-    {"content", "multiple_item", "raid_record", "restart_move", "auto_cast", "chat_recv", "velnice", "boss_rank"},
+    {"content", "multiple_item", "raid_record", "restart_move", "auto_cast", "chat_recv", "velnice", "boss_rank", "under_staff"},
     {"equipment", "equip_info", "vakarine", "enchant_tooltip", "skill_enchant", "inventory_mod", "icor_status_search", "reroll_option", "auto_craft"},
     {"social", "chat_frame", "memberinfo", "chat_new_btn", "group_chat", "chat_system", "event_shout", "baubas_call", "dialog_ctrl"}
 }
@@ -102,6 +102,10 @@ local messages = {
     reroll_option = {"オプション数値表", "Option ranges", "옵션 수치표"},
     auto_craft = {"製造素材と数量をセット", "Fill crafting materials", "제작 재료 및 수량 등록"},
     boss_rank = {"週ボスのビルド集計", "Weekly boss builds", "주간 보스 빌드 집계"},
+    under_staff = {"少人数入場の確認を省略", "Skip short-party prompt", "소수 입장 확인 생략"},
+    under_hint = {"自動マッチング中に「4人以下入場」を押したときだけ確認を省きます。{nl}PT 同時入場と Indun Panel の自動同意は対象外です。",
+        "Skip confirmation only when you click the short-party button during auto matching.{nl}Party entry and Indun Panel auto-consent are excluded.",
+        "자동 매칭 중 ‘4인 이하 입장’을 직접 누를 때만 확인을 생략합니다.{nl}파티 동시 입장 및 Indun Panel 자동 동의는 제외됩니다."},
     chat_frame = {"追加チャット窓の移動拡張", "Extend chat window drag", "추가 채팅창 이동 범위 확장"},
     memberinfo = {"メンバー情報を追加", "Member info in menus", "멤버 정보 메뉴 추가"},
     chat_new_btn = {"チャットのリンクボタン", "Chat link buttons", "채팅 링크 버튼"},
@@ -467,7 +471,7 @@ local optional = {
     automatch_layer = true, bgm = true, chat_recv = true, velnice = true,
     equip_info = true, vakarine = true, enchant_tooltip = true, skill_enchant = true,
     inventory_mod = true, icor_status_search = true,
-    reroll_option = true, auto_craft = true, boss_rank = true,
+    reroll_option = true, auto_craft = true, boss_rank = true, under_staff = true,
     chat_frame = true, memberinfo = true, chat_new_btn = true,
     channel_info = true, group_chat = true, chat_system = true, event_shout = true, baubas_call = true
 }
@@ -497,7 +501,7 @@ local function load_prefs()
             valid.party_ids = pack_ids(unpack_ids(data.party_ids))
         elseif optional[key] then
             if data[key] ~= nil and type(data[key]) ~= "boolean" then return false end
-            valid[key] = data.version == 2 and data[key] == true
+            valid[key] = data.version == 2 and data[key] == true and not (key == "under_staff" and state.recovered)
         elseif i <= 4 or data.version == 2 then
             if type(data[key]) ~= "boolean" then return false end
             valid[key] = data[key]
@@ -1934,9 +1938,13 @@ do
     end}
 end
 
-local function category_view(frame)
+local function nexus()
     local author = _G.ADDONS and _G.ADDONS.yomae
-    local nx = author and author._NEXUS_ADDONS
+    return author and author._NEXUS_ADDONS
+end
+
+local function category_view(frame)
+    local nx = nexus()
     local body = frame and frame:GetChild("inventoryGbox")
     body = body and body:GetChild("nx_tree_body")
     return (nx and nx.invtree and nx.invtree.shown) or (body and body:IsVisible() == 1), nx
@@ -2401,6 +2409,7 @@ local function render_switch(panel, row, y, key, mutable)
     local value = on_off(prefs[key])
     local tip = switch_tip(key)
     if tip ~= "" then value = "{#ffce87}ON{/}" end
+    if key == "under_staff" and tip == "" then tip = tr("under_hint") end
     if active then
         hide(panel, fallback)
         fit(active, px(234), px(y), px(74), px(23))
@@ -2559,6 +2568,111 @@ do
                 if _G[name] == h.callback then _G[name], hooks[name] = h.original, nil end
             end
         end
+    end
+
+    -- Observe the stock button initialization, never start or accept a match here.
+    -- Indun Panel consumes its marker as soon as the stock start handler returns.
+    do
+        local click = "INDUNENTER_REQ_UNDERSTAFF_ENTER_ALLOW"
+        local buttons = "INDUNENTER_UNDERSTAFF_BTN_ENABLE"
+        local overlap = {[2001] = true, [2003] = true, [1007] = true}
+        local match
+
+        local function observe(frame)
+            if frame:GetUserValue("AUTOMATCH_MODE") ~= "YES" or frame:GetUserValue("WITHMATCH_MODE") ~= "NO" then return end
+            local id, nx = frame:GetUserIValue("INDUN_TYPE"), nexus()
+            local req = nx and nx.indun_panel_understaff_req
+            local m = {id = id, owner = nx}
+            if req and req.indun_type == id then
+                m.reserved = true
+                -- Even a stale marker excludes the shortcut. Only absorb a click
+                -- during a verified handoff, leaving stock controls as recovery.
+                if type(req.time) == "number" and type(_G.Indun_panel_understaff_allow) == "function" then
+                    local now = os.time()
+                    if now - req.time <= 15 then m.handoff = now end
+                end
+            end
+            return m
+        end
+
+        local function on_enable(before, frame, enable, ...)
+            if enable == 1 then
+                local ok, m = pcall(observe, frame)
+                match = ok and m or nil
+            end
+            return before(frame, enable, ...)
+        end
+
+        local function decision(parent, ctrl)
+            if _G[click] ~= hooks[click].callback or _G[buttons] ~= hooks[buttons].callback then return end
+            local f = parent:GetTopParentFrame()
+            if f:GetName() ~= "indunenter" or f:GetUserValue("AUTOMATCH_MODE") ~= "YES"
+                or f:GetUserValue("WITHMATCH_MODE") ~= "NO" or f:GetUserValue("AUTOMATCH_FIND") ~= "NO"
+                or tonumber(f:GetUserValue("ENABLE_REENTER")) ~= 0 or child(f, "reEnterBtn"):IsVisible() ~= 0 then return end
+            local mode, name = f:GetUserValue("FRAME_MODE"), ctrl:GetName()
+            if mode ~= "BIG" and mode ~= "SMALL" or ctrl:GetEventScript(ui.LBUTTONUP) ~= click
+                or name ~= "understaffEnterAllowBtn" and name ~= "smallUnderstaffEnterAllowBtn" then return end
+            local id = f:GetUserIValue("INDUN_TYPE")
+            if id <= 0 then return end
+            local m = match and match.id == id and match
+            if (mode == "BIG") ~= (name == "understaffEnterAllowBtn") or f:IsVisible() ~= 1
+                or ctrl:IsVisible() ~= 1 or ctrl:IsEnable() ~= 1 or m and m.sent then return "ignore" end
+            local info = f:GetUserValue("MEMBER_INFO")
+            local aid, allowed = info:match("^([^/]+)/[^/]+/[^/]+/[^/]+/([^/]+)")
+            if aid ~= tostring(session.loginInfo.GetAID()) then return end
+            if allowed == "YES" then return "ignore" end
+            if allowed ~= "NO" then return end
+            local cls = GetClassByType("Indun", id)
+            if not cls or TryGetProp(cls, "EnableUnderStaffEnter") ~= "YES" then return end
+            local minimum = tonumber(TryGetProp(cls, "UnderstaffEnterAllowMinMember"))
+            if not minimum or minimum <= 0 then return end
+            local count = tonumber(f:GetUserValue("multipleCount"))
+            if not count or count < 0 then return end
+            if count > 0 then
+                local items = GET_INDUN_MULTIPLE_ITEM_LIST()
+                if #items == 0 then return end
+                for i = 1, #items do
+                    local item = session.GetInvItemByName(items[i])
+                    if item and item.isLockState then return end
+                end
+            end
+            if m and m.reserved then
+                if m.handoff and os.time() - m.handoff <= 1 then return "ignore" end
+                return
+            end
+            -- Mid-match activation or a different hook owner cannot establish
+            -- who started a possible Panel match. Keep the original prompt.
+            local nx = nexus()
+            local req = nx and nx.indun_panel_understaff_req
+            if req and req.indun_type == id then return end
+            if overlap[id] and (nx or _G._NEXUS_ADDONS_ON_INIT) and (not nx or not m or m.owner ~= nx) then return end
+            if type(_G._INDUNENTER_REQ_UNDERSTAFF_ENTER_ALLOW) == "function" then return "accept", id end
+        end
+
+        local function on_click(before, ...)
+            local ok, action, id = pcall(decision, ...)
+            if not ok or not action then return before(...) end
+            if action == "ignore" then return end
+            -- The stock Yes callback sends first. Never fall through or retry
+            -- if the client fails while updating its own controls afterwards.
+            match = {id = id, sent = true}
+            if not pcall(_INDUNENTER_REQ_UNDERSTAFF_ENTER_ALLOW) then
+                print("[Mini Addons RD] Could not finish the entry confirmation")
+            end
+        end
+
+        local function release()
+            unbind("under_staff")
+            match = nil
+        end
+        features.under_staff = {stop = release, update = function()
+            if not bind("under_staff", buttons, on_enable) or not bind("under_staff", click, on_click) then
+                release()
+                return "held"
+            end
+            local f = ui.GetFrame("indunenter")
+            if not f or f:GetUserValue("AUTOMATCH_MODE") ~= "YES" then match = nil end
+        end}
     end
 
     -- Show the cap beside each existing option. Keep native selection,
@@ -4509,7 +4623,7 @@ function MINI_ADDONS_RD_CLEAR_SEEN()
     stop("icor_status_search")
     for _, key in ipairs({"reroll_option", "auto_craft", "boss_rank", "chat_frame", "memberinfo", "chat_new_btn",
         "channel_info", "group_chat", "chat_system", "event_shout", "baubas_call",
-        "auto_gacha", "goodbye_ragana", "dialog_ctrl"}) do stop(key) end
+        "auto_gacha", "goodbye_ragana", "dialog_ctrl", "under_staff"}) do stop(key) end
 end
 
 -- Keep plain names and image keys only while browsing. Reuse at most 24 rows.
@@ -5116,7 +5230,7 @@ local function render_header(frame, mutable)
     local reason = state.duplicate and "duplicate" or not state.ready and "loading"
         or state.retry and "retry" or state.read_only and "invalid" or state.unsaved and "unsaved"
         or main and prefs.paused and "paused"
-    local title = main and "Mini Addons RD   v0.13.0"
+    local title = main and "Mini Addons RD   v0.14.0"
         or state.view == "goddess" and tr("goddess")
         or state.view == "rewards" and tr("rewards")
         or state.view == "settings" and tr("settings")
