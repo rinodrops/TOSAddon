@@ -9,7 +9,7 @@ const { open } = require('../../../tools/ipf.cjs');
 
 const id = 'mini_addons_rd';
 const { files, prefix, manual } = build(id);
-assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.20.1.ipf');
+assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.21.0.ipf');
 assert.equal(files.size, 2);
 const source = files.get(prefix + id + '.lua')().toString();
 // Check all translations, including rarely reached error and notification paths.
@@ -78,7 +78,8 @@ function fixtures(base) {
     362229: ['addon.ipf/bgmplayer/bgmplayer.lua'],
     367699: ['addon.ipf/reroll_item_option/reroll_item_option.lua',
       'addon.ipf/restart_contents/restart_contents.xml'],
-    378067: ['addon.ipf/charbaseinfo1_my/charbaseinfo1_my.xml', 'addon.ipf/weeklyboss_reward/weeklyboss_reward.xml'],
+    378067: ['addon.ipf/charbaseinfo1_my/charbaseinfo1_my.xml', 'addon.ipf/charbaseinfo1/charbaseinfo1.xml',
+      'addon.ipf/weeklyboss_reward/weeklyboss_reward.xml'],
     383844: ['addon.ipf/weeklyboss_reward/weeklyboss_reward.lua'],
     389073: ['shared.ipf/script/shared_enchant_special_option.lua', 'shared.ipf/script/shared_item_relic.lua'],
     402201: ['ui.ipf/uiscp/link.lua'],
@@ -97,10 +98,10 @@ function fixtures(base) {
       'ui.ipf/baseskinset/skillability_trait_controls.xml'],
     417448: ['addon.ipf/minimized_godprotection_button/minimized_godprotection_button.lua'],
     417551: ['addon.ipf/induninfo_class_selector/induninfo_class_selector.lua', 'ui.ipf/uiscp/lib_ui.lua'],
-    417723: ['addon.ipf/channel/channel.lua', 'addon.ipf/chatframe/chatframe.lua',
+    417723: ['addon.ipf/compare/compare.lua', 'addon.ipf/channel/channel.lua', 'addon.ipf/chatframe/chatframe.lua',
       'addon.ipf/petcommand/petcommand.lua'],
     417731: ['ui.ipf/baseskinset/sacred_frame.xml'],
-    418851: ['addon.ipf/common_skill_enchant/common_skill_enchant.lua', 'addon.ipf/dialog/dialog.lua',
+    418851: ['addon.ipf/monsterbaseinfo/monsterbaseinfo.lua', 'addon.ipf/common_skill_enchant/common_skill_enchant.lua', 'addon.ipf/dialog/dialog.lua',
       'addon.ipf/goddess_equip_manager/goddess_equip_manager.lua',
       'addon.ipf/goddess_equip_manager/goddess_equip_manager.xml',
       'addon.ipf/hairenchant_option/hairenchant_option.lua', 'addon.ipf/headsupdisplay/headsupdisplay.lua',
@@ -174,7 +175,24 @@ if (process.argv[2]) {
     assert(miniGauge[1].src.includes('sptext:SetOffset(sp:GetX(), sp:GetY() + 19)'));
     console.log('PASS MiniGaugeText SP anchor');
   }
-  assert.match(data['addon.ipf/charbaseinfo1_my/charbaseinfo1_my.xml'].src, /name="pcStaGauge"/);
+  const other = data['addon.ipf/charbaseinfo1/charbaseinfo1.xml'].src;
+  assert.match(overhead, /name="pcHpGauge" rect="0 0 104 11"/);
+  assert.match(other, /name="pcHpGauge" rect="0 0 103 12"/);
+  for (const hud of [overhead, other]) {
+    for (const key of ['pcSpGauge', 'pcShieldGauge', 'pcinfo_bg_L', 'pcinfo_bg_R']) {
+      assert(hud.includes('name="' + key + '"'));
+    }
+  }
+  for (const suffix of ['_bg_L', '_bg_R', '3_bg_L', '3_bg_R']) {
+    assert(assets.includes('name="pcinfo' + suffix + '"'));
+  }
+  assert.match(data['addon.ipf/monsterbaseinfo/monsterbaseinfo.lua'].src, /"charbaseinfo1_"\s*\.\.\s*handle/);
+  const comparison = data['addon.ipf/compare/compare.lua'].src;
+  assert(comparison.includes('otherpcinfo:GetEquipList()') && comparison.includes('SetUserValue("VIEWAID"'));
+  assert.match(data['addon.ipf/partyinfo/partyinfo.lua'].src, /SetPoint\(stat\.hp, stat\.maxhp\)/);
+  assert.match(data['addon.ipf/partyinfo/partyinfo.lua'].src, /SetPoint\(stat\.sp, stat\.maxsp\)/);
+  assert.doesNotMatch(source, /session\.otherPC\.Req|RequestOtherPC|UPDATE_PARTYINFO_HP\s*=/);
+  console.log('PASS live field gauge controls, skins, party data and read-only character view');
   assert.match(data['addon.ipf/buff_separatedlist/buff_separatedlist.xml'].src, /name="gbox"[^>]*skin="blackbox_op_80"/);
   const select = (s, re) => {
     const match = s.match(re);

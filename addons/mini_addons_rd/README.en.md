@@ -53,9 +53,20 @@ Open the gear at the top right of **Mini RD**. Click **Back** to return to the p
 | --- | --- |
 | Daily quest window | Shows tracked daily quests in a movable window. A dash means progress is unavailable. |
 | Party map and channel | Adds the map and channel to each online party member’s row except your own. |
-| Relic RP gauge | Shows RP directly below your gauges or below the SP value from MiniGaugeText. If needed, the guild name, title, character name and emblems move down together. Turning this off restores their positions. The gauge hides in Colony War or when space runs out. It never refills RP. |
+| [Character gauges](#character-gauges) | Choose HP colors, markers and values separately for yourself and other players. You can also show your stamina and RP together. |
 | Hide split buff background | Makes the default background transparent and respects custom skins. |
 | [Filter party buffs](#filter-party-buffs) | Click the name to choose buffs. The switch on the right enables the filter. |
+
+### Character gauges
+
+Open **View → Character gauges ›**. The **Self** and **Others** columns apply to visible overhead gauges, including players outside your party. The upper-left HUD and the party list stay unchanged.
+
+- **HP bar colors** uses green for Perfect (90% or more), crimson for Revenge (above 0% and below 45%) and bright orange otherwise. Exactly 45% is orange. Switch colors off to use the original palette.
+- **HP markers** places dots at 90% and 45% along the top edge. A dot lights up when the condition is met. RD uses only the relevant threshold when it recognizes gear or effects. Otherwise it estimates both from HP. These indicators cannot confirm an active effect.
+- **Current / max** shows values on each bar. With bar colors off, the HP text changes color instead. RD omits values when only a ratio is available. It yields overlapping labels or markers to MiniGaugeText and New Nexus Vakarine Equip. Hover over the switch for details.
+- **Stamina + RP** controls both extra bars for your character. The four rows are HP, SP, stamina and RP. Without a relic, only the first three appear. The stack is 25 px high without numbers. Switching this off restores two bars at their original height. This setting never refills RP.
+
+The previous **Relic RP gauge** setting carries over to **Stamina + RP**. Colors, markers and values start off. A fresh installation keeps the original gauges until you customize them. Pausing RD or entering a colony map restores the original display.
 
 ### Filter party buffs
 
@@ -282,7 +293,7 @@ Simulations cover 49 options using the Lua extracted from the packaged IPF. We c
 | --- | --- |
 | Checked in game | Raid record layout, size labels, party buff picker layout, chat link placement, tab captions, hiding and restoring Ragana without leaving a click target, and the Goddess' Grace settings screen. |
 | Partially checked | Party buff filtering in combat, bag decorations and search, and equipment alerts still need individual checks. |
-| Simulations only | Language switching, current party buff eligibility, weekly boss and Velnice claims, automatic offers during an event, storage focus, the short-party shortcut, coin use, RP refills, repeat stat upgrades and hair enchant presets. |
+| Simulations only | Character gauge colors, markers and spacing, language switching, current party buff eligibility, weekly boss and Velnice claims, automatic offers during an event, storage focus, the short-party shortcut, coin use, RP refills, repeat stat upgrades and hair enchant presets. |
 
 Window overlap and other add-on combinations need in-game checks. Some Japanese boss and system messages may use unrecognized formats. In a [bug report](https://github.com/rinodrops/TOSAddon/issues), include the RD and client versions, other add-ons, the option, steps to reproduce, and expected and actual results. Omit account IDs and character names.
 

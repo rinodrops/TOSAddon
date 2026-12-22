@@ -287,7 +287,19 @@ local messages = {
     auto_cast = {"キャラ別オートキャスト", "Auto-cast per character", "캐릭터별 자동 시전"},
     daily_quest = {"デイリークエストの別窓", "Daily quest window", "일일 퀘스트 창"},
     pt_info = {"PT メンバーのマップと CH", "Party map and channel", "파티원 맵과 채널"},
-    relic_gauge = {"レリックの RP ゲージ", "Relic RP gauge", "렐릭 RP 게이지"},
+    gauges = {"キャラクターゲージ", "Character gauges", "캐릭터 게이지"},
+    gauge_self = {"自分", "Self", "나"},
+    gauge_other = {"他の人", "Others", "다른 유저"},
+    gauge_tint = {"HPバーの色分け", "HP bar colors", "HP 바 색상"},
+    gauge_marks = {"HPの点（90%・45%）", "HP markers", "HP 표시점"},
+    gauge_values = {"現在値／最大値", "Current / max", "현재값 / 최대값"},
+    relic_gauge = {"スタミナ・RPゲージ", "Stamina + RP", "스태미나·RP"},
+    gauge_hint = {"装備が不明な場合はHPで推定します。{nl}緑 90%以上／橙 通常／深紅 45%未満", "Uses HP when gear is unknown.{nl}Green at 90%+, orange normally, crimson below 45%.", "장비를 모르면 HP로 추정합니다.{nl}초록 90% 이상 / 주황 보통 / 진홍 45% 미만"},
+    gauge_note = {"{#70FF94}パーフェクト 90%以上{/}　{#FF8C9F}復讐 45%未満{/}", "{#70FF94}Perfect ≥90%{/} · {#FF8C9F}Revenge <45%{/}", "{#70FF94}퍼펙트 90% 이상{/} · {#FF8C9F}복수 45% 미만{/}"},
+    gauge_ratio = {"HPの比率のみの場合は数値を省略します。", "No numbers when only the ratio is known.", "HP 비율만 알면 수치를 생략합니다."},
+    gauge_mgt = {"MiniGaugeTextの数値を優先します。", "MiniGaugeText already shows values.", "MiniGaugeText 수치를 우선합니다."},
+    gauge_nexus = {"Vakarine Equipの表示を優先します。", "Vakarine Equip uses this space.", "Vakarine Equip 표시를 우선합니다."},
+    gauge_shield = {"シールドの表示を優先します。", "The shield occupies the marker area.", "보호막 표시를 우선합니다."},
     separated_buff = {"分離バフの背景を隠す", "Hide split buff background", "분리 버프 배경 숨기기"},
     pause = {"一括停止", "Pause all", "모두 중지"},
     resume = {"再開", "Resume", "다시 시작"},
@@ -321,7 +333,7 @@ local messages = {
     wait_quest = {"クエスト欄に対象デイリーの名前と地域が揃うと表示します。", "The daily quest needs a title and an area in the tracker.", "퀘스트 목록에 일일 퀘스트 이름과 지역이 필요합니다."},
     wait_party = {"PT欄にメンバーが表示されると適用します。", "Waiting for a party member to appear in the party panel.", "파티 창에 파티원이 표시되면 적용됩니다."},
     wait_location = {"表示できるPTメンバーのマップとCH情報がありません。", "No party member location and channel are available to display.", "표시할 파티원의 맵과 채널 정보가 없습니다."},
-    wait_colony = {"コロニーではRPを表示しません。", "The RP gauge is hidden in colony maps.", "콜로니에서는 RP를 표시하지 않습니다."},
+    wait_colony = {"コロニーでは標準表示を使います。", "Colony maps use the original gauges.", "콜로니에서는 기본 게이지를 사용합니다."},
     wait_relic = {"レリックを装備すると表示します。", "Equip a relic to show the gauge.", "렐릭을 장착하면 표시됩니다."},
     wait_rp = {"レリックの現在RPと上限値を取得中です。", "Waiting for current and maximum RP.", "현재 RP와 최대 RP를 불러오는 중입니다."},
     wait_rp_space = {"SPの下にRPと名前を表示する空きがありません。", "There is no room for RP and the nameplate below SP.", "SP 아래에 RP와 이름을 표시할 공간이 없습니다."},
@@ -463,6 +475,10 @@ local function buff_preview(source, saved)
     return {ids = pack_ids(chosen), count = count, previous = previous, skipped = skipped}
 end
 
+local gauges = {
+    fields = {"self_tint", "other_tint", "self_marks", "other_marks", "self_values", "other_values"}
+}
+
 local function defaults()
     local options = {version = 2, paused = false, zoom = 336, ui_scale = 115, channel_scale = 115,
         ui_language = "auto", party_ids = ""}
@@ -471,6 +487,7 @@ local function defaults()
     options.bet_enabled, options.bet_first, options.bet_second = false, true, true
     options.bet_rate1, options.bet_count1 = 20, 10
     options.bet_rate2, options.bet_count2 = 1, 99999998
+    for _, key in ipairs(gauges.fields) do options[key] = false end
     for _, key in ipairs(keys) do options[key] = false end
     return options
 end
@@ -479,7 +496,18 @@ local function auto_bet()
     return prefs.bet_enabled and (prefs.bet_first or prefs.bet_second)
 end
 
+-- Keep the original RP key for imports. Explicitly switching the pair off
+-- selects two bars, while an untouched installation keeps the client's HUD.
+function gauges.own()
+    return prefs.relic_gauge or prefs.gauge_layout or prefs.self_tint or prefs.self_marks or prefs.self_values
+end
+
+function gauges.others()
+    return prefs.other_tint or prefs.other_marks or prefs.other_values
+end
+
 local function requested(key)
+    if key == "relic_gauge" then return gauges.own() or gauges.others() end
     return prefs[key] or key == "auto_gacha" and auto_bet()
 end
 local status = {}
@@ -614,6 +642,8 @@ local function load_prefs()
         end
     end
     if data.version == 2 then
+        for _, key in ipairs(gauges.fields) do valid[key] = data[key] == true end
+        valid.gauge_layout = data.gauge_layout == true or nil
         if data.hair_presets ~= nil and type(data.hair_presets) ~= "string" then return false end
         valid.hair_presets = data.hair_presets
         if data.solodun_week ~= nil then
@@ -786,6 +816,7 @@ local function commit_changes(changes)
     local candidate = {}
     for k, v in pairs(prefs) do candidate[k] = v end
     for _, change in ipairs(changes) do candidate[change.key] = change.after end
+    if prefs.relic_gauge and not candidate.relic_gauge then candidate.gauge_layout = true end
     local ok, written = pcall(write_prefs, candidate)
     state.retry = not (ok and written)
     if state.retry then return false end
@@ -914,137 +945,601 @@ local function show_party()
 end
 features.pt_info = {update = show_party, stop = clear_party}
 
-local gauge_rows = {"pcHpGauge", "pcSpGauge", "pcStaGauge"}
-local name_rows = {"name", "givenName", "familyName", "guildName", "achieveName",
-    "achieveImg", "guildEmblem", "guildEmblem_edge", "rankEmblem"}
-local side_badges = {guildEmblem = true, guildEmblem_edge = true, rankEmblem = true}
+do
+    local name_rows = {"name", "givenName", "familyName", "guildName", "achieveName",
+        "achieveImg", "guildEmblem", "guildEmblem_edge", "rankEmblem"}
+    local side_badges = {guildEmblem = true, guildEmblem_edge = true, rankEmblem = true}
 
--- Keep the original Y on the control itself. A replacement control, or a Y
--- changed by the client, starts a new layout instead of inheriting our shift.
-local function nameplate_shift(c)
-    local shift = c:GetUserIValue("MINI_RD_NAME_SHIFT")
-    if shift > 0 and c:GetY() == c:GetUserIValue("MINI_RD_NAME_Y") + shift then return shift end
-    return 0
-end
+    -- Keep the original Y on the control itself. A replacement control, or a Y
+    -- changed by the client, starts a new layout instead of inheriting our shift.
+    local function nameplate_shift(c)
+        local shift = c:GetUserIValue("MINI_RD_NAME_SHIFT")
+        if shift > 0 and c:GetY() == c:GetUserIValue("MINI_RD_NAME_Y") + shift then return shift end
+        return 0
+    end
 
-local function place_nameplate(frame, rp_y)
-    local rows, shift, bottom = {}, 0, 0
-    local emblem = frame:GetChild("guildEmblem")
-    local linked = emblem and type(MINIGAUGETEXT_ON_UPDATE_GUILDINFO) == "function"
-    local emblem_shift = linked and nameplate_shift(emblem) or 0
-    local guild = linked and frame:GetChild("guildName")
-    local anchor = guild and guild:IsVisible() == 1
-    for _, key in ipairs(name_rows) do
-        local c = frame:GetChild(key)
+    local function place_nameplate(frame, lower_edge)
+        local rows, shift, bottom = {}, 0, 0
+        local emblem = frame:GetChild("guildEmblem")
+        local linked = emblem and type(MINIGAUGETEXT_ON_UPDATE_GUILDINFO) == "function"
+        local emblem_shift = linked and nameplate_shift(emblem) or 0
+        local guild = linked and frame:GetChild("guildName")
+        local anchor = guild and guild:IsVisible() == 1
+        for _, key in ipairs(name_rows) do
+            local c = frame:GetChild(key)
+            if c then
+                local y = c:GetY()
+                local base = y - nameplate_shift(c)
+                -- MiniGaugeText may have just aligned these controls to the
+                -- already shifted emblem, including on its first refresh.
+                if emblem_shift > 0 and ((key == "guildName" and y == emblem:GetY() + emblem:GetHeight() - 20)
+                    or (key == "guildEmblem_edge" and y == emblem:GetY() - 1)) then
+                    base = y - emblem_shift
+                end
+                local visible = c:IsVisible() == 1 and c:GetHeight() > 0
+                if lower_edge and visible then
+                    -- Side badges follow the text but do not occupy the center.
+                    if not side_badges[key] then shift = math.max(shift, lower_edge + 4 - base) end
+                    bottom = math.max(bottom, base + c:GetHeight())
+                end
+                -- The callback reads the emblem even with the icon turned off.
+                local follow = visible or (anchor and (key == "guildEmblem" or key == "guildEmblem_edge"))
+                rows[#rows + 1] = {ctrl = c, base = base, follow = follow}
+            end
+        end
+        if lower_edge and math.max(lower_edge + 2, bottom + shift) > frame:GetHeight() then return false end
+        for _, row in ipairs(rows) do
+            local c = row.ctrl
+            local delta = row.follow and shift or 0
+            local target = row.base + delta
+            if c:GetUserIValue("MINI_RD_NAME_SHIFT") ~= delta
+                or (delta > 0 and c:GetUserIValue("MINI_RD_NAME_Y") ~= row.base) then
+                c:SetUserValue("MINI_RD_NAME_Y", row.base)
+                c:SetUserValue("MINI_RD_NAME_SHIFT", delta)
+            end
+            if c:GetY() ~= target then
+                local margin = c:GetMargin()
+                c:SetMargin(margin.left, target, margin.right, margin.bottom)
+            end
+        end
+        return true
+    end
+
+    -- Keep only handle numbers between scans. Fetch the actual frame and all
+    -- combat data again, even when the client reuses a handle or a nameplate.
+    local function visible(c)
+        return c and c:IsVisible() == 1
+    end
+
+    local function amount(current, max)
+        if type(current) == "number" and type(max) == "number" and max > 0 and current >= 0 then
+            return {math.min(current, max), max}
+        end
+    end
+
+    local function fraction(c)
         if c then
-            local y = c:GetY()
-            local base = y - nameplate_shift(c)
-            -- MiniGaugeText may have just aligned these controls to the
-            -- already shifted emblem, including on its first refresh.
-            if emblem_shift > 0 and ((key == "guildName" and y == emblem:GetY() + emblem:GetHeight() - 20)
-                or (key == "guildEmblem_edge" and y == emblem:GetY() - 1)) then
-                base = y - emblem_shift
+            AUTO_CAST(c)
+            if c.GetCurPoint and c.GetMaxPoint then
+                local pair = amount(c:GetCurPoint(), c:GetMaxPoint())
+                if pair then pair.ratio = true end
+                return pair
             end
-            local visible = c:IsVisible() == 1 and c:GetHeight() > 0
-            if rp_y and visible then
-                -- Side badges follow the text but do not occupy the center.
-                if not side_badges[key] then shift = math.max(shift, rp_y + 16 - base) end
-                bottom = math.max(bottom, base + c:GetHeight())
+        end
+    end
+
+    local function stats(handle, member, mine, hp, sp)
+        local inst = member and member:GetInst()
+        local s
+        if not inst and handle and info and info.GetStat then
+            local ok, result = pcall(info.GetStat, handle)
+            if ok then s = result end
+        end
+        local h = inst and amount(inst.hp, inst.maxhp) or s and amount(s.HP, s.maxHP)
+        local m = inst and amount(inst.sp, inst.maxsp) or s and amount(s.SP, s.maxSP)
+        -- Uninspected PCs can expose a normalized gauge instead of real totals.
+        if not mine and not inst then
+            if h and h[2] <= 100 then h.ratio = true end
+            if m and m[2] <= 100 then m.ratio = true end
+        end
+        local sta
+        if mine and s and s.Stamina and s.MaxStamina then
+            sta = amount(math.floor(s.Stamina / 1000), math.floor(s.MaxStamina / 1000))
+        end
+        return h or fraction(hp), m or fraction(sp), sta
+    end
+
+    local function blessing(key)
+        local s = tostring(key):lower()
+        if s:find("vakarine_bless", 1, true) or s:find("ヴァカリネの恩恵", 1, true)
+            or s:find("vakarine's grace", 1, true) or s:find("바카리네의 은총", 1, true) then
+            return "revenge"
+        end
+        if s:find("aure%a*_bless") or s:find("アウレルスの恩恵", 1, true)
+            or s:find("aurellius' grace", 1, true) or s:find("아우뢸루스의 은총", 1, true) then
+            return "perfect"
+        end
+    end
+
+    local function inspect_gear(list, mine)
+        if not list then return end
+        local ids = mine and list:GetGuidList()
+        local count = ids and ids:Count() or list:Count()
+        if count == 0 then return end
+        local counts, seen = {perfect = 0, revenge = 0}, {}
+        local max_options = shared_item_goddess_icor and shared_item_goddess_icor.get_max_option_count
+        local limit = max_options and max_options() or MAX_OPTION_EXTRACT_COUNT or 10
+        for i = 0, count - 1 do
+            local entry = not ids and list:GetEquipItemByIndex(i)
+            local guid = ids and ids:Get(i) or entry and entry:GetIESID()
+            if guid and tostring(guid) ~= "0" and not seen[guid] then
+                seen[guid] = true
+                if ids then entry = list:GetItemByGuid(guid) end
+                local object = entry and entry:GetObject()
+                if not object then return end
+                local gear = GetIES(object)
+                for j = 1, limit do
+                    local key = TryGetProp(gear, "RandomOption_" .. j, "None")
+                    if key and key ~= "" and key ~= "None" then
+                        local kind = blessing(key) or ScpArgMsg and blessing(ScpArgMsg(key))
+                        if kind then
+                            counts[kind] = counts[kind] + 1
+                            break
+                        end
+                    end
+                end
             end
-            -- The callback reads the emblem even with the icon turned off.
-            local follow = visible or (anchor and (key == "guildEmblem" or key == "guildEmblem_edge"))
-            rows[#rows + 1] = {ctrl = c, base = base, follow = follow}
+        end
+        if counts.revenge >= 4 and counts.perfect < 4 then return "revenge" end
+        if counts.perfect >= 4 and counts.revenge < 4 then return "perfect" end
+        if not mine then return end
+        local pc = GetMyPCObject()
+        if pc and GET_SPECIAL_OPTION_VALUE then
+            local p = tonumber((GET_SPECIAL_OPTION_VALUE(pc, "perfection"))) or 0
+            local r = tonumber((GET_SPECIAL_OPTION_VALUE(pc, "revenge"))) or 0
+            if p > 0 and r == 0 then return "perfect" end
+            if r > 0 and p == 0 then return "revenge" end
+        end
+        return "both"
+    end
+
+    local function effect(name)
+        if not name then return end
+        local n = name:lower()
+        if n == "revengestate_buff" then return "revenge" end
+        if n == "perfectionstate_buff" or n == "perfectstate_buff" then return "perfect" end
+    end
+
+    local function profile(handle, member, mine)
+        -- Party slots are only a filtered view. Read the original member data.
+        if member then
+            for i = 0, member:GetBuffCount() - 1 do
+                local cls = GetClassByType("Buff", member:GetBuffIDByIndex(i))
+                local kind = cls and effect(cls.ClassName)
+                if kind then return kind end
+            end
+        end
+        if handle and info and info.GetBuff and GetClass then
+            if not state.gauge_buffs then
+                local ids = {}
+                for _, name in ipairs({"RevengeState_buff", "PerfectionState_buff", "PerfectState_buff"}) do
+                    local cls = GetClass("Buff", name)
+                    if cls and cls.ClassID and cls.ClassName == name then ids[cls.ClassID] = effect(name) end
+                end
+                state.gauge_buffs = ids
+            end
+            for id, kind in pairs(state.gauge_buffs) do
+                if info.GetBuff(handle, id) then return kind end
+            end
+        end
+        if mine then
+            if not state.gauge_gear and session.GetEquipItemList then
+                state.gauge_gear = inspect_gear(session.GetEquipItemList(), true)
+            end
+            return state.gauge_gear
+        end
+        -- Only use character details the user is currently viewing. A
+        -- cached account alone can refer to another character or map.
+        local compare = ui.GetFrame("compare")
+        if visible(compare) and session.otherPC and session.otherPC.GetByStrAID then
+            local aid = compare:GetUserValue("VIEWAID")
+            if aid:match("^%d+$") and (not member or tostring(member:GetAID()) == aid) then
+                local pc = session.otherPC.GetByStrAID(aid)
+                if pc and pc:GetHandleVal() == handle and tostring(pc:GetAID()) == aid then
+                    return inspect_gear(pc:GetEquipList(), false)
+                end
+            end
         end
     end
-    if rp_y and math.max(rp_y + 14, bottom + shift) > frame:GetHeight() then return false end
-    for _, row in ipairs(rows) do
-        local c = row.ctrl
-        local delta = row.follow and shift or 0
-        local target = row.base + delta
-        if c:GetUserIValue("MINI_RD_NAME_SHIFT") ~= delta
-            or (delta > 0 and c:GetUserIValue("MINI_RD_NAME_Y") ~= row.base) then
-            c:SetUserValue("MINI_RD_NAME_Y", row.base)
-            c:SetUserValue("MINI_RD_NAME_SHIFT", delta)
+
+    local function resolve(pair, handle, member, mine)
+        local ok, kind = pcall(profile, handle, member, mine)
+        local perfect = not ok or kind ~= "revenge"
+        local revenge = not ok or kind ~= "perfect"
+        local mode
+        if pair and pair[1] > 0 then
+            local hp, max = pair[1] * 100, pair[2]
+            mode = perfect and hp >= 90 * max and "perfect"
+                or revenge and hp < 45 * max and "revenge" or "normal"
         end
-        if c:GetY() ~= target then
-            local margin = c:GetMargin()
-            c:SetMargin(margin.left, target, margin.right, margin.bottom)
+        return mode, perfect, revenge
+    end
+
+    -- All painted pieces belong to a click-through group. Neither the live
+    -- HP/SP controls nor their point values are replaced or resized.
+    local colors = {
+        normal = {"FFFFC16A", "FFFF8C14", "FFE35D06"},
+        perfect = {"FF5EE693", "FF23C572", "FF17804A"},
+        revenge = {"FFFF8998", "FFFF0035", "FF79001B"},
+        hp = {"FFEF5A14", "FFC14827", "FF8A2B1C"},
+        sp = {"FF46B6EC", "FF277EC1", "FF224690"},
+        sta = {"FFFFE56F", "FFF5B427", "FFDF7027"},
+        rp = {"FFA560CB", "FF8040A5", "FF60247E"}
+    }
+
+    local function piece(box, key, x, y, w, h, tone)
+        if w <= 0 or h <= 0 then return end
+        local pic = box:GetChild(key)
+        if not pic then
+            pic = control(box, "picture", key, x, y, w, h)
+            pic:EnableHitTest(0)
+            pic:SetImage("fullwhite")
+            pic:SetEnableStretch(1)
+        else
+            AUTO_CAST(pic)
+            fit(pic, x, y, w, h)
+        end
+        pic:SetColorTone(tone)
+        pic:ShowWindow(1)
+    end
+
+    local function strip(box, key, pair, y, w, h, color)
+        local n = math.floor((w - 2) * pair[1] / pair[2] + 0.5)
+        if pair[1] > 0 then n = math.max(n, 1) end
+        -- Allocate even an empty fill below its label so refills cannot
+        -- obscure text created while a character was dead or out of SP.
+        local empty = n <= 0
+        n = math.max(n, 1)
+        local c = colors[color]
+        piece(box, key .. "_light", 1, y, n, 1, c[1])
+        piece(box, key, 1, y + 1, n, h - 2, c[2])
+        piece(box, key .. "_base", 1, y + h - 1, n, 1, c[3])
+        if empty then
+            for _, suffix in ipairs({"_light", "", "_base"}) do hide(box, key .. suffix) end
+        elseif color == "revenge" then
+            piece(box, "spark", n, y, 1, h, "FFFFDED1")
         end
     end
-    return true
-end
 
-local function hide_relic()
-    local frame = ui.GetFrame("charbaseinfo1_my")
-    if frame then
-        hide(frame, "rd_relic")
-        place_nameplate(frame, nil)
+    local function number(box, key, pair, y, w, color)
+        if not pair or pair.ratio then return end
+        local text = string.format("{ol}{s11}{#%s}%d/%d", color or "FFFFFF", pair[1], pair[2])
+        local c = label(box, key .. "_value", 0, y - 7, w, 14, text)
+        AUTO_CAST(c)
+        c:EnableResizeByText(0)
+        c:SetTextFixWidth(1)
+        c:SetTextMaxWidth(w)
+        c:EnableTextOmitByWidth(0)
+        fit(c, 0, y - 7, w, 14)
+        c:SetTextAlign("center", "center")
+        c:SetText(text)
     end
-end
 
-local function relic_top(frame)
-    local y = 54
-    for _, key in ipairs(gauge_rows) do
-        local bar = frame:GetChild(key)
-        if bar and bar:IsVisible() == 1 then y = math.max(y, bar:GetY() + bar:GetHeight() + 5) end
+    local function dot(box, key, pct, w, y, lit)
+        local x = 1 + math.floor((w - 2) * pct / 100 + 0.5)
+        local tone = key == "perfect" and "FF70FF94" or "FFFF4261"
+        if lit then
+            piece(box, key .. "_halo", x - 5, y - 3, 10, 6, key == "perfect" and "5070FF94" or "70FF0035")
+        end
+        -- A small octagon remains legible even with fonts lacking circle glyphs.
+        piece(box, key .. "_edge", x - 4, y - 2, 8, 4, "FF180E0B")
+        piece(box, key .. "_rim", x - 2, y - 4, 4, 8, "FF180E0B")
+        piece(box, key .. "_dot", x - 3, y - 2, 6, 4, tone)
+        piece(box, key .. "_dot_y", x - 2, y - 3, 4, 6, tone)
+        piece(box, key .. "_core", x - 2, y - 2, 4, 4, lit and tone or "FF152226")
+        if lit then piece(box, key .. "_shine", x - 1, y - 1, 2, 2, "FFFFF5D9") end
     end
-    -- MiniGaugeText's SP label can be taller than its eight-pixel control.
-    local sp = frame:GetChild("sptext")
-    if sp and sp:IsVisible() == 1 then
-        local size = tonumber((sp:GetText() or ""):match("{s(%d+)}")) or 11
-        y = math.max(y, sp:GetY() + math.max(16, sp:GetHeight(), size + 5) + 5)
-    end
-    return y
-end
 
-local function show_relic()
-    local frame = ui.GetFrame("charbaseinfo1_my")
-    local map_name = session.GetMapName()
-    if not frame or not HEADSUPDISPLAY_OPTION or not map_name then
-        hide_relic()
-        return "wait_ui"
+    local function native_rows(frame, count)
+        -- The compact stack supplies its own stamina fill. The native one
+        -- would otherwise peek out beneath the new RP row.
+        local sta = frame:GetChild("pcStaGauge")
+        if sta then
+            if count and visible(sta) then
+                sta:SetUserValue("MINI_RD_STA", 1)
+                sta:ShowWindow(0)
+            elseif not count and sta:GetUserIValue("MINI_RD_STA") == 1 then
+                sta:SetUserValue("MINI_RD_STA", 0)
+                sta:ShowWindow(1)
+            end
+        end
+        -- Only swap the stock three-row end caps. Never overwrite a new HUD skin.
+        for _, side in ipairs({"L", "R"}) do
+            local cap = frame:GetChild("pcinfo_bg_" .. side)
+            if cap then
+                AUTO_CAST(cap)
+                local image = cap:GetImageName()
+                if count == 2 and image == "pcinfo3_bg_" .. side then
+                    cap:SetUserValue("MINI_RD_CAP", 1)
+                    cap:SetImage("pcinfo_bg_" .. side)
+                elseif cap:GetUserIValue("MINI_RD_CAP") == 1 and (count ~= 2 or image ~= "pcinfo_bg_" .. side) then
+                    cap:SetUserValue("MINI_RD_CAP", 0)
+                    if image == "pcinfo_bg_" .. side then cap:SetImage("pcinfo3_bg_" .. side) end
+                end
+            end
+        end
     end
-    if map_name:find("GuildColony_", 1, true) then
-        hide_relic()
-        return "wait_colony"
+
+    local function clear(frame, mine)
+        if not frame then return end
+        local box = frame:GetChild("rd_gauges")
+        if visible(box) then box:ShowWindow(0) end
+        if mine and frame:GetUserIValue("MINI_RD_LAYOUT_ACTIVE") == 1 then
+            native_rows(frame, nil)
+            place_nameplate(frame, nil)
+            frame:SetUserValue("MINI_RD_LAYOUT_ACTIVE", 0)
+        end
     end
-    if HEADSUPDISPLAY_OPTION.relic_equip ~= 1 then
-        hide_relic()
-        return "wait_relic"
+
+    local function extra(frame, sta)
+        if not prefs.relic_gauge then return end
+        sta = sta or fraction(frame:GetChild("pcStaGauge"))
+        if not sta then return nil, nil, "wait_ui" end
+        if not HEADSUPDISPLAY_OPTION or HEADSUPDISPLAY_OPTION.relic_equip ~= 1 then
+            return sta, nil, "wait_relic"
+        end
+        if visible(frame:GetChild("pcRelicGauge")) then return sta, nil, "held" end
+        local rp = amount(shared_item_relic.get_rp(GetMyPCObject()))
+        return sta, rp, not rp and "wait_rp" or nil
     end
-    local other = frame:GetChild("pcRelicGauge")
-    if other and other:IsVisible() == 1 then
-        hide_relic()
-        return "held"
+
+    local function paint(frame, handle, member, mine)
+        local hp, sp = frame:GetChild("pcHpGauge"), frame:GetChild("pcSpGauge")
+        if not visible(frame) or not visible(hp) or not visible(sp) or hp:GetWidth() < 8 then
+            clear(frame, mine)
+            return "wait_ui"
+        end
+        local prefix = mine and "self_" or "other_"
+        local tint, marks, numbers = prefs[prefix .. "tint"], prefs[prefix .. "marks"], prefs[prefix .. "values"]
+        local hp_text, sp_text = frame:GetChild("hptext"), frame:GetChild("sptext")
+        local external = visible(hp_text) or visible(sp_text)
+        local effect_text = visible(frame:GetChild("effecttext"))
+        local values_held
+        if numbers and (external or effect_text) then
+            numbers = false
+            values_held = effect_text and "gauge_nexus" or "gauge_mgt"
+        end
+        local health, mana, energy = stats(handle, member, mine, hp, sp)
+        if not health then
+            clear(frame, mine)
+            return "wait_ui"
+        end
+        local mode, high, low
+        if tint or marks or numbers then mode, high, low = resolve(health, handle, member, mine) end
+        local sta, rp, reason
+        if mine then
+            sta, rp, reason = extra(frame, energy)
+            if prefs.relic_gauge and not sta then
+                clear(frame, true)
+                return reason
+            end
+        end
+        local count = rp and 4 or sta and 3 or 2
+        local tall = count > 2 and numbers
+        local x, top, w = hp:GetX(), hp:GetY(), hp:GetWidth()
+        local height = tall and (count * 12 + 2) or count > 2 and 25 or 18
+        local offset = visible(hp_text) and math.max(4, top - hp_text:GetY() + 4) or 4
+        local shield = frame:GetChild("pcShieldGauge")
+        local shield_overlap = marks and visible(shield) and shield:GetY() + shield:GetHeight() > top - offset - 4
+        if shield_overlap then
+            local points = fraction(shield)
+            if points and points[1] == 0 then shield_overlap = false end
+        end
+        local blocked = marks and (effect_text or top < offset + 4 or shield_overlap)
+        if mine then
+            local bottom = top + height
+            if visible(sp_text) then
+                local size = tonumber((sp_text:GetText() or ""):match("{s(%d+)}")) or 11
+                bottom = math.max(bottom, sp_text:GetY() + math.max(16, sp_text:GetHeight(), size + 5))
+            end
+            if frame:GetUserIValue("MINI_RD_LAYOUT_ACTIVE") ~= 1 then
+                frame:SetUserValue("MINI_RD_LAYOUT_ACTIVE", 1)
+            end
+            if not place_nameplate(frame, bottom) then
+                clear(frame, true)
+                return "wait_rp_space"
+            end
+            native_rows(frame, count)
+        end
+        if numbers and (health.ratio or not mana or mana.ratio) then values_held = "gauge_ratio" end
+        local note = values_held or blocked and (effect_text and "gauge_nexus" or "gauge_shield") or reason
+        local draw_marks = marks and not blocked
+        if not (tint or numbers or draw_marks or sta) then
+            local prior = frame:GetChild("rd_gauges")
+            if visible(prior) then prior:ShowWindow(0) end
+            return note
+        end
+
+        -- Cache only a description of what was painted on this specific frame.
+        -- The game may discard it and create another with the same handle.
+        local pad = draw_marks and offset + 4 or 4
+        local sp_y = sp:GetY() - top
+        local token = table.concat({w, height, pad, sp_y, tint and 1 or 0, numbers and 1 or 0,
+            draw_marks and 1 or 0, high and 1 or 0, low and 1 or 0, mode or "dead",
+            health[1], health[2], health.ratio and 1 or 0, mana and mana[1] or -1, mana and mana[2] or -1,
+            mana and mana.ratio and 1 or 0, sta and sta[1] or -1, sta and sta[2] or -1, sta and sta.ratio and 1 or 0,
+            rp and rp[1] or -1, rp and rp[2] or -1}, "/")
+        local box = frame:GetChild("rd_gauges")
+        if not box then
+            box = control(frame, "groupbox", "rd_gauges", x, top - pad, w, height + pad + 5)
+            box:SetSkinName("None")
+            box:EnableScrollBar(0)
+            box:EnableHitTest(0)
+        end
+        fit(box, x, top - pad, w, height + pad + 5)
+        if not visible(box) then box:ShowWindow(1) end
+        if box:GetUserValue("MINI_RD_PAINT") == token then return note end
+        -- Make sure a newly enabled background never covers older labels.
+        local layout = table.concat({count, tint and 1 or 0, numbers and 1 or 0}, "/")
+        if box:GetUserValue("MINI_RD_LAYOUT") ~= layout then
+            box:RemoveAllChild()
+            box:SetUserValue("MINI_RD_LAYOUT", layout)
+        else
+            for i = 0, box:GetChildCount() - 1 do box:GetChildByIndex(i):ShowWindow(0) end
+        end
+        local rows = tall and {11, 11, 11, 11} or rp and {6, 4, 4, 4} or {6, 6, 6}
+        local y = pad + (tall and 1 or mine and 2 or 3)
+        local sp_top = count == 2 and pad + sp_y + 1 or y + rows[1] + 1
+        local sta_top, rp_top = sp_top + rows[2] + 1, sp_top + rows[2] + rows[3] + 2
+        if sta then
+            piece(box, "stack", 0, tall and pad or sp_top - 1, w, tall and height or pad + height - sp_top + 1, "FF100A08")
+            if mana then strip(box, "sp", mana, sp_top, w, rows[2], "sp") end
+            strip(box, "sta", sta, sta_top, w, rows[3], "sta")
+            if rp then strip(box, "rp", rp, rp_top, w, rows[4], "rp") end
+        end
+        if tint or tall then
+            if tall then piece(box, "hp_track", 1, y, w - 2, rows[1], "FF250F0A") end
+            strip(box, "hp", health, y, w, rows[1], tint and mode or "hp")
+        end
+        if draw_marks then
+            if high then dot(box, "perfect", 90, w, pad - offset, mode == "perfect") end
+            if low then dot(box, "revenge", 45, w, pad - offset, mode == "revenge") end
+        end
+        if numbers then
+            local color = mode == "perfect" and "70FF94" or mode == "revenge" and "FF8C9F" or "FFFFFF"
+            number(box, "hp", health, y + math.floor(rows[1] / 2), w, tint and "FFFFFF" or color)
+            number(box, "sp", mana, sp_top + math.floor(rows[2] / 2), w)
+            if sta then number(box, "sta", sta, sta_top + 5, w) end
+            if rp then number(box, "rp", rp, rp_top + 5, w) end
+        end
+        box:SetUserValue("MINI_RD_PAINT", token)
+        return note
     end
-    local current, maximum = shared_item_relic.get_rp(GetMyPCObject())
-    if not current or not maximum or maximum <= 0 then
-        hide_relic()
-        return "wait_rp"
+
+    local function nearby(my_handle)
+        local current = {}
+        if not SelectObject or not GetHandle or not info or not info.IsPC then return current end
+        local pc = GetMyPCObject()
+        if not pc then return current end
+        local objects, count = SelectObject(pc, 600, "ALL")
+        for i = 1, count or 0 do
+            local handle = GetHandle(objects[i])
+            if handle and handle > 0 and handle ~= my_handle and info.IsPC(handle) == 1 then
+                local target = info.GetTargetInfo and info.GetTargetInfo(handle)
+                if not target or target.IsDummyPC ~= 1 then current[handle] = true end
+            end
+        end
+        return current
     end
-    local y = relic_top(frame)
-    if not place_nameplate(frame, y) then
-        hide_relic()
-        return "wait_rp_space"
+
+    local function others(my_handle, party_only)
+        -- Never rescan the area on each combat message. Party data takes
+        -- precedence over nearby PCs, including when a member changes maps.
+        local current = {}
+        if not party_only then
+            local ok, found = pcall(nearby, my_handle)
+            if ok then current = found end
+        end
+        local party = session.party
+        local me = party and party.GetMyPartyObj and party.GetMyPartyObj()
+        local list = me and party.GetPartyMemberList(PARTY_NORMAL)
+        for i = 0, (list and list:Count() or 0) - 1 do
+            local member = list:Element(i)
+            if member and tostring(member:GetAID()) ~= state.aid and member:GetMapID() == me:GetMapID()
+                and member:GetChannel() == me:GetChannel() then
+                local handle = member:GetHandle()
+                if handle and handle > 0 and handle ~= my_handle then current[handle] = member end
+            end
+        end
+        return current
     end
-    local gauge = child(frame, "rd_relic")
-    if not gauge then
-        gauge = control(frame, "gauge", "rd_relic", -1, y, 104, 11)
-        gauge:SetGravity(ui.CENTER_HORZ, ui.TOP)
-        gauge:SetMargin(-1, y, 0, 0)
-        gauge:EnableHitTest(0)
-        gauge:SetSkinName("pcinfo_gauge_rp_relic")
-        gauge:StopTimeProcess()
-    elseif gauge:GetY() ~= y then
-        gauge:SetMargin(-1, y, 0, 0)
+
+    local function clear_others(keep)
+        for handle in pairs(state.gauge_handles or {}) do
+            if not keep or not keep[handle] then clear(ui.GetFrame("charbaseinfo1_" .. handle), false) end
+        end
+        state.gauge_handles = {}
     end
-    gauge:SetPoint(current, maximum)
-    local value = label(gauge, "rd_amount", 0, 0, 104, 16, "{ol}{s12}" .. current)
-    value:SetGravity(ui.CENTER_HORZ, ui.CENTER_VERT)
-    value:SetTextAlign("center", "center")
-    gauge:ShowWindow(1)
+
+    local function stop()
+        clear(ui.GetFrame("charbaseinfo1_my"), true)
+        clear_others()
+        state.gauge_gear, state.gauge_buffs, state.gauge_other_hint = nil, nil, nil
+        state.gauge_pending, state.gauge_party = nil, nil
+    end
+
+    local function update(event, party_only)
+        local map = session.GetMapName()
+        if not map or map:find("GuildColony_", 1, true) then
+            stop()
+            return map and "wait_colony" or "wait_ui"
+        end
+        local frame = ui.GetFrame("charbaseinfo1_my")
+        local handle = session.GetMyHandle and session.GetMyHandle()
+        local reason
+        if gauges.own() and frame then
+            reason = paint(frame, handle, nil, true)
+        elseif gauges.own() then
+            reason = "wait_ui"
+        else
+            clear(frame, true)
+        end
+        if not event or party_only then
+            local previous = state.gauge_other_hint
+            local targets = {}
+            if gauges.others() then
+                local ok, found = pcall(others, handle, party_only)
+                if ok then targets = found end
+            end
+            if not event then
+                state.gauge_other_hint = nil
+                clear_others(targets)
+            end
+            for h, member in pairs(targets) do
+                local target = ui.GetFrame("charbaseinfo1_" .. h)
+                if target then
+                    state.gauge_handles[h] = true
+                    local ok, hint = pcall(paint, target, h, member ~= true and member or nil, false)
+                    if not ok then
+                        clear(target, false)
+                        hint = "wait_ui"
+                    end
+                    if hint and hint ~= "wait_ui" then state.gauge_other_hint = hint end
+                end
+            end
+            if previous ~= state.gauge_other_hint and state.view == "gauges" then state.redraw = true end
+        end
+        return reason
+    end
+
+    features.relic_gauge = {update = update, stop = stop}
+
+    function MINI_ADDONS_RD_GAUGE_EVENT(_, msg)
+        if not state.active or state.left_map or not state.running.relic_gauge
+            or status.relic_gauge == "failed" then return end
+        if msg == "party" and gauges.others() then state.gauge_party = true end
+        if state.gauge_pending or not (gauges.own() or state.gauge_party) then return end
+        -- Coalesce hits and let the native HUD finish its own layout first.
+        local frame = ui.GetFrame(id)
+        if frame and frame.RunUpdateScript then
+            state.gauge_pending = true
+            frame:RunUpdateScript("MINI_ADDONS_RD_GAUGE_DRAW", 0.01)
+        end
+    end
+
+    function MINI_ADDONS_RD_GAUGE_DRAW()
+        local pending, party = state.gauge_pending, state.gauge_party
+        state.gauge_pending, state.gauge_party = nil, nil
+        if pending and state.active and not state.left_map and state.running.relic_gauge then
+            local ok, reason = pcall(update, true, party)
+            if ok and reason ~= status.relic_gauge then
+                status.relic_gauge = reason
+                state.redraw = true
+            end
+        end
+        return 0
+    end
 end
-features.relic_gauge = {update = show_relic, stop = hide_relic}
 
 -- Record ownership on the control. A recreated box must get its own baseline.
 local skin_key = "MINI_ADDONS_RD_PREVIOUS_SKIN"
@@ -1803,7 +2298,9 @@ do
 end
 
 function MINI_ADDONS_RD_EQUIP_CHANGED()
+    state.gauge_gear = nil
     state.checked_blessing, state.bag_dirty = nil, true
+    MINI_ADDONS_RD_GAUGE_EVENT()
 end
 
 -- Only the Velnice dialog uses this callback and dungeon ID. Keep stock
@@ -2570,7 +3067,8 @@ local function switch_tip(key)
     return tr("waiting") .. "  " .. tr(key) .. "{nl}" .. tr(reason)
 end
 
-local function render_switch(panel, row, y, key, mutable)
+local function render_switch(panel, row, y, key, mutable, left, hint)
+    left = left or 234
     local active
     for _, scale in ipairs(scales) do
         local c = child(panel, "toggle_" .. scale .. "_" .. row)
@@ -2584,7 +3082,7 @@ local function render_switch(panel, row, y, key, mutable)
     end
     local fallback = "plain_" .. row
     local value = on_off(prefs[key])
-    local tip = switch_tip(key)
+    local tip = hint or switch_tip(key)
     if tip ~= "" then value = "{#ffce87}ON{/}" end
     if key == "under_staff" and tip == "" then tip = tr("under_hint") end
     if key == "rp_charge" then tip = (tip ~= "" and tip .. "{nl}" or "") .. tr("rp_hint") end
@@ -2596,7 +3094,7 @@ local function render_switch(panel, row, y, key, mutable)
     end
     if active then
         hide(panel, fallback)
-        fit(active, px(234), px(y), px(74), px(23))
+        fit(active, px(left), px(y), px(74), px(23))
         active:SetCheck(prefs[key] and 1 or 0)
         active:SetText(font(14) .. value)
         active:SetEventScript(ui.LBUTTONUP, "MINI_ADDONS_RD_ACTION")
@@ -2604,7 +3102,7 @@ local function render_switch(panel, row, y, key, mutable)
         active:ShowWindow(1)
     else
         -- Keep the controls usable if an older frame lacks the checkboxes.
-        active = button(panel, fallback, 234, y, 74, value, "MINI_ADDONS_RD_ACTION", key, 23)
+        active = button(panel, fallback, left, y, 74, value, "MINI_ADDONS_RD_ACTION", key, 23)
     end
     active:SetTextTooltip(tip ~= "" and font(14) .. tip or "")
     active:SetEnable(mutable and 1 or 0)
@@ -6440,6 +6938,44 @@ do
     end
 end
 
+function gauges.render(panel, mutable)
+    local self_hint = status.relic_gauge
+    local other_hint = state.gauge_other_hint
+    if self_hint == "wait_colony" then other_hint = self_hint end
+    if prefs.paused then self_hint, other_hint = "paused", "paused" end
+    local function tip(reason)
+        if not reason then return "" end
+        return tr("gauges") .. "{nl}" .. tr(reason)
+    end
+    fixed_label(panel, "own_header", 151, 4, 74, 23, 13, "{#ffe198}" .. tr("gauge_self"), "center")
+    fixed_label(panel, "other_header", 234, 4, 74, 23, 13, "{#ffe198}" .. tr("gauge_other"), "center")
+    mark(panel, "rule", px(10), px(27), px(298), 1, "68D0C8B6")
+    for i, key in ipairs({"gauge_tint", "gauge_marks", "gauge_values", "relic_gauge"}) do
+        local y = 31 + (i - 1) * 27
+        fixed_label(panel, "row_" .. i, 9, y, 140, 23, 13, tr(key))
+        local a, b = (i - 1) * 2 + 1, i * 2
+        local own = gauges.fields[a] or "relic_gauge"
+        local function relevant(hint)
+            if hint == "gauge_shield" then return i == 2 end
+            if hint == "gauge_ratio" or hint == "gauge_mgt" then return i == 3 end
+            if hint == "gauge_nexus" then return i == 2 or i == 3 end
+            if hint == "wait_relic" or hint == "wait_rp" or hint == "held" then return i == 4 end
+            return true
+        end
+        local function toggle(n, k, x, reason)
+            local hint = prefs[k] and relevant(reason) and tip(reason) or ""
+            local c = render_switch(panel, n, y, k, mutable, x, hint)
+            if hint == "" and i <= 3 then
+                c:SetTextTooltip(font(13) .. tr(i == 3 and "gauge_ratio" or "gauge_hint"))
+            end
+        end
+        toggle(a, own, 151, self_hint)
+        if i < 4 then toggle(b, gauges.fields[b], 234, other_hint) end
+    end
+    fixed_label(panel, "absent", 234, 112, 74, 23, 13, "{#94a4a6}—", "center")
+    fixed_label(panel, "legend", 6, 140, 306, 22, 12, tr("gauge_note"), "center")
+end
+
 local function render_tabs(panel, mutable)
     local page = pages[state.tab or 1]
     local left, right = px(8), px(310)
@@ -6456,6 +6992,7 @@ local function render_tabs(panel, mutable)
     hide(panel, "reward_details")
     hide(panel, "coin_details")
     hide(panel, "goddess_details")
+    hide(panel, "gauge_details")
     if page[1] == "content" or page[1] == "equipment" then
         local coin = page[1] == "equipment"
         local name = coin and "coin_details" or "reward_details"
@@ -6477,7 +7014,18 @@ local function render_tabs(panel, mutable)
         local y = 34 + (i - 2) * 26
         local text = tr(key)
         if key == "auto_zoom" then text = text .. "  " .. prefs.zoom end
-        if key == "auto_gacha" then
+        if key == "relic_gauge" then
+            local b = action(panel, "gauge_details", 10, y, 298, 23, "", "gauge_details", true)
+            rd_label(b, "caption", 0, 1, 198, 22, 14, tr("gauges"))
+            local active = prefs.relic_gauge
+            for _, field in ipairs(gauges.fields) do active = active or prefs[field] end
+            fixed_label(b, "summary", 208, 1, 61, 22, 13, on_off(active), "right")
+            rd_label(b, "arrow", 278, 0, 20, 22, 15, "{#ffe6a1}›")
+            b:SetEnable(mutable and 1 or 0)
+            b:SetTextTooltip(font(13) .. tr("gauge_hint"))
+            for _, scale in ipairs(scales) do hide(panel, "toggle_" .. scale .. "_" .. (i - 1)) end
+            hide(panel, "plain_" .. (i - 1))
+        elseif key == "auto_gacha" then
             local b = action(panel, "goddess_details", 10, y, 298, 23, "", "goddess_details", true)
             rd_label(b, "caption", 0, 1, 144, 22, 14, tr("goddess"))
             local summary = state.bet_error and tr("failed") or auto_bet() and tr("bet_auto")
@@ -6495,7 +7043,7 @@ local function render_tabs(panel, mutable)
         else
             rd_label(panel, "name_" .. key, 10, y + 1, key == "auto_zoom" and 132 or 218, 22, 14, text)
         end
-        if key ~= "auto_gacha" then render_switch(panel, i - 1, y, key, mutable) end
+        if key ~= "auto_gacha" and key ~= "relic_gauge" then render_switch(panel, i - 1, y, key, mutable) end
     end
     for i, arg in ipairs({"minus", "plus"}) do
         local c = action(panel, arg, 148 + (i - 1) * 40, 34, 38, 23, i == 1 and "-" or "+", arg)
@@ -6514,6 +7062,7 @@ local function render_options(panel, mutable, detail)
         for i = 0, panel:GetChildCount() - 1 do panel:GetChildByIndex(i):ShowWindow(0) end
         state.options_view = detail
     end
+    if detail == "gauges" then return gauges.render(panel, mutable and not state.read_only) end
     if detail == "goddess" then return bet.render(panel, mutable and not state.read_only, entering) end
     if not detail then return render_tabs(panel, mutable) end
     local last = prefs.reward_week == "previous"
@@ -6666,7 +7215,8 @@ local function render_header(frame, mutable)
     local reason = state.duplicate and "duplicate" or not state.ready and "loading"
         or state.retry and "retry" or state.read_only and "invalid" or state.unsaved and "unsaved"
         or main and prefs.paused and "paused"
-    local title = main and "Mini Addons RD   v0.20.1"
+    local title = main and "Mini Addons RD   v0.21.0"
+        or state.view == "gauges" and tr("gauges")
         or state.view == "coins" and tr("coins")
         or state.view == "goddess" and tr("goddess")
         or state.view == "rewards" and tr("rewards")
@@ -6705,7 +7255,7 @@ local function render()
     local show_shops = state.shop_icons and not expanded and state.active
     local page = pages[state.tab or 1]
     local height = state.view == "review" and review_height() or state.view == "settings" and 175
-        or state.view == "goddess" and 220 or (state.view == "rewards" or state.view == "coins") and 148 or state.view and 142
+        or state.view == "gauges" and 168 or state.view == "goddess" and 220 or (state.view == "rewards" or state.view == "coins") and 148 or state.view and 142
         or 38 + 26 * (#page - 1) + (page[1] == "hud" and 30 or (page[1] == "content" or page[1] == "equipment") and 26 or 0)
     frame:Resize(px(expanded and 318 or show_shops and 122 or 94), px(expanded and (height + 30) or show_shops and 59 or 28))
     place_window(frame, prefs.x or 16, prefs.y or 490, "")
@@ -6731,7 +7281,7 @@ local function render()
     local mutable = state.ready and not state.duplicate
     render_header(frame, mutable)
     local view = state.view
-    local name = (not view or view == "rewards" or view == "goddess" or view == "coins") and "options"
+    local name = (not view or view == "gauges" or view == "rewards" or view == "goddess" or view == "coins") and "options"
         or (view == "settings" or view == "review") and view or "prompt"
     local panel = rd_control(frame, "groupbox", name, 0, 29, 318, height)
     panel:SetSkinName("blackbox_op_80")
@@ -6821,6 +7371,9 @@ function MINI_ADDONS_RD_ACTION(_, ctrl, arg)
         if tab and pages[tab] then
             state.tab = tab
             return render()
+        elseif arg == "gauge_details" and (state.tab or 1) == 1 then
+            state.view = "gauges"
+            return render()
         elseif arg == "goddess_details" and state.tab == 2 then
             state.view = "goddess"
             return render()
@@ -6870,13 +7423,22 @@ function MINI_ADDONS_RD_ACTION(_, ctrl, arg)
             end
             refresh({"rp_charge"})
             return render()
-        elseif features[arg] and arg ~= "auto_gacha" then
+        elseif features[arg] and arg ~= "auto_gacha" and arg ~= "relic_gauge" then
             prefs[arg] = not prefs[arg]
         else
             return
         end
     elseif arg == "back" or arg == "cancel" then
         go_back(arg == "cancel")
+        return render()
+    elseif view == "gauges" and not state.read_only then
+        local known = arg == "relic_gauge"
+        for _, key in ipairs(gauges.fields) do known = known or arg == key end
+        if not known then return end
+        if commit_changes({{key = arg, after = not prefs[arg]}}) then
+            if status.relic_gauge == "failed" then stop("relic_gauge") end
+            refresh({"relic_gauge"})
+        end
         return render()
     elseif view == "goddess" and not state.read_only then
         bet.change(arg)
@@ -6983,6 +7545,7 @@ end
 -- The HUD may receive a party message after RD. Coalesce bursts into one
 -- pass after the native layout has run, without replacing any party handlers.
 function MINI_ADDONS_RD_PARTY()
+    if state.active and gauges.others() then MINI_ADDONS_RD_GAUGE_EVENT(nil, "party") end
     if state.active then
         pcall(remember_party)
         if prefs.chat_recv and refresh({"chat_recv"}) then state.redraw = true end
@@ -7028,7 +7591,7 @@ function MINI_ADDONS_RD_TICK()
     local changed = refresh()
     coins.tick()
     rewards.solo_tick()
-    if state.redraw or (changed and state.expanded and not state.view) then render() end
+    if state.redraw or (changed and state.expanded and (not state.view or state.view == "gauges")) then render() end
 end
 
 function MINI_ADDONS_RD_START()
@@ -7078,6 +7641,9 @@ function MINI_ADDONS_RD_ON_INIT(addon, frame)
     addon:RegisterMsg("REQ_PLAYER_CONTENTS_RECORD", "MINI_ADDONS_RD_RECORD")
     addon:RegisterMsg("WEEKLY_BOSS_UI_UPDATE", "MINI_ADDONS_RD_RANK_RECEIVED")
     addon:RegisterMsg("WEEKLY_BOSS_RECEIVE_REWARD", "MINI_ADDONS_RD_REWARD_RECEIVED")
+    for _, msg in ipairs({"STAT_UPDATE", "TAKE_HEAL", "TAKE_DAMAGE", "UPDATE_RELIC_EQUIP", "RP_UPDATE"}) do
+        addon:RegisterMsg(msg, "MINI_ADDONS_RD_GAUGE_EVENT")
+    end
     addon:RegisterMsg("EQUIP_ITEM_LIST_GET", "MINI_ADDONS_RD_EQUIP_CHANGED")
     for _, msg in ipairs({"INV_REARRANGE_RESULT", "INV_ITEM_POST_REMOVE", "UPDATE_LOCK_STATE",
         "UPDATE_ITEM_REPAIR", "UPDATE_ITEM_APPRAISAL"}) do
