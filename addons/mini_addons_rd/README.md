@@ -10,7 +10,7 @@ Tree of Savior の画面表示と操作を 6 つのタブから選べます。Ne
 2. 手動導入用 ZIP の `data/` と `addons/` をゲームの同名フォルダーに統合します。`source/` は開発用です。IPF だけで導入するときは空の `addons/mini_addons_rd/` も用意します。
 3. ログイン後、**Mini RD**（初期位置は画面左） を押します。新規導入時は自動奉納を含む各機能が OFF です。使いたい行の右にあるスイッチを押してください。左端の二本線をドラッグするとボタンを移動できます。
 
-v0.20.0 では **歯車 → [表示言語](#共通設定と表示サイズ)** を追加しました。日本語・英語・韓国語を同じ IPF で切り替えられます。言語切り替えは模擬試験済みで、実機未確認です。
+v0.20.0 では **歯車 → [表示言語](#共通設定と表示サイズ)** を追加しました。日本語・英語・韓国語を同じ IPF で切り替えられます。[PT バフの絞り込み](#pt-バフの絞り込み)も現行の標準 PT 欄に対応しました。どちらも模擬試験済みで、実機未確認です。
 
 v0.19.0 では **戦闘 → [ヴェルニケ報酬を自動受領](#ヴェルニケ報酬を自動受領)** を追加しました。初期 OFF です。ON にすると街で先週分を週に 1 回要求します。
 
@@ -85,13 +85,13 @@ v0.8.0 から更新すると、以前の設定と PT バフの選択はそのま
 
 ## PT バフの絞り込み
 
-> **日本語版パッチ 418851 以降で確認した問題**　標準の PT 欄の仕様変更により、選択一覧が空になり、絞り込みが動作しません。修正版を導入するまではスイッチを OFF にして標準の PT 欄を使ってください。保存済みの選択を消したり、旧設定を取り込み直したりする必要はありません。
+v0.20.0 からは、標準の PT 欄に表示できる通常バフだけが候補になります。以前選んだバフが対象外になると、**選択中** の件数が減ることがあります。対象外の ID も RD の設定に残るため、選び直しや旧設定の取り込み直しは不要です。表示できる選択が 1 件もないときや一覧を取得できないときは、標準表示を維持します。
 
-**表示 → PT バフの絞り込み ›** で移動できる選択ウィンドウが開きます。選択済みのバフがあれば **選択中**、なければ **すべて** から始まります。v0.5.0 の選択はそのまま使えます。
+**表示 → PT バフの絞り込み ›** で移動できる選択ウィンドウが開きます。表示できる選択があれば **選択中**、なければ **すべて** から始まります。
 
 - 左列の上から下へ 12 件、続いて右列に 12 件を表示します。画面が狭い場合は列数や行数が減ります。行にカーソルを合わせると名前の全文と ID が表示されます。
 - バフ名の一部や ID を入力し、**検索** または Enter を押します。タブを切り替えても検索条件は残ります。入力欄の **×** で解除できます。
-- **PT で見た** には、ほかの PT メンバーに付いた通常バフが残ります。絞り込みが OFF の間や表示から外したバフも対象です。一括停止中は記録しません。履歴はメモリー内だけに保持し、キャラクター変更、ログアウト、アドオンの再初期化で消えます。タブを押し直すと一覧に新しい候補が加わります。
+- **PT で見た** には、ほかの PT メンバーに付いた通常バフのうち、標準の PT 欄に表示できるものが残ります。絞り込みが OFF の間や表示から外したバフも対象です。一括停止中は記録しません。履歴はメモリー内だけに保持し、キャラクター変更、ログアウト、アドオンの再初期化で消えます。タブを押し直すと一覧に新しい候補が加わります。
 - 行を押すたびに ON／OFF が切り替わり、その場で保存されます。**選択中** で OFF にした行は、再検索するかタブを押し直すまで残るので、同じ行を押すと元に戻せます。
 
 ウィンドウ右上の **×** または Esc で表示タブに戻ります。「PT バフの絞り込み」の右端のスイッチを ON にすると、ほかの PT メンバーの通常バフのうち選んだものだけが表示されます。デバフ、自分のバフ、分離バフはそのままです。標準欄の枠数を上限に左から詰めます。選択が空のとき、OFF にしたとき、一括停止中は標準表示に戻ります。
@@ -440,12 +440,14 @@ RD waits for each claim to be confirmed. Close the rewards window to stop a manu
 
 When Inventory Plus handles slot decoration, RD adds only grade borders. When its ichor search is active, RD leaves searches to Inventory Plus. Duplicates dimmed by item merging stay dim. Both RD options pause in category view and resume automatically in bag view.
 
-> **Known issue on the Japanese client since patch 418851** — A change to the party window leaves the picker empty and prevents filtering. Turn the filter off to use the standard party display until a fix is available. Keep your saved selections. There is no need to import them again.
+### Party buff filter
 
-Open **View → Filter party buffs ›**. Your choices carry over from v0.5.0. The picker opens on **Selected** if you have any choices, or **All** otherwise. Read down the left column first, then the right. Each page holds up to 24 entries. Smaller screens show fewer rows or a single column.
+In v0.20.0 the picker follows the game's party display rules. The **Selected** count may drop after a game update. RD keeps previously selected IDs that the game no longer displays, even when you edit or import other choices. You do not need to import them again. If none of your selections qualify or the list is unavailable, RD leaves the standard display in place. This change has been tested in simulations only.
+
+Open **View → Filter party buffs ›**. The picker opens on **Selected** if any of your choices qualify, or **All** otherwise. Read down the left column first, then the right. Each page holds up to 24 entries. Smaller screens show fewer rows or a single column.
 
 - Hover over a row for the full name and ID. Search by name or ID and press Enter. The search stays active across tabs. Click **×** in the search field to clear it.
-- **Seen in party** lists regular buffs observed on other party members, including hidden buffs and buffs seen while the filter is off. Click the tab again to refresh it. Pausing RD stops recording. The history stays in memory and clears on a character change, logout or add-on reload.
+- **Seen in party** lists eligible buffs observed on other party members, including buffs hidden by RD and buffs seen while the filter is off. Click the tab again to refresh it. Pausing RD stops recording. The history stays in memory and clears on a character change, logout or add-on reload.
 - Click a row to toggle and save it immediately. Unchecked rows in **Selected** stay in place until you search or select a tab again, so a second click restores a choice.
 
 Press Esc or click **×** in the top right to return to **View**. Use the switch on the right to enable the filter. Only other members' regular buffs are filtered. Debuffs and your own buffs stay visible. Turning the filter off, clearing the selection or pausing RD restores the standard display.

@@ -387,8 +387,13 @@ local function unpack_ids(text)
 end
 
 local function regular(cls)
-    return cls and cls.Group1 == "Buff" and cls.ClassName ~= "TeamLevel"
-        and IS_PARTY_INFO_SHOWICON(cls.ShowIcon) == true
+    if not cls or cls.Group1 ~= "Buff" or not cls.ClassName then return false end
+    -- Older party windows use ShowIcon. Newer ones use a list keyed by
+    -- class name, which can both include and exclude different buffs.
+    if type(IS_PARTY_INFO_SHOWICON) == "function" then
+        return cls.ClassName ~= "TeamLevel" and IS_PARTY_INFO_SHOWICON(cls.ShowIcon) == true
+    end
+    return type(GetClass) == "function" and GetClass("party_buff_display", cls.ClassName) ~= nil
 end
 
 local function buff_image(cls)
@@ -396,8 +401,12 @@ local function buff_image(cls)
     if image and image ~= "icon_None" and image ~= "None" and image ~= "" then return image end
 end
 
+local function choice_image(cls)
+    return cls.Name and cls.Name ~= "None" and buff_image(cls)
+end
+
 local function selectable(cls)
-    return regular(cls) and cls.Name and cls.Name ~= "None" and buff_image(cls)
+    return regular(cls) and choice_image(cls)
 end
 
 -- Accept only the numeric map written by the two add-ons. No Lua execution,
@@ -426,7 +435,7 @@ local function read_buff_map(path, lua)
     return map
 end
 
-local function buff_preview(source)
+local function buff_preview(source, saved)
     local map
     if source == "original" then
         map = read_buff_map("../addons/mini_addons/buffs.json", false)
@@ -437,16 +446,21 @@ local function buff_preview(source)
         if missing then map = read_buff_map(prefix .. ".json", false) end
     end
     if not map then return end
-    local chosen, skipped = {}, 0
+    local chosen, skipped, count, previous = {}, 0, 0, 0
     for digits, show in pairs(map) do
         if show then
             local n = tonumber(digits)
-            if selectable(GetClassByType("Buff", n)) then chosen[n] = true
+            if selectable(GetClassByType("Buff", n)) then chosen[n], count = true, count + 1
             else skipped = skipped + 1 end
         end
     end
-    local ids, count = pack_ids(chosen)
-    return {ids = ids, count = count, skipped = skipped}
+    -- Replace only choices the player can review on this client. Hidden
+    -- IDs remain in the account file and do not inflate the visible counts.
+    for n in pairs(unpack_ids(saved)) do
+        if selectable(GetClassByType("Buff", n)) then previous = previous + 1
+        else chosen[n] = true end
+    end
+    return {ids = pack_ids(chosen), count = count, previous = previous, skipped = skipped}
 end
 
 local function defaults()
@@ -743,7 +757,7 @@ local function review(source, only)
     if only == nil then
         state.buff_preview = nil
         if values.party_buff ~= nil then
-            local ok, preview = pcall(buff_preview, source)
+            local ok, preview = pcall(buff_preview, source, prefs.party_ids)
             state.buff_preview = ok and preview or {}
         end
     end
@@ -1256,7 +1270,7 @@ local function filter_row(row, member, me, selected)
         local cls = GetClassByType("Buff", n)
         if regular(cls) then
             total = total + 1
-            if selected[n] and #keep < limit then keep[#keep + 1] = i end
+            if selected[n] and #keep < limit and choice_image(cls) then keep[#keep + 1] = i end
         end
     end
     if total == 0 then
@@ -1295,13 +1309,20 @@ end
 
 local function filter_party()
     if state.buff_key ~= prefs.party_ids then
-        local selected = unpack_ids(prefs.party_ids)
-        for n in pairs(selected) do
-            if not selectable(GetClassByType("Buff", n)) then selected[n] = nil end
-        end
-        state.buff_key, state.selected = prefs.party_ids, selected
+        state.buff_key, state.selected, state.buff_sample = prefs.party_ids, unpack_ids(prefs.party_ids), nil
     end
-    if not next(state.selected) then
+    -- Keep all saved IDs. Require at least one usable choice before hiding
+    -- anything, even when the client loads its class data after login.
+    if not state.buff_sample or not selectable(GetClassByType("Buff", state.buff_sample)) then
+        state.buff_sample = nil
+        for n in pairs(state.selected) do
+            if selectable(GetClassByType("Buff", n)) then
+                state.buff_sample = n
+                break
+            end
+        end
+    end
+    if not state.buff_sample then
         clear_buffs()
         return prefs.party_ids == "" and "wait_buffs" or "wait_catalog"
     end
@@ -6570,8 +6591,7 @@ local function render_review(panel)
             local before = zoom and tostring(change.before) or on_off(change.before)
             local after = zoom and tostring(change.after) or on_off(change.after)
             if change.key == "party_ids" then
-                local _, old_count = pack_ids(unpack_ids(change.before))
-                before, after = tostring(old_count), tostring(preview.count)
+                before, after = tostring(preview.previous), tostring(preview.count)
             end
             local y = (i - 1) * 24
             rd_label(list, "key_" .. i, 4, y, 192, 22, 13, tr(zoom and "zoom_value" or change.key))

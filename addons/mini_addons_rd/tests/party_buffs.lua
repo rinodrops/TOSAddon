@@ -25,7 +25,20 @@ return function(t)
     env.GetClassList = function(kind) assert(kind == "Buff") return list, #list end
     env.GetClassByIndexFromList = function(classes, i) return classes[i + 1] end
     env.GET_BUFF_ICON_NAME = function(cls) return "icon_" .. cls.Icon end
-    env.IS_PARTY_INFO_SHOWICON = env.IS_PARTY_INFO_SHOWICON or function(flag) return flag == "TRUE" end
+    -- Only the old client fixture provides the ShowIcon helper. Simulate
+    -- modern class data that disagrees with ShowIcon in both directions.
+    local legacy = type(env.IS_PARTY_INFO_SHOWICON) == "function"
+    local lookup, available = env.GetClass, true
+    if not legacy then
+        defs[1].ShowIcon, defs[18].ShowIcon = "FALSE", "TRUE"
+    end
+    env.GetClass = function(kind, key)
+        if kind ~= "party_buff_display" then return lookup(kind, key) end
+        assert(not legacy)
+        local id = tonumber(key:match("^buff(%d+)$"))
+        if available and id and id ~= 18 and id ~= 19 then return {} end
+        return nil
+    end
     env.BoolToNumber = function(b) return b and 1 or 0 end
     env.CreateIcon = function(slot)
         local icon = {}
@@ -243,6 +256,36 @@ return function(t)
     assert(a.icon.tooltip == 2 and a.icon.seconds == 9 and b.icon.handle == "913")
     assert(b.children.partyStack.children.stack.text == 4)
     assert(party.width == 232 + overlay.width + 12)
+    if not legacy then
+        local before = disk[path]
+        available = false
+        t.tick()
+        assert(base.visible == 1 and overlay.visible == 0 and debuff.visible == 1)
+        press("buff_details")
+        local controls = t.frames.mini_addons_rd_buff_picker.children
+        assert(controls.empty.visible == 1 and controls.buff_row_1.visible == 0)
+        press("back")
+        available = true
+        t.tick()
+        assert(base.visible == 0 and overlay.visible == 1 and disk[path] == before)
+        -- Old saved IDs that are now all excluded must not hide the party.
+        local hidden = vim.json.decode(before)
+        hidden.party_ids = "18,19,21,999"
+        disk[path] = vim.json.encode(hidden)
+        t.init()
+        t.panel()
+        redraw()
+        assert(base.visible == 1 and overlay.visible == 0 and debuff.visible == 1)
+        assert(vim.json.decode(disk[path]).party_ids == hidden.party_ids)
+        disk[path] = before
+        available = false
+        t.init()
+        t.panel()
+        assert(base.visible == 1 and overlay.visible == 0)
+        available = true
+        redraw()
+        assert(base.visible == 0 and overlay.visible == 1 and disk[path] == before)
+    end
     if env.TEST_STOCK_PARTY_BUFFS then
         assert(base:GetSlotByIndex(11).icon.id == 12 and a.width == 17)
         assert(overlay.y + overlay.height <= debuff.y)
@@ -367,6 +410,22 @@ return function(t)
     press("apply")
     local first = vim.json.decode(disk[t.root .. "878.json"])
     assert(first.party_ids == "2,13" and first.party_buff and first.pt_info)
+    -- A saved selection outside the current list survives edits and imports.
+    local file = t.root .. "878.json"
+    first.party_ids = "2,13,18,999"
+    disk[file] = vim.json.encode(first)
+    t.init()
+    t.panel()
+    press("buff_details")
+    assert(details.caption_buff_selected.text:find("(2)", 1, true))
+    press("buff_row_1")
+    assert(vim.json.decode(disk[file]).party_ids == "13,18,999")
+    press("back")
+    press("gear")
+    press("import")
+    press("buff_scope")
+    press("apply")
+    assert(vim.json.decode(disk[file]).party_ids == "2,13,18,999")
     local corrupt = vim.json.decode(disk[t.root .. "878.json"])
     corrupt.party_ids = "13,not-an-id"
     disk[t.root .. "878.json"] = vim.json.encode(corrupt)
@@ -385,7 +444,6 @@ return function(t)
     end
     for i = 1, 2333 do define(2000 + i, "Same name") end
     first.party_ids = table.concat(selected, ",")
-    local file = t.root .. "878.json"
     local getw, geth = env.ui.GetClientInitialWidth, env.ui.GetClientInitialHeight
     for _, pct in ipairs({100, 115, 130}) do
         first.ui_scale = pct
@@ -449,6 +507,8 @@ return function(t)
         assert(picker.visible == 0 and ui.visible == 1 and ui.x == ox and ui.y == oy)
         assert(disk[file] == before)
     end
+    env.GetClass = lookup
+    print("PASS party buff eligibility and saved IDs: " .. (legacy and "legacy ShowIcon" or "party_buff_display"))
     print("PASS party buff picker, 68 selections, 101 pages, narrow layouts and session history")
     print("PASS party buff filter, import formats, search and restoration")
 end

@@ -183,8 +183,15 @@ if (process.argv[2]) {
   };
   const party = data['addon.ipf/partyinfo/partyinfo.lua'].src;
   assert.match(party, /addon:RegisterMsg\("PARTY_BUFFLIST_UPDATE", "ON_PARTYINFO_BUFFLIST_UPDATE"\)/);
-  assert(/^function IS_PARTY_INFO_SHOWICON\(/m.test(party),
-    'RD calls IS_PARTY_INFO_SHOWICON but this client no longer defines it. Check party_buff_display.');
+  const legacyParty = /^function IS_PARTY_INFO_SHOWICON\(/m.test(party);
+  if (legacyParty) {
+    assert.match(party, /IS_PARTY_INFO_SHOWICON\(cls\.ShowIcon\) == true and cls\.ClassName ~= "TeamLevel"/);
+  } else {
+    assert.match(party, /GetClass\("party_buff_display", cls\.ClassName\) ~= nil/);
+  }
+  if (!fs.existsSync(path.join(process.argv[2], 'client.json.gz'))) {
+    assert(!legacyParty, 'The installed client test must exercise the party display list.');
+  }
   assert.doesNotMatch(source, /function (?:ON_PARTYINFO_|IS_PARTY_INFO_SHOWICON)|(?:loadfile|loadstring)\s*\(/);
   const stock = name => data['addon.ipf/' + name + '/' + name + '.lua'].src;
   const goddess = data['addon.ipf/godprotection/godprotection.xml'].src;
@@ -344,7 +351,8 @@ if (process.argv[2]) {
     select(stock('indun_editmsgbox'), /^function INDUN_EDITMSGBOX_FRAME_OPEN\([^]*?^end\b/m),
     select(stock('indun_editmsgbox'), /^function _INDUN_EDITMSGBOX_FRAME_OPEN_YES\([^]*?^end\b/m),
     select(stock('bgmplayer'), /^function BGMPLAYER_PLAY\([^]*?^end\b/m),
-    select(party, /^function IS_PARTY_INFO_SHOWICON\([^]*?^local function PARTYINFO_DRAW_MEMBER_BUFF\([^]*?^end\b/m)
+    ...(legacyParty ? functions(party, 'IS_PARTY_INFO_SHOWICON') : []),
+    select(party, /^local function PARTYINFO_RESIZE_STACK\([^]*?^local function PARTYINFO_DRAW_MEMBER_BUFF\([^]*?^end\b/m)
       + '\nTEST_STOCK_PARTY_BUFFS = PARTYINFO_DRAW_MEMBER_BUFF',
     select(data['addon.ipf/raid_record/raid_record.lua'].src,
       /^local function sort_by_value\([^]*?^function RAID_RECORD_SET_DATA\([^]*?^end\b/m),

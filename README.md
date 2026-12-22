@@ -34,7 +34,7 @@ CloverFinder RD には、Addon Manager が導入する `release/lua/acutil.lua` 
 
 ### Mini Addons RD
 
-**v0.20.0 試用版**　[共通設定](addons/mini_addons_rd/README.md#共通設定と表示サイズ)で表示言語を自動・日本語・English・한국어から選べます。アカウント別に保存します。[原版から変わった点](addons/mini_addons_rd/README.md#原版から変わった点)もまとめました。言語切り替えは模擬試験済みで、実機未確認です。
+**v0.20.0 試用版**　[共通設定](addons/mini_addons_rd/README.md#共通設定と表示サイズ)で表示言語を自動・日本語・English・한국어から選べます。アカウント別に保存します。標準の PT 欄の変更で[バフの選択一覧](addons/mini_addons_rd/README.md#pt-バフの絞り込み)が空になる問題も修正しました。[原版から変わった点](addons/mini_addons_rd/README.md#原版から変わった点)もまとめました。言語切り替えと PT バフの修正は模擬試験済みで、実機未確認です。
 
 **v0.19.0 試用版**　**戦闘 → [ヴェルニケ報酬を自動受領](addons/mini_addons_rd/README.md#ヴェルニケ報酬を自動受領)** を追加しました。初期 OFF です。月曜 9 時以降に街で先週分を週 1 回要求します。未参加・受領済みの場合も要求することがあります。模擬試験済みで、実機未確認です。
 
@@ -152,7 +152,7 @@ CloverFinder RD requires `release/lua/acutil.lua` and `release/lua/json.lua`. Ad
 
 #### Mini Addons RD
 
-**v0.20.0 preview** adds a [language selector](addons/mini_addons_rd/README.md#display-language) under the gear. Choose Auto, Japanese, English or Korean per account. Tested in simulations only. See [changes from the original](addons/mini_addons_rd/README.md#changes-from-the-original).
+**v0.20.0 preview** adds a [language selector](addons/mini_addons_rd/README.md#display-language) under the gear. Choose Auto, Japanese, English or Korean per account. The [party buff filter](addons/mini_addons_rd/README.md#party-buff-filter) now follows the updated party window rules, fixing an empty picker. Both changes have been tested in simulations only. See [changes from the original](addons/mini_addons_rd/README.md#changes-from-the-original).
 
 **v0.19.0 preview** adds [Velnice auto-claim](addons/mini_addons_rd/README.md#velnice-auto-claim) under **Battle**. It starts off. From Monday 09:00 server time, RD requests last week's reward in town once per week. It may send a request even if you skipped the week or already claimed. Tested in simulations only.
 
