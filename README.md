@@ -11,7 +11,7 @@
 | アドオン | 主な機能 | 必要なもの | 手動導入用 ZIP |
 | --- | --- | --- | --- |
 | [CloverFinder RD](addons/cloverfinder_rd/README.md) | 特別な敵をマークと音で通知 | `acutil.lua`、`json.lua` | `cloverfinder_rd-v1.0.0-manual.zip` |
-| [Mini Addons RD](addons/mini_addons_rd/README.md)（試用版） | PT バフの絞り込み、所持品加工、週ボス報酬など 43 項目 | Nexus 不要 | `mini_addons_rd-v0.12.0-manual.zip` |
+| [Mini Addons RD](addons/mini_addons_rd/README.md)（試用版） | PT バフの絞り込み、所持品加工、週ボス報酬など 43 項目 | Nexus 不要 | `mini_addons_rd-v0.13.0-manual.zip` |
 | [Popup Quest Warp RD](addons/popupquestwarp_rd/README.md) | クエストの行き先、街の帰還石・スクロール、お気に入りを一覧表示 | コマンドのみ `acutil.lua` | `popupquestwarp_rd-v1.0.1-manual.zip` |
 | [SkipSwitch](addons/skipswitch/README.md) | NPC の会話送りとカードブックの確認省略を個別に切り替え | なし | `skipswitch-v1.1.0-manual.zip` |
 | [tpJoyExt RD](addons/tpjoyext_rd/README.md) | ゲームパッド用の40枠を上下2段に表示 | `tpUtil`（別途導入） | `tpjoyext_rd-v1.0.0-manual.zip` |
@@ -34,7 +34,9 @@ CloverFinder RD には、Addon Manager が導入する `release/lua/acutil.lua` 
 
 ### Mini Addons RD
 
-**v0.12.0 試用版**　女神の加護の自動表示、チーム倉庫へのカーソル移動、街のラガナ非表示（試験）を追加しました。すべて初期 OFF です。奉納や会話の決定は手動です。3 項目は模擬試験済みで、実機未確認です。[使い方と制限](addons/mini_addons_rd/README.md#街で使う-3-つの機能)
+**v0.13.0 試用版**　**画面 → 女神の加護** に[二段階の自動奉納](addons/mini_addons_rd/README.md#女神の加護の自動奉納)を追加しました。初期 OFF です。有効にするとゲーム内のシルバーを消費します。既定は 20 倍を 10 回、その後 1 倍で連続奉納です。各段階を個別に無効にできます。模擬試験済みで、実機未確認です。
+
+**v0.12.0 試用版**　女神の加護の自動表示、チーム倉庫へのカーソル移動、街のラガナ非表示（試験）を追加しました。すべて初期 OFF です。この版では奉納や会話の決定は手動です。3 項目は模擬試験済みで、実機未確認です。[使い方と制限](addons/mini_addons_rd/README.md#街で使う-3-つの機能)
 
 **v0.11.0 試用版**　**戦闘 → 週ボス報酬** に「自動受領」と「1段目を残す」を追加しました。どちらも初期 OFF です。週と受領状況を確認できた報酬だけを 1 件ずつ処理します。受領処理は模擬試験済みで、実機未確認です。[対象と停止方法](addons/mini_addons_rd/README.md#週ボス報酬)
 
@@ -113,7 +115,7 @@ Select an addon name to open its English guide.
 | Addon | What it does | Requires | Manual ZIP |
 | --- | --- | --- | --- |
 | [CloverFinder RD](addons/cloverfinder_rd/README.md#english) | Marks special enemies and plays a sound | `acutil.lua` and `json.lua` | `cloverfinder_rd-v1.0.0-manual.zip` |
-| [Mini Addons RD](addons/mini_addons_rd/README.md#english) (preview) | 43 options including party buff filtering and weekly boss rewards | No Nexus dependency | `mini_addons_rd-v0.12.0-manual.zip` |
+| [Mini Addons RD](addons/mini_addons_rd/README.md#english) (preview) | 43 options including party buff filtering and weekly boss rewards | No Nexus dependency | `mini_addons_rd-v0.13.0-manual.zip` |
 | [Popup Quest Warp RD](addons/popupquestwarp_rd/README.md#english) | Lists quest destinations, town stones, scrolls and favorite maps | `acutil.lua` for commands only | `popupquestwarp_rd-v1.0.1-manual.zip` |
 | [SkipSwitch](addons/skipswitch/README.md#english) | Toggles NPC dialogue advancement and card book prompts independently | None | `skipswitch-v1.1.0-manual.zip` |
 | [tpJoyExt RD](addons/tpjoyext_rd/README.md#english) | Displays 40 gamepad quickslots in two rows | `tpUtil` (install separately) | `tpjoyext_rd-v1.0.0-manual.zip` |
@@ -136,7 +138,9 @@ CloverFinder RD requires `release/lua/acutil.lua` and `release/lua/json.lua`. Ad
 
 #### Mini Addons RD
 
-**v0.12.0 preview** adds automatic display of Goddess' Grace, initial focus on Team Storage and an experimental option to hide Ragana. All three start off and have simulation coverage only. Bids and dialog confirmation stay manual. [Details](addons/mini_addons_rd/README.md#english)
+**v0.13.0 preview** adds [two-stage Goddess' Grace offers](addons/mini_addons_rd/README.md#two-stage-goddess-grace-offers). Auto-offer starts off and spends silver when enabled. The default sequence makes ten offers at 20× and continues at 1×. Each stage has its own switch. Only simulations have been run.
+
+**v0.12.0 preview** adds automatic display of Goddess' Grace, initial focus on Team Storage and an experimental option to hide Ragana. All three start off and have simulation coverage only. Bids and dialog confirmation are manual in that version. [Details](addons/mini_addons_rd/README.md#english)
 
 **v0.11.0 preview** adds **Auto-claim** and **Keep the first tier** under **Battle → Weekly boss rewards**. Both start off. RD checks the week and eligibility before claiming one reward at a time. The new controls have simulation coverage and await in-game testing. [Scope and controls](addons/mini_addons_rd/README.md#weekly-boss-rewards)
 

@@ -1,6 +1,6 @@
 # Mini Addons RD
 
-**v0.12.0 試用版** · [English](#english)
+**v0.13.0 試用版** · [English](#english)
 
 Tree of Savior の画面表示と操作を 6 つのタブから選べます。New Nexus Addons と Nexus Addons P は不要です。設定の保存にはクライアント付属の `json_imc.lua` を使います。
 
@@ -8,15 +8,34 @@ Tree of Savior の画面表示と操作を 6 つのタブから選べます。Ne
 
 1. ゲームを終了します。従来の Mini Addons、Nexus Addons P、以前の RD の IPF があれば `data/` の外に退避します。設定フォルダーは残してください。New Nexus Addons の IPF と設定はそのままで構いません。
 2. 手動導入用 ZIP の `data/` と `addons/` をゲームの同名フォルダーに統合します。`source/` は開発用です。IPF だけで導入するときは空の `addons/mini_addons_rd/` も用意します。
-3. ログイン後、**Mini RD**（初期位置は画面左） を押します。新規導入時は全項目 OFF です。使いたい行の右にあるスイッチを押してください。左端の二本線をドラッグするとボタンを移動できます。
+3. ログイン後、**Mini RD**（初期位置は画面左） を押します。新規導入時は自動奉納を含む各機能が OFF です。使いたい行の右にあるスイッチを押してください。左端の二本線をドラッグするとボタンを移動できます。
+
+v0.13.0 では **画面 → 女神の加護 ›** に[二段階の自動奉納](#女神の加護の自動奉納)を追加しました。これまでの自動表示はそのままです。**自動奉納は初期 OFF** で、旧設定の取り込みでは有効になりません。
 
 v0.12.0 では「画面」に 2 項目、「交流」に 1 項目を追加しました。すべて初期 OFF です。旧設定を取り込んでも自動で ON になりません。週ボス報酬を含む既存の設定は引き継ぎます。
 
 ### 街で使う 3 つの機能
 
-- **画面 → 女神の加護を自動表示**　対象マップで開催中の標準ボタンが表示されると、その開催につき一度だけ窓を開きます。手動で閉じた窓は、街を移動しても開き直しません。別のシルバーガチャや確認画面を操作中の回は見送ります。倍率と回数の指定、奉納の開始は手動です。
+- **画面 → 女神の加護 › → 自動表示**　対象マップで開催を確認すると、一度だけ窓を開きます。自動奉納が OFF ならシルバーは使いません。閉じた窓はマップ移動で開き直しません。
 - **交流 → チーム倉庫にカーソル**　クラペダ・オルシャ・フェディミアンで、個人倉庫とチーム倉庫の選択肢を確認できたときに、最初のカーソル位置をチーム倉庫に合わせます。決定は手動です。すでにカーソルを動かした場合や選択肢が異なる場合は移動しません。SkipSwitch と併用できます。住居とレイドは対象外です。
 - **画面 → 街のラガナを隠す（試験）**　魔神ラガナの幻影の姿を隠し、OFF または一括停止で元に戻します。実機での表示、名前やクリック判定は未確認です。名前だけ残る、見えない場所でクリックが反応するなどの症状があれば OFF にしてください。姿が戻らない場合は OFF のままマップに入り直してください。
+
+### 女神の加護の自動奉納
+
+**画面 → 女神の加護 ›** で倍率と回数を入力し、**数値を保存** または Enter で確定します。倍率は 1～20、回数は 1～99,999,999 の整数です。数値は両段まとめて保存します。保存前に戻ると入力内容は破棄されます。スイッチは個別に保存します。最後に次回の設定を確認し、**自動奉納** を ON にしてください。自動奉納は「自動表示」が OFF でも必要な標準窓を開きます。
+
+| 1段目 | 2段目 | 初期値での動作 |
+| --- | --- | --- |
+| ON | ON | 20 倍を 10 回、その結果を確認してから 1 倍を最大 99,999,998 回 |
+| ON | OFF | 20 倍を 10 回で終了 |
+| OFF | ON | 最初から 1 倍で連続奉納 |
+| OFF | OFF | 自動奉納なし |
+
+**シルバーを消費します。** 1 段目の初期値は 1 倍の単価 200 回分です。2 段目の初期値は事実上の連続奉納で、1 倍でも所持シルバーを使い切ることがあります。少額で試すなら、両段を 1 回ずつ、倍率を 2 倍と 1 倍にすると単価 3 回分です。
+
+- 対象マップで次の開催開始を検出したときに始めます。開催途中のログイン、設定の変更、窓の開き直しでは開始しません。手動操作中、入力中、設定を保存できない場合は開始を見送ります。
+- 標準の **中断**、窓を閉じる、設定を変える、RD の一括停止、マップ移動で今回分を打ち切ります。送信済みの奉納は取り消せません。次回も停止したい場合は **自動奉納** を OFF にしてください。各段階の設定値は残ります。
+- シルバー不足、結果のタイムアウト、確認画面、抽選対象の消失、開催終了でも停止します。1 段目で資金が不足しても 2 段目に移りません。他人の当選は自分の回数から引きません。実機での切り替えは未確認です。
 
 ### 以前の版からの更新
 
@@ -136,7 +155,7 @@ RD は 1 件ずつ受領し、対象の受領結果を確認してから次へ�
 | 画面 | クエスト欄を隠す | 標準クエスト欄を隠します。デイリー別窓は独立して切り替えられます。 |
 | 画面 | PT 欄の幅を調整 | 表示中のバフ・デバフ欄を残して右側の余白を縮めます。高さは標準のままです。 |
 | 画面 | 自動マッチ画面を背面に | マッチング中だけ標準の表示順を下げます。終了・停止時に復元します。ほかのアドオンが変更した表示順を優先します。少人数入場には同意しません。 |
-| 画面 | 女神の加護を自動表示 | 開催ごとに一度だけ開きます。自動奉納は行いません。 |
+| 画面 | 女神の加護 › | 自動表示と[二段階の自動奉納](#女神の加護の自動奉納)を個別に設定します。 |
 | 画面 | 街のラガナを隠す（試験） | 該当する幻影の姿を隠します。OFF で同じ個体の表示を戻します。 |
 | 画面 | CH 切替の常設窓 | 現在の CH と各 CH の人数を 5 列で表示します。選択したときだけ移動を要求します。 |
 | ボタン | インスタンスの小ボタン非表示 | インスタンス内で既存の小ボタンを隠します。対象は旧配置を含め最大 8 個です。右下の新メニューは残します。 |
@@ -182,14 +201,14 @@ RD を初めて使うアカウントで利用できる旧設定があれば、�
 2. 全タブを取り込む場合は、範囲の選択肢があれば **全項目** を選びます。**現在 → 引き継ぎ後** の一覧で、ON から OFF になる項目も確認してください。変更点が多い場合は一覧をスクロールできます。
 3. **まとめて適用** で全タブの変更を一度に保存します。**キャンセル** や画面を閉じる操作では取り込みません。変更がない場合は適用ボタンを表示しません。保存失敗時は既存の設定を維持します。
 
-週ボス報酬の 2 項目と対象週、v0.12.0 で追加した 3 項目は取り込みません。対象はほかの 38 機能の ON／OFF、入場時ズーム値、PT バフの選択です。旧設定にない値や無効な値は取り込みません。RD の表示サイズ、位置、一括停止状態、キャラクター別のオートキャスト記録はそのまま残ります。前回のヴェルニケの階層と BGM の選曲は RD で記憶した値を使います。
+週ボス報酬の 2 項目と対象週、女神の加護の全設定、倉庫の初期選択とラガナの非表示は取り込みません。対象はほかの 38 機能の ON／OFF、入場時ズーム値、PT バフの選択です。旧設定にない値や無効な値は取り込みません。RD の表示サイズ、位置、一括停止状態、キャラクター別のオートキャスト記録はそのまま残ります。前回のヴェルニケの階層と BGM の選曲は RD で記憶した値を使います。
 
 - RD の保存先は `addons/mini_addons_rd/<AID>.json` です。旧設定と他アドオンの設定は変更しません。設定を読めないときは上書きを止めます。ゲーム終了後にファイルを退避し、必要に応じて同名の `.bak` から復元してください。
-- 以前の環境に戻すときは、ゲームを終了して `_mini_addons_rd-💧-v0.12.0.ipf` を `data/` の外に移します。元の IPF は利用するクライアントへの対応を確認してから戻してください。
+- 以前の環境に戻すときは、ゲームを終了して `_mini_addons_rd-💧-v0.13.0.ipf` を `data/` の外に移します。元の IPF は利用するクライアントへの対応を確認してから戻してください。
 
 ## 確認状況
 
-上の **43 項目は配布 IPF から読み戻した Lua で模擬試験済み**です。女神の加護と会話操作は一部のみ対応し、ラガナ非表示は試験機能です。追加した 3 項目は実機未確認です。v0.2.0 の実機で判明したレイド記録の重なりと RP ゲージの右寄りを修正しました。v0.3.0 でレイド記録の表示が改善したことを実機で確認しました。v0.3.1 でスイッチと RP の位置を調整しました。v0.4.1 の表示サイズは実機で確認しました。v0.5.0 でバフ名とページ数の表示が途中で切れたため、v0.6.0 で選択ウィンドウを作り直し、実機で外観を確認しました。3 言語・3 サイズで一覧と取り込みを模擬試験しました。v0.8.0 の実機試用で問題の報告はありませんでした。戦闘中の PT バフの絞り込みと v0.7.0～v0.8.0 各機能の個別確認は未完了です。v0.9.0 の実機で、PT 募集リンクが入力欄の下に表示され、タブの文字がマウス操作で左右にずれる現象が報告されました。v0.9.1 の実機試用でチャット入力欄とタブの修正を確認しました。v0.10.0 の実機でクラペダの 10 CH が 3 段になることを確認しました。v0.10.1 の CH 窓の 5 列配置とサイズの独立は模擬試験済みです。v0.10.2 は実機確認の報告がありました。v0.11.0 の週ボス報酬は模擬試験のみで、実際の受領結果は未確認です。日本語版の実際のボス通知と告知は、受信形式によって検出できない場合があります。日本語版の UI 定義・標準関数を照合し、New Nexus Addons v1.3.7 の Indun Panel、Quickslot Operate、Separate Buff Custom、Inventory Plus、Archeology Helper、No Check の関連関数を前後両方の順で読み込んで試験しました。実際の配置や表示の重なり、他アドオンとの同時動作は確認が必要です。
+上の **43 項目は配布 IPF から読み戻した Lua で模擬試験済み**です。会話操作は倉庫のみ対応し、ラガナ非表示は試験機能です。v0.12.0 の 3 項目と v0.13.0 の自動奉納は実機未確認です。v0.2.0 の実機で判明したレイド記録の重なりと RP ゲージの右寄りを修正しました。v0.3.0 でレイド記録の表示が改善したことを実機で確認しました。v0.3.1 でスイッチと RP の位置を調整しました。v0.4.1 の表示サイズは実機で確認しました。v0.5.0 でバフ名とページ数の表示が途中で切れたため、v0.6.0 で選択ウィンドウを作り直し、実機で外観を確認しました。3 言語・3 サイズで一覧と取り込みを模擬試験しました。v0.8.0 の実機試用で問題の報告はありませんでした。戦闘中の PT バフの絞り込みと v0.7.0～v0.8.0 各機能の個別確認は未完了です。v0.9.0 の実機で、PT 募集リンクが入力欄の下に表示され、タブの文字がマウス操作で左右にずれる現象が報告されました。v0.9.1 の実機試用でチャット入力欄とタブの修正を確認しました。v0.10.0 の実機でクラペダの 10 CH が 3 段になることを確認しました。v0.10.1 の CH 窓の 5 列配置とサイズの独立は模擬試験済みです。v0.10.2 は実機確認の報告がありました。v0.11.0 の週ボス報酬は模擬試験のみで、実際の受領結果は未確認です。日本語版の実際のボス通知と告知は、受信形式によって検出できない場合があります。日本語版の UI 定義・標準関数を照合し、New Nexus Addons v1.3.7 の Indun Panel、Quickslot Operate、Separate Buff Custom、Inventory Plus、Archeology Helper、No Check の関連関数を前後両方の順で読み込んで試験しました。実際の配置や表示の重なり、他アドオンとの同時動作は確認が必要です。
 
 別の 5 項目には標準 UI で使える機能があります。自分・他キャラクター・ボスのエフェクト濃度の個別保存、CH 名と混雑度の表示、コロニーの復活タイマーです。標準 Lua で模擬確認し、RD には重ねて実装していません。残る 8 項目は未収録です。この版には、所持品の自動使用、週ボス以外の報酬受領、装備操作、会話の自動決定、チャット本文の自動送信はありません。
 
@@ -199,11 +218,19 @@ RD を初めて使うアカウントで利用できる旧設定があれば、�
 
 ## English
 
-Mini Addons RD v0.12.0 runs without either Nexus edition. Exit the game, move any original Mini Addons, Nexus Addons P and older RD IPFs out of `data/` and keep their settings. New Nexus Addons can stay installed. Merge the manual ZIP's `data/` and `addons/` directories into the game directory. **Mini !** means RD detected the original or P and stopped.
+Mini Addons RD v0.13.0 runs without either Nexus edition. Exit the game, move any original Mini Addons, Nexus Addons P and older RD IPFs out of `data/` and keep their settings. New Nexus Addons can stay installed. Merge the manual ZIP's `data/` and `addons/` directories into the game directory. **Mini !** means RD detected the original or P and stopped.
 
-The three new controls start off and have only been tested in simulations.
+### Two-stage Goddess' Grace offers
 
-- **HUD → Open Goddess' Grace** opens the event window once per event on an eligible map. Closing it keeps it closed across map changes. RD skips busy dialogs. You choose the multiplier, count and when to bid.
+Under **HUD → Goddess' Grace**, choose each stage's multiplier (1–20) and count (1–99,999,999). Use **Save values** or Enter to save both rows. Going back discards unsaved numbers. Switches save immediately. Review the next event summary before enabling **Auto-offer**. This option starts off and cannot be enabled by importing old settings.
+
+**This spends silver.** Both stages are selected by default. The first makes ten offers at 20×, costing 200 base units. The second makes up to 99,999,998 offers at 1×, which can exhaust your silver. Turn off either stage to use just the other. Turn off Auto-offer to keep your settings without spending. For a small test, use one offer at 2× and one at 1×.
+
+RD opens the standard window when the next event starts on an eligible map, even when Auto-open is off. It waits for your own results before advancing. Joining mid-event or reopening the window does not start a sequence. Use the game's stop button, close the event window, change the settings or pause RD to stop for this event. A submitted offer cannot be canceled. A timeout, map change, lack of silver or prizes, blocking dialog or event end stops both stages. The sequence has only been tested in simulations.
+
+### Other town settings
+
+- **HUD → Goddess' Grace → Auto-open** opens the window once per event on an eligible map. Leave Auto-offer off to keep all bids manual.
 - **Chat → Focus team storage** moves the initial selection to Team Storage in Klaipeda, Orsha and Fedimian when both storage choices match. You still confirm the choice. Manual movement takes priority. SkipSwitch can open the menu. Housing and raid dialogs are excluded.
 - **HUD → Hide Ragana (test)** hides the apparition's model in town. Turning it off or pausing RD restores the same actor. If the name or click target remains, switch it off. If the model stays hidden, reenter the map with this option off.
 
@@ -211,7 +238,7 @@ Open **Mini RD**. The underline marks the active tab. Click the gear at the top 
 
 New accounts start at **Standard**. RD saves your choice per account and keeps it when you update. If your version predates the size setting, **Small** preserves your previous layout.
 
-Click the switch next to an option to toggle it. The knob moves left for OFF and right for ON. All 40 start off on a fresh install. Upgrading from v0.9.1 keeps your settings, window positions and party buff selection. The five new options start off. Drag the left edge to move the button. Under the gear, **Pause all** stops updates without clearing any switches. While paused, **Resume** is also available above the tabs. Confirm **Reset position** to reset the RD button, daily quest window, raid record and channel switcher. Hover over an amber **ON** switch to see why a feature is waiting or suspended. Clicking it turns the option off.
+Click the switch next to an option to toggle it. The knob moves left for OFF and right for ON. Each feature starts off on a fresh install. Upgrading from v0.9.1 keeps your settings, window positions and party buff selection. The five new options start off. Drag the left edge to move the button. Under the gear, **Pause all** stops updates without clearing any switches. While paused, **Resume** is also available above the tabs. Confirm **Reset position** to reset the RD button, daily quest window, raid record and channel switcher. Hover over an amber **ON** switch to see why a feature is waiting or suspended. Clicking it turns the option off.
 
 | Tab | Options |
 | --- | --- |
@@ -267,7 +294,7 @@ Press Esc or click **×** in the top right to return to **View**. Use the switch
 
 To keep your other settings when upgrading, choose **Import settings** under the gear, select the source, then choose **Party buffs only** and **Apply buffs**. The preview shows how many selected buffs are eligible or skipped. An unreadable or empty list leaves your filter unchanged.
 
-On first use, RD offers to import compatible settings for this account or **Start fresh**. Existing RD users keep their settings. To import again, use the gear and **Import settings**. Choose **Original** or **Nexus P** if both are available. Choose **All settings** if prompted. Review the changes across all six tabs and click **Apply all** once, or **Cancel** to keep the current values. RD skips the three new options, both weekly reward switches and the target week. It can import the other 38 switches, the entry zoom level and selected party buffs. Missing or invalid values are skipped. RD keeps its UI size, positions, pause state and individual auto-cast records. A failed save leaves the previous settings active.
+On first use, RD offers to import compatible settings for this account or **Start fresh**. Existing RD users keep their settings. To import again, use the gear and **Import settings**. Choose **Original** or **Nexus P** if both are available. Choose **All settings** if prompted. Review the changes across all six tabs and click **Apply all** once, or **Cancel** to keep the current values. RD skips all Goddess' Grace settings, storage focus, Ragana visibility, both weekly reward switches and the target week. It can import the other 38 switches, the entry zoom level and selected party buffs. Missing or invalid values are skipped. RD keeps its UI size, positions, pause state and individual auto-cast records. A failed save leaves the previous settings active.
 
 RD writes only to its own settings directory. Weekly boss rewards are the only supported claims. RD never clicks a revive button, uses tickets or items, equips gear, confirms dialog responses or sends chat messages automatically. Exit the game and remove the RD IPF to uninstall.
 

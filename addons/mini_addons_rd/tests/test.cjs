@@ -9,7 +9,7 @@ const { open } = require('../../../tools/ipf.cjs');
 
 const id = 'mini_addons_rd';
 const { files, prefix, manual } = build(id);
-assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.12.0.ipf');
+assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.13.0.ipf');
 assert.equal(files.size, 2);
 const source = files.get(prefix + id + '.lua')().toString();
 assert.doesNotMatch(source, /RequestBidFieldBossWorldEvent|GODPROTECTION_AUTO_START|world\.Leave|control\.Dialog(?:Item)?Select\s*\(\s*\d|session\.SetSelectDlgList/);
@@ -50,6 +50,7 @@ function fixtures(base) {
     346206: ['ui.ipf/uiscp/chat.lua', 'addon.ipf/chat/chat.lua'],
     402201: ['ui.ipf/uiscp/link.lua'],
     402785: ['addon.ipf/dialog/dialog.lua'],
+    406368: ['addon.ipf/godprotection/godprotection.xml'],
     407247: ['shared.ipf/script/lib_recipe.lua'],
     340085: ['addon.ipf/indun_editmsgbox/indun_editmsgbox.lua'],
     362229: ['addon.ipf/solo_d_timer/solo_d_timer.lua', 'addon.ipf/bgmplayer/bgmplayer.lua'],
@@ -145,6 +146,11 @@ if (process.argv[2]) {
   assert.match(party, /addon:RegisterMsg\("PARTY_BUFFLIST_UPDATE", "ON_PARTYINFO_BUFFLIST_UPDATE"\)/);
   assert.doesNotMatch(source, /function (?:ON_PARTYINFO_|IS_PARTY_INFO_SHOWICON)|(?:loadfile|loadstring)\s*\(/);
   const stock = name => data['addon.ipf/' + name + '/' + name + '.lua'].src;
+  const goddess = data['addon.ipf/godprotection/godprotection.xml'].src;
+  assert.match(goddess, /name="multiple_count_edit"[^>]*minnumber="1" maxnumber="20"/);
+  assert.match(goddess, /name="auto_edit"[^>]*maxnumber="99999999"/);
+  assert.match(goddess, /name="auto_okbtn"[^>]*GODPROTECTION_AUTO_STOP_BTN_CLICK/);
+  assert.match(stock('godprotection'), /WORLD_EVENT_CLICK_DELAY \* 1000\s+delay = delay \+ 100/);
   const rewards = stock('weeklyboss_reward');
   const rewardFrame = data['addon.ipf/weeklyboss_reward/weeklyboss_reward.xml'].src;
   assert(rewardFrame.includes('width="500" height="714"'));
@@ -195,6 +201,14 @@ if (process.argv[2]) {
   assert.match(craft, /"EACHMATERIALITEM_" \.\. i,/);
   const functions = (s, ...names) => names.map(name => select(s, new RegExp('^function ' + name + '\\([^]*?^end\\b', 'm')));
   const helpers = [
+    'function TEST_GODDESS()',
+    select(stock('godprotection'), /^local max_godprotection_multivalue = [^]*?^local function GODPROTECTION_MULTI_COUNT_UPDATE\([^]*?^end\b/m),
+    ...functions(stock('godprotection'), 'GODPROTECTION_DO_OPEN', 'GODPROTECTION_MULTI_COUNT_TYPING',
+      'AUTO_GODPROTECTION_DEDICATION_CLICK',
+      'GODPROTECTION_ITEM_GET', 'GODPROTECTION_LEGEND_ITEM_GET', 'GODPROTECTION_DEDICATION_ITEM_GET',
+      'GODPROTECTION_AUTO_COUNT_UPDATE', 'GODPROTECTION_AUTO_STOP_BTN_CLICK', 'GODPROTECTION_AUTO_STOP',
+      'AUTO_godproduction', 'STOP_godproduction', 'GODPROTECTION_CLOSE', 'AUTO_GODPROTECTION_DEDICATION_INIT'),
+    'end',
     'function TEST_HELPERS()',
     ...functions(stock('minimized_godprotection_button'), 'IS_GODPROTECTION_MAP'),
     ...functions(stock('godprotection'), 'GODPROTECTION_DO_OPEN'),

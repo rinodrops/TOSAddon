@@ -41,6 +41,26 @@ for _, page in ipairs(pages) do
     for i = 2, #page do keys[#keys + 1] = page[i] end
 end
 local messages = {
+    goddess = {"女神の加護", "Goddess' Grace", "여신의 가호"},
+    show_goddess = {"自動表示", "Auto-open", "자동 표시"},
+    bet_enabled = {"自動奉納", "Auto-offer", "자동 봉헌"},
+    bet_first = {"1段目", "First", "1단계"},
+    bet_second = {"2段目", "Second", "2단계"},
+    bet_multiplier = {"倍率", "Mult.", "배수"},
+    bet_count = {"回数", "Count", "횟수"},
+    bet_next = {"次回", "Next", "다음"},
+    bet_off = {"自動奉納なし", "No auto-offers", "자동 봉헌 없음"},
+    bet_only = {"表示のみ", "Display only", "표시만"},
+    bet_auto = {"自動奉納 ON", "Auto-offer ON", "자동 봉헌 ON"},
+    bet_save = {"数値を保存", "Save values", "수치 저장"},
+    bet_base = {"1段目は単価 %s 回分", "First costs %s base units", "1단계는 단가 %s회분"},
+    bet_warning = {"1倍でも所持シルバーを使い切る場合があります。", "Even 1× can spend all your silver.", "1배도 실버를 모두 소모할 수 있습니다."},
+    bet_range = {"倍率 1～20　回数 1～99,999,999", "1–20×, 1–99,999,999 offers", "배수 1~20, 횟수 1~99,999,999"},
+    bet_help = {"次の開催時に窓を開いて奉納します。{nl}中断すると、その回は再開しません。", "Opens the next event and spends silver.{nl}Stopping cancels both stages for that event.", "다음 행사에 창을 열고 봉헌합니다.{nl}중단하면 해당 행사에 다시 시작하지 않습니다."},
+    bet_dirty = {"数値を保存するまで開始しません", "Save values before starting", "수치 저장 후 시작 가능"},
+    bet_error = {"保存失敗・自動奉納停止中", "Save failed. Auto-offers blocked.", "저장 실패. 자동 봉헌 중지"},
+    bet_stopped = {"今回の自動奉納は停止しました", "Stopped for this event", "이번 행사 자동 봉헌 중지"},
+    bet_finished = {"今回の自動奉納は完了しました", "Finished for this event", "이번 행사 자동 봉헌 완료"},
     auto_gacha = {"女神の加護を自動表示", "Open Goddess' Grace", "여신의 가호 자동 표시"},
     goodbye_ragana = {"街のラガナを隠す（試験）", "Hide Ragana (test)", "마을 라가나 숨기기 (시험)"},
     dialog_ctrl = {"チーム倉庫にカーソル", "Focus team storage", "팀 창고에 커서 이동"},
@@ -246,6 +266,15 @@ local function valid_scale(value)
 end
 
 local state = {}
+local bet = {}
+bet.fields = {"bet_rate1", "bet_count1", "bet_rate2", "bet_count2"}
+local function bet_number(n, i)
+    return type(n) == "number" and n % 1 == 0 and n >= 1 and n <= (i % 2 == 1 and 20 or 99999999)
+end
+local function valid_stamp(s)
+    return type(s) == "string" and #s == 14 and s:match("^%d+$") ~= nil
+end
+
 
 -- Store only selected IDs in the flat account settings. A missing selection
 -- in an existing v2 file must never change any of its original switches.
@@ -333,10 +362,20 @@ end
 local function defaults()
     local options = {version = 2, paused = false, zoom = 336, ui_scale = 115, channel_scale = 115, party_ids = ""}
     options.weekly_boss_reward, options.keep_first, options.reward_week = false, false, "previous"
+    options.bet_enabled, options.bet_first, options.bet_second = false, true, true
+    options.bet_rate1, options.bet_count1 = 20, 10
+    options.bet_rate2, options.bet_count2 = 1, 99999998
     for _, key in ipairs(keys) do options[key] = false end
     return options
 end
 local prefs = defaults()
+local function auto_bet()
+    return prefs.bet_enabled and (prefs.bet_first or prefs.bet_second)
+end
+
+local function requested(key)
+    return prefs[key] or key == "auto_gacha" and auto_bet()
+end
 local status = {}
 local function child(parent, name)
     return parent and GET_CHILD_RECURSIVELY(parent, name)
@@ -483,8 +522,19 @@ local function load_prefs()
             return false
         end
         valid.zoom = data.zoom
-        if type(data.goddess_end) == "string" and #data.goddess_end == 14 and data.goddess_end:match("^%d+$") then
-            valid.goddess_end = data.goddess_end
+        if valid_stamp(data.goddess_end) then valid.goddess_end = data.goddess_end end
+        if valid_stamp(data.bet_event) then valid.bet_event = data.bet_event end
+        -- Never infer permission to spend silver from partial or recovered settings.
+        local complete = type(data.bet_first) == "boolean" and type(data.bet_second) == "boolean"
+        for i, key in ipairs(bet.fields) do
+            if not bet_number(data[key], i) then complete = false end
+        end
+        if complete then
+            valid.bet_first, valid.bet_second = data.bet_first, data.bet_second
+            for _, key in ipairs(bet.fields) do valid[key] = data[key] end
+            valid.bet_enabled = data.bet_enabled == true and not state.recovered
+                and (data.bet_event == nil or valid_stamp(data.bet_event))
+                and (data.goddess_end == nil or valid_stamp(data.goddess_end))
         end
         local floor = data.velnice_floor
         if type(floor) == "number" and floor % 1 == 0 and floor >= 1 and floor <= 99999 then
@@ -2291,7 +2341,7 @@ local function refresh(selection)
     state.active = state.ready and not state.duplicate and not prefs.paused
     for _, key in ipairs(selection or keys) do
         local old = status[key]
-        if not state.active or not prefs[key] then
+        if not state.active or not requested(key) then
             stop(key)
         elseif old ~= "failed" then
             state.running[key] = true
@@ -2365,6 +2415,7 @@ local function render_switch(panel, row, y, key, mutable)
     end
     active:SetTextTooltip(tip ~= "" and font(14) .. tip or "")
     active:SetEnable(mutable and 1 or 0)
+    return active
 end
 
 local function action(box, name, x, y, w, h, caption, arg, flat)
@@ -2481,7 +2532,7 @@ do
 
     local function enabled(key)
         if key == "chat_layout" then return enabled("chat_new_btn") or enabled("group_chat") end
-        return state.active and not state.left_map and prefs[key] and status[key] ~= "failed"
+        return state.active and not state.left_map and requested(key) and status[key] ~= "failed"
     end
 
     local function bind(key, name, handler)
@@ -3669,55 +3720,289 @@ do
     end
     features.boss_rank = {update = update_builds, stop = stop_builds}
 
--- Observe the stock event button. Opening a second time clears the stock
--- controls, so remember the server end time across maps and character changes.
+-- Auto-open and spending have separate opt-ins. Only an observed transition
+-- from an idle map to a new event may arm the sequence, never a visible icon.
 do
-    local function remember_event()
+    local function stamp()
         local last = session.GodProtection.GetEndTime()
         if not last or not last.wYear or not last.wMonth or not last.wDay or not last.wHour
             or not last.wMinute or not last.wSecond or last.wYear < 1
-            or imcTime.GetDifSec(last, geTime.GetServerSystemTime()) <= 0 then return false end
-        local stamp = string.format("%04d%02d%02d%02d%02d%02d",
+            or imcTime.GetDifSec(last, geTime.GetServerSystemTime()) <= 0 then return end
+        return string.format("%04d%02d%02d%02d%02d%02d",
             last.wYear, last.wMonth, last.wDay, last.wHour, last.wMinute, last.wSecond)
+    end
+
+    local function remember_event(key)
+        if not key then return false end
         state.goddess_done = true
-        if prefs.goddess_end == stamp then return false end
-        prefs.goddess_end = stamp
+        if prefs.goddess_end == key then return false end
+        prefs.goddess_end = key
         save()
         return true
     end
 
-    -- A player can open and close the window before the next HUD tick.
-    local function opened(before, ...)
-        pcall(remember_event)
+    local function note(reason)
+        state.bet_note = reason
+        if state.view == "goddess" then state.redraw = true end
+    end
+
+    -- We use the native per-offer checks, but never start a second stock
+    -- timer. Only undo the locks owned by this sequence.
+    local function release(run)
+        local f = ui.GetFrame("godprotection")
+        if not f or f ~= run.window then return end
+        f:StopUpdateScript("MINI_ADDONS_RD_BET_STEP")
+        if run.locked then
+            for _, name in ipairs({"auto_edit", "auto_btn", "dedication_btn"}) do
+                local c = child(f, name)
+                if c then c:SetEnable(1) end
+            end
+        end
+    end
+
+    function bet.cancel(reason)
+        local run = state.bet
+        if run or state.bet_start then note(reason or "bet_stopped") end
+        state.bet, state.bet_start = nil, nil
+        if run then pcall(release, run) end
+    end
+
+    local function permitted()
+        return auto_bet() and enabled("auto_gacha") and not (state.unsaved or state.read_only
+            or state.bet_error or state.bet_dirty or state.duplicate)
+    end
+
+    local function available()
+        local gp = session.GodProtection
+        local count = gp.GetLegendItemListCount()
+        if not count or count < 1 then return false end
+        for i = 0, count - 1 do
+            local active = gp.GetIsLegendItembyIndex(i)
+            if active == true or active == 1 then return true end
+        end
+        return false
+    end
+
+    local function clear_window()
+        local silver = ui.GetFrame("silver_gacha")
+        return silver and silver:IsVisible() == 0 and not ui.CheckHoldedUI()
+            and ui.GetFirstMsgBox() == nil and IS_GODPROTECTION_MAP(GetClass("Map", session.GetMapName()))
+    end
+
+    local function balance(run, rate)
+        local cost = session.GodProtection.GetSilverCost()
+        local item = session.GetInvItemByName("Vis")
+        local amount = item and tonumber(item:GetAmountStr())
+        return cost == run.price and cost > 0 and amount and amount >= cost * rate
+            and rate <= WORLD_EVENT_MAX_MULTIPLE
+    end
+
+    local function controls(f)
+        return child(f, "auto_btn"), child(f, "auto_edit"), child(f, "dedication_btn"),
+            child(f, "multiple_count_edit")
+    end
+
+    local function matches(run)
+        local auto, edit, manual, multiplier = controls(run.window)
+        return auto:IsEnable() == 0 and edit:IsEnable() == 0 and manual:IsEnable() == 0
+            and tonumber(multiplier:GetText()) == run.rate and tonumber(edit:GetText()) == run.left
+    end
+
+    local function stage(run, index)
+        local f = run.window
+        local auto, edit, manual, multiplier = controls(f)
+        local rate, count = run["rate" .. index], run["count" .. index]
+        if not balance(run, rate) then return false end
+        run.stage, run.rate, run.left = index, rate, count
+        multiplier:SetText(rate)
+        GODPROTECTION_MULTI_COUNT_TYPING(f, multiplier)
+        edit:SetText(count)
+        child(f, "auto_text"):ShowWindow(0)
+        run.locked = true
+        auto:SetEnable(0)
+        edit:SetEnable(0)
+        manual:SetEnable(0)
+        return matches(run)
+    end
+
+    -- The stock handler calls this for normal results and the player's own
+    -- legend, but only updates the prize list for another player's legend.
+    local function counted(before, f)
+        local run = state.bet
+        if not run then return before(f) end
+        local ok, value = pcall(before, f)
+        if state.bet == run then
+            if ok and run.waiting and f == run.window and run.left > 0 then
+                run.waiting, run.left = nil, run.left - 1
+                local valid, same = pcall(matches, run)
+                if valid and same then return value end
+            end
+            bet.cancel()
+        end
+        if not ok then error(value) end
+        return value
+    end
+
+    local function interrupted(before, ...)
+        if state.bet then bet.cancel() end
         return before(...)
     end
 
+    local function takeover(before, ...)
+        -- The native start button has already disabled these controls.
+        -- Transfer ownership without re-enabling them behind its timer.
+        if state.bet then state.bet.locked = false end
+        return interrupted(before, ...)
+    end
+
+    local function opened(before, ...)
+        -- A manual open and close can both occur between two HUD ticks.
+        if not state.bet_opening then
+            bet.cancel()
+            pcall(function() remember_event(stamp()) end)
+        end
+        return before(...)
+    end
+
+    local function owns(name)
+        local h = hooks[name]
+        return h and h.active and _G[name] == h.callback
+    end
+
+    local function ready(run)
+        return permitted() and session.GetMapName() == run.map
+            and tostring(session.loginInfo.GetAID()) == state.aid and run.event == stamp()
+            and ui.GetFrame("godprotection") == run.window and run.window:IsVisible() == 1
+            and clear_window() and matches(run)
+            and owns("GODPROTECTION_AUTO_COUNT_UPDATE") and owns("GODPROTECTION_AUTO_STOP")
+            and owns("GODPROTECTION_OPEN") and owns("AUTO_godproduction")
+            and AUTO_GODPROTECTION_DEDICATION_CLICK == run.offer
+    end
+
+    local function step(run)
+        if not ready(run) then return bet.cancel() end
+        local now = imcTime.GetAppTime()
+        if run.waiting then
+            if now - run.waiting >= 8 then bet.cancel() end
+            return
+        end
+        -- Only a matching stock result can reduce run.left. A button
+        -- reset, a stopped timer or a balance change cannot advance it.
+        if run.left == 0 then
+            if run.stage == 2 or not run.second then return bet.cancel("bet_finished") end
+            if not available() or not stage(run, 2) then return bet.cancel() end
+            run.due = now + run.interval
+            return
+        end
+        if now < run.due then return end
+        if not available() or not balance(run, run.rate) then return bet.cancel() end
+        run.waiting, run.due = now, now + run.interval
+        AUTO_GODPROTECTION_DEDICATION_CLICK()
+    end
+
+    function MINI_ADDONS_RD_BET_STEP()
+        local run = state.bet
+        if run and not pcall(step, run) then bet.cancel() end
+        return state.bet and 1 or 0
+    end
+
+    local function begin(f, key)
+        local auto, edit, manual, multiplier = controls(f)
+        if not (auto and edit and manual and multiplier and child(f, "auto_text") and child(f, "auto_okbtn")
+            and child(f, "dedication_silver") and GODPROTECTION_MULTI_COUNT_TYPING
+            and AUTO_GODPROTECTION_DEDICATION_CLICK and WORLD_EVENT_CLICK_DELAY and WORLD_EVENT_CLICK_DELAY > 0
+            and WORLD_EVENT_MAX_MULTIPLE and available()) then return false end
+        if auto:IsEnable() ~= 1 or edit:IsEnable() ~= 1 or manual:IsEnable() ~= 1 then return false end
+        local first = prefs.bet_first and 1 or 2
+        local run = {window = f, event = key, map = session.GetMapName(), interval = WORLD_EVENT_CLICK_DELAY + 0.1,
+            price = session.GodProtection.GetSilverCost(), second = prefs.bet_second,
+            offer = AUTO_GODPROTECTION_DEDICATION_CLICK,
+            rate1 = prefs.bet_rate1, rate2 = prefs.bet_rate2, count1 = prefs.bet_count1, count2 = prefs.bet_count2}
+        if not balance(run, run["rate" .. first]) or not bind("auto_gacha", "GODPROTECTION_AUTO_COUNT_UPDATE", counted)
+            or not bind("auto_gacha", "GODPROTECTION_AUTO_STOP", interrupted)
+            or not bind("auto_gacha", "AUTO_godproduction", takeover) then return false end
+        -- Commit the event before opening the native controls. A failed
+        -- write must not authorize even one offer.
+        if not commit_changes({{key = "bet_event", after = key}, {key = "goddess_end", after = key}}) then
+            state.bet_error = true
+            return false
+        end
+        state.goddess_done, state.bet_opening = true, true
+        local ok = pcall(GODPROTECTION_DO_OPEN)
+        state.bet_opening = nil
+        if not ok or f:IsVisible() ~= 1 or not permitted() or key ~= stamp() or not clear_window() then return false end
+        state.bet = run
+        run.due = imcTime.GetAppTime() + run.interval
+        if not stage(run, first) then return false end
+        f:RunUpdateScript("MINI_ADDONS_RD_BET_STEP", 0.05)
+        return true
+    end
+
     local function update()
-        bind("auto_gacha", "GODPROTECTION_OPEN", opened)
-        if state.goddess_done or not zone_ready() then return "wait_goddess" end
+        if state.bet and not owns("GODPROTECTION_OPEN") then bet.cancel() end
+        local bound = bind("auto_gacha", "GODPROTECTION_OPEN", opened)
+        if state.bet then
+            if not ready(state.bet) or imcTime.GetAppTime() > state.bet.due + 10 then bet.cancel() end
+            return
+        end
+        if not zone_ready() then return "wait_goddess" end
         local button = ui.GetFrame("minimized_godprotection_button")
-        if not button or button:IsVisible() ~= 1 then return "wait_goddess" end
-        local window, silver = ui.GetFrame("godprotection"), ui.GetFrame("silver_gacha")
-        if not (window and silver and IS_GODPROTECTION_MAP and GODPROTECTION_DO_OPEN
-            and session.GodProtection and session.GodProtection.GetEndTime and geTime and imcTime) then
-            return "wait_ui"
+        if not button or button:IsVisible() ~= 1 then
+            if state.bet_start then
+                if imcTime.GetAppTime() > state.bet_start.until_time then bet.cancel() end
+            else
+                state.bet_idle = button and bound and permitted() or nil
+            end
+            return "wait_goddess"
         end
-        if not IS_GODPROTECTION_MAP(GetClass("Map", session.GetMapName())) then return "wait_goddess" end
-        -- Also consume the notification when the player is already busy.
-        if remember_event() and window:IsVisible() == 0 and silver:IsVisible() == 0 and not ui.CheckHoldedUI()
-            and ui.GetFirstMsgBox() == nil then
-            GODPROTECTION_DO_OPEN()
+        state.bet_idle = nil
+        if state.goddess_done then return "wait_goddess" end
+        local f = ui.GetFrame("godprotection")
+        if not (f and IS_GODPROTECTION_MAP and GODPROTECTION_DO_OPEN and session.GodProtection
+            and session.GodProtection.GetEndTime and geTime and imcTime) then return "wait_ui" end
+        local key = stamp()
+        if not key then bet.cancel() return "wait_goddess" end
+        local start = state.bet_start
+        state.bet_start = nil
+        local idle = f:IsVisible() == 0 and clear_window()
+        if start and bound and idle and permitted() and start.map == session.GetMapName()
+            and start.event == key and key ~= prefs.bet_event and key ~= prefs.goddess_end
+            and imcTime.GetAppTime() <= start.until_time then
+            local ok, started = pcall(begin, f, key)
+            if ok and started then return end
+            bet.cancel()
+            note("bet_stopped")
+            if state.bet_error or prefs.bet_event == key then return "wait_goddess" end
         end
+        if prefs.auto_gacha and remember_event(key) and idle then GODPROTECTION_DO_OPEN() end
         return "wait_goddess"
     end
 
+    local function event(msg)
+        if msg == "FIELD_BOSS_WORLD_EVENT_END" then
+            bet.cancel()
+            state.goddess_done, state.bet_idle = true, nil
+        elseif not state.bet and not state.bet_start then
+            state.goddess_done = nil
+            local idle = state.bet_idle
+            state.bet_idle = nil
+            if idle and permitted() and zone_ready() then
+                local key = stamp()
+                if key and key ~= prefs.bet_event and key ~= prefs.goddess_end then
+                    state.bet_start = {event = key, map = session.GetMapName(), until_time = imcTime.GetAppTime() + 2}
+                    note(nil)
+                end
+            end
+        end
+    end
+
     function MINI_ADDONS_RD_GODDESS(_, msg)
-        if not state.active or state.left_map or not prefs.auto_gacha then return end
-        state.goddess_done = msg == "FIELD_BOSS_WORLD_EVENT_END"
+        if enabled("auto_gacha") and not pcall(event, msg) then bet.cancel() end
     end
     features.auto_gacha = {update = update, stop = function()
+        bet.cancel()
         unbind("auto_gacha")
-        state.goddess_done = nil
+        state.goddess_done, state.bet_idle = nil, nil
     end}
 end
 
@@ -4516,6 +4801,120 @@ local function render_size(panel, prefix, value, left, y, mutable)
     end
 end
 
+-- Numeric edits are a draft until Save or Enter. Repainting the panel must
+-- not reset a partially typed count, or commit a prefix as a new budget.
+do
+    local function grouped(n)
+        local rev = tostring(n):reverse():gsub("(%d%d%d)", "%1,")
+        return (rev:reverse():gsub("^,", ""))
+    end
+
+    local function values(panel)
+        local numbers, changed = {}, false
+        for i, key in ipairs(bet.fields) do
+            local field = GET_CHILD(panel, key, "ui::CEditControl")
+            local text = field and field:GetText() or ""
+            local n = text:match("^%d+$") and tonumber(text)
+            if not bet_number(n, i) then return nil, true end
+            numbers[key] = n
+            if n ~= prefs[key] then changed = true end
+        end
+        return numbers, changed
+    end
+
+    local function summary(panel)
+        local v, dirty = values(panel)
+        state.bet_dirty = dirty
+        if dirty then bet.cancel() end
+        local next_text = tr("bet_off")
+        if v and auto_bet() then
+            local list = {}
+            for i, on in ipairs({prefs.bet_first, prefs.bet_second}) do
+                if on then list[#list + 1] = v["bet_rate" .. i] .. "×" .. grouped(v["bet_count" .. i]) end
+            end
+            next_text = tr("bet_next") .. "   " .. table.concat(list, "  →  ")
+        end
+        local info = not v and "bet_range" or state.bet_error and "bet_error"
+            or dirty and "bet_dirty" or prefs.paused and "paused" or state.bet_note
+        local base = v and prefs.bet_first and string.format(tr("bet_base"), grouped(v.bet_rate1 * v.bet_count1)) or ""
+        rd_label(panel, "bet_plan", 10, 143, 298, 20, 13, "{#a6efd7}" .. next_text)
+        rd_label(panel, "bet_status", 10, 167, 196, 23, 12,
+            info and "{#ffe6a1}" .. tr(info) or "{#c6dfef}" .. base)
+        local save_btn = panel:GetChild("bet_save")
+        save_btn:SetEnable(not state.read_only and v and (dirty or state.bet_error) and 1 or 0)
+        save_btn:SetTextTooltip(font(13) .. tr("bet_range"))
+    end
+
+    function MINI_ADDONS_RD_BET_EDIT()
+        if state.view == "goddess" and not state.bet_drawing then
+            summary(ui.GetFrame(id):GetChild("options"))
+        end
+    end
+
+    function bet.render(panel, mutable, entering)
+        state.bet_drawing = true
+        rd_label(panel, "goddess_show", 10, 7, 218, 22, 14, tr("show_goddess"))
+        render_switch(panel, 1, 6, "auto_gacha", mutable)
+        rd_label(panel, "bet_label", 10, 34, 218, 22, 14, tr("bet_enabled"))
+        local master = render_switch(panel, 2, 33, "bet_enabled", mutable)
+        master:SetTextTooltip(font(13) .. tr("bet_help"))
+        mark(panel, "bet_rule", px(10), px(60), px(298), 1, "68D0C8B6")
+        fixed_label(panel, "bet_rate", 65, 62, 51, 18, 12, tr("bet_multiplier"), "center")
+        fixed_label(panel, "bet_times", 123, 62, 102, 18, 12, tr("bet_count"), "center")
+        for i, key in ipairs({"bet_first", "bet_second"}) do
+            local y = 81 + (i - 1) * 29
+            rd_label(panel, "label_" .. key, 10, y + 1, 52, 22, 14, tr(key))
+            render_switch(panel, 2 + i, y, key, mutable)
+            for j = 1, 2 do
+                local k = bet.fields[2 * (i - 1) + j]
+                local field = rd_control(panel, "edit", k, j == 1 and 65 or 123, y, j == 1 and 51 or 102, 24)
+                field:SetSkinName("test_weight_skin")
+                field:SetTextAlign("center", "center")
+                field:SetFontName("white_" .. px(14) .. "_ol")
+                field:SetNumberMode(1)
+                -- Accept one excess digit for validation instead of silently
+                -- clamping an out-of-range paste to a valid spending limit.
+                field:SetMaxLen(j == 1 and 3 or 9)
+                field:SetMaxNumber(j == 1 and 999 or 999999999)
+                field:SetTextTooltip(font(13) .. tr("bet_range"))
+                field:SetEventScript(ui.ENTERKEY, "MINI_ADDONS_RD_ACTION")
+                field:SetEventScriptArgString(ui.ENTERKEY, "bet_save")
+                field:SetTypingScp("MINI_ADDONS_RD_BET_EDIT")
+                field:SetEnable(mutable and 1 or 0)
+                if entering then field:SetText(tostring(prefs[k])) end
+                field:ShowWindow(1)
+            end
+        end
+        action(panel, "bet_save", 212, 166, 96, 25, tr("bet_save"), "bet_save")
+        rd_label(panel, "bet_warning", 10, 195, 298, 20, 12, "{#ffce87}" .. tr("bet_warning"))
+        state.bet_drawing = nil
+        summary(panel)
+    end
+
+    function bet.change(arg)
+        local panel = ui.GetFrame(id):GetChild("options")
+        local v, dirty = values(panel)
+        local changes = {}
+        if arg == "bet_save" then
+            if not v then return end
+            for _, key in ipairs(bet.fields) do changes[#changes + 1] = {key = key, after = v[key]} end
+        elseif arg == "bet_enabled" or arg == "bet_first" or arg == "bet_second" or arg == "auto_gacha" then
+            -- Never arm a new sequence while the user is entering numbers.
+            if dirty and not prefs[arg] then return end
+            changes[1] = {key = arg, after = not prefs[arg]}
+        else return end
+        bet.cancel()
+        state.bet_idle, state.bet_note = nil, nil
+        if not commit_changes(changes) then
+            state.bet_error = true
+            return
+        end
+        state.bet_error = nil
+        if arg == "bet_save" then state.bet_dirty = nil end
+        refresh({"auto_gacha"})
+    end
+end
+
 local function render_tabs(panel, mutable)
     local page = pages[state.tab or 1]
     local left, right = px(8), px(310)
@@ -4530,6 +4929,7 @@ local function render_tabs(panel, mutable)
     for _, key in ipairs(keys) do hide(panel, "name_" .. key) end
     hide(panel, "buff_details")
     hide(panel, "reward_details")
+    hide(panel, "goddess_details")
     if page[1] == "content" then
         local b = action(panel, "reward_details", 10, 34 + (#page - 1) * 26, 298, 23, "", "reward_details", true)
         rd_label(b, "caption", 0, 1, 265, 22, 14, tr("rewards"))
@@ -4545,7 +4945,17 @@ local function render_tabs(panel, mutable)
         local y = 34 + (i - 2) * 26
         local text = tr(key)
         if key == "auto_zoom" then text = text .. "  " .. prefs.zoom end
-        if key == "party_buff" then
+        if key == "auto_gacha" then
+            local b = action(panel, "goddess_details", 10, y, 298, 23, "", "goddess_details", true)
+            rd_label(b, "caption", 0, 1, 144, 22, 14, tr("goddess"))
+            local summary = state.bet_error and tr("failed") or auto_bet() and tr("bet_auto")
+                or prefs.auto_gacha and tr("bet_only") or "OFF"
+            fixed_label(b, "summary", 147, 1, 122, 22, 13, "{#b9d9ef}" .. summary, "right")
+            rd_label(b, "arrow", 278, 0, 20, 22, 15, "{#ffe6a1}›")
+            b:SetEnable(mutable and 1 or 0)
+            for _, scale in ipairs(scales) do hide(panel, "toggle_" .. scale .. "_" .. (i - 1)) end
+            hide(panel, "plain_" .. (i - 1))
+        elseif key == "party_buff" then
             local b = action(panel, "buff_details", 10, y, 218, 23, "", "buff_details", true)
             rd_label(b, "caption", 0, 1, 190, 22, 14, text)
             rd_label(b, "arrow", 194, 0, 20, 22, 15, "{#ffe6a1}›")
@@ -4553,7 +4963,7 @@ local function render_tabs(panel, mutable)
         else
             rd_label(panel, "name_" .. key, 10, y + 1, key == "auto_zoom" and 132 or 218, 22, 14, text)
         end
-        render_switch(panel, i - 1, y, key, mutable)
+        if key ~= "auto_gacha" then render_switch(panel, i - 1, y, key, mutable) end
     end
     for i, arg in ipairs({"minus", "plus"}) do
         local c = action(panel, arg, 148 + (i - 1) * 40, 34, 38, 23, i == 1 and "-" or "+", arg)
@@ -4566,10 +4976,12 @@ end
 -- Reuse the same native switch controls as the tabs. Clear the previous
 -- panel contents only when crossing the boundary between these views.
 local function render_options(panel, mutable, detail)
-    if state.reward_panel ~= detail then
+    local entering = state.options_view ~= detail
+    if entering then
         for i = 0, panel:GetChildCount() - 1 do panel:GetChildByIndex(i):ShowWindow(0) end
-        state.reward_panel = detail
+        state.options_view = detail
     end
+    if detail == "goddess" then return bet.render(panel, mutable and not state.read_only, entering) end
     if not detail then return render_tabs(panel, mutable) end
     local last = prefs.reward_week == "previous"
     local can_edit = mutable and not state.read_only
@@ -4692,6 +5104,7 @@ local function render_review(panel)
 end
 
 local function main_view()
+    state.bet_dirty = nil
     if state.editor then hide_picker() end
     state.view, state.sources, state.origin, state.source = nil, nil, nil, nil
     state.changes, state.drawn, state.retry = nil, nil, nil
@@ -4703,7 +5116,8 @@ local function render_header(frame, mutable)
     local reason = state.duplicate and "duplicate" or not state.ready and "loading"
         or state.retry and "retry" or state.read_only and "invalid" or state.unsaved and "unsaved"
         or main and prefs.paused and "paused"
-    local title = main and "Mini Addons RD   v0.12.0"
+    local title = main and "Mini Addons RD   v0.13.0"
+        or state.view == "goddess" and tr("goddess")
         or state.view == "rewards" and tr("rewards")
         or state.view == "settings" and tr("settings")
         or state.view == "reset" and tr("reset") or tr("import")
@@ -4740,7 +5154,7 @@ local function render()
     local show_shops = state.shop_icons and not expanded and state.active
     local page = pages[state.tab or 1]
     local height = state.view == "review" and review_height()
-        or state.view == "rewards" and 148 or state.view and 142
+        or state.view == "goddess" and 220 or state.view == "rewards" and 148 or state.view and 142
         or 38 + 26 * (#page - 1) + (page[1] == "hud" and 30 or page[1] == "content" and 26 or 0)
     frame:Resize(px(expanded and 318 or show_shops and 122 or 94), px(expanded and (height + 30) or show_shops and 59 or 28))
     place_window(frame, prefs.x or 16, prefs.y or 490, "")
@@ -4766,13 +5180,13 @@ local function render()
     local mutable = state.ready and not state.duplicate
     render_header(frame, mutable)
     local view = state.view
-    local name = (not view or view == "rewards") and "options"
+    local name = (not view or view == "rewards" or view == "goddess") and "options"
         or (view == "settings" or view == "review") and view or "prompt"
     local panel = rd_control(frame, "groupbox", name, 0, 29, 318, height)
     panel:SetSkinName("blackbox_op_80")
     panel:EnableScrollBar(0)
     panel:ShowWindow(1)
-    if name == "options" then render_options(panel, mutable, view == "rewards")
+    if name == "options" then render_options(panel, mutable, view or false)
     elseif view == "settings" then render_settings(panel)
     elseif view == "review" then render_review(panel)
     else render_prompt(panel) end
@@ -4856,6 +5270,9 @@ function MINI_ADDONS_RD_ACTION(_, ctrl, arg)
         if tab and pages[tab] then
             state.tab = tab
             return render()
+        elseif arg == "goddess_details" and state.tab == 2 then
+            state.view = "goddess"
+            return render()
         elseif arg == "reward_details" and state.tab == 4 then
             state.view = "rewards"
             return render()
@@ -4872,13 +5289,16 @@ function MINI_ADDONS_RD_ACTION(_, ctrl, arg)
             prefs.channel_scale = channel_scale
         elseif (arg == "minus" or arg == "plus") and state.tab == 2 then
             prefs.zoom = math.max(1, math.min(700, prefs.zoom + (arg == "minus" and -10 or 10)))
-        elseif features[arg] then
+        elseif features[arg] and arg ~= "auto_gacha" then
             prefs[arg] = not prefs[arg]
         else
             return
         end
     elseif arg == "back" or arg == "cancel" then
         go_back(arg == "cancel")
+        return render()
+    elseif view == "goddess" and not state.read_only then
+        bet.change(arg)
         return render()
     elseif view == "rewards" and not state.read_only then
         if arg == "weekly_boss_reward" or arg == "keep_first" then
