@@ -113,7 +113,13 @@ local function widget(name)
     function w:SetLayerLevel(value) self.layer = value end
     function w:GetLayerLevel() return self.layer end
     function w:SetGravity(x, y) self.horizontal, self.vertical = x, y end
-    function w:SetMargin(x, y) self.x, self.y = x, y end
+    function w:GetMargin()
+        return {left = self.x, top = self.y, right = self.right or 0, bottom = self.bottom or 0}
+    end
+    function w:SetMargin(x, y, right, bottom)
+        self.x, self.y, self.right, self.bottom = x, y, right, bottom
+        self.margin_writes = (self.margin_writes or 0) + 1
+    end
     function w:EnableResizeByText(v) self.auto_text = v end
     function w:SetTextFixWidth(v) self.fixed = v end
     function w:SetTextMaxWidth(v) self.max_text = v end
@@ -528,7 +534,8 @@ return function(source, helpers, codec, integration, nexus_first)
     local title = hud:add("name", "Visible")
     title.y, title.height = 56, 24
     tick()
-    assert(row.children.rd_location.visible == 0 and rp.x == -1 and rp.y == 85)
+    assert(row.children.rd_location.visible == 0 and rp.x == -1 and rp.y == 54)
+    assert(title.y == 70)
     offline.visible, title.visible = 0, 0
     do
         local function overhead(key, y, h)
@@ -539,37 +546,123 @@ return function(source, helpers, codec, integration, nexus_first)
         local spbar = overhead("pcSpGauge", 39, 8)
         local sta = overhead("pcStaGauge", 47, 11)
         tick()
-        assert(rp.y == 63 and rp.visible == 1)
+        assert(rp.y == 63 and rp.visible == 1 and title.y == 56)
         local sptext = overhead("sptext", spbar.y + 19, spbar.height)
         tick()
         assert(rp.y == 79 and rp.x == -1 and sptext.y == 58)
         title.visible = 1
         tick()
-        assert(rp.y == 85 and title.y == 56 and title.height == 24)
-        local guild = overhead("guildName", 109, 24)
-        local badge = overhead("achieveImg", 78, 34)
-        local family = overhead("familyName", 56, 24)
+        assert(rp.y == 79 and title.y == 95 and title.height == 24)
+        title.visible = 0
+        local guild = overhead("guildName", 68, 24)
+        local emblem = overhead("guildEmblem", 58, 30)
+        local edge = overhead("guildEmblem_edge", 57, 32)
+        local badge = overhead("achieveImg", 90, 34)
+        local text = overhead("achieveName", 93, 24)
+        local family = overhead("familyName", 124, 24)
+        local given = overhead("givenName", 124, 24)
+        local rank = overhead("rankEmblem", 124, 23)
+        given.x, family.x, emblem.x = 304, 355, 268
+        local function check_group(delta)
+            assert(guild.y == 68 + delta and emblem.y == 58 + delta and edge.y == 57 + delta)
+            assert(badge.y == 90 + delta and text.y == 93 + delta and rank.y == 124 + delta)
+            assert(given.y == 124 + delta and family.y == given.y)
+            assert(given.x == 304 and family.x == 355 and emblem.x == 268)
+            assert(spbar.y == 39 and sta.y == 47 and sptext.y == 58 and title.y == 56)
+        end
         tick()
-        assert(rp.y == 138 and rp.visible == 1 and rp.x == -1)
-        assert(badge.y == 78 and guild.y == 109 and family.y == 56)
-        badge.visible = 0
+        check_group(27)
+        assert(rp.y == 79 and rp.x == -1 and rp.visible == 1)
+        -- Install the live callback when available. It can start after the
+        -- first shift, with the stock guild text offset by two pixels.
+        function guild:GetTopParentFrame() return hud end
+        spbar.x, guild.y = 298, 66
         tick()
-        assert(rp.y == 85 and rp.y + 16 <= guild.y)
-        badge.visible = 1
-        hud:Resize(700, 140)
+        assert(guild.y == 95 and emblem.y == 87)
+        if env.TEST_INSTALL_GUILD_UPDATE then
+            env.TEST_INSTALL_GUILD_UPDATE()
+        else
+            env.MINIGAUGETEXT_ON_UPDATE_GUILDINFO = function()
+                edge.y = emblem.y - 1
+                guild.y = emblem.y + emblem.height - 20
+            end
+        end
+        env.MINIGAUGETEXT_ON_UPDATE_GUILDINFO(guild)
+        tick()
+        check_group(27)
+        local writes = guild.margin_writes
+        for _ = 1, 12 do
+            env.MINIGAUGETEXT_ON_UPDATE_GUILDINFO(guild)
+            tick()
+            check_group(27)
+        end
+        assert(guild.margin_writes == writes)
+        -- The callback still reads the emblem while the icon itself is hidden.
+        emblem.visible = 0
+        tick()
+        env.MINIGAUGETEXT_ON_UPDATE_GUILDINFO(guild)
+        check_group(27)
+        emblem.visible = 1
+        tick()
+        check_group(27)
+        sptext.text = "{s16}{ol}85796/85796"
+        tick()
+        assert(rp.y == 84)
+        check_group(32)
+        sptext.visible = 0
+        tick()
+        assert(rp.y == 63)
+        check_group(11)
+        sptext.visible, sptext.text = 1, "{s11}{ol}85796/85796"
+        tick()
+        check_group(27)
+        hud:Resize(700, 174)
         tick()
         assert(rp.visible == 0)
+        check_group(0)
         check_switch("relic_gauge", "ON", true)
         hud:Resize(700, 200)
         tick()
-        assert(rp.visible == 1 and rp.y == 138)
-        for _, c in ipairs({title, spbar, sta, sptext, badge, guild, family}) do c.visible = 0 end
+        assert(rp.visible == 1 and rp.y == 79)
+        check_group(27)
+        press("switch_relic_gauge")
+        check_group(0)
+        assert(rp.visible == 0)
+        press("switch_relic_gauge")
+        check_group(27)
+        -- The client resets one label and replaces another on a title change.
+        family.y = 124
+        hud:RemoveChild("givenName")
+        given = overhead("givenName", 124, 24)
+        given.x = 304
         tick()
-        assert(rp.y == 54 and rp.visible == 1 and rp.x == -1)
+        check_group(27)
+        -- A new external position must survive turning the feature off.
+        given.y = 131
+        press("switch_relic_gauge")
+        assert(given.y == 131 and family.y == 124)
+        given.y = 124
+        press("switch_relic_gauge")
+        check_group(27)
+        env[events.BARRACK_GOSELECT]()
+        assert(rp.visible == 0)
+        check_group(0)
+        env[events.GAME_START]()
+        panel()
+        check_group(27)
+        env.MINIGAUGETEXT_ON_UPDATE_GUILDINFO = nil
+        for _, c in ipairs({spbar, sta, sptext, badge, text, guild, emblem, edge, family, given, rank}) do
+            c.visible = 0
+        end
+        title.visible = 1
+        tick()
+        assert(rp.y == 54 and rp.visible == 1 and rp.x == -1 and title.y == 70)
+        assert(badge.y == 90 and guild.y == 68 and family.y == 124)
     end
     local other_gauge = hud:add("pcRelicGauge")
     tick()
     assert(row.children.rd_location.visible == 1 and hud.children.rd_relic.visible == 0)
+    assert(title.y == 56)
     other_gauge.visible = 0
     tick()
     assert(rp.x == -1 and rp.y == 54 and rp.visible == 1)
@@ -586,6 +679,7 @@ return function(source, helpers, codec, integration, nexus_first)
     q.children.QUESTINFOMAP = nil
     tick()
     assert(daily().visible == 0 and hud.children.rd_relic.visible == 0)
+    assert(title.y == 56)
     local colony_hint = check_switch("relic_gauge", "ON", true)
     scale(130)
     assert(check_switch("relic_gauge", "ON", true):find("{s18}", 1, true))
@@ -594,11 +688,14 @@ return function(source, helpers, codec, integration, nexus_first)
     zone = "Field"
     tick()
     assert(check_switch("relic_gauge", "ON", true) ~= colony_hint)
+    assert(title.y == 56)
     env.HEADSUPDISPLAY_OPTION.relic_equip = 1
     q = mkquest()
     zone = "Field"
     tick()
+    assert(title.y == 70)
     pause()
+    assert(title.y == 56)
     assert(daily().visible == 0 and box.skin == "blackbox_op_80" and hud.children.rd_relic.visible == 0)
     press("resume")
     assert(daily().visible == 1 and box.skin == "None")
@@ -644,7 +741,7 @@ return function(source, helpers, codec, integration, nexus_first)
     tick()
     assert(#errors == 1 and daily().visible == 1 and box.skin == "None")
     check_switch("relic_gauge", "ON", "Unavailable")
-    assert(hud.children.rd_relic.visible == 0)
+    assert(hud.children.rd_relic.visible == 0 and title.y == 56)
     env.shared_item_relic.get_rp = old
     press("switch_relic_gauge")
     press("switch_relic_gauge")

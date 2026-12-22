@@ -324,7 +324,7 @@ local messages = {
     wait_colony = {"コロニーではRPを表示しません。", "The RP gauge is hidden in colony maps.", "콜로니에서는 RP를 표시하지 않습니다."},
     wait_relic = {"レリックを装備すると表示します。", "Equip a relic to show the gauge.", "렐릭을 장착하면 표시됩니다."},
     wait_rp = {"レリックの現在RPと上限値を取得中です。", "Waiting for current and maximum RP.", "현재 RP와 최대 RP를 불러오는 중입니다."},
-    wait_rp_space = {"名前や称号の下にRPを表示する空きがありません。", "There is no room below the name or title for RP.", "이름이나 칭호 아래에 RP를 표시할 공간이 없습니다."},
+    wait_rp_space = {"SPの下にRPと名前を表示する空きがありません。", "There is no room for RP and the nameplate below SP.", "SP 아래에 RP와 이름을 표시할 공간이 없습니다."},
     wait_instance = {"インスタンスマップに入ると適用します。", "Applies on instance maps.", "인스턴스 맵에서 적용됩니다."},
     wait_shops = {"商店を利用できる街に入ると表示します。", "Enter a town where shop shortcuts are available.", "상점을 이용할 수 있는 마을에서 표시됩니다."},
     wait_raid = {"対象のハードレイドに入ると追加報酬券を確認します。", "Tickets are checked when you enter a supported hard raid.", "대상 하드 레이드에 입장하면 추가 보상권을 확인합니다."},
@@ -914,16 +914,74 @@ local function show_party()
 end
 features.pt_info = {update = show_party, stop = clear_party}
 
-local function hide_relic()
-    hide(ui.GetFrame("charbaseinfo1_my"), "rd_relic")
-end
-
 local gauge_rows = {"pcHpGauge", "pcSpGauge", "pcStaGauge"}
 local name_rows = {"name", "givenName", "familyName", "guildName", "achieveName",
     "achieveImg", "guildEmblem", "guildEmblem_edge", "rankEmblem"}
+local side_badges = {guildEmblem = true, guildEmblem_edge = true, rankEmblem = true}
 
--- The 16-pixel number extends a few pixels beyond the 11-pixel gauge.
--- Leave the stock nameplate and other add-ons' controls in their own positions.
+-- Keep the original Y on the control itself. A replacement control, or a Y
+-- changed by the client, starts a new layout instead of inheriting our shift.
+local function nameplate_shift(c)
+    local shift = c:GetUserIValue("MINI_RD_NAME_SHIFT")
+    if shift > 0 and c:GetY() == c:GetUserIValue("MINI_RD_NAME_Y") + shift then return shift end
+    return 0
+end
+
+local function place_nameplate(frame, rp_y)
+    local rows, shift, bottom = {}, 0, 0
+    local emblem = frame:GetChild("guildEmblem")
+    local linked = emblem and type(MINIGAUGETEXT_ON_UPDATE_GUILDINFO) == "function"
+    local emblem_shift = linked and nameplate_shift(emblem) or 0
+    local guild = linked and frame:GetChild("guildName")
+    local anchor = guild and guild:IsVisible() == 1
+    for _, key in ipairs(name_rows) do
+        local c = frame:GetChild(key)
+        if c then
+            local y = c:GetY()
+            local base = y - nameplate_shift(c)
+            -- MiniGaugeText may have just aligned these controls to the
+            -- already shifted emblem, including on its first refresh.
+            if emblem_shift > 0 and ((key == "guildName" and y == emblem:GetY() + emblem:GetHeight() - 20)
+                or (key == "guildEmblem_edge" and y == emblem:GetY() - 1)) then
+                base = y - emblem_shift
+            end
+            local visible = c:IsVisible() == 1 and c:GetHeight() > 0
+            if rp_y and visible then
+                -- Side badges follow the text but do not occupy the center.
+                if not side_badges[key] then shift = math.max(shift, rp_y + 16 - base) end
+                bottom = math.max(bottom, base + c:GetHeight())
+            end
+            -- The callback reads the emblem even with the icon turned off.
+            local follow = visible or (anchor and (key == "guildEmblem" or key == "guildEmblem_edge"))
+            rows[#rows + 1] = {ctrl = c, base = base, follow = follow}
+        end
+    end
+    if rp_y and math.max(rp_y + 14, bottom + shift) > frame:GetHeight() then return false end
+    for _, row in ipairs(rows) do
+        local c = row.ctrl
+        local delta = row.follow and shift or 0
+        local target = row.base + delta
+        if c:GetUserIValue("MINI_RD_NAME_SHIFT") ~= delta
+            or (delta > 0 and c:GetUserIValue("MINI_RD_NAME_Y") ~= row.base) then
+            c:SetUserValue("MINI_RD_NAME_Y", row.base)
+            c:SetUserValue("MINI_RD_NAME_SHIFT", delta)
+        end
+        if c:GetY() ~= target then
+            local margin = c:GetMargin()
+            c:SetMargin(margin.left, target, margin.right, margin.bottom)
+        end
+    end
+    return true
+end
+
+local function hide_relic()
+    local frame = ui.GetFrame("charbaseinfo1_my")
+    if frame then
+        hide(frame, "rd_relic")
+        place_nameplate(frame, nil)
+    end
+end
+
 local function relic_top(frame)
     local y = 54
     for _, key in ipairs(gauge_rows) do
@@ -933,23 +991,10 @@ local function relic_top(frame)
     -- MiniGaugeText's SP label can be taller than its eight-pixel control.
     local sp = frame:GetChild("sptext")
     if sp and sp:IsVisible() == 1 then
-        y = math.max(y, sp:GetY() + math.max(16, sp:GetHeight()) + 5)
+        local size = tonumber((sp:GetText() or ""):match("{s(%d+)}")) or 11
+        y = math.max(y, sp:GetY() + math.max(16, sp:GetHeight(), size + 5) + 5)
     end
-    local rows = {}
-    for _, key in ipairs(name_rows) do
-        local c = frame:GetChild(key)
-        if c and c:IsVisible() == 1 and c:GetHeight() > 0 then
-            local top = c:GetY()
-            rows[#rows + 1] = {top = top, bottom = top + c:GetHeight()}
-        end
-    end
-    -- A title can sit above the name or below it. Take the first free band.
-    table.sort(rows, function(a, b) return a.top < b.top end)
-    for _, row in ipairs(rows) do
-        if y + 16 <= row.top then break end
-        y = math.max(y, row.bottom + 5)
-    end
-    if y + 14 <= frame:GetHeight() then return y end
+    return y
 end
 
 local function show_relic()
@@ -978,7 +1023,7 @@ local function show_relic()
         return "wait_rp"
     end
     local y = relic_top(frame)
-    if not y then
+    if not place_nameplate(frame, y) then
         hide_relic()
         return "wait_rp_space"
     end
@@ -5978,6 +6023,7 @@ function MINI_ADDONS_RD_CLEAR_SEEN()
     rewards.cancel()
     seen = {}
     state.left_map, state.bag_checked = true, nil
+    stop("relic_gauge")
     stop("inventory_mod")
     stop("icor_status_search")
     for _, key in ipairs({"reroll_option", "auto_craft", "boss_rank", "chat_frame", "memberinfo", "chat_new_btn",
@@ -6620,7 +6666,7 @@ local function render_header(frame, mutable)
     local reason = state.duplicate and "duplicate" or not state.ready and "loading"
         or state.retry and "retry" or state.read_only and "invalid" or state.unsaved and "unsaved"
         or main and prefs.paused and "paused"
-    local title = main and "Mini Addons RD   v0.20.0"
+    local title = main and "Mini Addons RD   v0.20.1"
         or state.view == "coins" and tr("coins")
         or state.view == "goddess" and tr("goddess")
         or state.view == "rewards" and tr("rewards")

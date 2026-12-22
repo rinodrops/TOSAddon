@@ -9,7 +9,7 @@ const { open } = require('../../../tools/ipf.cjs');
 
 const id = 'mini_addons_rd';
 const { files, prefix, manual } = build(id);
-assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.20.0.ipf');
+assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.20.1.ipf');
 assert.equal(files.size, 2);
 const source = files.get(prefix + id + '.lua')().toString();
 // Check all translations, including rarely reached error and notification paths.
@@ -363,6 +363,11 @@ if (process.argv[2]) {
     select(lib, /^function AUTO_CAST\([^]*?^end\b/m),
     select(relic, /^shared_item_relic\.get_rp = function\([^]*?^end\b/m)
   ];
+  if (miniGauge) {
+    helpers.push('function TEST_INSTALL_GUILD_UPDATE()',
+      select(miniGauge[1].src, /^[ \t]*MINIGAUGETEXT_ON_UPDATE_GUILDINFO = function\(ctrl\)[^]*?^[ \t]+end\b/m),
+      'end');
+  }
   const settings = data['addon.ipf/systemoption/systemoption.lua'].src;
   const builtins = [
     select(settings, /^local function get_system_option_pc_settings\([^]*?^end\b/m),

@@ -53,7 +53,7 @@ Open the gear at the top right of **Mini RD**. Click **Back** to return to the p
 | --- | --- |
 | Daily quest window | Shows tracked daily quests in a movable window. A dash means progress is unavailable. |
 | Party map and channel | Adds the map and channel to each online party member’s row except your own. |
-| Relic RP gauge | Centers RP under your gauges, moving down to clear names, titles, guild labels and MiniGaugeText. Hides in Colony War or if space runs out. This display never refills RP. |
+| Relic RP gauge | Shows RP directly below your gauges or below the SP value from MiniGaugeText. If needed, the guild name, title, character name and emblems move down together. Turning this off restores their positions. The gauge hides in Colony War or when space runs out. It never refills RP. |
 | Hide split buff background | Makes the default background transparent and respects custom skins. |
 | [Filter party buffs](#filter-party-buffs) | Click the name to choose buffs. The switch on the right enables the filter. |
 
