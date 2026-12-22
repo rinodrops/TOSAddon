@@ -9,7 +9,7 @@ const { open } = require('../../../tools/ipf.cjs');
 
 const id = 'mini_addons_rd';
 const { files, prefix, manual } = build(id);
-assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.17.0.ipf');
+assert.equal(path.basename(manual), '_mini_addons_rd-💧-v0.18.0.ipf');
 assert.equal(files.size, 2);
 const source = files.get(prefix + id + '.lua')().toString();
 assert.doesNotMatch(source, /RequestBidFieldBossWorldEvent|GODPROTECTION_AUTO_START|world\.Leave|control\.Dialog(?:Item)?Select\s*\(\s*\d|session\.SetSelectDlgList/);
@@ -19,8 +19,8 @@ assert.match(xml, /<richtext name="grip"/);
 assert.match(xml, /<timer name="refresh"/);
 assert.match(xml, /LBtnUpScp="MINI_ADDONS_RD_PANEL"/);
 assert.match(xml, /<groupbox name="options"/);
-const switches = [...xml.matchAll(/<checkbox name="toggle_(\d+)_(\d)"[^>]+\/>/g)];
-assert.equal(new Set(switches.map(m => m[1] + '_' + m[2])).size, 27);
+const switches = [...xml.matchAll(/<checkbox name="toggle_(\d+)_(\d+)"[^>]+\/>/g)];
+assert.equal(new Set(switches.map(m => m[1] + '_' + m[2])).size, 30);
 for (const [tag, pct] of switches) {
   assert(tag.includes('parent="options"') && tag.includes('skin="skillability_trait_switch"'));
   assert(tag.includes('visible="false"') && tag.includes('resizebytext="false"'));
@@ -35,6 +35,7 @@ const upgradePrompt = 'ui.MsgBox(message, callback .. ",1)", callback .. ",0)")'
 assert.equal(source.split(upgradePrompt).length, 2);
 assert.doesNotMatch(source.replace(upgradePrompt, ''), /ReqUnderstaffEnterAllowMode|ui\.MsgBox|indun_panel_understaff_req\s*=[^=]|Indun_panel_understaff_allow\s*\(/);
 assert.doesNotMatch(source, /ReqExecuteTx_Item|UPGRADE_ACC|["']UPGRADE_EQUIP["']|COMMON_EQUIP_UPGRADE_PROGRESS/);
+assert.doesNotMatch(source, /AUTOOPTION_START_BTN|HIGH_HAIRENCHANT_(?:START_REPEAT|SEND_BTN|REPEAT_NEXT)|HAIRENCHANT_REQUEST/);
 const readOnly = source.replace(/\bnx\.indun_panel_understaff_req\b|_G\.Indun_panel_understaff_allow\b/g, '');
 const coinUse = 'INV_ICON_USE(inv)';
 assert.equal(source.split(coinUse).length, 2);
@@ -66,6 +67,7 @@ function fixtures(base) {
     340085: ['addon.ipf/indun_editmsgbox/indun_editmsgbox.lua'],
     362229: ['addon.ipf/solo_d_timer/solo_d_timer.lua', 'addon.ipf/bgmplayer/bgmplayer.lua'],
     418851: ['addon.ipf/indunenter/indunenter.lua', 'addon.ipf/indunenter/indunenter.xml', 'ui.ipf/uiscp/base.lua',
+      'addon.ipf/hairenchant_option/hairenchant_option.lua',
       'addon.ipf/goddess_equip_manager/goddess_equip_manager.lua', 'addon.ipf/goddess_equip_manager/goddess_equip_manager.xml',
       'addon.ipf/inventory/inventory.lua', 'shared.ipf/script/sharedscript.lua'],
     411371: ['ui.ipf/uiscp/zoneinst_lib.lua', 'addon.ipf/godprotection/godprotection.lua'],
@@ -74,8 +76,9 @@ function fixtures(base) {
     367699: ['addon.ipf/reroll_item_option/reroll_item_option.lua', 'addon.ipf/restart_contents/restart_contents.xml'],
     378067: ['addon.ipf/charbaseinfo1_my/charbaseinfo1_my.xml', 'addon.ipf/weeklyboss_reward/weeklyboss_reward.xml'],
     383844: ['addon.ipf/weeklyboss_reward/weeklyboss_reward.lua'],
-    389073: ['shared.ipf/script/shared_item_relic.lua'],
-    417421: ['addon.ipf/relicmanager/relicmanager.lua', 'ui.ipf/baseskinset/itemicon.xml', 'addon.ipf/dialogselect/dialogselect.lua', 'addon.ipf/notice/notice.lua', 'addon.ipf/itemcraft/itemCraft.lua', 'addon.ipf/party/party.lua', 'addon.ipf/reroll_item/reroll_item.lua',
+    389073: ['shared.ipf/script/shared_item_relic.lua', 'shared.ipf/script/shared_enchant_special_option.lua'],
+    417421: ['addon.ipf/hairenchant_option/hairenchant_option.xml', 'addon.ipf/high_hairenchant/high_hairenchant.lua',
+      'addon.ipf/relicmanager/relicmanager.lua', 'ui.ipf/baseskinset/itemicon.xml', 'addon.ipf/dialogselect/dialogselect.lua', 'addon.ipf/notice/notice.lua', 'addon.ipf/itemcraft/itemCraft.lua', 'addon.ipf/party/party.lua', 'addon.ipf/reroll_item/reroll_item.lua',
       'addon.ipf/induninfo/induninfo.lua', 'addon.ipf/questinfoset_2/questinfoset_2.lua', 'addon.ipf/buff_separatedlist/buff_separatedlist.xml',
       'addon.ipf/restart/restart.lua', 'addon.ipf/headsupdisplay/headsupdisplay.lua',
       'addon.ipf/raid_record/raid_record.xml', 'addon.ipf/raid_record/raid_record.lua',
@@ -233,7 +236,19 @@ if (process.argv[2]) {
   for (const name of ['GODDESS_EQUIP_MANAGER_CLOSE', 'GODDESS_MGR_TAB_CHANGE', 'GODDESS_MGR_UPG_CLEAR', 'GODDESS_MGR_UPG_UPDATE']) {
     assert(manager.includes('function ' + name + '('), name);
   }
+  const hairXml = data['addon.ipf/hairenchant_option/hairenchant_option.xml'].src;
+  const hair = data['shared.ipf/script/shared_enchant_special_option.lua'].src;
+  assert.match(hairXml, /name="repeatBack"[^>]*margin="208 /);
+  assert.match(hairXml, /name="repeatStart"[^>]*LBtnUpScp="AUTOOPTION_START_BTN"/);
+  assert.match(stock('high_hairenchant'), /function HIGH_HAIRENCHANT_IS_REPEATING\(\)/);
+  assert.match(stock('hairenchant_option'), /list:AddItem\(j \+ 1, name, cls.ClassID\)/);
   const helpers = [
+    'function TEST_HAIR_PRESETS()',
+    select(hair, /^shared_enchant_special_option\.get_item_rank = function\([^]*?^end\b/m),
+    select(hair, /^shared_enchant_special_option\.get_enchant_item_grade = function\([^]*?^end\b/m),
+    stock('hairenchant_option').replace(/^\uFEFF/, ''),
+    'return read_settings',
+    'end',
     'function TEST_STATUS_UPGRADE()',
     data['shared.ipf/script/shared_upgrade_equip.lua'].src.replace(/^\uFEFF/, ''),
     ...functions(stock('inventory'), 'IS_TEMP_LOCK'),

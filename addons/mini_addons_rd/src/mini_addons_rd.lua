@@ -32,7 +32,7 @@ local pages = {
     {"hud", "auto_zoom", "pc_name", "quest_hide", "party_info", "automatch_layer", "auto_gacha", "goodbye_ragana", "channel_info"},
     {"buttons", "mini_btn", "market_display", "cupole_portion", "pet_ring", "bgm"},
     {"content", "multiple_item", "raid_record", "restart_move", "auto_cast", "chat_recv", "velnice", "boss_rank", "under_staff", "rp_charge"},
-    {"equipment", "equip_info", "vakarine", "enchant_tooltip", "skill_enchant", "inventory_mod", "icor_status_search", "reroll_option", "auto_craft", "status_upgrade"},
+    {"equipment", "equip_info", "vakarine", "enchant_tooltip", "skill_enchant", "inventory_mod", "icor_status_search", "reroll_option", "auto_craft", "status_upgrade", "hair_enchant"},
     {"social", "chat_frame", "memberinfo", "chat_new_btn", "group_chat", "chat_system", "event_shout", "baubas_call", "dialog_ctrl"}
 }
 local keys, max_rows = {}, 0
@@ -112,6 +112,27 @@ local messages = {
     baubas = {"バウバス", "Baubas", "맹화의 바우바"},
     reroll_option = {"オプション数値表", "Option ranges", "옵션 수치표"},
     auto_craft = {"製造素材と数量をセット", "Fill crafting materials", "제작 재료 및 수량 등록"},
+    hair_enchant = {"ヘアアクセの条件保存", "Hair enchant presets", "헤어 인챈트 조건 저장"},
+    hair_hint = {"ヘアアクセの自動付与設定で条件を保存できます。{nl}適用すると回数欄が空になります。",
+        "Save conditions in the hair enchant settings.{nl}Applying a preset clears the attempt count.",
+        "헤어 인챈트 설정에서 조건을 저장합니다.{nl}적용하면 시도 횟수가 지워집니다."},
+    hair_title = {"プリセット", "Presets", "프리셋"},
+    hair_name = {"名前", "Name", "이름"},
+    hair_save = {"新規保存", "Save new", "새로 저장"},
+    hair_apply = {"適用", "Apply", "적용"},
+    hair_overwrite = {"上書き", "Overwrite", "덮어쓰기"},
+    hair_delete = {"削除", "Delete", "삭제"},
+    hair_confirm = {"確定", "Confirm", "확인"},
+    hair_rank = {"ランク上昇で停止", "Stop on rank up", "랭크 상승 시 중지"},
+    hair_empty = {"現在の条件に名前を付けて保存できます。", "Name the current conditions to save them.", "현재 조건에 이름을 지정해 저장하세요."},
+    hair_count = {"回数は保存されません。適用後に入力してください。", "Enter an attempt count after applying a preset.", "적용 후 시도 횟수를 입력하세요."},
+    hair_bad_name = {"別の名前を入力してください。", "Enter a different name.", "다른 이름을 입력하세요."},
+    hair_invalid = {"条件と最低値を確認してください。", "Check the conditions and minimums.", "조건과 최솟값을 확인하세요."},
+    hair_option = {"%d 行目の候補を選べません。", "Option unavailable in row %d.", "%d번째 줄의 옵션을 선택할 수 없습니다."},
+    hair_value = {"%d 行目の最低値が範囲外です。", "Minimum out of range in row %d.", "%d번째 줄의 최솟값이 범위를 벗어났습니다."},
+    hair_applied = {"適用しました。今回の回数を入力してください。", "Applied. Enter the attempt count.", "적용했습니다. 시도 횟수를 입력하세요."},
+    hair_saved = {"保存しました。", "Saved.", "저장했습니다."},
+    hair_deleted = {"削除しました。", "Deleted.", "삭제했습니다."},
     status_upgrade = {"ステータス付与の反復", "Repeat stat upgrades", "장비 능력치 반복 부여"},
     upgrade_hint = {"装備管理のアップグレード欄に反復操作を追加します。{nl}最大消費量を確認してから開始します。",
         "Adds repeat controls to the equipment upgrade tab.{nl}Review the maximum cost before starting.",
@@ -517,6 +538,7 @@ local optional = {
     equip_info = true, vakarine = true, enchant_tooltip = true, skill_enchant = true,
     inventory_mod = true, icor_status_search = true,
     reroll_option = true, auto_craft = true, boss_rank = true, under_staff = true, rp_charge = true, status_upgrade = true,
+    hair_enchant = true,
     chat_frame = true, memberinfo = true, chat_new_btn = true,
     channel_info = true, group_chat = true, chat_system = true, event_shout = true, baubas_call = true
 }
@@ -546,7 +568,7 @@ local function load_prefs()
             valid.party_ids = pack_ids(unpack_ids(data.party_ids))
         elseif optional[key] then
             if data[key] ~= nil and type(data[key]) ~= "boolean" then return false end
-            local opt_in = key == "under_staff" or key == "rp_charge" or key == "status_upgrade"
+            local opt_in = key == "under_staff" or key == "rp_charge" or key == "status_upgrade" or key == "hair_enchant"
             valid[key] = data.version == 2 and data[key] == true and not (opt_in and state.recovered)
         elseif i <= 4 or data.version == 2 then
             if type(data[key]) ~= "boolean" then return false end
@@ -554,6 +576,8 @@ local function load_prefs()
         end
     end
     if data.version == 2 then
+        if data.hair_presets ~= nil and type(data.hair_presets) ~= "string" then return false end
+        valid.hair_presets = data.hair_presets
         if not state.recovered and (data.coin_scope == "all" or data.coin_scope == "new") then
             valid.coin_scope = data.coin_scope
             valid.coin_use = data.coin_use == true
@@ -618,6 +642,7 @@ local function write_prefs(options)
     local path = state.path
     local tmp, backup = path .. ".tmp", path .. ".bak"
     local raw = require("json_imc").encode(options)
+    if #raw > 1048576 then return false end -- Never write a file read_json would reject.
     local file = assert(io.open(tmp, "wb"))
     local wrote = file:write(raw)
     local closed = file:close()
@@ -2469,6 +2494,7 @@ local function render_switch(panel, row, y, key, mutable)
     if key == "under_staff" and tip == "" then tip = tr("under_hint") end
     if key == "rp_charge" then tip = (tip ~= "" and tip .. "{nl}" or "") .. tr("rp_hint") end
     if key == "status_upgrade" then tip = (tip ~= "" and tip .. "{nl}" or "") .. tr("upgrade_hint") end
+    if key == "hair_enchant" then tip = (tip ~= "" and tip .. "{nl}" or "") .. tr("hair_hint") end
     if active then
         hide(panel, fallback)
         fit(active, px(234), px(y), px(74), px(23))
@@ -3226,6 +3252,406 @@ do
             end
             if state.upgrade then progress(state.upgrade) end
             draw(f, bg)
+        end}
+    end
+
+    -- Presets only edit the standard form. Neither an attempt count nor a
+    -- target GUID is part of a saved preset.
+    do
+        local key, window = "hair_enchant", id .. "_hair"
+        local event = "MINI_ADDONS_RD_HAIR"
+        local rows = 4
+
+        -- Keep the account file flat. Each line has a name, a mode, a rank
+        -- flag and three positional goals. An empty column preserves a gap.
+        local function valid_name(name)
+            return name:find("%S") and not name:find("[%c{}]") and #name <= 96
+        end
+
+        local function encode(p)
+            local name = p.name:gsub("[%%|%[%]]", function(c) return string.format("%%%02X", string.byte(c)) end)
+            local fields = {name, p.mode, p.rank and "1" or "0"}
+            for i = 1, 3 do
+                local g = p[i]
+                fields[i+3] = g and g.name .. "=" .. g.min or ""
+            end
+            return table.concat(fields, "|")
+        end
+
+        local function presets()
+            local items, seen = {}, {}
+            for line in (prefs.hair_presets or ""):gmatch("[^\n]+") do
+                local name, mode, rank, a, b, c = line:match("^([^|]+)|(%u+)|([01])|([^|]*)|([^|]*)|([^|]*)$")
+                if not name or mode ~= "AND" and mode ~= "OR" then return end
+                name = name:gsub("%%(%x%x)", function(hex) return string.char(tonumber(hex, 16)) end)
+                if not valid_name(name) or seen[name] then return end
+                local p = {name=name, mode=mode, rank=rank == "1"}
+                for i, field in ipairs({a,b,c}) do
+                    if field ~= "" then
+                        local option, min = field:match("^([%w_]+)=(%d+)$")
+                        if not option or not tonumber(min) or tonumber(min) < 1 then return end
+                        p[i] = {name=option, min=tonumber(min)}
+                    end
+                end
+                if not p.rank and not (p[1] or p[2] or p[3]) then return end
+                seen[name], items[#items+1] = true, p
+            end
+            return items
+        end
+
+        local function context()
+            if not enabled(key) or state.read_only or state.duplicate or tostring(session.loginInfo.GetAID()) ~= state.aid then return end
+            local f, main = ui.GetFrame("hairenchant_option"), ui.GetFrame("high_hairenchant")
+            if not f or f:IsVisible() ~= 1 or not main or main:IsVisible() ~= 1
+                or not HIGH_HAIRENCHANT_IS_REPEATING or HIGH_HAIRENCHANT_IS_REPEATING() ~= false
+                or main:GetUserIValue("EnchantPending") == 1 or main:GetUserIValue("ResetRepeatSettings") == 1
+                or f:GetUserIValue("RepeatConfigReady") ~= 1 or f:GetUserIValue("RefreshingRepeatConfig") == 1 then return end
+            local target, scroll = main:GetUserValue("itemIES"), main:GetUserValue("Enchant")
+            local gear, paper = session.GetInvItemByGuid(target), session.GetInvItemByGuid(scroll)
+            if not gear or not paper or not gear:GetObject() or not paper:GetObject() then return end
+            local api = shared_enchant_special_option
+            local grade = api.get_enchant_item_grade(GetIES(paper:GetObject()))
+            local rank = api.get_item_rank(GetIES(gear:GetObject()))
+            if not grade or grade == "None" or not rank or f:GetUserValue("RepeatConfigRank") ~= rank then return end
+            return f, {target=target, scroll=scroll, grade=grade, rank=rank}
+        end
+
+        local function same(ctx, editor)
+            return ctx and ctx.target == editor.target and ctx.scroll == editor.scroll
+                and ctx.grade == editor.grade and ctx.rank == editor.rank
+        end
+
+        local function fields(f, i)
+            return GET_CHILD(f, "goalOption" .. i, "ui::CDropList"), GET_CHILD(f, "goalMinimum" .. i, "ui::CEditControl")
+        end
+
+        -- Match the client's future-rank exception for ALLSKILL. The low
+        -- value seeds the edit box; the native minimum threshold is 1.
+        local function maximum(ctx, name, i)
+            local function at(rank)
+                local r = shared_enchant_special_option.get_value_range(name, ctx.grade, rank, i)
+                local low, high = r and tonumber(r[1]), r and tonumber(r[2])
+                if low and low > 0 and high and high >= low then return high end
+            end
+            local high = at(ctx.rank)
+            if high or name ~= "ALLSKILL" then return high end
+            local later = false
+            for _, rank in ipairs({"D","C","B","A"}) do
+                if later then
+                    high = at(rank)
+                    if high then return high end
+                end
+                if rank == ctx.rank then later = true end
+            end
+        end
+
+        local function snapshot(f)
+            local raw = {mode=GET_CHILD(f, "modeAny", "ui::CRadioButton"):IsChecked() == 1 and "OR" or "AND",
+                rank=GET_CHILD(f, "rank_up", "ui::CCheckBox"):IsChecked() == 1,
+                count=GET_CHILD(f, "repeatCnt", "ui::CEditControl"):GetText()}
+            for i = 1, 3 do
+                local list, edit = fields(f, i)
+                raw[i] = {index=list:GetSelItemIndex(), value=tonumber(list:GetSelItemValue()),
+                    text=edit:GetText(), visible=f:GetUserIValue("RepeatGoalVisible" .. i) == 1}
+            end
+            return raw
+        end
+
+        local function capture(f, ctx, name)
+            local raw = snapshot(f)
+            local p = {name=name, mode=raw.mode, rank=raw.rank}
+            for i = 1, 3 do
+                local row = raw[i]
+                if row.index ~= 0 then
+                    local cls = row.value and GetClassByType("enchant_special_option", row.value)
+                    local min = tonumber(row.text)
+                    local high = cls and maximum(ctx, cls.ClassName, i)
+                    if not row.visible or not high or not cls.ClassName:match("^[%w_]+$")
+                        or not min or min < 1 or min > high or min % 1 ~= 0 then return end
+                    p[i] = {name=cls.ClassName, min=min}
+                end
+            end
+            if p.rank or p[1] or p[2] or p[3] then return p end
+        end
+
+        -- The native list uses the unfiltered class index + 1 as its key.
+        -- Resolve keys again for this client and verify the selected class IDs.
+        local function resolve(ctx, p)
+            local classes, n = GetClassList("enchant_special_option")
+            local options = {}
+            for j = 0, n - 1 do
+                local cls = GetClassByIndexFromList(classes, j)
+                if cls then options[cls.ClassName] = {key=j+1, id=cls.ClassID} end
+            end
+            local raw = {mode=p.mode, rank=p.rank, count=""}
+            for i = 1, 3 do
+                local g = p[i]
+                if g then
+                    local choice = options[g.name]
+                    local high = choice and maximum(ctx, g.name, i)
+                    if not high then return nil, string.format(tr("hair_option"), i) end
+                    if g.min > high then return nil, string.format(tr("hair_value"), i) end
+                    raw[i] = {key=choice.key, value=choice.id, text=tostring(g.min), visible=true}
+                else
+                    raw[i] = {index=0, text="", visible=i == 1 and not (p[2] or p[3])}
+                end
+            end
+            return raw
+        end
+
+        local function set_lists(f, raw)
+            f:SetUserValue("RefreshingRepeatConfig", 1)
+            for i = 1, 3 do
+                local list = fields(f, i)
+                local row = raw[i]
+                if row.key then list:SelectItemByKey(row.key) else list:SelectItem(row.index) end
+                if row.index == 0 then
+                    if list:GetSelItemIndex() ~= 0 then return i end
+                elseif tonumber(list:GetSelItemValue()) ~= row.value then return i end
+            end
+            f:SetUserValue("RefreshingRepeatConfig", 0)
+        end
+
+        local function fill(f, raw)
+            local count = GET_CHILD(f, "repeatCnt", "ui::CEditControl")
+            count:SetText("")
+            -- Let the client lay out its rows, including gaps and skill hints.
+            for i = 1, 3 do
+                if f:GetUserIValue("RepeatGoalVisible" .. i) == 0 then HAIRENCHANT_ADD_GOAL(f) end
+            end
+            for i = 1, 3 do
+                local list, edit = fields(f, i)
+                if raw[i].visible then
+                    ENCHANT_DROPLIST_SELECT(f, list)
+                    edit:SetText(raw[i].text)
+                else
+                    HAIRENCHANT_REMOVE_GOAL(f, nil, "", i)
+                end
+            end
+            GET_CHILD(f, raw.mode == "OR" and "modeAny" or "modeAll", "ui::CRadioButton"):Select()
+            GET_CHILD(f, "rank_up", "ui::CCheckBox"):SetCheck(raw.rank and 1 or 0)
+            count:SetText(raw.count)
+            HAIRENCHANT_OPTION_MODE_CHANGED(f)
+        end
+
+        local function apply(f, ctx, preset)
+            local raw, reason = resolve(ctx, preset)
+            if not raw then return reason end
+            local old = snapshot(f)
+            local ok, mismatch = pcall(set_lists, f, raw)
+            local changed = ok and not mismatch
+            if changed then
+                ok = pcall(function()
+                    fill(f, raw)
+                    local actual = capture(f, ctx, preset.name)
+                    assert(actual and encode(actual) == encode(preset))
+                    assert(GET_CHILD(f, "repeatCnt", "ui::CEditControl"):GetText() == "")
+                    assert(GET_CHILD(f, "repeatStart", "ui::CButton"):IsEnable() == 0)
+                end)
+                if ok then return tr("hair_applied") end
+            end
+            -- No edits or layout changes occur until all three lists match.
+            local restored, missing = pcall(set_lists, f, old)
+            f:SetUserValue("RefreshingRepeatConfig", 0)
+            assert(restored and not missing)
+            if changed then fill(f, old) end
+            if type(mismatch) == "number" then return string.format(tr("hair_option"), mismatch) end
+            return tr("hair_invalid")
+        end
+
+        local function close()
+            state.hair = nil
+            local panel = ui.GetFrame(window)
+            if panel then panel:ShowWindow(0) end
+        end
+
+        local function summary(f, p)
+            local parts = {}
+            for i = 1, 3 do
+                local g = p[i]
+                if g then
+                    local name = g.name == "ALLSKILL" and f:GetUserConfig("SKILL_GOAL") or ScpArgMsg(g.name)
+                    parts[#parts+1] = (name or g.name) .. " ≥ " .. g.min
+                end
+            end
+            local text = table.concat(parts, " " .. p.mode .. " ")
+            if p.rank then text = text .. (#parts > 0 and "  /  " or "") .. tr("hair_rank") end
+            return text
+        end
+
+        local function draw(f, editor, note)
+            local panel = ui.GetFrame(window)
+            if not panel then
+                panel = assert(ui.CreateNewFrame("notice_on_pc", window, 0, 0, 0, 0))
+                AUTO_CAST(panel)
+                hide(panel, "icon")
+                panel:SetSkinName("blackbox_op_80")
+                panel:EnableHittestFrame(1)
+                panel:EnableMove(1)
+            end
+            local items = editor.items
+            local pages = math.max(1, math.ceil(#items / rows))
+            editor.page = math.min(editor.page, pages)
+            panel:Resize(px(392), px(342))
+            panel:SetLayerLevel(math.max(102, f:GetLayerLevel() + 1))
+            if not editor.scale then
+                local left = f:GetX() - panel:GetWidth() - 8
+                if left < 0 then left = f:GetX() + f:GetWidth() + 8 end
+                place(panel, left, f:GetY())
+            else
+                place(panel, panel:GetX(), panel:GetY())
+            end
+            mark(panel, "header", 0, 0, px(392), px(34), "F42D4049")
+            fixed_label(panel, "caption", 12, 3, 330, 28, 15, "Ⅱ  Mini RD   " .. tr("hair_title"))
+            button(panel, "close", 354, 3, 30, "{#ffe198}×", event, "close", 28):SetSkinName("None")
+            fixed_label(panel, "name_label", 12, 41, 53, 27, 14, tr("hair_name"))
+            mark(panel, "edge", px(68), px(41), px(211), px(27), "FF80989F")
+            mark(panel, "field", px(68)+1, px(41)+1, px(211)-2, px(27)-2, "FF0D171B")
+            local edit = rd_control(panel, "edit", "preset_name", 72, 42, 203, 25)
+            edit:SetSkinName("None")
+            edit:SetFontName("white_" .. px(14) .. "_ol")
+            edit:SetTextAlign("left", "center")
+            edit:SetMaxLen(24)
+            if not editor.scale then edit:SetText("") end
+            editor.scale = prefs.ui_scale
+            button(panel, "save", 286, 41, 94, tr("hair_save"), event, "save", 27)
+            for i = 1, rows do
+                local index = (editor.page - 1) * rows + i
+                local p, y = items[index], 76 + (i-1) * 50
+                local row = rd_control(panel, "groupbox", "row" .. i, 10, y, 372, 48)
+                row:SetSkinName("None")
+                row:EnableScrollBar(0)
+                row:ShowWindow(p and 1 or 0)
+                if p then
+                    local pending = editor.pending and editor.pending.index == index and editor.pending.op
+                    local title = pending and ("{#ffcf83}" .. tr("hair_" .. pending) .. "  " .. p.name .. " ?") or p.name
+                    local text = summary(f, p)
+                    local function line(name, top, width, size, value)
+                        local c = fixed_label(row, name, 4, top, width, 21, size, value)
+                        c:EnableTextOmitByWidth(1)
+                        c:EnableHitTest(1)
+                        c:SetTextTooltip(font(14) .. p.name .. "{nl}" .. text)
+                    end
+                    line("name", 2, pending and 195 or 157, 14, title)
+                    line("conditions", 26, 363, 13, "{#c6dfeb}" .. text)
+                    local function op(name, x, w, visible)
+                        local b = button(row, name, x, 1, w, tr(name == "cancel" and "cancel" or "hair_" .. name),
+                            event, name .. index, 24)
+                        b:ShowWindow(visible and 1 or 0)
+                    end
+                    op("apply", 164, 56, not pending)
+                    op("overwrite", 224, 82, not pending)
+                    op("delete", 310, 60, not pending)
+                    op("confirm", 201, 74, pending)
+                    op("cancel", 279, 91, pending)
+                end
+            end
+            fixed_label(panel, "info", 10, 279, 372, 23, 13,
+                note or tr(#items == 0 and "hair_empty" or "hair_count"), "center")
+            button(panel, "prev", 12, 307, 64, "‹", event, "prev", 26):SetEnable(editor.page > 1 and 1 or 0)
+            fixed_label(panel, "page", 80, 307, 232, 26, 14, editor.page .. " / " .. pages, "center")
+            button(panel, "next", 316, 307, 64, "›", event, "next", 26):SetEnable(editor.page < pages and 1 or 0)
+            panel:ShowWindow(1)
+        end
+
+        local function change(f, ctx, editor, arg)
+            local pending, items = editor.pending, editor.items
+            editor.pending = nil
+            if arg == "prev" or arg == "next" then
+                editor.page = math.max(1, editor.page + (arg == "prev" and -1 or 1))
+                return
+            end
+            local op, num = arg:match("^(%a+)(%d+)$")
+            local index = tonumber(num)
+            local p = items[index]
+            if op and (not p or math.ceil(index / rows) ~= editor.page) then return end
+            local edit = GET_CHILD(ui.GetFrame(window), "preset_name", "ui::CEditControl")
+            local fresh
+            if op == "apply" then
+                return apply(f, ctx, p)
+            elseif op == "overwrite" or op == "delete" then
+                editor.pending = {op=op, index=index}
+                return
+            elseif arg == "save" then
+                local name = edit:GetText():match("^%s*(.-)%s*$")
+                if not valid_name(name) then return tr("hair_bad_name") end
+                for _, old in ipairs(items) do if name == old.name then return tr("hair_bad_name") end end
+                fresh = capture(f, ctx, name)
+                if not fresh then return tr("hair_invalid") end
+                index = #items + 1
+            elseif op == "confirm" and pending and pending.index == index then
+                if pending.op == "overwrite" then
+                    fresh = capture(f, ctx, p.name)
+                    if not fresh then return tr("hair_invalid") end
+                end
+            else
+                return
+            end
+            local saved, lines = {}, {}
+            for i, item in ipairs(items) do saved[i] = item end
+            if fresh then saved[index] = fresh else table.remove(saved, index) end
+            for i, item in ipairs(saved) do lines[i] = encode(item) end
+            if not commit_changes({{key="hair_presets", after=table.concat(lines, "\n")}}) then return tr("retry") end
+            editor.items = saved
+            if arg == "save" then edit:SetText("") editor.page = math.ceil(index / rows) end
+            return tr(fresh and "hair_saved" or "hair_deleted")
+        end
+
+        local function operate(arg)
+            local f, ctx = context()
+            local editor = state.hair
+            if not f or arg == "close" then return close() end
+            if arg == "open" then
+                if editor then return close() end
+                ctx.items, ctx.page = presets(), 1
+                if not ctx.items then return ui.SysMsg(tr("invalid")) end
+                state.hair = ctx
+                return draw(f, ctx)
+            end
+            if not editor or not same(ctx, editor) or ui.GetFrame(window):IsVisible() ~= 1 then return close() end
+            local note = change(f, ctx, editor, arg)
+            draw(f, editor, note)
+        end
+
+        function MINI_ADDONS_RD_HAIR(_, _, arg)
+            local ok, err = pcall(operate, arg)
+            if not ok then
+                close()
+                ui.SysMsg(tr("hair_invalid"))
+                print("[Mini Addons RD] Could not edit hair presets: " .. tostring(err))
+            end
+        end
+
+        local function reopened(before, ...)
+            close()
+            return before(...)
+        end
+
+        local function release()
+            close()
+            unbind(key)
+            local f = ui.GetFrame("hairenchant_option")
+            if f and f:GetChild("rd_hair") then f:RemoveChild("rd_hair") end
+        end
+
+        features.hair_enchant = {stop=release, update=function()
+            local f, ctx = context()
+            if not f then release() return end
+            if not bind(key, "HAIRENCHANT_OPTION_OPEN_FRAME", reopened) then release() return "held" end
+            local back = f:GetChild("repeatBack")
+            local h, w = px(26), px(126)
+            if not back or back:GetX() < 30 + w then release() return "wait_ui" end
+            local top = back:GetY() + math.floor((back:GetHeight() - h) / 2)
+            local b = f:GetChild("rd_hair")
+            if not b or b:GetWidth() ~= w then
+                b = button(f, "rd_hair", 0, 0, 126, tr("hair_title"), event, "open", 26)
+            end
+            fit(b, 24, top, w, h)
+            local editor = state.hair
+            if editor then
+                if not same(ctx, editor) or ui.GetFrame(window):IsVisible() ~= 1 then close()
+                elseif editor.scale ~= prefs.ui_scale then draw(f, editor) end
+            end
         end}
     end
 
@@ -5381,7 +5807,7 @@ function MINI_ADDONS_RD_CLEAR_SEEN()
     stop("icor_status_search")
     for _, key in ipairs({"reroll_option", "auto_craft", "boss_rank", "chat_frame", "memberinfo", "chat_new_btn",
         "channel_info", "group_chat", "chat_system", "event_shout", "baubas_call",
-        "auto_gacha", "goodbye_ragana", "dialog_ctrl", "under_staff", "rp_charge", "status_upgrade"}) do stop(key) end
+        "auto_gacha", "goodbye_ragana", "dialog_ctrl", "under_staff", "rp_charge", "status_upgrade", "hair_enchant"}) do stop(key) end
 end
 
 -- Keep plain names and image keys only while browsing. Reuse at most 24 rows.
@@ -6010,7 +6436,7 @@ local function render_header(frame, mutable)
     local reason = state.duplicate and "duplicate" or not state.ready and "loading"
         or state.retry and "retry" or state.read_only and "invalid" or state.unsaved and "unsaved"
         or main and prefs.paused and "paused"
-    local title = main and "Mini Addons RD   v0.17.0"
+    local title = main and "Mini Addons RD   v0.18.0"
         or state.view == "coins" and tr("coins")
         or state.view == "goddess" and tr("goddess")
         or state.view == "rewards" and tr("rewards")
