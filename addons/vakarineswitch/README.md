@@ -12,6 +12,8 @@
 
 ## バーの操作
 
+上段は HP の残量と細いゲージ、ポーションの小瓶、設定の歯車です。下段は左に全身着脱、右にアニマスの操作をまとめています。
+
 **バーの位置・位置固定・表示サイズは、同じゲームフォルダーを使う全キャラクターで共通です。** 3つのスイッチ、対象部位、通常のネックレスの登録、成功音、復元記録はキャラクター別です。復讐やヴァカリネの恩恵がないキャラクターにもバーが表示されます。
 
 新規導入時は画面左端から16、上から320の位置に表示されます。旧版から更新すると、共通設定がない場合に最初に読み込んだ保存済みの位置と固定状態を引き継ぎます。位置は左端の二本線で変更できます。画面の再初期化後はバーを再表示し、解像度が変わってはみ出した場合は、固定中でも画面内に戻します。
@@ -34,7 +36,7 @@
 - ネックレスボタンを押すと、装備中のネックレスと所持品を確認します。アニマスがなければ「アニマスが見つかりません」、所持していても使えなければ「アニマスを装着できません」と2秒間表示します。どちらの場合も装備は変更しません。
 - 全身着脱は武器2セット、防具、肩、ベルト、腕輪2個、ネックレスの計13枠が対象です。空き枠と設定で除外した部位は飛ばします。所持品に空きを確保してください。両方 ON のときは、入場後の全身着脱の最後にアニマスを着けます。全身の対象からネックレスを外してもネックレス単独の操作は有効です。
 - **斜線ありの間は低 HP でも継続回復を止めます。** 飲んだ瞬間の回復や既に起きた回復は残るため、HP が必ず45%以下に収まる保証はありません。HP・SP 複合回復、リバイブ、ヒールは対象外です。ポーションを自動で使用する機能はありません。
-- HP のオレンジは復讐の目安です。状態バフを取得できない場合は復讐の数値と HP 比率で判定します。通常は35%以下、ヴァカリネの恩恵が4つ以上なら45%以下です。
+- HP の数値がオレンジになると復讐の条件を満たしている目安です。状態バフを取得できない場合は復讐の数値と HP 比率で判定します。通常は35%以下、ヴァカリネの恩恵が4つ以上なら45%以下です。
 
 ## 設定
 
@@ -55,6 +57,8 @@
 - **成功音** を OFF から ON にすると、保存後に1回試聴できます。以後はアニマスの装着を確認したときに鳴ります。
 
 ## 中断と復元
+
+**腕輪2個が復元対象なら、元の2個が左右逆でも自動で復元済みになります。** 旧版の記録もログイン後に確認します。左右を入れ替える操作は不要です。「別の品」は同名でも別の個体を装着している場合、「空き」は未装着の場合です。片方だけを対象にした場合は、その枠だけを確認します。
 
 全身着脱の前に、対象の武器セットを装備画面で選べるか確認します。防具と腕輪を先に戻し、武器は1番、2番の順に装備先を選んで主武器と補助武器を戻します。終了時には元の選択に戻します。処理中は装備やセットを手動で変更しないでください。
 
@@ -88,6 +92,7 @@ VakarineSwitch is a team test build for Revenge users. All three switches start 
 
 New installations start 16 pixels from the left and 320 pixels from the top. On upgrade, the first saved character layout loaded becomes the shared layout unless a shared file already exists. The bar reappears after a UI reset and moves back on screen after a resolution change, even when locked.
 
+- The top row shows your HP percentage and a thin gauge, the potion button and settings. The bottom row groups gear controls on the left and Animus controls on the right.
 - Drag the two lines on the left. Click the gear or right-click the bar for UI size, slot exclusions, position lock, sound, necklace registration and recovery.
 - Click the armor to re-equip gear once. To help keep your HP percentage low, this manual action equips Animus last even with both automatic switches off. It goes straight from a regular necklace to Animus or re-equips the same Animus you were wearing. If no single usable Animus can be selected, it restores the original necklace and explains why. Excluding the necklace leaves it untouched.
 - The switch next to the armor controls automatic gear changes after raid entry. Turn on both switches to finish that automatic swap with Animus. The 13 slots include both weapon sets, armor, shoulder, belt, both bracelets and the necklace. Leave inventory space for all selected items.
@@ -95,7 +100,7 @@ New installations start 16 pixels from the left and 320 pixels from the top. On 
 - Keep a usable regular necklace in your inventory to refresh Animus. The addon briefly equips that necklace before putting the same Animus back on. If you own multiple copies of Animus, equip the one you want first.
 - Clicking the necklace checks your equipped necklace and inventory. The bar shows **Animus not found** if you have no Animus or **Cannot equip Animus** if you have one but cannot use it. Both messages last two seconds and leave your gear unchanged.
 - Click the white bottle to toggle cancellation. **A yellow slash cancels HP potion regeneration even at low HP.** The initial heal remains. Combined HP/SP effects, Revive and Heal are excluded. No items are consumed automatically. HP can exceed 45%.
-- Orange HP indicates likely Revenge activation. If the state buff is unavailable, the addon checks the Revenge stat and the HP threshold of 35%, or 45% with at least four Vakarine bonuses.
+- An orange HP percentage indicates likely Revenge activation. If the state buff is unavailable, the addon checks the Revenge stat and the HP threshold of 35%, or 45% with at least four Vakarine bonuses.
 
 After a map change, the bar shows `HP --%` until the game sends `GAME_START_3SEC`. HP and gear checks begin then. Automatic swaps run once when equipment and inventory are ready. The addon checks every 0.2 seconds, up to 25 times over five seconds. A timeout, combat or a manual swap while waiting cancels that automatic swap.
 
@@ -118,6 +123,8 @@ Right-click the bar to see the equipped item and the **Regular necklace** by nam
 - Turn **Success sound** from OFF to ON to hear a single preview after the setting is saved. The sound then plays when an Animus equip is confirmed.
 
 ### Recovery and testing
+
+**When both bracelets are tracked, wearing the original pair in either order completes bracelet recovery.** This also applies to older records when you log in. “Changed” means a different item is equipped, even if it has the same name. “Empty” means the slot is vacant. If only one slot was tracked, the addon checks that slot alone.
 
 “Missing gear  Main 2 and 10 more” means that 11 slots still need to be restored, including the main hand of the second weapon set.
 

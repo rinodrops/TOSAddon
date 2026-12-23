@@ -10,7 +10,13 @@ assert.equal(path.basename(manual), '_vakarineswitch-💧-v1.0.14.ipf');
 const xml = files.get(prefix + 'vakarineswitch.xml')().toString();
 const lua = files.get(prefix + 'vakarineswitch.lua')().toString();
 assert(lua.includes('local version = "' + addon.fileVersion + '"'));
-assert.match(xml, /width="258" height="26"/);
+assert.match(xml, /width="150" height="65"/);
+assert.match(xml, /<richtext name="hp"[^>]+textalign="right center"/);
+assert.match(xml, /<button name="pot"[^>]+skin="None"/);
+for (const name of ['hpBg', 'hpTrack', 'hpFill', 'rowLine', 'colLine', 'potRim', 'potbg', 'bottle', 'slash']) {
+  const picture = xml.match(new RegExp('<picture name="' + name + '"[^>]+>'));
+  assert(picture && picture[0].includes('hittest="false"') && picture.index < xml.indexOf('<button name="pot"'), name);
+}
 const hud = require('../../../tools/test_hud_layers.cjs').assertHudLayer(xml, process.argv[2]);
 assert.match(xml, /<button name="settings"[^>]+skin="None"/);
 for (const key of ['gear', 'neck']) {
@@ -29,8 +35,8 @@ for (const key of ['gearAuto', 'neckAuto']) {
     assert(marker.includes('hittest="false"') && marker.includes('skin="skillability_trait_switch"'));
   }
 }
-assert.match(xml, /<picture name="slash"[^>]+hittest="false"/);
 const names = [...xml.matchAll(/<(?:button|picture|timer|richtext|checkbox) name="(\w+)"/g)].map(m => m[1]);
+assert.equal(new Set(names).size, names.length);
 const quote = s => {
   assert(!s.includes(']======]'));
   return '[======[' + s + ']======]';

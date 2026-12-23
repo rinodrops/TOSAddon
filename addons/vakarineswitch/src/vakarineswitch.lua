@@ -6,6 +6,7 @@ local animus = "NECK04_103"
 local slots = {"RH", "LH", "RH_SUB", "LH_SUB", "SHIRT", "PANTS", "GLOVES", "BOOTS",
     "SHOULDER", "BELT", "RING1", "RING2", "NECK"}
 local weapon_sets = {RH = 1, LH = 1, RH_SUB = 2, LH_SUB = 2}
+local other_wrist = {RING1 = "RING2", RING2 = "RING1"}
 local unequip_order = {"NECK", "RING2", "RING1", "BELT", "SHOULDER", "BOOTS", "GLOVES", "PANTS",
     "SHIRT", "RH_SUB", "LH_SUB", "LH", "RH"}
 local equip_order = {"SHIRT", "PANTS", "GLOVES", "BOOTS", "SHOULDER", "BELT", "RING1", "RING2",
@@ -25,10 +26,12 @@ local potions = {
 local jp, bar, cid, prefs, zone, travel, auto, job, recovery
 local layout = {x = 16, y = 320, lock = false, ui_scale = 115}
 -- The settings window keeps its own width. The bar uses logical pixels.
-local strip = {gear = 68, gearAuto = 94, neck = 136, neckAuto = 162, pot = 204, settings = 230, width = 258}
+local strip = {}
 local scales = {100, 115, 130}
 local placed_x, placed_y
 local function px(n) return math.floor((n * layout.ui_scale + 50) / 100) end
+-- The compact HUD uses the standard (115%) design as its reference.
+local function hud(n) return math.floor(n * layout.ui_scale / 115 + 0.5) end
 local notice, next_hp, next_scan, next_check, next_watch = nil, 0, 0, 0, 0
 local set_count, revenge, last_label = 0, 0
 local start_signal, tick_stage
@@ -196,6 +199,7 @@ local function load_character(id)
             for slot, guid in pairs(record.original) do
                 if not names[slot] or not valid_id(guid) then broken = true end
             end
+            if record.original.RING1 and record.original.RING1 == record.original.RING2 then broken = true end
             if record.temporary and not valid_id(record.temporary) then broken = true end
             if not broken then recovery = record end
         end
@@ -230,7 +234,9 @@ end
 
 local function item_id(e)
     if not e then return "" end
-    local id = tostring(e:GetIESID())
+    local guid = e:GetIESID()
+    if guid == nil then return nil end
+    local id = tostring(guid)
     if id == "0" or id == "None" then return "" end
     if valid_id(id) then return id end
 end
@@ -381,25 +387,41 @@ end
 
 local function display_hp(stat)
     local hp, max = stat and stat.HP, stat and stat.maxHP
-    local text, active = "--%", false
+    local text, active, fraction = "--%", false, 0
     if hp and max and hp >= 0 and max > 0 then
         local pct = hp * 100 / max
+        fraction = math.min(1, hp / max)
         text = (pct > 0 and pct < 1 and "<1" or pct > 45 and pct < 46 and ">45" or math.floor(pct)) .. "%"
         -- Some clients omit hidden buffs. The four-piece bonus raises the threshold by 10 points.
         local effect = info.GetBuff(session.GetMyHandle(), 552)
         local direct = effect and prop(GetClassByType("Buff", 552), "ClassName", "") == "RevengeState_buff"
         active = hp > 0 and (direct or revenge > 0 and pct <= (set_count >= 4 and 45 or 35))
     end
-    local label = "{ol}{s" .. px(12) .. "}" .. (active and "{#ff9926}" or "{#ffffff}") .. "HP " .. text
-    if label ~= last_label then
-        child(bar, "hp", "CRichText"):SetText(label)
-        last_label = label
+    local label = "{ol}{s" .. hud(15) .. "}" .. (active and "{#ff9926}" or "{#ffffff}") .. text
+    local amount = fraction > 0 and math.max(1, math.floor(strip.track * fraction + 0.5)) or 0
+    local key = label .. "/" .. amount
+    if key ~= last_label then
+        local value = child(bar, "hp", "CRichText")
+        value:SetText(label)
+        value:AdjustFontSizeByWidth(value:GetWidth())
+        local fill = child(bar, "hpFill", "CPicture")
+        fill:Resize(math.max(1, amount), hud(3))
+        fill:ShowWindow(amount > 0 and 1 or 0)
+        last_label = key
     end
 end
 
 local function update_hp()
     local handle = session.GetMyHandle()
     display_hp(handle and handle ~= 0 and info.GetStat(handle) or nil)
+end
+
+local function refresh_hp()
+    local ok, err = protected_call(update_hp)
+    if not ok then
+        log_error("tick/hp", err)
+        pcall(display_hp, nil)
+    end
 end
 
 function VAKARINESWITCH_BUFF(frame, msg, arg, id)
@@ -472,13 +494,14 @@ local function paint_bar()
         end
         local target = child(bar, key, "CButton")
         target:SetTextTooltip(text)
-        fit(target, x, 0, 42, 26)
+        local width = (key == "gearAuto" and hud(83) or strip.width - strip.top) - x
+        place(target, x, strip.bottom, width, strip.side)
         for _, scale in ipairs(scales) do
             local c = child(bar, key .. scale, "CCheckBox")
             if scale == layout.ui_scale then
                 -- Center the native sprite inside the larger click target.
                 local w, h = scale == 130 and 50 or px(38), px(22)
-                place(c, px(x + 21) - math.floor(w / 2), math.floor((px(26) - h) / 2), w, h)
+                place(c, x + math.floor((width - w) / 2), strip.bottom + math.floor((strip.side - h) / 2), w, h)
                 c:SetCheck(on and 1 or 0)
                 c:SetText("")
                 c:EnableHitTest(0)
@@ -490,7 +513,7 @@ local function paint_bar()
         local mark = bar:GetChild(key .. "Conflict")
         if gear_conflict and on then
             mark = mark or fill(bar, key .. "Conflict", 0, 0, 1, 1, "FFFFCE87")
-            fit(mark, x + 7, 24, 28, 2)
+            place(mark, x + math.floor((width - px(28)) / 2), strip.bottom + strip.side - px(2), px(28), px(2))
             mark:ShowWindow(1)
         elseif mark then
             mark:ShowWindow(0)
@@ -508,18 +531,20 @@ local function screen_size()
         w, h = width, height
     end
     -- Do not persist a transient window size during a resolution change.
-    if w and h and w >= px(320) and h >= px(26) then return w, h end
+    if w and h and w >= px(320) and h >= hud(75) then return w, h end
 end
 
 local function position(x, y)
     local w, h = screen_size()
     if not w then return end
     local dragged = x ~= nil and (x ~= placed_x or y ~= placed_y)
-    local right = w - px(strip.width)
-    -- Recognize the previous 320-unit bar at the screen edge on first load.
-    if layout.right == nil then layout.right = layout.x == w - px(320) or layout.x == right end
+    local right = w - strip.width
+    -- Retain right alignment for both earlier single-row layouts.
+    if layout.right == nil then
+        layout.right = layout.x == w - px(320) or layout.x == w - px(258) or layout.x == right
+    end
     x = bound(math.floor(x or (layout.right and right or layout.x)), right)
-    y = bound(math.floor(y or layout.y), h - px(26))
+    y = bound(math.floor(y or layout.y), h - strip.height)
     if bar:GetX() ~= x or bar:GetY() ~= y then bar:SetPos(x, y) end
     placed_x, placed_y = x, y
     if dragged and (layout.x ~= x or layout.y ~= y or layout.right ~= (x == right)) then
@@ -572,14 +597,15 @@ local function place_settings()
 end
 
 local function outline(red)
-    local x = strip.neck
-    for i, rect in ipairs({{x, 0, 26, 2}, {x, 24, 26, 2}, {x, 2, 2, 22}, {x + 24, 2, 2, 22}}) do
+    local x, y, side, d = strip.neck, strip.bottom, strip.side, px(2)
+    for i, rect in ipairs({{x, y, side, d}, {x, y + side - d, side, d},
+        {x, y + d, d, side - 2 * d}, {x + side - d, y + d, d, side - 2 * d}}) do
         local edge = bar:GetChild("alert" .. i)
         if red and not edge then
             edge = fill(bar, "alert" .. i, rect[1], rect[2], rect[3], rect[4], "FFFF534C")
         end
         if edge then
-            if red then fit(edge, rect[1], rect[2], rect[3], rect[4]) end
+            if red then place(edge, rect[1], rect[2], rect[3], rect[4]) end
             edge:ShowWindow(red and 1 or 0)
         end
     end
@@ -616,8 +642,8 @@ end
 local function position_notice()
     local popup = ui.GetFrame(notice_name)
     if not notice.w or not popup or not popup:GetChild("result") then popup = draw_notice() end
-    local offset = math.min(bar:GetWidth() - notice.w, px(strip.neck + 13) - math.floor(notice.w / 2))
-    near_bar(popup, bar:GetX() + offset, bar:GetHeight(), true)
+    local offset = math.min(bar:GetWidth() - notice.w, strip.neck + math.floor((strip.side - notice.w) / 2))
+    near_bar(popup, bar:GetX() + offset, popup:GetHeight(), true)
 end
 
 local function place_notice()
@@ -661,11 +687,14 @@ end
 -- Only the transparent button receives input, including over its corner badge.
 local function manual_face(key, state)
     local x, down = strip[key], state == "down"
-    local icon = child(bar, key .. "Icon", "CPicture")
+    local icon = child(bar, key == "pot" and "bottle" or key .. "Icon", "CPicture")
     local rim = child(bar, key .. "Rim", "CPicture")
     rim:SetColorTone(down and "FF8B672D" or state == "over" and "FFFFDF83" or "FFC5A269")
     icon:SetColorTone(down and "FFCDCDCD" or "FFFFFFFF")
-    fit(icon, x + 2, down and 3 or 2, 22, 22)
+    local y = key == "pot" and strip.top or strip.bottom
+    local inside = strip.side - 2 * px(2)
+    local w, h = key == "pot" and hud(18) or inside, key == "pot" and hud(23) or inside
+    place(icon, x + math.floor((strip.side - w) / 2), y + math.floor((strip.side - h) / 2) + (down and 1 or 0), w, h)
 end
 
 function VAKARINESWITCH_MANUAL_FACE(frame, ctrl, state)
@@ -673,24 +702,39 @@ function VAKARINESWITCH_MANUAL_FACE(frame, ctrl, state)
 end
 
 local function layout_icons()
-    bar:Resize(px(strip.width), px(26))
+    local inset, side, column = hud(4), px(26), hud(90)
+    strip = {width = hud(172), height = hud(75), top = inset, bottom = hud(75) - inset - side,
+        side = side, gear = inset, gearAuto = inset + side, neck = column, neckAuto = column + side,
+        pot = column, track = hud(79) - hud(22)}
+    bar:Resize(strip.width, strip.height)
     local grip = child(bar, "grip", "CRichText")
-    fit(grip, 0, 0, 12, 26)
+    place(grip, inset, inset, hud(12), side)
     grip:SetText("{ol}{s" .. px(12) .. "}{#9adffd}||")
-    fit(child(bar, "hp", "CRichText"), 12, 0, 56, 26)
-    for _, key in ipairs({"gear", "neck"}) do
-        local x = strip[key]
-        fit(child(bar, key, "CButton"), x, 0, 26, 26)
-        fit(child(bar, key .. "Rim", "CPicture"), x, 0, 26, 26)
-        fit(child(bar, key .. "bg", "CPicture"), x + 2, 2, 22, 22)
-        fit(child(bar, key .. "Arrow", "CPicture"), x + 12, 12, 14, 14)
+    place(child(bar, "rowLine", "CPicture"), inset, hud(37), strip.width - 2 * inset, 1)
+    place(child(bar, "colLine", "CPicture"), hud(86), strip.bottom + hud(6), 1, side - 2 * hud(6))
+    place(child(bar, "hpBg", "CPicture"), hud(18), hud(6), hud(83) - hud(18), hud(26))
+    place(child(bar, "hpTrack", "CPicture"), hud(22), hud(26), strip.track, hud(3))
+    place(child(bar, "hpFill", "CPicture"), hud(22), hud(26), 1, hud(3))
+    local label = child(bar, "hpLabel", "CRichText")
+    place(label, hud(22), hud(7), hud(40) - hud(22), hud(18))
+    label:SetText("{ol}{s" .. hud(11) .. "}{#d6c6a5}HP")
+    place(child(bar, "hp", "CRichText"), hud(40), hud(7), hud(79) - hud(40), hud(18))
+    for _, key in ipairs({"gear", "neck", "pot"}) do
+        local x, y = strip[key], key == "pot" and inset or strip.bottom
+        local d = px(2)
+        place(child(bar, key, "CButton"), x, y, side, side)
+        place(child(bar, key .. "Rim", "CPicture"), x, y, side, side)
+        place(child(bar, key .. "bg", "CPicture"), x + d, y + d, side - 2 * d, side - 2 * d)
+        if key == "pot" then
+            place(child(bar, "slash", "CPicture"), x + 1, y + 1, side - 2, side - 2)
+        else
+            local badge = px(14)
+            place(child(bar, key .. "Arrow", "CPicture"), x + side - badge, y + side - badge, badge, badge)
+        end
         manual_face(key)
     end
-    fit(child(bar, "pot", "CPicture"), strip.pot, 0, 26, 26)
-    fit(child(bar, "bottle", "CPicture"), strip.pot + 5, 3, 16, 20)
-    fit(child(bar, "slash", "CPicture"), strip.pot + 1, 1, 24, 24)
     local settings = child(bar, "settings", "CButton")
-    fit(settings, strip.settings, 0, 28, 26)
+    place(settings, strip.neckAuto, inset, strip.width - inset - strip.neckAuto, side)
     settings:SetText("{img option_icon " .. px(18) .. " " .. px(18) .. "}")
 end
 
@@ -706,27 +750,31 @@ local function setup_bar()
             "Cancel HP potion regeneration on application and refresh. The initial heal remains."),
         hp = t("オレンジは復讐の条件成立。右クリックで設定", "Orange indicates Revenge conditions. Right-click for settings.")
     }
+    tip.hpLabel = tip.hp
     for key, text in pairs(tip) do
         local c = bar:GetChild(key)
         c:SetTextTooltip(text)
         c:SetEventScript(right, "VAKARINESWITCH_SETTINGS")
         if key == "settings" then c:SetEventScript(ui.LBUTTONUP, "VAKARINESWITCH_SETTINGS")
-        elseif key ~= "hp" then c:SetEventScript(ui.LBUTTONUP, "VAKARINESWITCH_CLICK") end
+        elseif key ~= "hp" and key ~= "hpLabel" then c:SetEventScript(ui.LBUTTONUP, "VAKARINESWITCH_CLICK") end
     end
     local function pic(key, sprite, color, hit) image(child(bar, key, "CPicture"), sprite, color, hit) end
-    for key, sprite in pairs({gear = "indun_armour", neck = "item_necklace_07"}) do
+    pic("hpBg", "fullwhite", "FF191C1D")
+    pic("hpTrack", "fullwhite", "FF433A37")
+    pic("hpFill", "fullwhite", "FFEF5828")
+    pic("rowLine", "fullwhite", "FF776748")
+    pic("colLine", "fullwhite", "FF776748")
+    for key, sprite in pairs({gear = "indun_armour", neck = "item_necklace_07", pot = "potionhud"}) do
         pic(key .. "Rim", "fullwhite", "FFC5A269")
-        pic(key .. "bg", "fullwhite", "FFFAF6EC")
-        pic(key .. "Icon", sprite, "FFFFFFFF")
-        pic(key .. "Arrow", "goldf_reset_button", "FFFFFFFF")
+        pic(key .. "bg", "fullwhite", key == "pot" and "FF40484C" or "FFFAF6EC")
+        pic(key == "pot" and "bottle" or key .. "Icon", sprite, "FFFFFFFF")
+        if key ~= "pot" then pic(key .. "Arrow", "goldf_reset_button", "FFFFFFFF") end
         local button = child(bar, key, "CButton")
         for event, state in pairs({[ui.MOUSEON] = "over", [ui.MOUSEOFF] = "out", [ui.LBUTTONDOWN] = "down"}) do
             button:SetEventScript(event, "VAKARINESWITCH_MANUAL_FACE")
             button:SetEventScriptArgString(event, state)
         end
     end
-    pic("pot", "fullwhite", "FF40484C", true)
-    pic("bottle", "potionhud", "FFFFFFFF")
     pic("slash", "impossible_yellow", "FFFFFFFF")
     layout_icons()
     bar:SetEventScript(right, "VAKARINESWITCH_SETTINGS")
@@ -774,14 +822,44 @@ local function reason_text(reason)
     return t("装備変更の条件を確認できません", "Cannot verify equipment conditions")
 end
 
+-- Match both original items in either order. A single tracked wrist keeps its
+-- slot, so a skipped bracelet cannot satisfy recovery or become a target.
+local function bracelet_order(original)
+    local a, b = original.RING1, original.RING2
+    if not valid_id(a) or not valid_id(b) or a == b then return false, false end
+    local left, right = worn("RING1"), worn("RING2")
+    local reversed = left ~= right and (left == b or right == a)
+    return reversed, (left == a and right == b) or (left == b and right == a)
+end
+
 local function missing_slots(order)
     local missing = {}
+    local reversed = bracelet_order(recovery.original)
     for _, slot in ipairs(order or slots) do
-        if recovery.original[slot] and worn(slot) ~= recovery.original[slot] then
+        local target = recovery.original[reversed and other_wrist[slot] or slot]
+        if target and worn(slot) ~= target then
             missing[#missing + 1] = slot
         end
     end
-    return missing
+    return missing, reversed
+end
+
+local function missing_summary(missing, short)
+    local function label(slot)
+        local name = t(names[slot][1], names[slot][2])
+        if not other_wrist[slot] then return name end
+        local id = worn(slot)
+        if not id then return name .. t(" 読込中", " loading") end
+        return name .. (id == "" and t(" 空き", " empty") or t(" 別の品", " changed"))
+    end
+    local text = label(missing[1])
+    if #missing == 2 and other_wrist[missing[1]] then
+        return text .. " / " .. label(missing[2])
+    end
+    if #missing > 1 then
+        text = text .. string.format(t(" ほか%d件", short and " + %d more" or " and %d more"), #missing - 1)
+    end
+    return text
 end
 
 -- F1 uses a one-based equipment target independent of the active combat line.
@@ -842,11 +920,7 @@ local function reconcile()
     if recovery.animus and recovery.original.NECK and worn("NECK") ~= recovery.original.NECK then
         text = t("アニマス未復帰", "Animus not restored")
     else
-        local first = names[missing[1]]
-        text = t("装備未復帰　", "Missing gear  ") .. t(first[1], first[2])
-        if #missing > 1 then
-            text = text .. string.format(t(" ほか%d件", " and %d more"), #missing - 1)
-        end
+        text = t("装備未復帰　", "Missing gear  ") .. missing_summary(missing)
     end
     if not notice or notice.text ~= text then
         notify(text, "red", true)
@@ -999,10 +1073,11 @@ end
 
 local function plan_restore(regular)
     local plan = {steps = {}, expected = {}, restore = true, record = recovery}
-    for _, slot in ipairs(missing_slots(equip_order)) do
+    local missing, reversed = missing_slots(equip_order)
+    for _, slot in ipairs(missing) do
         local id, current = worn(slot)
         if id == "" or (slot == "NECK" and (id == recovery.temporary or regular and is_animus(current))) then
-            local original = recovery.original[slot]
+            local original = recovery.original[reversed and other_wrist[slot] or slot]
             if regular and not necklace(session.GetInvItemByGuid(original), false) then
                 return nil, t("登録したネックレスが使えません", "Registered necklace unavailable")
             end
@@ -1024,10 +1099,23 @@ end
 -- Count only confirmed changes. Set two can return both items for one request.
 -- Keep the same deadline while equipment and inventory notifications catch up.
 local function confirmed_steps(plan, action)
+    local following = plan.steps[plan.index + 1]
+    local other = other_wrist[action.slot]
+    if other and action.target ~= "" and plan.record.original[other] then
+        local _, complete = bracelet_order(plan.record.original)
+        local paired = following and following.slot == other and following.target ~= ""
+        if complete then return paired and 2 or 1, true end
+        -- The client may use the opposite empty wrist for the first item.
+        -- Only redirect the unsent step when both wrists were empty.
+        if paired and plan.expected[other] == "" and plan.expected[action.slot] == ""
+            and worn(action.slot) == "" and worn(other) == action.target then
+            action.slot, following.slot = other, action.slot
+            return 1
+        end
+    end
     if worn(action.slot) ~= action.target then return 0 end
     if action.target ~= "" then return 1 end
     if not in_bag(plan.expected[action.slot]) then return 0 end
-    local following = plan.steps[plan.index + 1]
     if action.slot ~= "RH_SUB" or not following or following.slot ~= "LH_SUB"
         or following.target ~= "" then return 1 end
     local other = worn("LH_SUB")
@@ -1048,11 +1136,14 @@ local function step()
     end
     if not session.GetEquipItemList() or not session.GetInvItemList() then stop("wait"); return end
     if plan.deadline then
-        local count = confirmed_steps(plan, action)
+        local count, paired = confirmed_steps(plan, action)
         if count > 0 then
             for i = plan.index, plan.index + count - 1 do
                 local done = plan.steps[i]
                 plan.expected[done.slot] = done.target
+            end
+            if paired then
+                plan.expected.RING1, plan.expected.RING2 = worn("RING1"), worn("RING2")
             end
             plan.index, plan.deadline = plan.index + count, nil
             action = plan.steps[plan.index]
@@ -1064,7 +1155,13 @@ local function step()
         end
     end
     for slot, id in pairs(plan.expected) do
-        if worn(slot) ~= id then stop("changed", slot); return end
+        if worn(slot) ~= id then
+            local _, complete = bracelet_order(plan.expected)
+            if not other_wrist[slot] or not complete or action and action.target == "" then
+                stop("changed", slot)
+                return
+            end
+        end
     end
     if plan.line ~= quickslot.GetActiveWeaponLine() then stop("line"); return end
     if not action then
@@ -1217,6 +1314,7 @@ function VAKARINESWITCH_CLICK(frame, ctrl)
         local ok, err = protected_call(function() begin(key == "gear", key == "neck", key) end)
         if not ok then report_error("click/" .. key, err) end
     elseif key == "gearAuto" or key == "neckAuto" or key == "pot" then
+        if key == "pot" then manual_face(key, "over") end
         toggle(key)
     end
 end
@@ -1260,11 +1358,8 @@ local function read_menu()
     if recovery then
         local missing = missing_slots()
         if #missing > 0 then
-            local first = names[missing[1]]
-            view.missing = t(first[1], first[2])
-            if #missing > 1 then
-                view.missing = view.missing .. string.format(t(" ほか%d件", " + %d more"), #missing - 1)
-            end
+            view.missing = missing_summary(missing, true)
+            view.detailed = other_wrist[missing[1]] and #missing > 1
             view.return_only = pending_regular()
         end
     end
@@ -1478,11 +1573,17 @@ local function show_settings()
     c.box("headerLine", 14, 27, 292, 1, menu_tones.divider)
     c.text("header", 10, 5, 258, "VakarineSwitch", "B9D9EF", 15)
     c.button("close", 285, 2, 28, "X", true)
+    local _, height = screen_size()
+    local extra = menu.section == "slots" and 183 or menu.section == "necklaces" and 153 or 0
     local y = 30
     if view.missing then
+        local compact = view.detailed and height and px(y + 62 + 46 + 32 + extra + 38) > height
+        local button = compact and 225 or 191
+        local width = compact and 210 or view.detailed and 296 or 176
         c.box("warningBg", 7, y, 306, 29, "FF792729")
-        c.text("warning", 12, y + 6, 176, t("未復帰　", "Missing  ") .. view.missing)
-        c.button("recover", 191, y + 2, 120, t("復元する", "Restore gear"), not view.return_only)
+        c.text("warning", 12, y + 6, width, compact and view.missing or t("未復帰　", "Missing  ") .. view.missing)
+        if view.detailed and not compact then y = y + 30 end
+        c.button("recover", button, y + 2, 311 - button, t("復元する", compact and "Restore" or "Restore gear"), not view.return_only)
         y = y + 32
     end
     local current = view.current and view.current.name
@@ -1490,9 +1591,7 @@ local function show_settings()
     local wide = #current - select(2, current:gsub("[\128-\191]", "")) > (jp and 8 or 15)
     -- On short screens give the open detail list priority over the equipment
     -- summary. Keep the recovery warning and both section headers accessible.
-    local _, height = screen_size()
     local summary = wide and 67 or 41
-    local extra = menu.section == "slots" and 183 or menu.section == "necklaces" and 153 or 0
     if not height or extra == 0 or px(y + summary + 46 + 32 + extra + 68) <= height then
         c.icon("currentIcon", 13, y + 4, 30, view.current)
         c.text("wornLabel", 49, y + 1, 104, t("装着中", "Equipped"), "C5CDD2")
@@ -1556,7 +1655,7 @@ local function refresh_bar()
     position()
     paint_bar()
     last_label, next_hp = nil, 0
-    if not zone or not zone.started then display_hp(nil) end
+    if zone and zone.started then refresh_hp() else display_hp(nil) end
     bar:ShowWindow(1)
     place_settings()
     if notice then
@@ -1819,11 +1918,7 @@ local function tick()
     end
     if time >= next_hp then
         next_hp = time + 0.2
-        local ok, err = protected_call(update_hp)
-        if not ok then
-            log_error("tick/hp", err)
-            pcall(display_hp, nil)
-        end
+        refresh_hp()
     end
 end
 

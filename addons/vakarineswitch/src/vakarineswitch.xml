@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<uiframe name="vakarineswitch" x="0" y="0" width="258" height="26" create="open">
+<uiframe name="vakarineswitch" x="0" y="0" width="150" height="65" create="open">
     <frame layout_gravity="left top" margin="16 320 0 0"/>
     <skin frameskin="blackbox_op_80"/>
     <draw drawtitlebar="false"/>
@@ -13,24 +13,32 @@
         <checkbox name="neckAuto100" rect="0 0 38 22" imagesize="38 22" resizebytext="false" skin="skillability_trait_switch" hittest="false" visible="false"/>
         <checkbox name="neckAuto115" rect="0 0 44 26" imagesize="44 26" resizebytext="false" skin="skillability_trait_switch" hittest="false" visible="false"/>
         <checkbox name="neckAuto130" rect="0 0 50 29" imagesize="50 29" resizebytext="false" skin="skillability_trait_switch" hittest="false" visible="false"/>
-        <richtext name="grip" rect="0 0 12 26" textalign="center center" resizebytext="false" hittest="false" caption="{ol}{s12}{#9adffd}||"/>
-        <richtext name="hp" rect="12 0 56 26" textalign="center center" resizebytext="false" hittest="true" caption="{ol}{s12}HP --%"/>
-        <picture name="gearRim" rect="0 0 26 26" margin="68 0 0 0" layout_gravity="left top" stretch="true" hittest="false"/>
-        <picture name="gearbg" rect="0 0 22 22" margin="70 2 0 0" layout_gravity="left top" stretch="true" hittest="false"/>
-        <picture name="gearIcon" rect="0 0 22 22" margin="70 2 0 0" layout_gravity="left top" stretch="true" hittest="false"/>
-        <picture name="gearArrow" rect="0 0 14 14" margin="80 12 0 0" layout_gravity="left top" stretch="true" hittest="false"/>
-        <button name="gear" rect="68 0 26 26" skin="None" caption=""/>
-        <button name="gearAuto" rect="94 0 42 26" skin="None" caption=""/>
-        <picture name="neckRim" rect="0 0 26 26" margin="136 0 0 0" layout_gravity="left top" stretch="true" hittest="false"/>
-        <picture name="neckbg" rect="0 0 22 22" margin="138 2 0 0" layout_gravity="left top" stretch="true" hittest="false"/>
-        <picture name="neckIcon" rect="0 0 22 22" margin="138 2 0 0" layout_gravity="left top" stretch="true" hittest="false"/>
-        <picture name="neckArrow" rect="0 0 14 14" margin="148 12 0 0" layout_gravity="left top" stretch="true" hittest="false"/>
-        <button name="neck" rect="136 0 26 26" skin="None" caption=""/>
-        <button name="neckAuto" rect="162 0 42 26" skin="None" caption=""/>
-        <picture name="pot" rect="0 0 26 26" margin="204 0 0 0" layout_gravity="left top" stretch="true" hittest="true"/>
-        <picture name="bottle" rect="0 0 16 20" margin="209 3 0 0" layout_gravity="left top" stretch="true" hittest="false"/>
-        <picture name="slash" rect="0 0 24 24" margin="205 1 0 0" layout_gravity="left top" stretch="true" hittest="false"/>
-        <button name="settings" rect="230 0 28 26" skin="None" caption=""/>
+        <picture name="rowLine" rect="0 0 144 1" margin="3 32 0 0" layout_gravity="left top" stretch="true" hittest="false"/>
+        <picture name="colLine" rect="0 0 1 16" margin="75 41 0 0" layout_gravity="left top" stretch="true" hittest="false"/>
+        <picture name="hpBg" rect="0 0 56 23" margin="16 5 0 0" layout_gravity="left top" stretch="true" hittest="false"/>
+        <picture name="hpTrack" rect="0 0 50 3" margin="19 23 0 0" layout_gravity="left top" stretch="true" hittest="false"/>
+        <picture name="hpFill" rect="0 0 1 3" margin="19 23 0 0" layout_gravity="left top" stretch="true" hittest="false"/>
+        <richtext name="grip" rect="3 3 10 26" textalign="center center" resizebytext="false" hittest="false" caption="{ol}{s12}{#9adffd}||"/>
+        <richtext name="hpLabel" rect="19 6 16 16" textalign="left center" resizebytext="false" hittest="true" caption="{ol}{s10}{#d6c6a5}HP"/>
+        <richtext name="hp" rect="35 6 34 16" textalign="right center" resizebytext="false" hittest="true" caption="{ol}{s13}--%"/>
+        <picture name="potRim" rect="0 0 26 26" margin="78 3 0 0" layout_gravity="left top" stretch="true" hittest="false"/>
+        <picture name="potbg" rect="0 0 22 22" margin="80 5 0 0" layout_gravity="left top" stretch="true" hittest="false"/>
+        <picture name="bottle" rect="0 0 16 20" margin="83 6 0 0" layout_gravity="left top" stretch="true" hittest="false"/>
+        <picture name="slash" rect="0 0 24 24" margin="79 4 0 0" layout_gravity="left top" stretch="true" hittest="false"/>
+        <button name="pot" rect="78 3 26 26" skin="None" caption=""/>
+        <button name="settings" rect="104 3 43 26" skin="None" caption=""/>
+        <picture name="gearRim" rect="0 0 26 26" margin="3 36 0 0" layout_gravity="left top" stretch="true" hittest="false"/>
+        <picture name="gearbg" rect="0 0 22 22" margin="5 38 0 0" layout_gravity="left top" stretch="true" hittest="false"/>
+        <picture name="gearIcon" rect="0 0 22 22" margin="5 38 0 0" layout_gravity="left top" stretch="true" hittest="false"/>
+        <picture name="gearArrow" rect="0 0 14 14" margin="15 48 0 0" layout_gravity="left top" stretch="true" hittest="false"/>
+        <button name="gear" rect="3 36 26 26" skin="None" caption=""/>
+        <button name="gearAuto" rect="29 36 43 26" skin="None" caption=""/>
+        <picture name="neckRim" rect="0 0 26 26" margin="78 36 0 0" layout_gravity="left top" stretch="true" hittest="false"/>
+        <picture name="neckbg" rect="0 0 22 22" margin="80 38 0 0" layout_gravity="left top" stretch="true" hittest="false"/>
+        <picture name="neckIcon" rect="0 0 22 22" margin="80 38 0 0" layout_gravity="left top" stretch="true" hittest="false"/>
+        <picture name="neckArrow" rect="0 0 14 14" margin="90 48 0 0" layout_gravity="left top" stretch="true" hittest="false"/>
+        <button name="neck" rect="78 36 26 26" skin="None" caption=""/>
+        <button name="neckAuto" rect="104 36 43 26" skin="None" caption=""/>
         <timer name="addontimer" rect="0 0 10 10"/>
     </controls>
 </uiframe>

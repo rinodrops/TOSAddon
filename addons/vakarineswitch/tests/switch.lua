@@ -319,6 +319,112 @@ return function(source, names, json, client)
         s.worn.NECK, s.bag[A], s.bag[N] = s.bag[N], s.worn.NECK, nil
         return s
     end
+    do
+        -- A saved full outfit can return on either wrist after a relog.
+        local path = "recovery_100.json"
+        local function previous()
+            local s, original = start(), {}
+            for _, slot in ipairs(slots) do original[slot] = s.worn[slot].id end
+            s.disk[path] = codec.encode({cid = "100", active = true, original = original, line = 1})
+            s.worn.RING1, s.worn.RING2 = s.worn.RING2, s.worn.RING1
+            return s
+        end
+        local s = previous()
+        local other = codec.encode({cid = "200", active = true, original = {RING1 = "881"}})
+        s.disk["recovery_200.json"] = other
+        s = start(s)
+        s.result("装備を復元しました")
+        assert(#s.requests == 0 and not codec.decode(s.disk[path]).active)
+        assert(s.worn.RING1.id == "1012" and s.worn.RING2.id == "1011")
+        assert(s.disk["recovery_200.json"] == other and not s.panel().children.warning)
+        s = start(s)
+        assert(not s.frames.vakarineswitch_notice and #s.requests == 0)
+
+        s = previous()
+        s.remove("NECK")
+        s = start(s)
+        s.result("装備未復帰　ネックレス")
+        assert(#s.requests == 0 and not s.panel().children.warning.text:find("腕輪"))
+        s.option("recover"); s.complete()
+        assert(#s.requests == 1 and s.worn.NECK.id == A and not codec.decode(s.disk[path]).active)
+
+        for _, slot in ipairs({"RING1", "RING2"}) do
+            s = previous()
+            local missing = s.worn[slot].id
+            s.remove(slot)
+            s = start(s)
+            s.result("腕輪" .. slot:sub(-1) .. " 空き")
+            assert(#s.requests == 0 and codec.decode(s.disk[path]).active)
+            s.option("recover"); s.complete()
+            assert(#s.requests == 1 and s.requests[1].id == missing and s.requests[1].slot == slot)
+            assert(s.worn.RING1.id == "1012" and s.worn.RING2.id == "1011")
+            assert(not codec.decode(s.disk[path]).active and not s.log)
+        end
+
+        for _, country in ipairs({"Japanese", "English"}) do
+            s = previous()
+            s.country = country
+            s.remove("RING1"); s.remove("RING2")
+            s.worn.RING1 = gear("777", "RING1")
+            local record = s.disk[path]
+            s = start(s)
+            local warning = country == "Japanese" and "腕輪1 別の品 / 腕輪2 空き" or "Bracelet 1 changed / Bracelet 2 empty"
+            s.result(warning)
+            local c = s.panel().children
+            assert(c.warning.text:find(warning, 1, true) and c.warning.y + c.warning.h <= c.recover.y)
+            assert(#s.requests == 0 and s.disk[path] == record)
+            s.option("recover"); s.complete()
+            assert(#s.requests == 1 and s.requests[1].slot == "RING2" and s.worn.RING1.id == "777")
+            assert(s.disk[path] == record and not s.log)
+            s.remove("RING2"); s.worn.RING2 = gear("778", "RING2")
+            s.tick(0.6); s.option("recover"); s.complete()
+            assert(#s.requests == 1 and s.disk[path] == record)
+        end
+
+        s = previous()
+        s.disk[path] = codec.encode({cid = "100", active = true, original = {RING1 = "1011"}})
+        s = start(s); s.option("recover"); s.complete()
+        assert(#s.requests == 0 and codec.decode(s.disk[path]).active)
+        s = previous()
+        s.worn.RING1.GetIESID = noop
+        s = start(s)
+        s.result("腕輪1 読込中")
+        assert(codec.decode(s.disk[path]).active and #s.requests == 0)
+        s.worn.RING1.GetIESID = s.worn.RING2.GetIESID
+        s.tick(0.6)
+        assert(not codec.decode(s.disk[path]).active and #s.requests == 0)
+
+        s = previous()
+        s.readonly = true
+        s = start(s)
+        assert(codec.decode(s.disk[path]).active and #s.requests == 0)
+        s.readonly = false; s.tick(0.6)
+        assert(not codec.decode(s.disk[path]).active and #s.requests == 0)
+
+        -- The server may assign the opposite wrist on the first or last response.
+        for _, when in ipairs({"first", "last", "both", "later"}) do
+            s = start(); s.click("gear")
+            if when == "first" then
+                s.until_request("RING1", "1011")
+                s.pending.slot = "RING2"; s.ack()
+                s.until_request("RING1", "1012")
+            elseif when == "later" then
+                s.until_request("RH", "1001")
+                s.worn.RING1, s.worn.RING2 = s.worn.RING2, s.worn.RING1
+            else
+                if when == "both" then s.until_request("RING1", "1011")
+                else s.until_request("RING2", "1012") end
+                s.worn.RING2 = s.worn.RING1 or s.bag["1011"]
+                s.worn.RING1 = s.bag["1012"]
+                s.bag["1011"], s.bag["1012"], s.pending = nil, nil, nil
+                s.event("EQUIP_ITEM_LIST_GET"); s.tick()
+            end
+            s.complete(); s.result("装備着脱完了")
+            assert(s.worn.RING1.id == "1012" and s.worn.RING2.id == "1011")
+            assert(#s.requests == (when == "both" and 25 or 26) and not s.log)
+            assert(not codec.decode(s.disk[path]).active)
+        end
+    end
     -- IsBattleState and the game's acceptance of an equip request are independent.
     do
         local s = wearing_regular()
@@ -400,9 +506,24 @@ return function(source, names, json, client)
     end
     for _, country in ipairs({"Japanese", "English"}) do
         local s = start()
+        s.country, s.width, s.height = country, 640, 480
+        s.disk["recovery_100.json"] = codec.encode({
+            cid = "100", active = true, original = {RING1 = "1011", RING2 = "1012"}
+        })
+        s.remove("RING1"); s.remove("RING2")
+        s = start(s); s.option("slots")
+        for _, size in ipairs({100, 115, 130}) do
+            s.option("size" .. size)
+            in_bounds(s.panel(), 640, 480)
+            assert(s.panel().children.warning.visible == 1)
+        end
+        assert(#s.requests == 0)
+    end
+    for _, country in ipairs({"Japanese", "English"}) do
+        local s = start()
         s.country = country
         s.init()
-        assert(s.bar.w == 297 and s.bar.h == 30)
+        assert(s.bar.w == 172 and s.bar.h == 75)
         s.bar:SetPos(432, 570)
         s.env.VAKARINESWITCH_DRAG_END()
         s.click("settings")
@@ -414,31 +535,50 @@ return function(source, names, json, client)
         local function check(n)
             s.option("size" .. n)
             local function px(v) return math.floor((v * n + 50) / 100) end
-            assert(s.bar.w == px(258) and s.bar.h == px(26) and p.w == px(320))
+            local function hud(v) return math.floor(v * n / 115 + 0.5) end
+            assert(s.bar.w == hud(172) and s.bar.h == hud(75) and p.w == px(320))
             assert(s.bar.move == 0 and s.bar.x == 432)
             assert(p.visible == 1 and p.children.NECKLabel.visible == 1)
             assert(p.children["size" .. n .. "Fill"].tone == "FFC6D6DF")
             in_bounds(p, 800, 600)
             local controls = s.bar.children
-            local edge = 0
-            for _, key in ipairs({"grip", "hp", "gear", "gearAuto", "neck", "neckAuto", "pot", "settings"}) do
-                local b = controls[key]
-                assert(b.x == edge and b.y == 0 and b.h == s.bar.h, key)
-                edge = edge + b.w
+            assert(s.bar.y + s.bar.h <= 600)
+            for _, row in ipairs({{"grip", "hpBg", "pot", "settings"}, {"gear", "gearAuto", "neck", "neckAuto"}}) do
+                local edge = hud(4)
+                for _, key in ipairs(row) do
+                    local b = controls[key]
+                    assert(b.x >= edge and b.y >= 0 and b.y + b.h <= s.bar.h, key)
+                    if row[1] == "grip" then assert(b.y + b.h <= controls.rowLine.y)
+                    else assert(b.y > controls.rowLine.y) end
+                    edge = b.x + b.w
+                end
+                assert(edge == s.bar.w - hud(4))
             end
-            assert(edge == s.bar.w)
-            for _, key in ipairs({"gear", "neck"}) do
-                local button, icon = controls[key], controls[key .. "Icon"]
+            assert(controls.neck.x == hud(90) and controls.pot.x == controls.neck.x)
+            assert(controls.pot.w == controls.neck.w and controls.settings.x == controls.neckAuto.x)
+            assert(controls.hpLabel.text == "{ol}{s" .. hud(11) .. "}{#d6c6a5}HP")
+            assert(controls.hpLabel.x + controls.hpLabel.w == controls.hp.x)
+            assert(controls.hp.text:find("{s" .. hud(15) .. "}", 1, true))
+            assert(controls.hp.y + controls.hp.h <= controls.hpTrack.y and controls.hpTrack.h == hud(3))
+            assert(controls.hpFill.x == controls.hpTrack.x and controls.hpFill.y == controls.hpTrack.y)
+            assert(controls.hpFill.w == math.floor(controls.hpTrack.w * 0.42 + 0.5))
+            for _, key in ipairs({"gear", "neck", "pot"}) do
+                local button, icon = controls[key], controls[key == "pot" and "bottle" or key .. "Icon"]
                 local arrow, rim = controls[key .. "Arrow"], controls[key .. "Rim"]
-                assert(icon.image == (key == "gear" and "indun_armour" or "item_necklace_07"))
-                assert(arrow.image == "goldf_reset_button" and arrow.hit == 0 and icon.hit == 0)
-                assert(arrow.x + arrow.w == button.x + button.w and arrow.y + arrow.h == button.h)
+                assert(button.w == px(26) and button.h == button.w and icon.hit == 0)
+                if key == "pot" then
+                    assert(icon.image == "potionhud" and not arrow and controls.slash.hit == 0)
+                else
+                    assert(icon.image == (key == "gear" and "indun_armour" or "item_necklace_07"))
+                    assert(arrow.image == "goldf_reset_button" and arrow.hit == 0)
+                    assert(arrow.x + arrow.w == button.x + button.w and arrow.y + arrow.h == button.y + button.h)
+                end
                 assert(rim.hit == 0 and controls[key .. "bg"].hit == 0)
                 local y, idle = icon.y, rim.tone
                 s.click(key, nil, s.env.ui.MOUSEON)
                 assert(rim.tone ~= idle and icon.y == y)
                 s.click(key, nil, s.env.ui.LBUTTONDOWN)
-                assert(icon.y > y and icon.y + icon.h <= button.h)
+                assert(icon.y > y and icon.y + icon.h <= button.y + button.h)
                 s.click(key, nil, s.env.ui.MOUSEOFF)
                 assert(icon.y == y and rim.tone == idle)
             end
@@ -451,7 +591,7 @@ return function(source, names, json, client)
                         assert(c.hit == 0 and c.checked == 0 and c.text == "")
                         assert(c.w == (n == 130 and 50 or px(38)) and c.h == px(22))
                         assert(c.x >= target.x and c.x + c.w <= target.x + target.w)
-                        assert(c.y >= 0 and c.y + c.h <= target.h and target.tooltip:find("OFF"))
+                        assert(c.y >= target.y and c.y + c.h <= target.y + target.h and target.tooltip:find("OFF"))
                     end
                 end
             end
@@ -467,14 +607,14 @@ return function(source, names, json, client)
         assert(p.children.current.visible == 1)
         s.readonly = true
         s.option("size100")
-        assert(s.bar.w == 335 and p.children.size130Fill.tone == "FFC6D6DF")
+        assert(s.bar.w == 194 and p.children.size130Fill.tone == "FFC6D6DF")
         s.readonly = false
         s = start(s)
         local layout = codec.decode(s.disk["layout.json"])
-        assert(layout.x == 432 and layout.y == 570 and layout.ui_scale == 130)
-        assert(s.bar.w == 335 and s.bar.x == 305 and s.bar.y == 446)
+        assert(layout.x == 432 and layout.y == 525 and layout.ui_scale == 130)
+        assert(s.bar.w == 194 and s.bar.x == 432 and s.bar.y == 395)
         s.cid = "200"; s.event("GAME_START")
-        assert(s.bar.w == 335 and s.bar.move == 0 and #s.requests == 0)
+        assert(s.bar.w == 194 and s.bar.move == 0 and #s.requests == 0)
         s.click("gearAuto")
         s.env.ADDONS.Rakka = {VAKARINE_HELPER = {}}
         s.tick(0.6)
@@ -515,7 +655,7 @@ return function(source, names, json, client)
         hover("lock", "00000000")
         hover("sound", "00000000")
         assert(c.currentIcon.tone == "FFFFFFFF" and c.registeredIconBg.tone == "FFE7E1D1")
-        assert(s.bar.children.gearbg.tone == "FFFAF6EC" and s.bar.children.pot.tone == "FF40484C")
+        assert(s.bar.children.gearbg.tone == "FFFAF6EC" and s.bar.children.potbg.tone == "FF40484C")
         assert(c.current.text:find("NECK04_103") and c.registered.text:find("{#FFFFFF}青いしずく", 1, true))
         assert(c.registeredIcon.image == "blue" and c.method.text:find("自動選択") and c.count.text:find("2個"))
         assert(c.returnNormal.enabled == 1 and not c.recover and not c.register and not c.NECK)
@@ -901,14 +1041,16 @@ return function(source, names, json, client)
         end
         s.event("EQUIP_ITEM_LIST_GET"); s.event("CHANGE_RESOLUTION"); s.init()
         s.tick(4)
-        assert(s.bar.visible == 1 and s.bar.children.hp.text:find("HP --%", 1, true))
+        assert(s.bar.visible == 1 and s.bar.children.hp.text:find("--%", 1, true))
+        assert(s.bar.children.hpFill.visible == 0)
         assert(reads == 0 and s.disk["recovery_100.json"] == record)
         s.event("GAME_START_3SEC"); s.tick()
         assert(reads > 0 and not codec.decode(s.disk["recovery_100.json"]).active)
-        assert(s.bar.children.hp.text:find("HP 42%", 1, true))
+        assert(s.bar.children.hp.text:find("42%", 1, true))
+        assert(s.bar.children.hpFill.visible == 1 and s.bar.children.hpFill.w == 24)
         reads = 0
         s.move("field", true); s.tick(3.5)
-        assert(reads == 0 and not s.log and s.bar.children.hp.text:find("HP --%", 1, true))
+        assert(reads == 0 and not s.log and s.bar.children.hp.text:find("--%", 1, true))
         s.event("GAME_START_3SEC"); s.tick()
         assert(reads > 0 and #s.requests == 0)
     end
@@ -1018,7 +1160,7 @@ return function(source, names, json, client)
         assert(s.log:find("VakarineSwitch v1%.%d+%.%d+ map=town event=tick/hp"))
         assert(select(2, s.log:gsub("Stat not ready", "")) == 1)
         assert(s.log:find("stack traceback", 1, true) and #s.notices == 0)
-        assert(s.bar.children.hp.text:find("HP --%", 1, true))
+        assert(s.bar.children.hp.text:find("--%", 1, true))
         s.env.info.GetStat = stat
         s.env.GET_SPECIAL_OPTION_VALUE = function() error("Option unavailable") end
         s.event("EQUIP_ITEM_LIST_GET"); s.tick(0.3)
@@ -1106,13 +1248,13 @@ return function(source, names, json, client)
         s.disk["settings_100.json"] = old
         s.disk["settings_200.json"] = codec.encode({cid = "200", x = 17, y = 18, lock = false})
         s = start(s)
-        assert(s.bar.x == 542 and s.bar.y == 500 and s.bar.move == 0)
+        assert(s.bar.x == 650 and s.bar.y == 500 and s.bar.move == 0)
         local shared = codec.decode(s.disk["layout.json"])
         assert(shared.x == 750 and shared.ui_scale == 100 and shared.y == 500 and shared.lock == true)
         for key in pairs(shared) do assert(key == "x" or key == "y" or key == "lock" or key == "ui_scale") end
         assert(s.disk["settings_100.json"] == old)
         s.cid = "200"; s.event("GAME_START")
-        assert(s.bar.x == 542 and s.bar.y == 500 and s.bar.move == 0)
+        assert(s.bar.x == 650 and s.bar.y == 500 and s.bar.move == 0)
         assert(s.bar.children.gearAuto.tooltip:find("OFF") and s.bar.children.neckAuto.tooltip:find("OFF"))
         assert(s.bar.children.slash.visible == 0)
         s.option("lock")
@@ -1140,28 +1282,28 @@ return function(source, names, json, client)
         s.bar:SetPos(1552, 460); s.env.VAKARINESWITCH_DRAG_END()
         s.option("size115")
         s = start(s)
-        assert(s.bar.x == 1552 and s.bar.w == 297)
+        assert(s.bar.x == 1552 and s.bar.w == 172)
     end
     do
         local s = start()
         s.bar:SetPos(650, 595); s.env.VAKARINESWITCH_DRAG_END()
         s.option("lock")
-        assert(s.bar.x == 503 and s.bar.y == 570)
+        assert(s.bar.x == 628 and s.bar.y == 525)
         s.width, s.height = 0, 0
         s.event("CHANGE_RESOLUTION"); s.tick(0.6)
-        assert(codec.decode(s.disk["layout.json"]).x == 503)
+        assert(codec.decode(s.disk["layout.json"]).x == 628)
         s.width, s.height = 640, 480
         s.event("CHANGE_RESOLUTION")
-        assert(s.bar.x == 343 and s.bar.y == 450 and s.bar.move == 0)
+        assert(s.bar.x == 468 and s.bar.y == 405 and s.bar.move == 0)
         local panel = s.frames.vakarineswitch_options
         assert(panel.x + panel.w <= 640 and panel.y >= 0 and panel.y + panel.h <= 480)
         if client then
             s.scene_width, s.scene_height = 300, 200
             s.tick(0.6)
-            assert(s.bar.x == 303 and s.bar.y == 370)
+            assert(s.bar.x == 428 and s.bar.y == 325)
         end
         local corrected = codec.decode(s.disk["layout.json"])
-        assert(corrected.x == 503 and corrected.y == 570 and corrected.lock)
+        assert(corrected.x == 628 and corrected.y == 525 and corrected.lock)
         s.width, s.height, s.scene_width, s.scene_height = 800, 600, nil, nil
         s.bar:SetPos(-500, 3000); s.tick(0.6)
         assert(s.bar.x == corrected.x and s.bar.y == corrected.y)
@@ -1270,9 +1412,9 @@ return function(source, names, json, client)
     for mask = 0, 7 do
         local g, n, p = mask % 2 == 1, math.floor(mask / 2) % 2 == 1, mask >= 4
         local s = start()
-        for key, x in pairs({gear = 78, neck = 156, pot = 235, bottle = 240, slash = 236}) do
+        for key, x in pairs({gear = 4, neck = 90, pot = 90, bottle = 96, slash = 91}) do
             local pic = s.bar.children[key]
-            assert(pic.left == x and pic.x == x and pic.w + x <= 297 and pic.h + pic.y <= 30)
+            assert(pic.left == x and pic.x == x and pic.w + x <= 172 and pic.h + pic.y <= 75)
         end
         assert(s.bar.children.gearAuto.tooltip:find("OFF") and s.bar.children.slash.visible == 0)
         if g then s.click("gearAuto") end
@@ -1463,17 +1605,20 @@ return function(source, names, json, client)
     for hp, expected in pairs({[0]="0%", [1]="<1%", [450]="45%", [451]=">45%", [1000]="100%"}) do
         s.stats.HP, s.stats.maxHP = hp, 1000; s.tick(0.3)
         local label = s.bar.children.hp.text
-        assert(label:find("HP " .. expected, 1, true), label)
+        assert(label:sub(-#expected) == expected and not label:find("HP"), label)
+        local fill, track = s.bar.children.hpFill, s.bar.children.hpTrack
+        assert(fill.visible == (hp == 0 and 0 or 1))
+        assert(fill.w == math.max(1, math.floor(track.w * hp / 1000 + 0.5)) and fill.h == 3)
         assert((label:find("ff9926", 1, true) ~= nil) == (hp > 0 and hp <= 450))
     end
     s.bar:SetPos(990, -40); s.env.VAKARINESWITCH_DRAG_END()
     s.click("gearAuto"); s.option("lock"); s = start(s)
-    assert(s.bar.x == 503 and s.bar.y == 0 and s.bar.move == 0)
+    assert(s.bar.x == 628 and s.bar.y == 0 and s.bar.move == 0)
     -- A new character can have neither Revenge nor Vakarine bonuses.
     s.revenge = 0
     for _, e in pairs(s.worn) do e.RandomOption_1, e.RandomOption_2 = nil, nil end
     s.cid = "200"; s.event("GAME_START"); s.tick(0.3)
-    assert(s.bar.visible == 1 and s.bar.x == 503 and s.bar.y == 0)
+    assert(s.bar.visible == 1 and s.bar.x == 628 and s.bar.y == 0)
     assert(s.bar.children.hp.text:find("ffffff"))
     assert(s.bar.children.gearAuto.tooltip:find("OFF") and s.bar.move == 0)
     s.country = "Korean"; s = start(s); s.click("neck"); s.complete(); s.result("Animus re-equipped")
