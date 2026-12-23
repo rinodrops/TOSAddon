@@ -4,7 +4,7 @@
 
 画面左の **SS** を押してパネルを開きます。初回は **両方 OFF** です。もう一度押すと設定を保ったまま折りたためます。タブに **N** が出ていれば NPC が、**B** が出ていれば BOOK が有効です。左端のつまみをドラッグするとパネルを移動できます。
 
-**表示サイズ** は右端の歯車か **SS の右クリック** で開きます。折りたたみ中でも右クリックできます。小・標準・大を選ぶとすぐに反映され、もう一度同じ操作で閉じます。初回は「標準」、以前の設定ファイルがある場合は「小」から始まります。選んだサイズは全キャラクター共通です。所持品などのウィンドウをバーの手前に開けます。
+**表示サイズ** は右端の歯車か **SS の右クリック** で開きます。折りたたみ中でも右クリックできます。小・標準・大を選ぶとすぐに反映され、もう一度同じ操作で閉じます。初回は「標準」、以前の設定ファイルがある場合は「小」から始まります。選んだサイズは全キャラクター共通です。インベントリやキャラクター情報を開くと、重なった部分のバーとサイズ選択はその後ろに隠れます。
 
 | スイッチ | ON にすると | 手動のままの操作 |
 | --- | --- | --- |
@@ -16,7 +16,7 @@
 ## 導入
 
 1. ゲームを終了します。旧 FastRead が入っていれば、`_fastread-…ipf` を `data` の外へ退避します。旧設定の移行は不要です。
-2. Addon Manager で `SkipSwitch` を検索してインストールまたは更新します。手動の場合は旧 SkipSwitch の IPF を退避し、[Releases](https://github.com/rinodrops/TOSAddon/releases) の `skipswitch-v1.2.0-manual.zip` を展開します。中の `data/` と `addons/` をゲームの同名フォルダーに統合してください。
+2. Addon Manager で `SkipSwitch` を検索してインストールまたは更新します。手動の場合は旧 SkipSwitch の IPF を退避し、[Releases](https://github.com/rinodrops/TOSAddon/releases) の `skipswitch-v1.2.1-manual.zip` を展開します。中の `data/` と `addons/` をゲームの同名フォルダーに統合してください。
 3. ゲームを起動し、使いたい機能を ON にします。会話中でも切り替えられ、ログアウトは不要です。
 
 アドオン本体は IPF 1本です。m2util、tpUtil、Nexus などの前提アドオンはありません。
@@ -44,7 +44,7 @@ New Nexus Addons の **No Check** もカードブックの確認を省略しま�
 
 Click **SS** on the left to open the panel. **Both switches default to OFF.** Click **SS** again to collapse it without changing either switch. **N** and **B** on the tab show when NPC and BOOK are on. Drag the handle on the left edge to move the panel.
 
-Click the gear or **right-click SS** to open **UI size**, even when the tab is collapsed. Choose Small, Standard or Large for an immediate preview. Click the gear or right-click SS again to close the selector. New installations start at Standard. Existing settings without a size start at Small. All characters share the selected size. Game windows can cover the bar.
+Click the gear or **right-click SS** to open **UI size**, even when the tab is collapsed. Choose Small, Standard or Large for an immediate preview. Click the gear or right-click SS again to close the selector. New installations start at Standard. Existing settings without a size start at Small. All characters share the selected size. The inventory and character window cover the bar and size selector where they overlap.
 
 | Switch | When ON | You still handle |
 | --- | --- | --- |
@@ -56,7 +56,7 @@ Click the gear or **right-click SS** to open **UI size**, even when the tab is c
 ### Installation
 
 1. Close the game. If you use FastRead, move `_fastread-…ipf` out of `data`. No settings migration is needed.
-2. Search for `SkipSwitch` in Addon Manager and install or update it. For a manual update, move the old SkipSwitch IPF out of `data/`. Extract `skipswitch-v1.2.0-manual.zip` from [Releases](https://github.com/rinodrops/TOSAddon/releases) and merge the `data/` and `addons/` folders into the matching folders in your game directory.
+2. Search for `SkipSwitch` in Addon Manager and install or update it. For a manual update, move the old SkipSwitch IPF out of `data/`. Extract `skipswitch-v1.2.1-manual.zip` from [Releases](https://github.com/rinodrops/TOSAddon/releases) and merge the `data/` and `addons/` folders into the matching folders in your game directory.
 3. Launch the game and turn on the features you want. You can toggle NPC during a conversation without logging out.
 
 SkipSwitch ships as a single IPF and has no addon dependencies.

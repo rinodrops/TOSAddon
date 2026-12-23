@@ -69,6 +69,8 @@ node addons/popupquestwarp_rd/tests/test.cjs "C:\Program Files (x86)\Steam\steam
 
 ## SkipSwitch のビルドとテスト
 
+v1.2.1 の重なり順の試験では、IPF 内の XML を読み、ゲームのパス指定時はクイックスロット、キャラクター情報、インベントリ、装備管理の定義と比較します。設定のサイズ選択が本体の一段上の 93 に収まることを検査します。実機では標準窓と重ねた部分の表示とクリック先、閉じた後の再操作を確認します。
+
 ```powershell
 node tools/test_catalog.cjs
 node tools/build.cjs skipswitch

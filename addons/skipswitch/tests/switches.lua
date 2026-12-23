@@ -1,4 +1,5 @@
 -- No game input or inventory operations leave this simulated session.
+local hud = ...
 local hook = "BEFORE_APPLIED_NON_EQUIP_ITEM_OPEN"
 local book = "SCR_SUMMON_MONSTER_FROM_CARDBOOK"
 local legend = "SCR_QUEST_CLEAR_LEGEND_CARD_LIFT"
@@ -72,6 +73,7 @@ local function session_mock(source, client, order, no_check, storage)
         return f
     end
     local panel, dialog, messages = window(), window(), {}
+    panel.layer = hud
     function panel:SetEventScript(event, script)
         assert(event == "mouse_up")
         self.mouse_up = script
@@ -199,6 +201,7 @@ local function session_mock(source, client, order, no_check, storage)
             env.DIALOG_ON_MSG(dialog, msg, key, 0)
         end
         env[assert(messages[msg], msg)](panel, msg, key, 0)
+        assert(panel.layer == hud)
     end
     function s.tick(seconds)
         s.time = s.time + (seconds or 0.3)
@@ -305,7 +308,8 @@ local function check_settings(source, client)
     local function size(n)
         local b = p.children["size" .. n]
         s.env[b.events.mouse_up](p, b, "", b.arg)
-        assert(p.visible == 1 and p.layer == 102 and p.x >= 0 and p.x + p.width <= disk.width)
+        assert(p.visible == 1 and p.layer == hud + 1 and bar.layer == hud)
+        assert(p.x >= 0 and p.x + p.width <= disk.width)
         assert(p.y >= 0 and p.y + p.height <= bar.y)
         assert(s.state("NPC") == "ON" and s.state("BOOK") == "OFF" and s.requests == 0 and s.advanced == 0)
     end
@@ -339,6 +343,7 @@ local function check_settings(source, client)
     assert(again.panel.x == 1856 and again.panel.y == 1054)
     disk.width, disk.height = 800, 600
     again.emit("CHANGE_RESOLUTION")
+    assert(menu.layer == hud + 1 and again.panel.layer == hud)
     assert(again.panel.x == 736 and again.panel.y == 574 and menu.y + menu.height <= 574)
 end
 
