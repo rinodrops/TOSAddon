@@ -120,7 +120,7 @@ local function fixture(mode,english)
             GetInvItemList=function()return {GetGuidList=function()return {
                 Count=function()return #w.items end,Get=function(_,i)return w.items[i+1]end} end}end,
             GetInvItemByGuid=function(key)return w.bag[key]end,
-            barrack={GetMyAccount=function()return {GetPCCount=one,GetPCByIndex=function()return pc(w.cid)end}end},
+            barrack={GetMyAccount=function()return {GetBarrackPCCount=one,GetPCCount=one,GetPCByIndex=function()return pc(w.cid)end}end},
             serverState={GetMap=function()return {pcCount=1}end,GetZoneInst=function(i)return {pcCount=w.closed and -1 or 4,channel=i}end}},
         control={IsRestSit=function()return w.sitting==true end,CustomCommand=function(_,id)action("guild"..id)end},
         item={GetCoolDown=function()return w.cooldown or 0 end,UseByGUID=function(id)action(id)end},
@@ -167,10 +167,13 @@ local function fixture(mode,english)
     if native then run(native) end
     if mode==1 then
         if nexus then
+            env.norisan={HOOKS={BARRACK_START_FRAME_OPEN=true}}
+            env.Instant_cc_save_char_data=noop
             run(nexus)
             g.FUNCS={BARRACK_START_FRAME_OPEN=env.BARRACK_START_FRAME_OPEN}
             env.BARRACK_START_FRAME_OPEN=env.Instant_cc_BARRACK_START_FRAME_OPEN
         else
+            env.instant_cc_on_init=function() g.instant_cc.do_cc=nil end
             env.Instant_cc_do_cc=function(cid,layer)
                 g.instant_cc.do_cc={cid=cid,layer=layer}
                 env.APPS_TRY_LEAVE("Barrack")
@@ -1357,6 +1360,230 @@ test("reopening the settings restores only available zoom controls",function()
         end
         w.check("")
     end
+end)
+
+local function old_map(signal)
+    local w=fixture()
+    log_on(w)
+    w.enter("f_pilgrimroad_36_2",1)
+    w.add(stone)
+    w.click("city")
+    w.tick(0.066)
+    w.fire("MOVE_ZONE")
+    w.fire(signal)
+    w.tick(0.149)
+    return w
+end
+
+test("stone travel ignores the original field 215 ms after input",function()
+    for _,signal in ipairs({"GAME_START_3SEC","ZONE_ENTER_COMPLETE"}) do
+        local w=old_map(signal)
+        assert(w.state(),w.docs[log_path])
+        w.tick(0.7)
+        w.fire("GAME_START")
+        w.map=K
+        w.tick()
+        assert(w.state())
+        w.fire("ZONE_ENTER_COMPLETE")
+        w.tick()
+        w.fire("GAME_START_3SEC")
+        w.tick()
+        w.check(stone)
+        local log=w.docs[log_path]
+        assert(not w.state() and log:find("event=map_wait") and log:find("event=done map=c_Klaipe"))
+        assert(not log:find("event=map_ready map=f_pilgrimroad_36_2") and not log:find("unexpected_return"))
+    end
+end)
+
+-- The first zone snapshot can precede Nexus initialization by several seconds.
+local function cc_return(goal,channel)
+    local w=fixture(1)
+    log_on(w)
+    if goal==O then orsha(w) end
+    if channel then
+        w.click("settings")
+        w.click("homes")
+        w.click("up:"..goal)
+        w.click("close")
+    end
+    w.enter("Raid_LightUriel")
+    set_content(w,"Raid")
+    w.click("city")
+    w.tick(0.058)
+    w.finish()
+    w.clock=w.clock+2.111
+    w.open()
+    assert(w.state().phase=="return")
+    if nexus then
+        local f=w.f.barrack_gamestart
+        w.env[f.update]()
+        w.env[f.update](f)
+    end
+    w.clock=w.clock+6.135
+    for i=1,2 do w.env.QUICKTRAVEL_ON_INIT({RegisterMsg=noop},w.f.quicktravel) end
+    w.clock=w.clock+0.402
+    w.fire("GAME_START")
+    w.map,w.ch=K,1
+    w.fire("ZONE_ENTER_COMPLETE")
+    w.tick(0.526)
+    return w
+end
+
+local function clear_cc(w)
+    w.fire("GAME_START_3SEC")
+    w.env.instant_cc_on_init()
+    w.tick()
+end
+
+local delegated=nexus and back or "Barrack,leave"
+test("Light Uriel arrival waits for the same Instant CC reservation to clear",function()
+    local w=cc_return(K)
+    local pending=w.nx.instant_cc.do_cc
+    assert(w.state() and pending,w.docs[log_path])
+    w.check(delegated)
+    w.tick(2.4)
+    assert(w.state() and pending==w.nx.instant_cc.do_cc)
+    clear_cc(w)
+    w.check(delegated)
+    local log=w.docs[log_path]
+    assert(not w.state() and log:find("event=cc_wait") and log:find("event=cc_cleared"))
+    assert(log:find("event=done map=c_Klaipe ch=2") and not log:find("return_mismatch"))
+    assert(not log:find(w.cid) and not log:find("event=cc_pending"))
+end)
+
+test("late CC cleanup permits one onward request and only the final channel change",function()
+    local w=cc_return(O,true)
+    local deadline=w.state().deadline
+    for i=1,3 do
+        w.fire("ZONE_ENTER_COMPLETE")
+        w.fire("GAME_START_3SEC")
+        w.click("city")
+        w.tick()
+    end
+    w.check(delegated)
+    assert(w.state().deadline==deadline)
+    clear_cc(w)
+    w.fire("GAME_START_3SEC")
+    w.tick()
+    w.check(delegated..",quest1")
+    w.enter(O,1)
+    w.check(delegated..",quest1,channel")
+    w.enter(O,0)
+    w.fire("ZONE_ENTER_COMPLETE")
+    w.tick()
+    w.check(delegated..",quest1,channel")
+    local log=w.docs[log_path]
+    local _,waits=log:gsub("event=cc_wait ","")
+    assert(waits==1 and log:find("event=channel_done") and not w.state())
+end)
+
+test("late CC cleanup permits a channel change at the return town",function()
+    local w=cc_return(K,true)
+    w.tick(3.1)
+    w.check(delegated)
+    clear_cc(w)
+    w.tick()
+    w.check(delegated..",channel")
+    w.enter(K,0)
+    assert(not w.state() and w.docs[log_path]:find("event=channel_done"))
+end)
+
+test("a CC reservation that never clears cannot trigger a late request",function()
+    local w=cc_return(O)
+    local pending=w.nx.instant_cc.do_cc
+    w.tick(9.9)
+    w.check(delegated)
+    assert(w.state())
+    w.tick(0.2)
+    assert(not w.state() and w.nx.instant_cc.do_cc==pending)
+    assert(w.docs[log_path]:find("event=cc_wait_timeout") and w.docs[log_path]:find("event=cc_pending"))
+    clear_cc(w)
+    w.check(delegated)
+end)
+
+for _,change in ipairs({"replacement","other_cid","other_layer","live_layer","controller",
+        "character","map","channel","movement","reload"}) do
+    test("CC wait stops on "..change,function()
+        local w=cc_return(O)
+        local nx=w.nx
+        assert(w.state() and w.state().cc_wait)
+        if change=="replacement" then nx.instant_cc.do_cc={cid=w.cid,layer=2}
+        elseif change=="other_cid" then nx.instant_cc.do_cc.cid="2222222"
+        elseif change=="other_layer" then nx.instant_cc.do_cc.layer=3
+        elseif change=="live_layer" then w.env.current_layer=1
+        elseif change=="controller" then nx.settings.instant_cc.use=0
+        elseif change=="character" then w.cid="2222222"
+        elseif change=="map" then w.map="unexpected"
+        elseif change=="channel" then w.ch=3
+        elseif change=="movement" then w.fire("MOVE_ZONE")
+        elseif change=="reload" then w.load() end
+        local pending=nx.instant_cc.do_cc
+        w.tick()
+        assert(nx.instant_cc.do_cc==pending)
+        if change~="live_layer" then assert(not w.state()) end
+        clear_cc(w)
+        assert(not w.state() and not w.docs[log_path]:find("event=error"))
+        w.check(delegated)
+    end)
+end
+
+test("old zone can be replaced without a second ready message",function()
+    local w=old_map("ZONE_ENTER_COMPLETE")
+    local deadline=w.state().deadline
+    w.fire("ZONE_ENTER_COMPLETE")
+    w.tick()
+    w.fire("GAME_START_3SEC")
+    w.tick()
+    assert(w.state().deadline==deadline)
+    w.map=K
+    w.tick()
+    local log=w.docs[log_path]
+    local _,waits=log:gsub("event=map_wait ","")
+    assert(waits==1 and log:find("event=done") and not w.state())
+    w.check(stone)
+end)
+
+test("a stale field cannot renew the original timeout or produce a second request",function()
+    local w=old_map("GAME_START_3SEC")
+    w.tick(34)
+    w.click("city")
+    w.tick(1)
+    assert(not w.state() and w.docs[log_path]:find("event=timeout"))
+    w.enter(K)
+    assert(not w.docs[log_path]:find("event=done"))
+    w.check(stone)
+end)
+
+test("a real wrong map or changed character still stops direct travel",function()
+    for _,change in ipairs({"unexpected","character"}) do
+        local w=old_map("ZONE_ENTER_COMPLETE")
+        if change=="character" then w.cid="2222222" else w.map="unexpected" end
+        w.tick()
+        assert(not w.state())
+        w.enter(K)
+        assert(not w.docs[log_path]:find("event=done"))
+        w.check(stone)
+    end
+end)
+
+test("a late ready signal in the old raid does not end barrack tracking",function()
+    local w=raid(1)
+    log_on(w)
+    w.click("city")
+    w.finish()
+    w.open()
+    w.fire("GAME_START_3SEC")
+    w.tick()
+    assert(w.state() and not w.state().loaded)
+    w.map=K
+    w.fire("GAME_START")
+    w.fire("ZONE_ENTER_COMPLETE")
+    w.tick()
+    assert(w.state().cc_wait)
+    clear_cc(w)
+    w.check("Barrack,leave")
+    local log=w.docs[log_path]
+    assert(log:find("event=map_wait") and log:find("event=cc_cleared") and log:find("event=done"))
 end)
 
 print("PASS QuickTravel "..count.." cases • "..(native and "client Lua" or "mock")..(nexus and " + Instant CC" or ""))

@@ -1,4 +1,4 @@
--- QuickTravel 0.2.2. Only explicit input creates a trip.
+-- QuickTravel 0.2.3. Only explicit input creates a trip.
 local root = "../addons/quicktravel/"
 local towns = {"c_Klaipe", "c_orsha", "c_fedimian"}
 local items = {
@@ -61,10 +61,11 @@ local function cc_info()
     end
     return "?", nx
 end
-local function queued()
+local function cc_reservation()
     local nx = nexus()
-    return nx and nx.instant_cc and nx.instant_cc.do_cc ~= nil
+    return nx and nx.instant_cc and nx.instant_cc.do_cc
 end
+local function queued() return cc_reservation()~=nil end
 local function layer_for(nx, cid)
     -- Require the live barrack layer and the matching Nexus roster entry to agree.
     local layer = tonumber(_G["current_layer"])
@@ -617,7 +618,7 @@ local function guarded(fn,...)
     return nil
 end
 local function mark_request(j,kind)
-    j.loaded=false
+    j.loaded,j.map_wait=false,nil
     j.route,j.count,j.deadline=kind,j.count+1,now()+35
     report(j,true)
     trace("request","battle="..tostring(battle()))
@@ -631,9 +632,8 @@ local function valid_cc(j)
     elseif j.mode~="ON" then
         if queued() then reason="cc_pending" end
     else
-        local nx=nexus()
-        local r=nx and nx.instant_cc and nx.instant_cc.do_cc
-        if not r then reason="reservation_missing"
+        local r=cc_reservation()
+        if type(r)~="table" then reason="reservation_missing"
         elseif tostring(r.cid)~=j.cid then reason="character_mismatch"
         elseif tonumber(r.layer)~=j.layer then reason="layer_mismatch" end
     end
@@ -680,6 +680,8 @@ local function opened(j)
     if not valid_cc(j) or j.phase~="leaving" then stop("unverified_barrack") return end
     trace("barrack_open")
     if j.mode=="ON" then
+        -- Only this exact selection is allowed to outlive zone entry.
+        j.reservation=cc_reservation()
         restore(j)
         j.phase,j.deadline="return",now()+150
     else
@@ -950,18 +952,40 @@ local function start(key,source,ignored)
 end
 
 local function resume(j,s)
-    if j.cid~=s.cid or cc_info()~=j.mode or queued() or s.map==j.from then
-        trace("return_check","cc="..cc_info().." pending="..tostring(not not queued())
+    local mode,nx=cc_info()
+    local wait=j.cc_wait
+    local selection=cc_reservation()
+    local pending=selection~=nil
+    if j.cid~=s.cid or mode~=j.mode or s.map==j.from
+        or (wait and (s.map~=wait.map or s.ch~=wait.ch))
+        or (pending and (mode~="ON" or selection~=j.reservation or not valid_cc(j))) then
+        trace("return_check","cc="..mode.." pending="..tostring(pending)
             .." same_map="..tostring(s.map==j.from).." same_character="..tostring(j.cid==s.cid))
         stop("return_mismatch")
         return
     end
-    trace("returned","same=true expected="..(j.expected or "-"))
-    j.from,j.ch,j.returned,j.force=s.map,s.ch,true,false
     if s.map~=j.expected and not at_goal(s,j) then
         finish("unknown_return",map_text(s.map).." → "..map_text(j.target)..t("　再度選択してください"," • select again"),8)
         return
     end
+    -- ZONE_ENTER_COMPLETE can precede Instant CC's GAME_START_3SEC cleanup.
+    -- Observe the reservation without clearing it or issuing another request.
+    if pending then
+        if not wait then
+            j.cc_wait={map=s.map,ch=s.ch}
+            j.deadline=math.min(j.deadline,now()+10)
+            trace("cc_wait","same_selection=true")
+            note(t("復帰・Instant CC の完了待ち","Returned • Waiting for Instant CC"),10)
+        end
+        return
+    end
+    if wait then
+        if layer_for(nx,j.cid)~=j.layer then stop("return_layer_changed") return end
+        trace("cc_cleared")
+    end
+    j.cc_wait,j.reservation=nil,nil
+    trace("returned","same=true expected="..(j.expected or "-"))
+    j.from,j.ch,j.returned,j.force=s.map,s.ch,true,false
     j.deadline=now()+15
     dispatch(j,s)
 end
@@ -1190,7 +1214,7 @@ local function draw_menu()
         meeting=t("集合場所へ移動","Travel to meeting map"),settings=t("設定","Settings"),
         pins=t("クエストのピン留め","Pin quests"),homes=t("街の設定","Town settings"),diag=t("診断","Diagnostics")}
     local settings=kind=="settings"
-    label(f,"header",10,7,w-(settings and 119 or 53),"QuickTravel  0.2.2    "..headings[kind],"FFE09C")
+    label(f,"header",10,7,w-(settings and 119 or 53),"QuickTravel  0.2.3    "..headings[kind],"FFE09C")
     if settings then
         local size=layout.ui_scale
         local current=size==100 and t("小","Small") or size==130 and t("大","Large") or t("標準","Standard")
@@ -1515,6 +1539,16 @@ local function check_trip(s)
         end
     elseif j.phase~="leaving" and j.phase~="select" and not current(j) then stop("map_changed") end
 end
+local function still_leaving(j,s)
+    if not j or j.loaded or s.cid~=j.cid or s.map~=j.from then return false end
+    if j.phase~="return" and (j.phase~="direct" or j.target==j.from) then return false end
+    -- A late ready message from the old zone must not consume the next entry.
+    if not j.map_wait then
+        j.map_wait=true
+        trace("map_wait","reason=previous_zone")
+    end
+    return true
+end
 local function enter(s)
     if owner~=s.cid then
         if trip then stop("different_character") end
@@ -1545,14 +1579,15 @@ end
 local function tick()
     if notice and now()>notice.until_time then note(nil) end
     if trip and now()>trip.deadline and trip.phase~="traffic" then
-        finish("timeout",t("時間切れ・移動結果を確認してください","Timed out. Check your location."))
+        finish(trip.cc_wait and "cc_wait_timeout" or "timeout",
+            t("時間切れ・移動結果を確認してください","Timed out. Check your location."))
     end
     if paused then return end
     local s=snapshot()
     local pc=s and GetMyPCObject()
     if not s or not pc then return end
     if boot or not owner or s.cid~=owner or not location or s.map~=location.map or s.ch~=location.ch then
-        if boot=="loading" then return end
+        if boot=="loading" or still_leaving(trip,s) then return end
         if not GetSessionObject(pc,"ssn_klapeda") then return end
         enter(s)
     end
@@ -1580,7 +1615,8 @@ local function event(msg,arg,n)
         if trip then
             trace(msg=="MOVE_ZONE" and "map_leaving" or "map_start")
             local phase=trip.phase
-            if phase~="leaving" and phase~="select" and phase~="return" and phase~="channel" and phase~="direct" then
+            if (trip.cc_wait and msg=="MOVE_ZONE") or
+                (phase~="leaving" and phase~="select" and phase~="return" and phase~="channel" and phase~="direct") then
                 stop("unrelated_move")
             end
         end

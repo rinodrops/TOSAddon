@@ -2,12 +2,12 @@
 
 日本語 · [English](#english)
 
-**v0.2.2 試用版**　行き先を選ぶと、現在のマップや所持品から移動手段を選びます。クリックすると実際に移動や退場を開始します。封鎖戦内部からの退出は実機確認前です。
+**v0.2.3 試用版**　行き先を選ぶと、現在のマップや所持品から移動手段を選びます。クリックすると実際に移動や退場を開始します。封鎖戦内部からの退出は実機確認前です。
 
 ## 導入
 
 1. ゲームを終了し、`data/` とその下にある QuickTravel Probe や旧 QuickTravel の IPF をゲーム外に退避します。Probe の設定とログは残せます。
-2. `_quicktravel-💧-v0.2.2.ipf` を `data/` に置き、ゲームの `addons/quicktravel/` フォルダーを作ります。
+2. `_quicktravel-💧-v0.2.3.ipf` を `data/` に置き、ゲームの `addons/quicktravel/` フォルダーを作ります。
 3. ゲームを起動します。初期位置は画面左です。星（お気に入り）と家（街）のアイコンが目印です。前提アドオンはありません。日本語クライアントでは日本語、その他では英語で表示します。
 
 ## バーの操作
@@ -29,6 +29,7 @@
 - 通常のフィールドではクエストワープと再使用可能な帰還石を優先します。街外のピンは指定地点への到着を確認します。同じマップにいるだけでは完了しません。
 - 通常レイドで家のアイコンを押すか、一覧から街を選ぶと、バラック経由で同じキャラクターに戻る経路を優先します。レイド中に街へのクエストワープや帰還石は試しません。マップ名からしかレイドと判断できない場合は「退場して移動」を押すまで退場しません。
 - Instant CC が有効で連携できる場合は委任し、無効・未導入なら内蔵処理を使います。元の場所に戻ったことを確認できれば、必要な追加移動を一度だけ試みます。復帰先が不明な場合や再読込後は行き先をもう一度選んでください。
+- マップ切替中に出発地が表示されても、移動を再要求せずに新しいマップ情報を待ちます。復帰直後に今回の Instant CC の予約が残っているときは、解除を最大10秒待ちます。予約の変更や時間切れがあれば、追加移動や ch 変更を行わずに追跡を終えます。
 - 「バラック移動まで」はゲームが通知した退場待ち時間です。再被弾で延びることがあります。中止はゲームの標準画面で行います。Instant CC の予約が残ったときは、次のバラック操作で自動選択される可能性があります。再試行せず、予約の状態を確認してください。
 - 戦闘中に使える見込みのある街用呪文書は、無料の直行手段がない場合に確認を表示します。New Nexus の No Check が有効でも、QuickTravel の「1枚使う」を押した場合だけ使用します。利用可能なら「消費せずバラック経由」も選べます。「中止」でどちらも取りやめます。
 - 経路の表示は見込みです。サーバー側の制限で拒否されても自動で再試行しません。処理中にもう一度押しても要求は重複しません。通常のワープや ch 変更の追跡中にバーを右クリックすると追跡を終了します。すでに送った要求やゲームの確認画面は別途確認してください。
@@ -47,11 +48,11 @@
 
 ## English
 
-**v0.2.2 preview** · Choose a destination and QuickTravel checks the current map and available routes. Clicking can start travel or leave the map immediately. Exits from inside a Guild Blockade still need live verification.
+**v0.2.3 preview** · Choose a destination and QuickTravel checks the current map and available routes. Clicking can start travel or leave the map immediately. Exits from inside a Guild Blockade still need live verification.
 
 ### Setup
 
-Close the game. Move all QuickTravel Probe and older QuickTravel IPFs out of `data/` and its subfolders. Keep the Probe settings and logs. Put `_quicktravel-💧-v0.2.2.ipf` in `data/`, create `addons/quicktravel/` under the game folder and start the game. No other addons are required. The UI uses Japanese on Japanese clients and English elsewhere.
+Close the game. Move all QuickTravel Probe and older QuickTravel IPFs out of `data/` and its subfolders. Keep the Probe settings and logs. Put `_quicktravel-💧-v0.2.3.ipf` in `data/`, create `addons/quicktravel/` under the game folder and start the game. No other addons are required. The UI uses Japanese on Japanese clients and English elsewhere.
 
 ### Controls
 
@@ -68,6 +69,8 @@ In regular fields, QuickTravel prefers a quest warp or reusable town stone. A to
 In a regular raid, clicking the house or choosing a town from the list prioritizes returning through the barrack as the same character. QuickTravel skips town stones and town quest warps while in the raid. If only the map name suggests a raid, you must click **Leave and travel** to confirm the exit.
 
 QuickTravel delegates to a verified Instant CC or uses the built-in selector when Instant CC is disabled or absent. A verified intermediate return permits one more direct trip. Select the destination again after a reload or an unrecognized return.
+
+If the client still reports the previous map while loading, QuickTravel waits for the new map without sending another request. After re-entry, it waits up to 10 seconds for Instant CC to clear the original selection. A changed selection or timeout stops tracking without requesting another trip or channel change.
 
 The game supplies the time until departure. A new hit can extend it. Cancel in the native dialog. If Instant CC still has a pending selection, check it before another barrack operation. It may select a character on a later visit.
 

@@ -62,7 +62,7 @@ if (game) {
   assert(installed.length <= 1, 'Multiple New Nexus Addons packages');
   if (installed.length) {
     const lua = open(path.join(data, installed[0])).files.get('addon_d.ipf/_nexus_addons/_nexus_addons.lua')().toString();
-    const cc = ['Instant_cc_do_cc', 'Instant_cc_BARRACK_START_FRAME_OPEN', 'Instant_cc_start',
+    const cc = ['instant_cc_on_init', 'Instant_cc_do_cc', 'Instant_cc_BARRACK_START_FRAME_OPEN', 'Instant_cc_start',
       'Instant_cc_to_game', 'Indun_list_viewer_CHECK_ALERT', 'Indun_list_viewer_EXPIREDITEM_ALERT_OK_BTN'];
     const funcs = cc.map(name => {
       const found = lua.match(new RegExp('^function '+name+'\\([^]*?^end\\b', 'm'));
