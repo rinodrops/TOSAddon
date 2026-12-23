@@ -13,7 +13,7 @@ Mini Addons RD は、Tree of Savior の画面表示や操作を好みに合わ�
 ## 導入と更新
 
 1. ゲームを終了し、旧 **Mini Addons** と **Nexus Addons P** の IPF を `data/` の外に退避します。旧設定は残します。New Nexus Addons はそのまま使えます。
-2. **Addon Manager** で「Mini Addons RD」を検索して導入または更新します。手動で導入する場合は、以前の RD の IPF を退避し、[Releases](https://github.com/rinodrops/TOSAddon/releases) から `mini_addons_rd-v1.0.0-manual.zip` をダウンロードします。`data/` と `addons/` の中身をゲームの同名フォルダーに統合します。`source/` はコピー不要です。
+2. **Addon Manager** で「Mini Addons RD」を検索して導入または更新します。手動で導入する場合は、以前の RD の IPF を退避し、[Releases](https://github.com/rinodrops/TOSAddon/releases) から `mini_addons_rd-v1.0.1-manual.zip` をダウンロードします。`data/` と `addons/` の中身をゲームの同名フォルダーに統合します。`source/` はコピー不要です。
 3. ログイン後、画面左の **Mini RD** を押します。左端の二本線をドラッグして移動できます。最初に旧設定の案内が出たら、下の手順で移行するか **新規で始める** を選びます。
 
 **新規で始める** と全機能が OFF になります。RD の更新時は前回の設定を使います。再取り込みは不要です。設定にはゲーム付属の `json_imc.lua` を使います。IPF だけを導入した場合は `addons/mini_addons_rd/` も作成してください。
@@ -43,6 +43,8 @@ PT バフだけを移す場合は、移行元を選んだ後に **PT バフの�
 <a name="general-settings"></a>
 
 ## 共通設定
+
+インベントリやキャラクター情報を開くと、チャンネル窓と同じように、重なった部分の **Mini RD** ボタンと設定パネルがその後ろに隠れます。
 
 選択したタブには下線が付きます。右のスイッチを押すと ON／OFF が切り替わります。**›** のある項目は名前を押すと詳細が開きます。オレンジ色の **ON** にカーソルを合わせると待機や競合の理由が分かります。「利用不可」と表示されたら、OFF → ON で再試行できます。
 

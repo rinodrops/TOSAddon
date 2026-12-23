@@ -1,16 +1,25 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<uiframe name="skipswitch" x="0" y="0" width="224" height="26" create="open">
+<uiframe name="skipswitch" x="0" y="0" width="320" height="26" create="open">
     <frame layout_gravity="left center" margin="16 0 0 0"/>
-    <skin frameskin="chat_window"/>
+    <skin frameskin="blackbox_op_80"/>
     <draw drawtitlebar="false"/>
-    <layer topmostlayer="true" layerlevel="101"/>
+    <layer layerlevel="92"/>
     <input moveable="true" hittestframe="true" moveintitlebar="false"/>
     <option visible="true" alwaysVisible="true" hideable="false" closebutton="false"/>
     <controls>
+        <checkbox name="NPC100" rect="0 0 74 23" imagesize="38 22" resizebytext="false" skin="skillability_trait_switch" hittest="false" visible="false"/>
+        <checkbox name="NPC115" rect="0 0 85 26" imagesize="44 26" resizebytext="false" skin="skillability_trait_switch" hittest="false" visible="false"/>
+        <checkbox name="NPC130" rect="0 0 96 30" imagesize="50 29" resizebytext="false" skin="skillability_trait_switch" hittest="false" visible="false"/>
+        <checkbox name="BOOK100" rect="0 0 74 23" imagesize="38 22" resizebytext="false" skin="skillability_trait_switch" hittest="false" visible="false"/>
+        <checkbox name="BOOK115" rect="0 0 85 26" imagesize="44 26" resizebytext="false" skin="skillability_trait_switch" hittest="false" visible="false"/>
+        <checkbox name="BOOK130" rect="0 0 96 30" imagesize="50 29" resizebytext="false" skin="skillability_trait_switch" hittest="false" visible="false"/>
         <richtext name="grip" rect="0 0 12 26" textalign="center center" resizebytext="false" hittest="false" caption="{ol}{s12}{#9adffd}||"/>
         <button name="SS" rect="12 0 52 26" skin="test_gray_button" caption="SS" LBtnUpScp="SKIPSWITCH_TOGGLE_PANEL" texttooltip="Show or hide switches. N = NPC, B = BOOK. Drag the left edge to move."/>
-        <button name="NPC" rect="66 0 76 26" skin="test_gray_button" caption="NPC OFF" LBtnUpScp="SKIPSWITCH_TOGGLE_NPC" texttooltip="Reveal dialogue quickly and advance to the next choice"/>
-        <button name="BOOK" rect="144 0 80 26" skin="test_gray_button" caption="BOOK OFF" LBtnUpScp="SKIPSWITCH_TOGGLE_BOOK" texttooltip="Skip the card book use confirmation"/>
+        <richtext name="NPCLabel" rect="64 0 36 26" textalign="center center" resizebytext="false" hittest="false" caption="NPC"/>
+        <richtext name="BOOKLabel" rect="174 0 44 26" textalign="center center" resizebytext="false" hittest="false" caption="BOOK"/>
+        <button name="NPC" rect="64 0 110 26" skin="None" caption="" LBtnUpScp="SKIPSWITCH_TOGGLE_NPC" texttooltip="Reveal dialogue quickly and advance to the next choice"/>
+        <button name="BOOK" rect="174 0 118 26" skin="None" caption="" LBtnUpScp="SKIPSWITCH_TOGGLE_BOOK" texttooltip="Skip the card book use confirmation"/>
+        <button name="settings" rect="292 0 28 26" skin="None" caption="" LBtnUpScp="SKIPSWITCH_SETTINGS"/>
         <timer name="addontimer" rect="0 0 10 10"/>
     </controls>
 </uiframe>

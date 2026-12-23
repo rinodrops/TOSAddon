@@ -11,9 +11,9 @@
 | アドオン | 主な機能 | 必要なもの | 手動導入用 ZIP |
 | --- | --- | --- | --- |
 | [CloverFinder RD](addons/cloverfinder_rd/README.md) | 特別な敵をマークと音で通知 | `acutil.lua`、`json.lua` | `cloverfinder_rd-v1.0.0-manual.zip` |
-| [Mini Addons RD](addons/mini_addons_rd/README.md) · [English](addons/mini_addons_rd/README.en.md) · [한국어](addons/mini_addons_rd/README.ko.md) | キャラクターゲージ、PT バフの絞り込み、所持品の表示、報酬受領など 49 項目 | 単独で動作 | `mini_addons_rd-v1.0.0-manual.zip` |
+| [Mini Addons RD](addons/mini_addons_rd/README.md) · [English](addons/mini_addons_rd/README.en.md) · [한국어](addons/mini_addons_rd/README.ko.md) | キャラクターゲージ、PT バフの絞り込み、所持品の表示、報酬受領など 49 項目 | 単独で動作 | `mini_addons_rd-v1.0.1-manual.zip` |
 | [Popup Quest Warp RD](addons/popupquestwarp_rd/README.md) | クエストの行き先、街の帰還石・スクロール、お気に入りを一覧表示 | コマンドのみ `acutil.lua` | `popupquestwarp_rd-v1.0.1-manual.zip` |
-| [SkipSwitch](addons/skipswitch/README.md) | NPC の会話送りとカードブックの確認省略を個別に切り替え | なし | `skipswitch-v1.1.0-manual.zip` |
+| [SkipSwitch](addons/skipswitch/README.md) | NPC の会話送りとカードブックの確認省略を個別に切り替え | なし | `skipswitch-v1.2.1-manual.zip` |
 | [tpJoyExt RD](addons/tpjoyext_rd/README.md) | ゲームパッド用の40枠を上下2段に表示 | `tpUtil`（別途導入） | `tpjoyext_rd-v1.0.0-manual.zip` |
 
 インストール後の IPF ファイル名には **💧** が入ります。原作を引き継いだ派生版は名前の末尾に **RD** が付きます。
@@ -42,6 +42,8 @@ Toukibi さんの Clover Finder v2.0.1 をもとにしています。[コマン�
 
 ### Mini Addons RD
 
+**v1.0.1**　インベントリやキャラクター情報を開いたときに、Mini RD ボタンと設定パネルが手前に残る問題を修正しました。
+
 **v1.0.0**　norisan さんの Mini Addons を現行 UI に対応させました。自分と他のプレイヤーの HP 表示を別々に設定でき、PT バフは一覧から選べます。単独でも New Nexus Addons と一緒でも使えます。歯車から日本語・英語・韓国語を選べます。
 
 - **旧版からの移行**　旧 Mini Addons と Nexus Addons P の IPF を外し、設定フォルダーを残してください。初回に移行元を選んで変更点を確認できます。新規で始めると全機能が OFF です。
@@ -54,6 +56,8 @@ Toukibi さんの Clover Finder v2.0.1 をもとにしています。[コマン�
 **v1.0.0**　Toukibi さんの Popup Quest Warp v1.0.1 を移植しました。一部のメインクエストの開始地点を一覧に加え、スクロールの残数を合算して更新します。旧 IPF を外し、初回起動まで旧設定フォルダーを残してください。[設定の引き継ぎと操作](addons/popupquestwarp_rd/README.md)
 
 ### SkipSwitch
+
+**v1.2.1**　NPC と BOOK がスライドスイッチになりました。歯車か SS の右クリックで「小・標準・大」を選べます。インベントリやキャラクター情報を開くと、バーとサイズ選択の重なった部分が隠れます。
 
 **v1.1.0**　NPC と BOOK の ON/OFF、パネルの位置と開閉状態を全キャラクター共通で自動保存します。初回は両方 OFF です。**BOOK を ON にすると、再起動後もカードブック使用時の確認を省略します。** [設定の保存とリセット](addons/skipswitch/README.md#設定の保存とリセット)
 
@@ -103,9 +107,9 @@ Select an addon name to open its English guide.
 | Addon | What it does | Requires | Manual ZIP |
 | --- | --- | --- | --- |
 | [CloverFinder RD](addons/cloverfinder_rd/README.md#english) | Marks special enemies and plays a sound | `acutil.lua` and `json.lua` | `cloverfinder_rd-v1.0.0-manual.zip` |
-| [Mini Addons RD](addons/mini_addons_rd/README.en.md) · [日本語](addons/mini_addons_rd/README.md) · [한국어](addons/mini_addons_rd/README.ko.md) | 49 options including character gauges, party buff filters, bag decorations and reward claims | Standalone | `mini_addons_rd-v1.0.0-manual.zip` |
+| [Mini Addons RD](addons/mini_addons_rd/README.en.md) · [日本語](addons/mini_addons_rd/README.md) · [한국어](addons/mini_addons_rd/README.ko.md) | 49 options including character gauges, party buff filters, bag decorations and reward claims | Standalone | `mini_addons_rd-v1.0.1-manual.zip` |
 | [Popup Quest Warp RD](addons/popupquestwarp_rd/README.md#english) | Lists quest destinations, town stones, scrolls and favorite maps | `acutil.lua` for commands only | `popupquestwarp_rd-v1.0.1-manual.zip` |
-| [SkipSwitch](addons/skipswitch/README.md#english) | Toggles NPC dialogue advancement and card book prompts independently | None | `skipswitch-v1.1.0-manual.zip` |
+| [SkipSwitch](addons/skipswitch/README.md#english) | Toggles NPC dialogue advancement and card book prompts independently | None | `skipswitch-v1.2.1-manual.zip` |
 | [tpJoyExt RD](addons/tpjoyext_rd/README.md#english) | Displays 40 gamepad quickslots in two rows | `tpUtil` (install separately) | `tpjoyext_rd-v1.0.0-manual.zip` |
 
 Every installed IPF filename includes **💧**. The **RD** suffix identifies forks.
@@ -134,6 +138,8 @@ Based on Clover Finder v2.0.1 by Toukibi. [Commands](addons/cloverfinder_rd/READ
 
 #### Mini Addons RD
 
+**v1.0.1** — Fixed the Mini RD button and settings panel appearing over the inventory and character window.
+
 **v1.0.0** — This release adapts norisan’s Mini Addons to the current UI. Customize your own HP display separately from other players’ gauges and choose which party buffs to show. RD works on its own or with New Nexus Addons. Use the gear menu to choose Japanese, English or Korean.
 
 - **Migration** — Remove the IPFs for the original Mini Addons and Nexus Addons P. Keep their settings folders. On first launch, choose a source and review the changes or start fresh with all features off.
@@ -146,6 +152,8 @@ Based on Clover Finder v2.0.1 by Toukibi. [Commands](addons/cloverfinder_rd/READ
 **v1.0.0** — This port of Toukibi’s Popup Quest Warp v1.0.1 adds eligible main quest starts and updates scroll totals across stacks. Remove the old IPF and keep its settings folder until the first launch. [Migration and controls](addons/popupquestwarp_rd/README.md#english)
 
 #### SkipSwitch for NPC dialogue and card books
+
+**v1.2.1** — NPC and BOOK now use slide switches. Click the gear or right-click SS to choose Small, Standard or Large. The inventory and character window now cover the bar and size selector where they overlap.
 
 **v1.1.0** — SkipSwitch remembers both switches, the panel position and whether the panel is open. All characters using the same game installation share these settings. Both switches default to OFF. **If you turn BOOK on, it keeps skipping the card book prompt after a restart.** [Saving and resetting settings](addons/skipswitch/README.md#saving-and-resetting-settings)
 
