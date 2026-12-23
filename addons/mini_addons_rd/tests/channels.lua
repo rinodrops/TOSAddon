@@ -203,6 +203,7 @@ return function(t)
     local event = e[t.events.ZONE_TRAFFICS]
     event()
     local f = assert(t.frames.mini_addons_rd_channels)
+    assert(f:GetLayerLevel() == t.ui:GetLayerLevel() and f:GetLayerLevel() == 92)
     local function button(i) return assert(f.children["ch_" .. i]) end
     local function click(i, arg)
         local b = button(i)

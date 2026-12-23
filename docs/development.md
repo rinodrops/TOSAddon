@@ -113,6 +113,8 @@ IPF の Lua に模擬セッションを接続し、スイッチ8通り、13枠�
 
 ## Mini Addons RD のビルドとテスト
 
+v1.0.1 の重なり順の試験では、IPF 内の XML を読み、ゲームのパス指定時はクイックスロット、キャラクター情報、インベントリ、装備管理の定義と比較します。CH 窓とデイリー別窓が本体と同じ 92 を使い、展開・再初期化後も本体のレイヤーが維持されることを検査します。実機では標準窓と重ねた部分の表示とクリック先、閉じた後の再操作を確認します。
+
 ```powershell
 node addons/mini_addons_rd/tests/test.cjs
 node addons/mini_addons_rd/tests/test.cjs "C:\Program Files (x86)\Steam\steamapps\common\Tree of Savior (Japanese Ver.)"
