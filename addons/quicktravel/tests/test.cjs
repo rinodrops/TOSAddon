@@ -10,11 +10,26 @@ const file = process.argv[3] || built.manual;
 const { files } = open(file);
 assert.equal(files.size, 2);
 for (const [name, read] of files) assert.deepEqual(read(), built.files.get(name)());
-const xml = files.get(built.prefix + 'quicktravel.xml')().toString();
+const xml = files.get(built.prefix + 'quicktravel.xml')();
 const src = files.get(built.prefix + 'quicktravel.lua')().toString();
-assert.match(xml, /<layer layerlevel="92"/);
-assert.doesNotMatch(xml, /topmostlayer/);
-assert.match(xml, /<timer name="refresh"/);
+// The Lua fixture creates its own frame. Parse the entire packaged XML before running it.
+const checkFrame = `
+  $ErrorActionPreference = 'Stop'
+  $doc = [System.Xml.XmlDocument]::new()
+  $doc.XmlResolver = $null
+  $doc.Load([Console]::OpenStandardInput())
+  $frame = $doc.SelectSingleNode('/uiframe[@name="quicktravel" and @create="open"]')
+  if (!$frame) { throw 'Missing QuickTravel startup frame' }
+  if (!$frame.SelectSingleNode('layer[@layerlevel="92" and not(@topmostlayer)]')) { throw 'Invalid HUD layer' }
+  if (!$frame.SelectSingleNode('option[@visible="true" and @alwaysVisible="true"]')) { throw 'Hidden startup frame' }
+  if (!$frame.SelectSingleNode('controls/timer[@name="refresh"]')) { throw 'Missing refresh timer' }
+`;
+const parsed = spawnSync(process.platform === 'win32' ? 'powershell.exe' : 'pwsh',
+  ['-NoProfile', '-NonInteractive', '-Command', checkFrame],
+  { input: xml, encoding: 'utf8', windowsHide: true, timeout: 15000 });
+if (parsed.error) throw parsed.error;
+assert.equal(parsed.status, 0, 'Invalid packaged quicktravel.xml\n' + parsed.stderr);
+console.log('PASS QuickTravel frame XML');
 assert.doesNotMatch(src, /packet\.|movie\.|item\.UseByGUID|RUN_GAMEEXIT_TIMER\(|RunGameExitTimer\(|RequestForceReturn|ReqReturn\(|SetUserValue\("EXIT_TYPE"|quicktravelprobe/i);
 const quote = s => {
   assert(!s.includes(']======]'));

@@ -1,4 +1,4 @@
--- QuickTravel 0.2.0. Only explicit input creates a trip.
+-- QuickTravel 0.2.1. Only explicit input creates a trip.
 local root = "../addons/quicktravel/"
 local towns = {"c_Klaipe", "c_orsha", "c_fedimian"}
 local items = {
@@ -1155,7 +1155,7 @@ local function draw_menu()
         meeting=t("集合場所へ移動","Travel to meeting map"),settings=t("設定","Settings"),
         pins=t("クエストのピン留め","Pin quests"),homes=t("街の設定","Town settings"),diag=t("診断","Diagnostics")}
     local settings=kind=="settings"
-    label(f,"header",10,7,w-(settings and 119 or 53),"QuickTravel  0.2.0    "..headings[kind],"FFE09C")
+    label(f,"header",10,7,w-(settings and 119 or 53),"QuickTravel  0.2.1    "..headings[kind],"FFE09C")
     if settings then
         local size=layout.ui_scale
         local current=size==100 and t("小","Small") or size==130 and t("大","Large") or t("標準","Standard")

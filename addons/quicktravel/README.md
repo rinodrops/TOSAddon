@@ -2,12 +2,12 @@
 
 日本語 · [English](#english)
 
-**v0.2.0 試用版**　行き先を選ぶと、現在のマップや所持品から移動手段を選びます。クリックすると実際に移動や退場を開始します。封鎖戦内部からの退出は実機確認前です。
+**v0.2.1 試用版**　行き先を選ぶと、現在のマップや所持品から移動手段を選びます。クリックすると実際に移動や退場を開始します。封鎖戦内部からの退出は実機確認前です。
 
 ## 導入
 
 1. ゲームを終了し、`data/` とその下にある QuickTravel Probe や旧 QuickTravel の IPF をゲーム外に退避します。Probe の設定とログは残せます。
-2. `_quicktravel-💧-v0.2.0.ipf` を `data/` に置き、ゲームの `addons/quicktravel/` フォルダーを作ります。
+2. `_quicktravel-💧-v0.2.1.ipf` を `data/` に置き、ゲームの `addons/quicktravel/` フォルダーを作ります。
 3. ゲームを起動します。初期位置は画面左です。星（お気に入り）と家（街）のアイコンが目印です。前提アドオンはありません。日本語クライアントでは日本語、その他では英語で表示します。
 
 ## バーの操作
@@ -46,11 +46,11 @@
 
 ## English
 
-**v0.2.0 preview** · Choose a destination and QuickTravel checks the current map and available routes. Clicking can start travel or leave the map immediately. Exits from inside a Guild Blockade still need live verification.
+**v0.2.1 preview** · Choose a destination and QuickTravel checks the current map and available routes. Clicking can start travel or leave the map immediately. Exits from inside a Guild Blockade still need live verification.
 
 ### Setup
 
-Close the game. Move all QuickTravel Probe and older QuickTravel IPFs out of `data/` and its subfolders. Keep the Probe settings and logs. Put `_quicktravel-💧-v0.2.0.ipf` in `data/`, create `addons/quicktravel/` under the game folder and start the game. No other addons are required. The UI uses Japanese on Japanese clients and English elsewhere.
+Close the game. Move all QuickTravel Probe and older QuickTravel IPFs out of `data/` and its subfolders. Keep the Probe settings and logs. Put `_quicktravel-💧-v0.2.1.ipf` in `data/`, create `addons/quicktravel/` under the game folder and start the game. No other addons are required. The UI uses Japanese on Japanese clients and English elsewhere.
 
 ### Controls
 
