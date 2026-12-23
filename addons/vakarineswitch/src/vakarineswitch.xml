@@ -3,7 +3,7 @@
     <frame layout_gravity="left top" margin="16 320 0 0"/>
     <skin frameskin="blackbox_op_80"/>
     <draw drawtitlebar="false"/>
-    <layer layerlevel="101"/>
+    <layer layerlevel="92"/>
     <input moveable="true" hittestframe="true" moveintitlebar="false"/>
     <option visible="true" alwaysVisible="true" hideable="false" closebutton="false"/>
     <controls>

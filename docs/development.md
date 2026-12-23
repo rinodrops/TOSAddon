@@ -87,6 +87,8 @@ SkipSwitch のテストでは IPF 内の Lua を使い、ボタンの全4通り�
 
 ## VakarineSwitch のビルドとテスト
 
+v1.0.13 の重なり順の試験では、IPF 内の XML を読み、ゲームのパス指定時はクイックスロット、キャラクター情報、インベントリ、装備管理の定義と比較します。設定窓と入力を遮らない通知が本体の一段上の 93 に収まることを検査します。実機では標準窓と重ねた部分の表示とクリック先、閉じた後の再操作を確認します。
+
 ```powershell
 node addons/vakarineswitch/tests/test.cjs
 node addons/vakarineswitch/tests/test.cjs "C:\Program Files (x86)\Steam\steamapps\common\Tree of Savior (Japanese Ver.)"

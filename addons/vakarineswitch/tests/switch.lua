@@ -1,4 +1,5 @@
 -- A simulated character, two weapon lines, and asynchronous inventory responses.
+local hud = ...
 local function noop() end
 local slots = {"RH", "LH", "RH_SUB", "LH_SUB", "SHIRT", "PANTS", "GLOVES", "BOOTS",
     "SHOULDER", "BELT", "RING1", "RING2", "NECK"}
@@ -49,7 +50,8 @@ local function window(name)
     function f:EnableMove(v) self.move = v end
     function f:SetUpdateScript(v) self.update = v end
     function f:EnableHideUpdate(v) self.update_hidden = v end
-    for _, k in ipairs({"SetTitleBarSkin","SetLayerLevel","SetGravity","EnableHittestFrame",
+    function f:SetLayerLevel(value) self.layer = value end
+    for _, k in ipairs({"SetTitleBarSkin","SetGravity","EnableHittestFrame",
         "SetEnableStretch","Start","AdjustFontSizeByWidth"}) do
         f[k] = noop
     end
@@ -80,6 +82,7 @@ local function mock(source, names, json, client, saved)
     local env = setmetatable({ADDONS = {}}, {__index = _G})
     env._G = env
     local frames, messages, bar = {}, {}, window("vakarineswitch")
+    bar.layer = hud
     for _, name in ipairs(names) do bar:CreateOrGetControl(nil, name) end
     s.env, s.frames, s.bar = env, frames, bar
     env.print = function(err)
@@ -214,7 +217,10 @@ local function mock(source, names, json, client, saved)
         setmetatable(f, {__index = invalid, __newindex = invalid})
     end
     s.init()
-    function s.event(msg, id) env[messages[msg]](bar, msg, "", id) end
+    function s.event(msg, id)
+        env[messages[msg]](bar, msg, "", id)
+        assert(bar.layer == hud)
+    end
     function s.tick(dt)
         s.time = s.time + (dt or 0.05)
         if bar.visible == 0 and bar.children.addontimer.update_hidden ~= 1 then return end
@@ -272,6 +278,7 @@ local function mock(source, names, json, client, saved)
         end
         p = assert(frames.vakarineswitch_options, s.log)
         assert(p.visible == 1, s.log)
+        assert(p.layer == hud + 1 and bar.layer == hud)
         return p
     end
     function s.option(key)
@@ -294,6 +301,7 @@ local function mock(source, names, json, client, saved)
     end
     function s.result(text)
         local f = assert(frames.vakarineswitch_notice)
+        assert(f.layer == hud + 1 and f.hit == 0 and bar.layer == hud)
         local v = f.children.result.text
         assert(f.visible == 1 and v:find(text, 1, true), v .. " expected " .. text)
     end
@@ -787,6 +795,32 @@ return function(source, names, json, client)
         s.option("size130")
         assert(s.bar.children.alert1.x == s.bar.children.neck.x and s.bar.children.alert1.w == s.bar.children.neck.w)
         assert(s.frames.vakarineswitch_notice.h == 34 and s.frames.vakarineswitch_notice.hit == 0)
+        local panel, warning = s.panel(), s.frames.vakarineswitch_notice
+        for _, y in ipairs({0, 566, 300}) do
+            s.bar:SetPos(370, y)
+            s.env.VAKARINESWITCH_DRAG_END()
+            s.tick(0.6)
+            assert(warning.layer == hud + 1 and panel.layer == warning.layer)
+            assert(warning.visible == 1 and panel.visible == 1 and panel.children.warning.visible == 1)
+            assert(warning.y >= 0 and warning.y + warning.h <= 600)
+            assert(warning.y + warning.h <= panel.y or panel.y + panel.h <= warning.y
+                or warning.x + warning.w <= panel.x or panel.x + panel.w <= warning.x,
+                "Recovery notice overlaps settings")
+        end
+        -- A full-height panel already has a recovery row. The duplicate
+        -- notice must not obscure it or any other controls on small screens.
+        s.width, s.height = 640, 480
+        s.event("CHANGE_RESOLUTION")
+        s.bar:SetPos(112, 0)
+        s.env.VAKARINESWITCH_DRAG_END()
+        s.option("slots")
+        s.tick(0.1)
+        assert(panel.children.warning.visible == 1 and warning.visible == 0)
+        s.option("close")
+        s.tick(0.1)
+        assert(warning.visible == 1 and warning.hit == 0)
+        s.width, s.height = 800, 600
+        s.event("CHANGE_RESOLUTION")
         assert(s.disk["recovery_200.json"] == record and #s.requests == 1)
         s.destroy("vakarineswitch_notice"); s.tick(0.3)
         s.result("アニマス未復帰")

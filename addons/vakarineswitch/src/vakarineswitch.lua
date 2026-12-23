@@ -1,6 +1,6 @@
 -- VakarineSwitch by rinodrops. Equipment changes are acknowledged by item identity.
 local folder = "../addons/vakarineswitch/"
-local version = "v1.0.12"
+local version = "v1.0.13"
 local notice_name, settings_name = "vakarineswitch_notice", "vakarineswitch_options"
 local animus = "NECK04_103"
 local slots = {"RH", "LH", "RH_SUB", "LH_SUB", "SHIRT", "PANTS", "GLOVES", "BOOTS",
@@ -414,7 +414,8 @@ local function surface(name, interactive)
     AUTO_CAST(f)
     f:SetSkinName("None")
     f:SetTitleBarSkin("None")
-    f:SetLayerLevel(interactive and 102 or 103)
+    -- Keep settings and click-through notices between the HUD and character window.
+    f:SetLayerLevel(93)
     f:SetGravity(ui.LEFT, ui.TOP)
     f:EnableMove(0)
     f:EnableHittestFrame(interactive and 1 or 0)
@@ -511,16 +512,37 @@ local function position(x, y)
     end
 end
 
-local function near_bar(f, x, h, above)
+local function near_bar(f, x, h, is_notice)
     local width, height = screen_size()
     if not width then return end
-    local y = bar:GetY()
-    if above and y >= h + 4 or y + px(26) + 4 + h > height then
-        y = y - h - 4
-    else
-        y = y + px(26) + 4
+    local top, bottom = bar:GetY(), bar:GetY() + bar:GetHeight()
+    local w = f:GetWidth()
+    x = bound(x, width - w)
+    local above, below = top - h - 4, bottom + 4
+    local y = (is_notice and above >= 0 or below + h > height) and above or below
+    y = bound(y, height - h)
+    -- The notice and settings share a layer. Prefer the free side of the
+    -- bar, then the outside edge of the panel when the bar is at the top.
+    local panel = is_notice and menu and ui.GetFrame(settings_name)
+    if panel and panel:IsVisible() == 1 then
+        local left, right = panel:GetX(), panel:GetX() + panel:GetWidth()
+        local first, last = panel:GetY(), panel:GetY() + panel:GetHeight()
+        if x < right and x + w > left and y < last and y + h > first then
+            local up = math.min(top, first) - h - 4
+            local down = math.max(bottom, last) + 4
+            if down + h <= height then y = down
+            elseif up >= 0 then y = up
+            elseif left >= w + 4 then x = left - w - 4
+            elseif right + w + 4 <= width then x = right + 4
+            elseif notice.sticky and not notice.extra_until and menu.view.missing then
+                -- The full-height settings panel already shows the warning.
+                if f:IsVisible() == 1 then f:ShowWindow(0) end
+                return
+            end
+        end
     end
-    f:SetPos(bound(x, width - f:GetWidth()), bound(y, height - h))
+    f:SetPos(x, y)
+    if is_notice and f:IsVisible() == 0 then f:ShowWindow(1) end
 end
 
 local function position_settings()
@@ -672,8 +694,8 @@ function VAKARINESWITCH_DRAG_END()
     if not prefs or leaving or cid ~= identity() then return end
     if layout.lock then position(); return end
     position(bar:GetX(), bar:GetY())
-    place_notice()
     place_settings()
+    place_notice()
 end
 
 -- Each operation has one request in flight. Only a matching update advances it.
@@ -1450,6 +1472,7 @@ local function show_settings()
     place(bg, 0, 0, px(320), h)
     near_bar(panel, bar:GetX(), h, false)
     panel:ShowWindow(1)
+    place_notice()
 end
 
 local function refresh_settings()

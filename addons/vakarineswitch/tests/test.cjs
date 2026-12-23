@@ -6,13 +6,12 @@ const { build } = require('../../../tools/build.cjs');
 const { open } = require('../../../tools/ipf.cjs');
 
 const { addon, files, prefix, manual } = build('vakarineswitch');
-assert.equal(path.basename(manual), '_vakarineswitch-💧-v1.0.12.ipf');
+assert.equal(path.basename(manual), '_vakarineswitch-💧-v1.0.13.ipf');
 const xml = files.get(prefix + 'vakarineswitch.xml')().toString();
 const lua = files.get(prefix + 'vakarineswitch.lua')().toString();
 assert(lua.includes('local version = "' + addon.fileVersion + '"'));
 assert.match(xml, /width="320" height="26"/);
-assert.match(xml, /<layer layerlevel="101"\/>/);
-assert.doesNotMatch(xml, /topmostlayer="true"/);
+const hud = require('../../../tools/test_hud_layers.cjs').assertHudLayer(xml, process.argv[2]);
 assert.match(xml, /<button name="settings"[^>]+skin="None"/);
 for (const key of ['gearAuto', 'neckAuto']) {
   assert.match(xml, new RegExp('<button name="' + key + '"[^>]+skin="None"'));
@@ -28,7 +27,7 @@ const quote = s => {
   assert(!s.includes(']======]'));
   return '[======[' + s + ']======]';
 };
-const tests = ["local run = dofile('switch.lua')", 'local source = ' + quote(lua),
+const tests = ["local run = assert(loadfile('switch.lua'))(" + hud + ")", 'local source = ' + quote(lua),
   'local names = {' + names.map(n => JSON.stringify(n)).join(',') + '}', 'run(source, names)'];
 const base = process.argv[2];
 if (base) {
