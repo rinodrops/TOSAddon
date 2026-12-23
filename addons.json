@@ -33,8 +33,8 @@
     "name": "QuickTravel",
     "file": "quicktravel",
     "extension": "ipf",
-    "fileVersion": "v0.2.1",
-    "releaseTag": "quicktravel-v0.2.1",
+    "fileVersion": "v0.2.2",
+    "releaseTag": "quicktravel-v0.2.2",
     "unicode": "💧",
     "description": "試用版。お気に入りのクエスト地点や街を選び、直接移動または同じキャラクターでのバラック復帰を試みます。呪文書は使用前に確認します。QuickTravel Probe を外して addons/quicktravel/ を作成してください。<br><br>Preview. Choose a pinned quest or a town. Travel directly or return through the barrack as the same character. Scrolls require confirmation. Remove QuickTravel Probe and create addons/quicktravel/.",
     "tags": ["quicktravel", "quest", "town", "raid", "barrack", "rinodrops"]

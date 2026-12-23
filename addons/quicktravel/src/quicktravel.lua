@@ -1,4 +1,4 @@
--- QuickTravel 0.2.1. Only explicit input creates a trip.
+-- QuickTravel 0.2.2. Only explicit input creates a trip.
 local root = "../addons/quicktravel/"
 local towns = {"c_Klaipe", "c_orsha", "c_fedimian"}
 local items = {
@@ -411,6 +411,24 @@ local function provider(cid)
     return mode,native_layer(cid)
 end
 
+-- A general warp check can pass in a raid even when a town stone has no effect.
+-- A map name alone can only offer a choice, never authorize an exit.
+local function town_raid(map)
+    if town(map) then return end
+    local hint=map:lower():match("^raid_") and "name_hint"
+    local mg=session.mgame
+    local game=mg and mg.GetCurrentMGameName and mg.GetCurrentMGameName()
+    if game and game~="" and game~="None" and GetClassByStrProp then
+        local content=GetClassByStrProp("Indun","MGame",game)
+        local kind=content and TryGetProp(content,"DungeonType","None")
+        if kind=="Raid" then return "raid_content" end
+        if kind and kind~="" and kind~="None" then return hint end
+    end
+    if IsRaidMap and IsRaidMap()==1 then return "raid_map" end
+    if IsRaidField and IsRaidField()==1 then return "raid_field" end
+    return hint
+end
+
 -- A normal field usually resumes in place. Do not log out just because a
 -- quest failed to resolve. The explicit diagnostic path can test new content.
 local function exit_candidate(map)
@@ -498,10 +516,12 @@ local function route(j,s,preview)
     end
     local q_ok,item_ok=warp_flags(s,pc)
     local fight=battle()
+    local raid=not j.point and not j.returned and not j.force and town(j.key) and town_raid(s.map)
     if not preview then
         trace("availability","quest_allowed="..tostring(q_ok).." items_allowed="..tostring(item_ok)
             .." indexed="..tostring(cache.complete).." onward="..tostring(j.returned==true)
-            .." cc="..cc_info().." battle="..tostring(fight).." inventory_pending="..tostring(inventory_dirty))
+            .." cc="..cc_info().." battle="..tostring(fight).." inventory_pending="..tostring(inventory_dirty)
+            .." raid="..(raid or "none"))
     end
     if j.force then
         local mode,layer,why=provider(s.cid)
@@ -509,7 +529,7 @@ local function route(j,s,preview)
         if layer then return "barrack",mode,layer end
         return "unavailable"
     end
-    if q_ok then
+    if q_ok and not raid then
         if not own_quests(pc) then return "loading" end
         if j.point then return "quest",j.point.id end
         local keys={}
@@ -521,25 +541,26 @@ local function route(j,s,preview)
         end
     end
     local pair=items[j.target]
-    local stone,scroll
-    if item_ok and pair and not j.point then
+    local scroll
+    if item_ok and pair and not j.point and (not raid or fight==1) then
         if inventory_dirty then return "loading" end
-        stone=stack(pair[1],pc)
+        local stone=not raid and stack(pair[1],pc)
         if stone then return "stone",stone end
         scroll=stack(pair[2],pc)
     end
-    -- An incomplete index cannot justify spending an item or leaving a map.
-    if q_ok and not j.point and (not cache.complete or next(cache.pending) or cache.reconcile) then
+    -- Wait for the index only where a quest can be a candidate.
+    if q_ok and not raid and not j.point and (not cache.complete or next(cache.pending) or cache.reconcile) then
         return "loading"
     end
     local mode,layer,why
-    local can_exit=not j.returned and exit_candidate(s.map)
+    local can_exit=raid or (not j.returned and exit_candidate(s.map))
     if can_exit then mode,layer,why=provider(s.cid) end
     if not preview then
         trace("fallback","can_exit="..tostring(not not can_exit).." map_kind="..(can_exit or "none")
             .." selector="..(why or (layer and "ready" or "skipped")).." scroll="..tostring(scroll~=nil))
     end
     if scroll and (fight==1 or not layer) then return "scroll",scroll,layer end
+    if layer and raid=="name_hint" then return "confirm_exit",mode,layer end
     if layer then return "barrack",mode,layer end
     if can_exit then return "unavailable" end
     return "blocked"
@@ -549,6 +570,7 @@ local function description(route)
     local words={
         quest=t("クエスト","Quest"), stone=t("帰還石","Stone"), scroll=t("呪文書・要確認","Scroll • confirm"),
         barrack=t("バラック経由","Barrack"), meeting=t("集合場所","Meeting map"),
+        confirm_exit=t("退場・要確認","Exit • confirm"), channel=t("ch変更","Channel change"),
         arrived=t("到着済み","Already there"), busy=t("操作中","Busy"), blocked=t("利用不可","Unavailable"),
         loading=t("候補を確認中","Checking routes"), changed=t("ピンを再確認","Review pin"),
         unavailable=t("所属階・CC を確認","Check layer / CC")
@@ -752,7 +774,7 @@ local function depart(j,mode,layer)
     observe(j,"BARRACK_START_FRAME_OPEN",nil,opened)
     mark_request(j,"barrack")
     trace("provider","cc="..mode.." layer="..layer)
-    note(t("退場待ち","Waiting for departure"),35)
+    note(t("バラックへの退場待ち","Waiting for barrack departure"),35)
     j.dispatch=true
     if mode=="ON" then
         INSTANTCC_DO_CC(j.cid,j.layer)
@@ -835,8 +857,10 @@ local function dispatch(j,s)
         QUESTION_QUEST_WARP(bar,nil,"",arg)
     elseif kind=="stone" then
         send_item(j,arg,kind)
-    elseif kind=="scroll" or kind=="meeting" then
-        j.phase,j.deadline,j.item,j.alternative=kind,now()+35,arg,extra
+    elseif kind=="scroll" or kind=="meeting" or kind=="confirm_exit" then
+        j.phase,j.deadline=kind,now()+35
+        if kind=="scroll" then j.item,j.alternative=arg,extra end
+        if kind=="confirm_exit" then j.exit_mode,j.exit_layer=arg,extra end
         trace("prompt","kind="..kind)
         menu={kind=kind}
         needs_draw=true
@@ -858,7 +882,11 @@ local function confirm(action)
         return
     end
     if j.phase=="offer" and action=="channel" then move_channel(j) return end
-    if j.phase=="meeting" and action=="meeting" and guild_allowed(j) then
+    if j.phase=="confirm_exit" and action=="barrack" then
+        if j.returned or not town_raid(s.map) then stop("raid_changed") return end
+        close()
+        depart(j,j.exit_mode,j.exit_layer)
+    elseif j.phase=="meeting" and action=="meeting" and guild_allowed(j) then
         close()
         j.phase="direct"
         mark_request(j,"meeting")
@@ -908,6 +936,12 @@ local function start(key,source,ignored)
     trace("click","source="..source.." cc="..cc_info().." battle="..tostring(s and not paused and battle() or "-"),j)
     if not job then
         trace("ignored","reason="..(ignored or "invalid_target"),j)
+        if ignored=="active_trip" and trip.route and not paused and not menu then
+            -- Preserve the official countdown and the current request deadline.
+            if trip.phase~="exit" or not notice then
+                note(description(trip.route)..t("の応答待ち"," • Awaiting response"))
+            end
+        end
         return
     end
     trip,job.number,job.force=job,id,source=="diagnostic"
@@ -967,7 +1001,7 @@ local function background(f)
     bg:EnableDrawFrame(1)
     bg:EnableScrollBar(0)
     bg:EnableHitTest(0)
-    bg:SetSkinName("blackbox_op_50")
+    bg:SetSkinName("blackbox_op_80")
     return bg
 end
 local function label(f,key,x,y,w,text,color,size)
@@ -1002,19 +1036,19 @@ local function icon(f,key,x,y,w,image,fallback,action,tip)
     b:SetTextTooltip(tip)
     return bind(b,action)
 end
-function QUICKTRAVEL_ROW_TONE(_,c,tone)
-    c:SetColorTone(tone)
+function QUICKTRAVEL_ROW_HOVER(_,c,state)
+    c:SetSkinName(state=="on" and "context_select" or "None")
 end
 local function row_at(f,key,x,y,w,h,action)
-    local c=control_at(f,"picture",key,x,y,w,h)
-    c:SetEnableStretch(1)
-    c:SetImage("fullwhite")
-    c:SetColorTone("00000000")
+    local c=control_at(f,"button",key,x,y,w,h)
+    c:SetSkinName("None")
+    c:EnableTextColorTone(false)
+    c:SetText("")
     c:EnableHitTest(1)
-    c:SetEventScript(ui.MOUSEON,"QUICKTRAVEL_ROW_TONE")
-    c:SetEventScriptArgString(ui.MOUSEON,"FF756542")
-    c:SetEventScript(ui.MOUSEOFF,"QUICKTRAVEL_ROW_TONE")
-    c:SetEventScriptArgString(ui.MOUSEOFF,"00000000")
+    c:SetEventScript(ui.MOUSEON,"QUICKTRAVEL_ROW_HOVER")
+    c:SetEventScriptArgString(ui.MOUSEON,"on")
+    c:SetEventScript(ui.MOUSEOFF,"QUICKTRAVEL_ROW_HOVER")
+    c:SetEventScriptArgString(ui.MOUSEOFF,"off")
     return bind(c,action)
 end
 local function bounds()
@@ -1152,10 +1186,11 @@ local function draw_menu()
     end
     local headings={star=t("お気に入り","Favorites"),city=t("街","Town"),guild=t("封鎖戦・集合場所","Blockade meeting maps"),
         scroll=t("呪文書の使用確認","Use a scroll?"),offer=t("集合場所に到着","At meeting map"),
+        confirm_exit=t("バラック経由の確認","Confirm barrack return"),
         meeting=t("集合場所へ移動","Travel to meeting map"),settings=t("設定","Settings"),
         pins=t("クエストのピン留め","Pin quests"),homes=t("街の設定","Town settings"),diag=t("診断","Diagnostics")}
     local settings=kind=="settings"
-    label(f,"header",10,7,w-(settings and 119 or 53),"QuickTravel  0.2.1    "..headings[kind],"FFE09C")
+    label(f,"header",10,7,w-(settings and 119 or 53),"QuickTravel  0.2.2    "..headings[kind],"FFE09C")
     if settings then
         local size=layout.ui_scale
         local current=size==100 and t("小","Small") or size==130 and t("大","Large") or t("標準","Standard")
@@ -1164,6 +1199,8 @@ local function draw_menu()
         local plus=icon(f,"larger",w-68,1,28,"btn_worldmap_zoomin","+","size:up",t("拡大","Zoom in")..tip)
         minus:SetEnable(size>100 and 1 or 0)
         plus:SetEnable(size<130 and 1 or 0)
+        minus:ShowWindow(size>100 and 1 or 0)
+        plus:ShowWindow(size<130 and 1 or 0)
     end
     button(f,"close",w-36,3,29,"×","close")
     if kind=="scroll" then
@@ -1173,6 +1210,12 @@ local function draw_menu()
         btn("spend",8,95,t("1枚使う","Use one"),nil,"FFE4A3")
         if trip.alternative then btn("barrack",105,179,t("消費せずバラック経由","Barrack • no scroll")) end
         btn("cancel",288,92,t("中止","Cancel"))
+        y=y+26
+    elseif kind=="confirm_exit" then
+        line(t("レイドかどうか確認できません。","Raid status could not be verified."),"FFE4A3")
+        line(map_text(trip.target)..t("へ、バラック経由で移動しますか？"," • Leave via the barrack?"))
+        btn("barrack",10,178,t("退場して移動","Leave and travel"))
+        btn("cancel",193,185,t("中止","Cancel"))
         y=y+26
     elseif kind=="offer" or kind=="meeting" then
         line(kind=="offer" and map_text(trip.target) or ScpArgMsg("{StartMap}DoYouWantMove","StartMap",map_text(trip.target)))

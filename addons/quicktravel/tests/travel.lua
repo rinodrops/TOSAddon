@@ -11,9 +11,10 @@ local function widget()
     function c:GetChild(key) return self.children[key] end
     function c:GetChildCount() return #self.order end
     function c:GetChildByIndex(i) return self.order[i+1] end
-    function c:CreateOrGetControl(_,key)
+    function c:CreateOrGetControl(kind,key)
         if not self.children[key] then
             self.children[key]=widget()
+            self.children[key].kind=kind
             table.insert(self.order,self.children[key])
         end
         return self.children[key]
@@ -24,6 +25,7 @@ local function widget()
     function c:SetOffset(x,y) self:SetPos(x,y) end
     function c:SetLayerLevel(n) self.level=n end
     function c:SetEnable(n) self.enabled=n end
+    function c:SetSkinName(name) self.skin=name end
     function c:SetColorTone(tone) self.tone=tone end
     function c:SetTextTooltip(tip) self.tip=tip end
     function c:SetCheck(n) self.check=n end
@@ -981,13 +983,22 @@ test("shared title zoom, HUD bounds, layers, drag lock and icon fallback",functi
         local m=w.f.quicktravel_menu
         assert(m.level==93)
         local plus,minus=m:GetChild("larger"),m:GetChild("smaller")
+        assert(m:GetChild("shade").skin=="blackbox_op_80")
+        for _,name in ipairs({"star","city","guild","lock","log"}) do
+            local row=m:GetChild(name)
+            assert(row.kind=="button" and row.skin=="None" and row.hit==1)
+        end
+        assert(minus.visible==1 and plus.visible==1)
         assert(plus.text:find("btn_worldmap_zoomin") and minus.text:find("btn_worldmap_zoomout"))
         assert(minus.x+minus.w<plus.x and plus.x+plus.w<m:GetChild("close").x)
         press(w,minus)
         assert(b.h==32 and minus.enabled==0 and select(4,w.state()).kind=="settings")
+        assert(minus.visible==0 and plus.visible==1 and plus.x+plus.w<m:GetChild("close").x)
         press(w,plus)
+        assert(minus.visible==1 and plus.visible==1)
         press(w,plus)
         assert(b.h==42 and plus.enabled==0 and m.visible==1)
+        assert(plus.visible==0 and minus.visible==1 and minus.x+minus.w<plus.x)
         press(w,m:GetChild("guild"))
         assert(b.w==138 and b:GetChild("guild").text:find("sysmenu_guild"))
         w.width,w.height=1024,600
@@ -1031,8 +1042,11 @@ test("diagonal crossing, delayed switch, entire row and grace period",function()
     local route=m:GetChild("go2Route")
     assert(hit.hit==1 and hit.h>=35 and hit.h<=36 and route.hit==0)
     assert(hit.x+hit.w>=route.x+route.w and m.y==b.y+b.h)
-    e.QUICKTRAVEL_ROW_TONE(m,hit,hit.actions[e.ui.MOUSEON])
-    assert(hit.tone=="FF756542")
+    assert(hit.kind=="button" and hit.skin=="None" and m:GetChild("shade").skin=="blackbox_op_80")
+    e.QUICKTRAVEL_ROW_HOVER(m,hit,hit.actions[e.ui.MOUSEON])
+    assert(hit.skin=="context_select")
+    e.QUICKTRAVEL_ROW_HOVER(m,hit,hit.actions[e.ui.MOUSEOFF])
+    assert(hit.skin=="None")
     local star=b:GetChild("star")
     w.mx=b.x+star.x+3
     e.QUICKTRAVEL_HOVER(b,star,"star")
@@ -1156,6 +1170,193 @@ test("a prompt cannot be replaced by a hover or unrelated bar click",function()
     assert(w.docs[log_path]:find("reason=active_trip"))
     w.click("cancel")
     w.check("")
+end)
+
+local function raid_town(mode,map)
+    local w=fixture(mode)
+    log_on(w)
+    w.add(stone)
+    -- Keep the incremental index open while inventory and the current map are ready.
+    for i=4,480 do w.quests[i]=quest(i,F,"COMPLETE") end
+    w.map=map or "Raid_LightUriel"
+    w.load()
+    w.tick()
+    assert(not select(2,w.state()).complete)
+    return w
+end
+
+test("town from Light Uriel with permissive warp flags and an incomplete index",function()
+    for _,from_list in ipairs({true,false}) do
+        local w=raid_town(1)
+        w.env.IsRaidMap=one
+        w.env.QUICKTRAVEL_HOVER(nil,nil,"city")
+        w.tick()
+        local preview=w.f.quicktravel_menu:GetChild("go1Route").text
+        if from_list then press(w,w.f.quicktravel_menu:GetChild("go1")) else w.click("city") end
+        w.check("Barrack")
+        assert(preview:find("バラック") and w.state().phase=="exit")
+        for i=1,4 do w.click("city") end
+        w.tick()
+        w.check("Barrack")
+        local log=w.docs[log_path]
+        assert(log:find("quest_allowed=true items_allowed=true indexed=false"))
+        assert(log:find("raid=raid_map") and log:find("choice=barrack") and not log:find("route=stone"))
+        local _,count=log:gsub("reason=active_trip","")
+        assert(count==4 and select(5,w.state()).text:find("バラック"))
+        w.finish()
+        w.open()
+        w.nx.instant_cc.do_cc=nil
+        w.enter(K)
+        w.check("Barrack,leave")
+        assert(not w.state() and w.docs[log_path]:find("event=done"))
+    end
+end)
+
+local function set_content(w,kind)
+    w.env.session.mgame={GetCurrentMGameName=function()return "current_content" end}
+    w.env.GetClassByStrProp=function(list,property,key)
+        assert(list=="Indun" and property=="MGame" and key=="current_content")
+        return {DungeonType=kind}
+    end
+end
+
+test("live raid type takes priority over a cached town quest only before return",function()
+    local w=fixture()
+    orsha(w)
+    log_on(w)
+    w.enter("instance")
+    set_content(w,"Raid")
+    w.click("city")
+    w.check("Barrack")
+    w.wait(5)
+    w.click("city")
+    assert(select(5,w.state()).text:find("5秒"))
+    w.finish()
+    w.open()
+    w.enter(K)
+    w.check(back..",quest1")
+    w.enter(O)
+    w.check(back..",quest1")
+    assert(not w.state() and w.docs[log_path]:find("raid=raid_content"))
+end)
+
+test("raid fields with Instant CC disabled use one built-in selection",function()
+    local w=raid_town(0,"instance")
+    w.env.IsRaidField=one
+    w.click("city")
+    w.finish()
+    w.open()
+    w.enter(K)
+    w.check(back)
+    assert(not w.state() and w.docs[log_path]:find("raid=raid_field"))
+end)
+
+test("confirmed raid does not try a stone if the selector cannot be verified",function()
+    local w=raid_town(1)
+    w.env.IsRaidMap=one
+    w.env.current_layer=3
+    w.click("city")
+    w.tick()
+    w.check("")
+    assert(not w.state() and w.docs[log_path]:find("selector=layer_mismatch"))
+end)
+
+test("an ambiguous raid name needs explicit consent and a fresh provider check",function()
+    for _,choice in ipairs({"cancel","close","change","timeout","queued","accept"}) do
+        local w=raid_town(1,"Raid_Example")
+        w.env.QUICKTRAVEL_HOVER(nil,nil,"city")
+        w.tick()
+        local m=w.f.quicktravel_menu
+        assert(m:GetChild("go1Route").text:find("要確認"))
+        press(w,m:GetChild("go1"))
+        assert(w.state().phase=="confirm_exit" and m:GetChild("barrack").visible==1)
+        w.click("city")
+        w.check("")
+        if choice=="change" then w.env.current_layer=3 end
+        if choice=="timeout" then w.tick(36) end
+        if choice=="queued" then w.nx.instant_cc.do_cc={cid="999",layer=2} end
+        if choice=="cancel" or choice=="close" then w.click(choice)
+        else press(w,m:GetChild("barrack")) end
+        w.tick()
+        w.check(choice=="accept" and "Barrack" or "")
+        assert((choice=="accept")==(w.state()~=nil))
+        assert(w.docs[log_path]:find("raid=name_hint"))
+    end
+end)
+
+test("a name hint with conflicting content never starts an automatic exit",function()
+    local w=raid_town(1)
+    set_content(w,"Other")
+    w.env.IsRaidMap=one
+    w.click("city")
+    w.check("")
+    assert(w.state().phase=="confirm_exit")
+    w.click("cancel")
+    w.check("")
+end)
+
+test("combat scroll in a confirmed raid requires one explicit choice",function()
+    for _,choice in ipairs({"spend","cancel","barrack","locked"}) do
+        local w=raid_town(1)
+        w.fight=1
+        w.env.IsRaidMap=one
+        w.add(scroll)
+        w.click("city")
+        assert(w.state().phase=="scroll")
+        w.check("")
+        if choice=="locked" then w.bag[scroll].isLockState=true end
+        w.click(choice=="locked" and "spend" or choice)
+        w.click("spend")
+        w.check(choice=="spend" and scroll or choice=="barrack" and "Barrack" or "")
+    end
+end)
+
+test("an interrupted item request is not followed by an exit",function()
+    local w=fixture()
+    w.enter("field")
+    w.add(stone)
+    w.click("city")
+    local deadline=w.state().deadline
+    w.env.IsRaidMap=one
+    w.click("city")
+    assert(w.state().deadline==deadline and select(5,w.state()).text:find("帰還石"))
+    w.tick(36)
+    assert(not w.state())
+    w.check(stone)
+end)
+
+test("pinned quests and ordinary maps keep their direct routes",function()
+    local w=fixture()
+    pin(w)
+    w.enter("Raid_Example")
+    set_content(w,"Raid")
+    w.click("star")
+    w.check("quest2")
+    local field=fixture()
+    field.enter("field")
+    set_content(field,"Normal")
+    field.add(stone)
+    field.click("city")
+    field.check(stone)
+end)
+
+test("reopening the settings restores only available zoom controls",function()
+    for _,size in ipairs({100,115,130}) do
+        local w=fixture(nil,true)
+        w.docs[path.."layout.json"]='{"ui_scale":'..size..'}'
+        w.load()
+        w.tick()
+        for i=1,2 do
+            w.click("settings")
+            local m=w.f.quicktravel_menu
+            local minus,plus,close=m:GetChild("smaller"),m:GetChild("larger"),m:GetChild("close")
+            assert(minus.visible==(size==100 and 0 or 1) and plus.visible==(size==130 and 0 or 1))
+            assert(minus.x==math.floor(290*size/100+0.5) and plus.x==math.floor(321*size/100+0.5))
+            assert(close.x==math.floor(353*size/100+0.5))
+            w.click("close")
+        end
+        w.check("")
+    end
 end)
 
 print("PASS QuickTravel "..count.." cases • "..(native and "client Lua" or "mock")..(nexus and " + Instant CC" or ""))
