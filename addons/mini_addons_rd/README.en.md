@@ -11,7 +11,7 @@ Customize the Tree of Savior interface and common actions with 49 options across
 ## Installation and updates
 
 1. Exit the game. Move the IPFs for **the original Mini Addons** and **Nexus Addons P** out of `data/`. Keep their settings. You can leave New Nexus Addons in place.
-2. In **Addon Manager**, search for **Mini Addons RD** and install or update it. For a manual installation, move any older RD IPF out of `data/`, then download `mini_addons_rd-v1.0.0-manual.zip` from [Releases](https://github.com/rinodrops/TOSAddon/releases). Merge `data/` and `addons/` into the matching game folders. Leave `source/` in the archive.
+2. In **Addon Manager**, search for **Mini Addons RD** and install or update it. For a manual installation, move any older RD IPF out of `data/`, then download `mini_addons_rd-v1.0.1-manual.zip` from [Releases](https://github.com/rinodrops/TOSAddon/releases). Merge `data/` and `addons/` into the matching game folders. Leave `source/` in the archive.
 3. After logging in, click **Mini RD** on the left. Drag the two lines on its left edge to move it. If RD finds old settings, follow the steps below or choose **Start fresh**.
 
 Choose **Start fresh** to begin with every feature off. RD updates keep your settings, so you can skip the import. RD uses the game’s `json_imc.lua` to save settings. If you install only the IPF, also create `addons/mini_addons_rd/`.
@@ -39,6 +39,8 @@ To transfer only your party buff settings, select the source and choose **Party 
 | Kept on this account | Display language, window sizes and positions, pause state, per-character auto-cast preferences, last Velnice floor and town music. |
 
 ## General settings
+
+The inventory and character window cover the **Mini RD** button and settings panel where they overlap, just as they do the channel window.
 
 The active tab is underlined. Use the switch on the right to turn an option on or off. Click any option marked **›** to see its settings. Hover over an amber **ON** to see why an option is waiting or suspended. For **Unavailable**, switch the option off and back on to retry.
 

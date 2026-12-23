@@ -13,7 +13,7 @@ Mini Addons RD로 트리 오브 세이비어의 화면 표시와 조작 방식�
 ## 설치 및 업데이트
 
 1. 게임을 종료합니다. **기존 Mini Addons**와 **Nexus Addons P**의 IPF를 `data/` 폴더 밖으로 옮겨 보관하세요. 설정 폴더는 그대로 둡니다. New Nexus Addons는 계속 사용할 수 있습니다.
-2. **Addon Manager**에서 **Mini Addons RD**를 검색하여 설치하거나 업데이트하세요. 수동 설치 시에는 이전 RD의 IPF를 `data/` 밖으로 옮긴 뒤 [Releases](https://github.com/rinodrops/TOSAddon/releases)에서 `mini_addons_rd-v1.0.0-manual.zip`을 받으세요. 압축을 풀고 `data/`와 `addons/`의 내용을 게임 폴더 안의 같은 이름의 폴더에 각각 복사합니다. `source/`는 복사하지 않아도 됩니다.
+2. **Addon Manager**에서 **Mini Addons RD**를 검색하여 설치하거나 업데이트하세요. 수동 설치 시에는 이전 RD의 IPF를 `data/` 밖으로 옮긴 뒤 [Releases](https://github.com/rinodrops/TOSAddon/releases)에서 `mini_addons_rd-v1.0.1-manual.zip`을 받으세요. 압축을 풀고 `data/`와 `addons/`의 내용을 게임 폴더 안의 같은 이름의 폴더에 각각 복사합니다. `source/`는 복사하지 않아도 됩니다.
 3. 접속 후 화면 왼쪽의 **Mini RD**를 누릅니다. 버튼 왼쪽의 두 줄을 끌어 위치를 옮길 수 있습니다. 이전 설정이 발견되면 아래 방법으로 가져오거나 **새로 시작**을 선택하세요.
 
 **새로 시작**을 선택하면 모든 기능이 꺼져 있습니다. RD를 업데이트하면 기존 설정이 유지되므로 다시 가져올 필요가 없습니다. 설정 저장에는 게임에 포함된 `json_imc.lua`를 사용합니다. IPF만 설치한다면 `addons/mini_addons_rd/` 폴더도 만드세요.
@@ -43,6 +43,8 @@ Mini Addons RD로 트리 오브 세이비어의 화면 표시와 조작 방식�
 <a name="general-settings"></a>
 
 ## 공통 설정
+
+인벤토리나 캐릭터 정보 창을 열면 채널 창과 마찬가지로 **Mini RD** 버튼과 설정 패널도 겹치는 부분이 해당 창 뒤로 가려집니다.
 
 선택한 탭 아래에 밑줄이 나타납니다. 오른쪽 스위치를 눌러 기능을 켜거나 끕니다. **›** 표시가 있는 항목은 이름을 누르면 세부 설정이 열립니다. 주황색 **ON**에 커서를 올리면 대기 또는 충돌 원인을 확인할 수 있습니다. **사용 불가**로 나오면 껐다가 다시 켜서 재시도하세요.
 

@@ -9,7 +9,7 @@ const { open } = require('../../../tools/ipf.cjs');
 
 const id = 'mini_addons_rd';
 const { addon, files, prefix, manual } = build(id);
-assert.equal(path.basename(manual), '_mini_addons_rd-💧-v1.0.0.ipf');
+assert.equal(path.basename(manual), '_mini_addons_rd-💧-v1.0.1.ipf');
 assert.equal(files.size, 2);
 const source = files.get(prefix + id + '.lua')().toString();
 assert(source.includes(`"Mini Addons RD   ${addon.fileVersion}"`));
@@ -41,6 +41,7 @@ assert.doesNotMatch(source, /ReqSoloDungeon(?:Ranking|Reward\s*\()|SOLODUNGEON_S
 assert.doesNotMatch(source, /RequestBidFieldBossWorldEvent|GODPROTECTION_AUTO_START|world\.Leave|control\.Dialog(?:Item)?Select\s*\(\s*\d|session\.SetSelectDlgList/);
 assert.doesNotMatch(source, /RequestAcceptAbsoluteRewardAll|RequestAccpetClassRankingReward/);
 const xml = files.get(prefix + id + '.xml')().toString();
+require('../../../tools/test_hud_layers.cjs').assertHudLayer(xml, process.argv[2]);
 assert.match(xml, /<richtext name="grip"/);
 assert.match(xml, /<timer name="refresh"/);
 assert.match(xml, /LBtnUpScp="MINI_ADDONS_RD_PANEL"/);
