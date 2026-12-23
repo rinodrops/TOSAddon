@@ -12,6 +12,8 @@ assert.equal(files.size, 2);
 for (const [name, read] of files) assert.deepEqual(read(), built.files.get(name)());
 const xml = files.get(built.prefix + 'quicktravel.xml')().toString();
 const src = files.get(built.prefix + 'quicktravel.lua')().toString();
+assert.match(xml, /<layer layerlevel="92"/);
+assert.doesNotMatch(xml, /topmostlayer/);
 assert.match(xml, /<timer name="refresh"/);
 assert.doesNotMatch(src, /packet\.|movie\.|item\.UseByGUID|RUN_GAMEEXIT_TIMER\(|RunGameExitTimer\(|RequestForceReturn|ReqReturn\(|SetUserValue\("EXIT_TYPE"|quicktravelprobe/i);
 const quote = s => {
@@ -33,17 +35,29 @@ if (game) {
     }
   };
   read(417421,'addon.ipf/questinfoset_2/questinfoset_2.lua','SCR_QUEST_CHECK_Q GET_QUESTINFO_PC_FID QUESTION_QUEST_WARP');
-  read(417421,'shared.ipf/script/SCR_QUESTPROGRESS_CHECK.lua','GET_QUEST_NPC_STATE');
+  read(418851,'shared.ipf/script/SCR_QUESTPROGRESS_CHECK.lua','GET_QUEST_NPC_STATE');
   read(417723,'ui.ipf/fixframe/apps/apps.lua','APPS_TRY_MOVE_BARRACK APPS_TRY_LEAVE');
   read(417421,'addon.ipf/gameexitpopup/gameexitpopup.lua','RUN_GAMEEXIT_TIMER GAMEEXIT_TIMER_CANCEL ON_GAMEEXIT_TIMER_END');
   read(0,'addon.ipf/expireditem_alert/expireditem_alert.lua','EXPIREDITEM_ALERT_CANCEL_BTN EXPIREDITEM_ALERT_OK_BTN');
-  read(417723,'ui.ipf/uiscp/base.lua','INV_ICON_USE');
+  read(418851,'ui.ipf/uiscp/base.lua','INV_ICON_USE');
   read(417421,'addon.ipf/guildEventSelect/guildEventSelect.lua','MOVE_GUILD_EVENT_RUN');
   read(417723,'addon.ipf/channel/channel.lua','SELECT_ZONE_MOVE_CHANNEL');
-  const nx = path.join(game,'data','_new_nexus_addons-⛄-v1.3.3.ipf');
-  if (fs.existsSync(nx)) {
-    const lua = open(nx).files.get('addon_d.ipf/_nexus_addons/_nexus_addons.lua')().toString();
-    input.push('nexus = '+quote(lua.match(/^function Instant_cc_do_cc\([^]*?^end\b/m)[0]));
+  const data = path.join(game, 'data');
+  const installed = fs.readdirSync(data).filter(name => /^_new_nexus_addons-.*-v[\d.]+\.ipf$/i.test(name));
+  assert(installed.length <= 1, 'Multiple New Nexus Addons packages');
+  if (installed.length) {
+    const lua = open(path.join(data, installed[0])).files.get('addon_d.ipf/_nexus_addons/_nexus_addons.lua')().toString();
+    const cc = ['Instant_cc_do_cc', 'Instant_cc_BARRACK_START_FRAME_OPEN', 'Instant_cc_start',
+      'Instant_cc_to_game', 'Indun_list_viewer_CHECK_ALERT', 'Indun_list_viewer_EXPIREDITEM_ALERT_OK_BTN'];
+    const funcs = cc.map(name => {
+      const found = lua.match(new RegExp('^function '+name+'\\([^]*?^end\\b', 'm'));
+      assert(found, name);
+      return found[0];
+    });
+    input.push('nexus = '+quote(funcs.join('\n')));
+    console.log('Testing ' + installed[0]);
+  } else {
+    console.log('New Nexus Addons absent. Using a mock for Instant CC.');
   }
   input.push('native = '+quote(helpers.join('\n')));
   input.push('codec = assert(loadstring('+quote(fs.readFileSync(path.join(game,'release/lua/json_imc.lua'),'utf8').replace(/^\uFEFF/,''))+'))()');

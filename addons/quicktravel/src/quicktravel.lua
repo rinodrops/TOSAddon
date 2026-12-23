@@ -1,4 +1,4 @@
--- QuickTravel 0.1.0. Only explicit input creates a trip.
+-- QuickTravel 0.2.0. Only explicit input creates a trip.
 local root = "../addons/quicktravel/"
 local towns = {"c_Klaipe", "c_orsha", "c_fedimian"}
 local items = {
@@ -16,6 +16,7 @@ local trip, menu, notice, paused, boot, last_click, last_settings
 local reports={}
 local events, inventory_dirty, needs_draw = {}, true, true
 local serial, exit_until = 0, 0
+local pressed, hover, retry_at, failures = nil, nil, 0, 0
 local function t(ja, en) return jp and ja or en end
 local function now() return imcTime.GetAppTime() end
 local function note(text, seconds)
@@ -39,8 +40,9 @@ local function snapshot()
     local me = session.GetMySession()
     local cid = me and tostring(me:GetCID())
     local map, ch = session.GetMapName(), tonumber(session.loginInfo.GetChannel())
-    if not cid or not cid:match("^%d+$") or cid == "0" or not map or map == "None"
-        or not map:match("^[%w_%-]+$") or not ch or ch < 0 or ch % 1 ~= 0 then return end
+    if not cid or not cid:match("^%d+$") or cid=="0" then return nil,"no_session" end
+    if not map or map=="None" or not map:match("^[%w_%-]+$") then return nil,"no_map" end
+    if not ch or ch<0 or ch%1~=0 then return nil,"no_channel",{map=map} end
     return {cid=cid, map=map, ch=ch}
 end
 local function nexus()
@@ -66,23 +68,27 @@ end
 local function layer_for(nx, cid)
     -- Require the live barrack layer and the matching Nexus roster entry to agree.
     local layer = tonumber(_G["current_layer"])
-    if not layer or layer < 1 or layer % 1 ~= 0 or not nx or not nx.instant_cc
-        or layer ~= tonumber(nx.instant_cc.layer) then return end
+    if not layer or layer < 1 or layer % 1 ~= 0 then return nil,"no_layer" end
+    if not nx or not nx.instant_cc or layer ~= tonumber(nx.instant_cc.layer) then
+        return nil,"layer_mismatch"
+    end
     local roster = nx.instant_cc_settings and nx.instant_cc_settings.characters
     for _, pc in pairs(roster or {}) do
         if tostring(pc.cid) == cid and tonumber(pc.layer) == layer then return layer end
     end
+    return nil,"roster_mismatch"
 end
 local function native_layer(cid)
     -- The client account lists the current layer, even without a Nexus character cache.
     local layer = tonumber(_G.current_layer)
-    if not layer or layer < 1 or layer % 1 ~= 0 then return end
+    if not layer or layer < 1 or layer % 1 ~= 0 then return nil,"no_layer" end
     local account = session.barrack.GetMyAccount()
-    if not account then return end
+    if not account then return nil,"no_account" end
     for i = 0, account:GetPCCount()-1 do
         local pc = account:GetPCByIndex(i)
         if pc and tostring(pc:GetCID()) == cid then return layer end
     end
+    return nil,"roster_mismatch"
 end
 
 local function read(file)
@@ -112,7 +118,7 @@ end
 
 -- A reload can display an interrupted trip, but can never authorize an action.
 local function report(j,active)
-    reports[j.cid]=active and {goal=j.target,at=os.time()} or {}
+    reports[j.cid]=active and {goal=j.target,at=os.time(),attempt=j.number} or {}
 end
 local function flush_reports()
     for cid,value in pairs(reports) do
@@ -125,9 +131,15 @@ local function flush_reports()
     end
 end
 
+local function read_layout()
+    local l=read("layout.json")
+    local size=tonumber(l.ui_scale)
+    layout={x=tonumber(l.x) or 16,y=tonumber(l.y) or 378,lock=l.lock==true,
+        ui_scale=(size==100 or size==130) and size or 115}
+    if type(l.log)=="boolean" then layout.log=l.log end
+end
 local function config(cid)
-    local l = read("layout.json")
-    layout = {x=tonumber(l.x) or 16, y=tonumber(l.y) or 378, lock=l.lock==true}
+    read_layout()
     local p = read(cid..".json")
     prefs = {home=town(p.home) and p.home or towns[1], pins={}, channels={}, log=p.log==true,
         star=p.star~=false, city=p.city~=false, guild=p.guild==true}
@@ -148,28 +160,46 @@ local function config(cid)
     if prefs.pins[p.default] then prefs.default=p.default end
 end
 
--- Queue plain, non-identifying fields. No file access on the click path.
-local function trace(event, detail)
-    if not prefs or not prefs.log then return end
-    local j = trip or {}
-    local s = location or {}
-    local elapsed = math.floor(1000 * (now() - (j.start or now())) + 0.5)
-    local row = string.format("%d id=%d ms=%d event=%s map=%s ch=%d goal=%s route=%s requests=%d %s\n",
-        os.time(), j.number or 0, elapsed, event, s.map or "-", (s.ch or -1)+1,
-        j.key or "-", j.route or "-", j.count or 0, detail or "")
+local function logging()
+    if layout and layout.log~=nil then return layout.log end
+    return prefs and prefs.log==true
+end
+
+-- Only an explicit travel action or a recent interruption can own a journal entry.
+local function trace(event,detail,attempt)
+    local j=attempt or trip
+    if not j or not logging() then return end
+    local s=j.snapshot or location or {}
+    local elapsed=math.max(0,math.floor(1000*(now()-(j.start or now()))+0.5))
+    local target=tostring(j.target or "-"):match("^[%w_%-]+$") or "-"
+    local row=string.format("%d id=%s ms=%d event=%s map=%s ch=%d goal=%s target=%s route=%s requests=%d phase=%s %s\n",
+        os.time(),j.number or "-",elapsed,event,s.map or "-",(s.ch or -1)+1,j.key or "-",target,
+        j.route or "-",j.count or 0,j.phase or "input",detail or "")
     events[#events+1]=row
 end
-local function flush()
-    flush_reports()
-    if #events==0 then return end
-    local lines=events
-    events={}
+local function append_log()
     local f=io.open(root.."travel.log","a")
-    if f then
-        local ok=f:write(table.concat(lines))
-        if f:close() and ok then return end
+    if not f then return false end
+    local ok,written=pcall(f.write,f,table.concat(events))
+    return f:close() and ok and written
+end
+local function flush(force)
+    -- A broken journal must never abort a client callback or retry a travel request.
+    if next(reports) then pcall(flush_reports) end
+    if #events==0 or (not force and now()<retry_at and #events<128) then return end
+    local ok,written=pcall(append_log)
+    if ok and written then
+        events,failures,retry_at={},0,0
+    else
+        failures=failures+1
+        retry_at=now()+1
+        if failures>=3 or #events>=128 then
+            events,failures,retry_at={},0,0
+            local message=t("移動ログを保存できません","Cannot save travel log")
+            note(message,6)
+            if ui.SysMsg then pcall(ui.SysMsg,message) end
+        end
     end
-    note(t("診断ログを保存できません","Cannot save diagnostics"))
 end
 
 local function quest_key(id) return "q"..id end
@@ -345,8 +375,11 @@ local function battle()
     if pc then return tonumber(IsBattleState(pc)) end
 end
 local function busy()
-    return ui.CheckHoldedUI()==true or (BEING_TRADING_STATE and BEING_TRADING_STATE()==true)
-        or visible("expireditem_alert") or visible("gameexitpopup") or now()<exit_until or queued()
+    if queued() then return "cc_pending" end
+    if ui.CheckHoldedUI()==true then return "ui_held" end
+    if BEING_TRADING_STATE and BEING_TRADING_STATE()==true then return "trading" end
+    if visible("expireditem_alert") then return "warning_open" end
+    if visible("gameexitpopup") or now()<exit_until then return "exit_pending" end
 end
 local function warp_flags(s,pc)
     local map=GetClass("Map",s.map)
@@ -365,11 +398,17 @@ local function warp_flags(s,pc)
     return quest,bag
 end
 local function provider(cid)
-    if queued() or type(RUN_GAMEEXIT_TIMER)~="function" or type(BARRACK_START_FRAME_OPEN)~="function" then return end
+    if queued() then return nil,nil,"cc_pending" end
+    if type(RUN_GAMEEXIT_TIMER)~="function" or type(BARRACK_START_FRAME_OPEN)~="function" then
+        return nil,nil,"missing_exit_api"
+    end
     local mode,nx=cc_info()
     if mode=="ON" then return mode,layer_for(nx,cid) end
-    if (mode=="OFF" or mode=="--") and type(APPS_TRY_MOVE_BARRACK)=="function"
-        and type(BARRACK_TO_GAME)=="function" then return mode,native_layer(cid) end
+    if mode=="?" then return mode,nil,"unknown_cc" end
+    if type(APPS_TRY_MOVE_BARRACK)~="function" or type(BARRACK_TO_GAME)~="function" then
+        return mode,nil,"missing_native_api"
+    end
+    return mode,native_layer(cid)
 end
 
 -- A normal field usually resumes in place. Do not log out just because a
@@ -377,11 +416,13 @@ end
 local function exit_candidate(map)
     if town(map) then return false end
     local world_info=session.world
-    return session.IsWarpDisabledRaidMap() or (session.IsMissionMap and session.IsMissionMap())
-        or (world_info and world_info.IsDungeon and world_info.IsDungeon())
-        or (world_info and world_info.IsIntegrateIndunServer and world_info.IsIntegrateIndunServer())
-        or (IsRaidField and IsRaidField()==1) or (IsRaidMap and IsRaidMap()==1)
-        or session.IsAutoChallengeMap() or session.IsSoloChallengeMap()
+    if session.IsWarpDisabledRaidMap() then return "warp_disabled" end
+    if session.IsMissionMap and session.IsMissionMap() then return "mission" end
+    if world_info and world_info.IsDungeon and world_info.IsDungeon() then return "dungeon" end
+    if world_info and world_info.IsIntegrateIndunServer and world_info.IsIntegrateIndunServer() then return "indun" end
+    if IsRaidField and IsRaidField()==1 then return "raid_field" end
+    if IsRaidMap and IsRaidMap()==1 then return "raid_map" end
+    if session.IsAutoChallengeMap() or session.IsSoloChallengeMap() then return "challenge" end
 end
 local function guild_list()
     local out = {}
@@ -446,7 +487,11 @@ local function route(j,s,preview)
         j.point=row
     end
     if at_goal(s,j) then return "arrived" end
-    if busy() then return "busy" end
+    local reason=busy()
+    if reason then
+        if not preview then trace("blocked","reason="..reason) end
+        return "busy"
+    end
     if j.event then
         if guild_allowed(j) and type(MOVE_GUILD_EVENT_RUN)=="function" then return "meeting" end
         return "blocked"
@@ -455,10 +500,12 @@ local function route(j,s,preview)
     local fight=battle()
     if not preview then
         trace("availability","quest_allowed="..tostring(q_ok).." items_allowed="..tostring(item_ok)
-            .." indexed="..tostring(cache.complete).." onward="..tostring(j.returned==true))
+            .." indexed="..tostring(cache.complete).." onward="..tostring(j.returned==true)
+            .." cc="..cc_info().." battle="..tostring(fight).." inventory_pending="..tostring(inventory_dirty))
     end
     if j.force then
-        local mode,layer=provider(s.cid)
+        local mode,layer,why=provider(s.cid)
+        if not preview then trace("forced_exit","selector="..(why or "ready")) end
         if layer then return "barrack",mode,layer end
         return "unavailable"
     end
@@ -485,12 +532,12 @@ local function route(j,s,preview)
     if q_ok and not j.point and (not cache.complete or next(cache.pending) or cache.reconcile) then
         return "loading"
     end
-    local mode,layer
+    local mode,layer,why
     local can_exit=not j.returned and exit_candidate(s.map)
-    if can_exit then mode,layer=provider(s.cid) end
+    if can_exit then mode,layer,why=provider(s.cid) end
     if not preview then
-        trace("fallback","can_exit="..tostring(not not can_exit).." selector="..tostring(layer~=nil)
-            .." scroll="..tostring(scroll~=nil))
+        trace("fallback","can_exit="..tostring(not not can_exit).." map_kind="..(can_exit or "none")
+            .." selector="..(why or (layer and "ready" or "skipped")).." scroll="..tostring(scroll~=nil))
     end
     if scroll and (fight==1 or not layer) then return "scroll",scroll,layer end
     if layer then return "barrack",mode,layer end
@@ -509,7 +556,7 @@ local function description(route)
     return words[route] or t("未確認","Unknown")
 end
 local function close()
-    menu=nil
+    menu,hover,pressed=nil,nil,nil
     local f=ui.GetFrame("quicktravel_menu")
     if f then f:ShowWindow(0) end
 end
@@ -556,11 +603,20 @@ end
 
 -- The active request is memory-only. A warning can delay the native timer.
 local function valid_cc(j)
-    if j~=trip or now()>j.deadline or cc_info()~=j.mode then return false end
-    if j.mode~="ON" then return not queued() end
-    local nx=nexus()
-    local r=nx and nx.instant_cc and nx.instant_cc.do_cc
-    return r and tostring(r.cid)==j.cid and tonumber(r.layer)==j.layer
+    local reason
+    if j~=trip or now()>j.deadline then reason="expired"
+    elseif cc_info()~=j.mode then reason="cc_changed"
+    elseif j.mode~="ON" then
+        if queued() then reason="cc_pending" end
+    else
+        local nx=nexus()
+        local r=nx and nx.instant_cc and nx.instant_cc.do_cc
+        if not r then reason="reservation_missing"
+        elseif tostring(r.cid)~=j.cid then reason="character_mismatch"
+        elseif tonumber(r.layer)~=j.layer then reason="layer_mismatch" end
+    end
+    if reason then trace("cc_invalid","reason="..reason) end
+    return not reason
 end
 local function select_character()
     local j=trip
@@ -590,6 +646,7 @@ local function select_character()
     restore(j)
     j.phase,j.deadline="return",now()+150
     trace("game_start_request")
+    flush(true)
     BARRACK_TO_GAME()
     return 0
 end
@@ -609,6 +666,7 @@ local function opened(j)
         j.phase,j.deadline="select",now()+35
         f:RunUpdateScript("QUICKTRAVEL_SELECT",0.2)
     end
+    flush(true)
 end
 local function exit_event(j,msg,reason,value)
     if not j or j.phase~="exit" or not j.timer then return end
@@ -625,6 +683,7 @@ local function exit_event(j,msg,reason,value)
     if msg=="GAMEEXIT_TIMER_END" then
         trace("exit_end","type=Barrack battle="..fight)
         j.phase,j.deadline="leaving",now()+35
+        flush(true)
         note(t("バラックへ移動中","Leaving for barrack"))
         return
     end
@@ -668,16 +727,19 @@ local function timer_sent(j)
 end
 local function cancel_exit()
     stop("exit_canceled")
+    flush(true)
 end
 local function confirm_warning(j)
     j.confirming=j.warning and current(j)~=nil
+    trace("warning_confirm","valid="..tostring(j.confirming==true))
 end
 local function end_warning(j)
     j.confirming=false
 end
 local function depart(j,mode,layer)
-    local actual,floor=provider(j.cid)
+    local actual,floor,why=provider(j.cid)
     if actual~=mode or not layer or floor~=layer or not current(j) or busy() then
+        trace("provider_recheck","reason="..(why or busy() or "state_changed"))
         stop("provider_changed")
         return
     end
@@ -689,7 +751,7 @@ local function depart(j,mode,layer)
     observe(j,"Indun_list_viewer_EXPIREDITEM_ALERT_OK_BTN",confirm_warning,end_warning)
     observe(j,"BARRACK_START_FRAME_OPEN",nil,opened)
     mark_request(j,"barrack")
-    trace("provider","cc="..mode)
+    trace("provider","cc="..mode.." layer="..layer)
     note(t("退場待ち","Waiting for departure"),35)
     j.dispatch=true
     if mode=="ON" then
@@ -700,9 +762,9 @@ local function depart(j,mode,layer)
     j.dispatch=false
     if j==trip and not j.timer then
         j.warning=visible("expireditem_alert")
-        if not j.warning then stop("exit_not_started") end
+        if j.warning then trace("warning_open") else stop("exit_not_started") end
     end
-    if j==trip then flush_reports() end
+    flush(true)
 end
 
 local function move_channel(j)
@@ -721,6 +783,7 @@ end
 local function arrived(j,s)
     trace("arrived","same=true")
     local ch=j.event and 1 or prefs.channels[j.key]
+    trace("arrival_channel","wanted="..tostring(ch or "none").." battle="..tostring(battle()))
     if not ch or s.ch==ch-1 or battle()~=0 then
         finish("done",t("到着　","Arrived  ")..map_text(s.map).."  "..(s.ch+1).."ch")
         return
@@ -823,25 +886,43 @@ local function make_job(key,s,entry)
         point=point,event=entry and entry.id,cid=s.cid,from=s.map,ch=s.ch,
         expected=previous,start=now(),count=0}
 end
-local function start(key,entry,force)
-    local s=snapshot()
-    if paused or boot or not s or s.cid~=owner or trip or not location
-        or location.map~=s.map or location.ch~=s.ch then return end
-    local j=make_job(key,s,entry)
-    if not j then return end
+local function start(key,source,ignored)
+    local s,missing,partial=snapshot()
     serial=serial+1
-    trip,j.number,j.force=j,serial,force
+    local entry=source=="list" and menu and menu.entries and menu.entries[key]
+    local id=string.format("%d-%d-%d",os.time(),math.floor(now()*1000),serial)
+    local valid=items[key] or key:match("^[qg]%d+$")
+    local j={key=valid and key or "-",number=id,start=now(),snapshot=s or partial or {}}
+    if not ignored then
+        if trip then ignored="active_trip"
+        elseif paused or boot or not owner then ignored="loading"
+        elseif not s then ignored=missing
+        elseif s.cid~=owner then ignored="character_changed"
+        elseif not location or location.map~=s.map or location.ch~=s.ch then ignored="location_changed"
+        elseif source=="list" and not entry then ignored="stale_row"
+        elseif source=="diagnostic" and not (menu and menu.kind=="diag" and items[key]) then ignored="stale_test" end
+    end
+    local job=not ignored and make_job(key,s,type(entry)=="table" and entry or nil)
+    local pin=prefs and prefs.pins[key]
+    j.target=job and job.target or items[key] and key or pin and pin.map
+    trace("click","source="..source.." cc="..cc_info().." battle="..tostring(s and not paused and battle() or "-"),j)
+    if not job then
+        trace("ignored","reason="..(ignored or "invalid_target"),j)
+        return
+    end
+    trip,job.number,job.force=job,id,source=="diagnostic"
     close()
-    trace("click","battle="..tostring(battle()))
-    dispatch(j,s)
+    dispatch(job,s)
 end
 
 local function resume(j,s)
     if j.cid~=s.cid or cc_info()~=j.mode or queued() or s.map==j.from then
+        trace("return_check","cc="..cc_info().." pending="..tostring(not not queued())
+            .." same_map="..tostring(s.map==j.from).." same_character="..tostring(j.cid==s.cid))
         stop("return_mismatch")
         return
     end
-    trace("returned","same=true")
+    trace("returned","same=true expected="..(j.expected or "-"))
     j.from,j.ch,j.returned,j.force=s.map,s.ch,true,false
     if s.map~=j.expected and not at_goal(s,j) then
         finish("unknown_return",map_text(s.map).." → "..map_text(j.target)..t("　再度選択してください"," • select again"),8)
@@ -858,7 +939,7 @@ local function frame(name,interactive)
     f:SetSkinName("None")
     f:SetTitleBarSkin("None")
     f:SetGravity(ui.LEFT,ui.TOP)
-    f:SetLayerLevel(interactive and 103 or 102)
+    f:SetLayerLevel(93)
     f:EnableMove(0)
     f:EnableHitTest(interactive and 1 or 0)
     f:EnableHittestFrame(interactive and 1 or 0)
@@ -871,7 +952,10 @@ local function place(c,x,y,w,h)
     c:SetMargin(x,y,0,0)
     c:SetOffset(x,y)
 end
+local function px(n) return math.floor(n*layout.ui_scale/100+0.5) end
 local function control_at(f,kind,key,x,y,w,h)
+    w,h=px(x+w)-px(x),px(y+h)-px(y)
+    x,y=px(x),px(y)
     local c=f:CreateOrGetControl(kind,key,x,y,w,h)
     AUTO_CAST(c)
     place(c,x,y,w,h)
@@ -886,19 +970,52 @@ local function background(f)
     bg:SetSkinName("blackbox_op_50")
     return bg
 end
-local function label(f,key,x,y,w,text,color)
+local function label(f,key,x,y,w,text,color,size)
     local c=control_at(f,"richtext",key,x,y,w,18)
     c:EnableHitTest(0)
-    c:SetText("{ol}{s12}{#"..(color or "FFFFFF").."}"..text)
-    c:AdjustFontSizeByWidth(w)
+    c:SetText("{ol}{s"..px(size or 13).."}{#"..(color or "FFFFFF").."}"..text)
+    c:AdjustFontSizeByWidth(px(w))
+end
+local function bind(c,action)
+    c:SetEventScript(ui.LBUTTONUP,"QUICKTRAVEL_CLICK")
+    c:SetEventScriptArgString(ui.LBUTTONUP,action)
+    c:SetEventScript(ui.LBUTTONDOWN,"QUICKTRAVEL_PRESS")
+    c:SetEventScriptArgString(ui.LBUTTONDOWN,action)
+    return c
 end
 local function button(f,key,x,y,w,text,action,color)
     local b=control_at(f,"button",key,x,y,w,24)
     b:SetSkinName("test_gray_button")
-    b:SetText("{ol}{s12}{#"..(color or "FFFFFF").."}"..text)
-    b:SetEventScript(ui.LBUTTONUP,"QUICKTRAVEL_CLICK")
-    b:SetEventScriptArgString(ui.LBUTTONUP,action)
-    return b
+    b:SetText("{ol}{s"..px(12).."}{#"..(color or "FFFFFF").."}"..text)
+    return bind(b,action)
+end
+local function icon(f,key,x,y,w,image,fallback,action,tip)
+    local b=control_at(f,"button",key,x,y,w,w)
+    b:SetSkinName("None")
+    local exists=ui.IsImageExist and ui.IsImageExist(image)
+    local n=px(w-6)
+    if not exists or exists==0 then
+        b:SetText("{ol}{s"..px(15).."}"..fallback)
+    else
+        b:SetText("{img "..image.." "..n.." "..n.."}")
+    end
+    b:SetTextTooltip(tip)
+    return bind(b,action)
+end
+function QUICKTRAVEL_ROW_TONE(_,c,tone)
+    c:SetColorTone(tone)
+end
+local function row_at(f,key,x,y,w,h,action)
+    local c=control_at(f,"picture",key,x,y,w,h)
+    c:SetEnableStretch(1)
+    c:SetImage("fullwhite")
+    c:SetColorTone("00000000")
+    c:EnableHitTest(1)
+    c:SetEventScript(ui.MOUSEON,"QUICKTRAVEL_ROW_TONE")
+    c:SetEventScriptArgString(ui.MOUSEON,"FF756542")
+    c:SetEventScript(ui.MOUSEOFF,"QUICKTRAVEL_ROW_TONE")
+    c:SetEventScriptArgString(ui.MOUSEOFF,"00000000")
+    return bind(c,action)
 end
 local function bounds()
     local w,h=ui.GetClientInitialWidth(),ui.GetClientInitialHeight()
@@ -909,33 +1026,55 @@ local function bounds()
     return w,h
 end
 local function clamp(x,limit) return math.max(0,math.min(math.floor(x),limit)) end
-local function anchor(f,bg,w,h,above)
+local function anchor(f,bg,w,h,status)
+    w,h=px(w),px(h)
     local width,height=bounds()
-    local y=bar:GetY()
-    if (above and y>=h+3) or y+h+28>height then y=y-h-2 else y=y+28 end
+    local above,below=bar:GetY(),bar:GetY()+bar:GetHeight()
+    local x=clamp(bar:GetX(),width-w)
+    local y=below
+    if not status and menu and menu.zoom_right then
+        x=clamp(menu.zoom_right-w,width-w)
+    end
+    if status then
+        local panel=menu and ui.GetFrame("quicktravel_menu")
+        if panel and panel:IsVisible()==1 then
+            if panel:GetY()>=below then below=panel:GetY()+panel:GetHeight()
+            else above=panel:GetY() end
+        end
+        y=above>=h and above-h or below
+    elseif below+h>height and above>height-below then
+        y=above-h
+    end
     f:Resize(w,h)
     place(bg,0,0,w,h)
-    f:SetPos(clamp(bar:GetX(),width-w),clamp(y,height-h))
+    f:SetPos(x,clamp(y,height-h))
     f:ShowWindow(1)
 end
 local function draw_bar()
     local x=16
-    for _,spec in ipairs({{"star",87,t("お気に入り","Favorites")},{"city",58,t("街","Town")},
-        {"guild",76,t("封鎖戦","Blockade")}}) do
-        local key,w=spec[1],spec[2]
+    local grip=control_at(bar,"richtext","grip",0,0,x,32)
+    grip:EnableHitTest(0)
+    grip:SetText("{ol}{s"..px(12).."}{#9adffd}||")
+    for _,spec in ipairs({
+        {"star","guild_community_favorite_clicked","★",t("お気に入り","Favorites")},
+        {"city","minimap_personal_house",t("街","T"),t("街","Town")},
+        {"guild","sysmenu_guild",t("戦","B"),t("封鎖戦","Blockade")}}) do
+        local key=spec[1]
         if prefs[key] then
-            local b=button(bar,key,x,1,w,spec[3],key,key=="star" and "FFE19B" or "D6F2FF")
+            local tip=spec[4]..t("　右クリックで設定"," • Right-click for settings")
+            local b=icon(bar,key,x,1,30,spec[2],spec[3],key,tip)
             b:SetEventScript(ui.RBUTTONDOWN,"QUICKTRAVEL_SETTINGS")
             b:SetEventScript(ui.MOUSEON,"QUICKTRAVEL_HOVER")
             b:SetEventScriptArgString(ui.MOUSEON,key)
-            x=x+w
+            x=x+30
         elseif bar:GetChild(key) then bar:GetChild(key):ShowWindow(0) end
     end
-    bar:Resize(x+1,26)
+    bar:Resize(px(x),px(32))
+    bar:SetLayerLevel(92)
     bar:EnableMove(layout.lock and 0 or 1)
     local w,h=bounds()
-    if w>=x+1 and h>=26 and mouse.IsLBtnPressed()~=1 then
-        bar:SetPos(clamp(layout.x,w-x-1),clamp(layout.y,h-26))
+    if w>=bar:GetWidth() and h>=bar:GetHeight() and mouse.IsLBtnPressed()~=1 then
+        bar:SetPos(clamp(layout.x,w-bar:GetWidth()),clamp(layout.y,h-bar:GetHeight()))
     end
     bar:ShowWindow(1)
 end
@@ -987,12 +1126,20 @@ local function draw_menu()
         label(f,"line"..y,10,y+4,w-20,text,color)
         y=y+24
     end
-    local function option(key,x,width,text,on)
-        btn(key,x,width,text.." "..(on and "ON" or "OFF"),"toggle:"..key,on and "ABFFBB" or "CFD4DA")
+    local function option(key,text,on)
+        row_at(f,key,6,y,w-12,27,"toggle:"..key)
+        label(f,key.."Label",13,y+5,w-105,text)
+        local track=control_at(f,"checkbox",key.."Switch",w-82,y+4,39,19)
+        track:SetSkinName("skillability_trait_switch")
+        track:EnableHitTest(0)
+        track:SetCheck(on and 1 or 0)
+        label(f,key.."Value",w-39,y+5,33,on and "ON" or "OFF",on and "ABFFBB" or "CFD4DA")
+        y=y+27
     end
-    local function paginate(rows)
+    local function paginate(rows,step)
         local _,height=bounds()
-        local size=math.max(2,math.min(9,math.floor((height/2-136)/27)))
+        local room=math.max(bar:GetY(),height-bar:GetY()-bar:GetHeight())*100/layout.ui_scale
+        local size=math.max(1,math.min(9,math.floor((room-y-58)/step)))
         local pages=math.max(1,math.ceil(#rows/size))
         menu.page=math.min(pages,math.max(1,menu.page or 1))
         if pages>1 then
@@ -1007,8 +1154,18 @@ local function draw_menu()
         scroll=t("呪文書の使用確認","Use a scroll?"),offer=t("集合場所に到着","At meeting map"),
         meeting=t("集合場所へ移動","Travel to meeting map"),settings=t("設定","Settings"),
         pins=t("クエストのピン留め","Pin quests"),homes=t("街の設定","Town settings"),diag=t("診断","Diagnostics")}
-    label(f,"header",10,8,w-53,"QuickTravel  0.1.0    "..headings[kind],"FFE09C")
-    button(f,"close",w-36,3,29,"X","close")
+    local settings=kind=="settings"
+    label(f,"header",10,7,w-(settings and 119 or 53),"QuickTravel  0.2.0    "..headings[kind],"FFE09C")
+    if settings then
+        local size=layout.ui_scale
+        local current=size==100 and t("小","Small") or size==130 and t("大","Large") or t("標準","Standard")
+        local tip=t("　現在のサイズ　"," • Current size  ")..current
+        local minus=icon(f,"smaller",w-99,1,28,"btn_worldmap_zoomout","−","size:down",t("縮小","Zoom out")..tip)
+        local plus=icon(f,"larger",w-68,1,28,"btn_worldmap_zoomin","+","size:up",t("拡大","Zoom in")..tip)
+        minus:SetEnable(size>100 and 1 or 0)
+        plus:SetEnable(size<130 and 1 or 0)
+    end
+    button(f,"close",w-36,3,29,"×","close")
     if kind=="scroll" then
         local row=trip.item
         line(map_text(trip.target).."    "..row.name.." × 1")
@@ -1026,18 +1183,19 @@ local function draw_menu()
     elseif kind=="settings" then
         btn("pins",8,185,t("お気に入りを編集","Edit favorites"))
         btn("homes",196,185,t("街・到着後のch","Towns and channels"))
-        y=y+32
-        line(t("表示するボタン","Visible buttons"),"ABCFEF")
-        option("star",8,143,t("お気に入り","Favorites"),prefs.star)
-        option("city",154,97,t("街","Town"),prefs.city)
-        option("guild",254,127,t("封鎖戦","Blockade"),prefs.guild)
-        y=y+30
-        option("lock",8,143,t("位置固定","Lock bar"),layout.lock)
-        option("log",154,127,t("診断ログ","Logging"),prefs.log)
-        btn("diag",284,97,t("診断","Test"))
-        y=y+30
+        y=y+31
+        line(t("表示するアイコン","Visible icons"),"ABCFEF")
+        option("star",t("お気に入り","Favorites"),prefs.star)
+        option("city",t("街","Town"),prefs.city)
+        option("guild",t("封鎖戦","Blockade"),prefs.guild)
+        line(t("全キャラクター共通","All characters"),"ABCFEF")
+        option("lock",t("位置固定","Lock bar"),layout.lock)
+        option("log",t("全キャラの移動ログ","Travel log for all characters"),logging())
+        y=y+10
         line(t("バラック復帰  ","Barrack return  ")..(cc_info()=="ON" and "Instant CC"
             or cc_info()=="?" and t("不明","Unknown") or t("内蔵","Built-in")))
+        btn("diag",8,w-16,t("帰還テスト（実際に退場）","Test return (leaves the map)"),nil,"FFE4A3")
+        y=y+27
     elseif kind=="diag" then
         line(t("選んだ街までバラック経由で移動します。","Return via the barrack to the selected town."),"FFE09C")
         line(t("実際に退場します。","This exits the current map."))
@@ -1053,26 +1211,27 @@ local function draw_menu()
         line(pins and t("＋ ピン留め　− 解除　更新 変更先を承認","Pin (+), remove (-), or accept a new target (Update)")
             or t("既定の街と到着後のチャンネル","Default town and arrival channel"),"C4DAEA")
         line(t("ch − は変更なし。右クリックで逆順","ch − keeps the channel. Right-click to go back."),"C4DAEA")
-        local a,b=paginate(rows)
+        local a,b=paginate(rows,27)
         if #rows==0 then line(cache.complete and t("候補なし","No destinations") or description("loading")) end
         for i=a,b do
+            local slot=i-a+1
             local key=rows[i]
             local pin=prefs.pins[key]
             local row=cache.rows[key]
             local changed=pins and pin and row and not same(pin,row)
             local chosen=key==(pins and prefs.default or prefs.home)
             if pins then
-                btn("pin"..i,6,28,pin and "-" or "+","pin:"..key)
+                btn("pin"..slot,6,28,pin and "-" or "+","pin:"..key)
             end
             local left=pins and 39 or 10
-            label(f,"target"..i,left,y+4,262-left,pins and row_text(key) or map_text(key),
+            label(f,"target"..slot,left,y+4,262-left,pins and row_text(key) or map_text(key),
                 pins and not row and "B9B9B9" or changed and "FFD398" or "FFFFFF")
             if not pins or (pin and row) then
                 if changed then
-                    btn("review"..i,267,113,t("更新","Update"),"review:"..key,"FFDE9A")
+                    btn("review"..slot,267,113,t("更新","Update"),"review:"..key,"FFDE9A")
                 else
-                    btn("default"..i,266,53,chosen and t("既定","Main") or t("選択","Set"),"main:"..key,chosen and "FFDD85" or "FFFFFF")
-                    local ch=btn("ch"..i,322,59,"ch "..(prefs.channels[key] or "-"),"up:"..key)
+                    btn("default"..slot,266,53,chosen and t("既定","Main") or t("選択","Set"),"main:"..key,chosen and "FFDD85" or "FFFFFF")
+                    local ch=btn("ch"..slot,322,59,"ch "..(prefs.channels[key] or "-"),"up:"..key)
                     ch:SetEventScript(ui.RBUTTONDOWN,"QUICKTRAVEL_CLICK")
                     ch:SetEventScriptArgString(ui.RBUTTONDOWN,"down:"..key)
                 end
@@ -1086,19 +1245,29 @@ local function draw_menu()
         local guild=kind=="guild"
         local rows=guild and guild_list() or kind=="star" and list_keys(false) or towns
         menu.entries={}
-        local a,b=paginate(rows)
+        local step=kind=="star" and 40 or 31
+        local a,b=paginate(rows,step)
         if #rows==0 then line(t("設定からお気に入りを登録できます","Add favorites in settings")) end
         for i=a,b do
             local entry=guild and rows[i] or nil
             local key=entry and "g"..entry.id or rows[i]
             menu.entries[key]=entry or true
-            local j=make_job(key,s,entry)
-            local method=route(j,s,true)
+            local job=s and make_job(key,s,entry)
+            local method=job and route(job,s,true) or "loading"
             local name=entry and meeting_label(entry) or items[key] and map_text(key) or row_text(key)
             local star=key==prefs.default or key==prefs.home
-            btn("go"..i,7,267,(star and "* " or "")..name,"go:"..key,star and "FFDF97" or "FFFFFF"):SetTextTooltip(name)
-            label(f,"viaLabel"..i,282,y+4,99,description(method),"A7DEF6")
-            y=y+27
+            local slot="go"..(i-a+1)
+            local hit=row_at(f,slot,5,y,w-10,step,"go:"..key)
+            hit:SetTextTooltip(name.."  "..description(method))
+            local mid=y+math.floor((step-17)/2)
+            if star then label(f,slot.."Star",11,mid,18,"★","FFDF97") end
+            local title,subtitle=name:match("^(.-) / (.+)$")
+            if kind~="star" then title,subtitle=nil,nil end
+            label(f,slot.."Name",31,subtitle and y+2 or mid,225,title or name,star and "FFDF97" or "FFFFFF",14)
+            if subtitle then label(f,slot.."Quest",31,y+21,225,subtitle,"C4DAEA",12) end
+            local unavailable=method=="loading" or method=="changed" or method=="blocked" or method=="unavailable" or method=="busy"
+            label(f,slot.."Route",264,mid,w-274,description(method),unavailable and "F6C695" or "A7DEF6",12)
+            y=y+step
         end
         btn("settings",9,96,t("設定","Settings"))
         y=y+25
@@ -1107,17 +1276,24 @@ local function draw_menu()
 end
 
 local function edit(op,key)
-    if op=="toggle" then
-        if key=="lock" then
-            layout.lock=not layout.lock
+    if op=="size" and menu.kind=="settings" and (key=="up" or key=="down") then
+        local panel=ui.GetFrame("quicktravel_menu")
+        -- Keep the zoom controls under the pointer when the panel width changes.
+        menu.zoom_right=panel:GetX()+panel:GetWidth()
+        layout.ui_scale=math.max(100,math.min(130,layout.ui_scale+(key=="up" and 15 or -15)))
+        save(true)
+        needs_draw=true
+        return
+    elseif op=="toggle" and menu.kind=="settings" then
+        if key=="lock" or key=="log" then
+            if key=="lock" then layout.lock=not layout.lock else layout.log=not logging() end
             save(true)
             needs_draw=true
             return
         end
-        if key~="star" and key~="city" and key~="guild" and key~="log" then return end
+        if key~="star" and key~="city" and key~="guild" then return end
         prefs[key]=not prefs[key]
         if not (prefs.city or prefs.star or prefs.guild) then prefs[key]=true end
-        if key=="log" then trace("diagnostics_on") end
     elseif items[key] or quest_id(key) then
         local pinned=prefs.pins[key]
         if op=="pin" and pinned then
@@ -1140,35 +1316,53 @@ local function edit(op,key)
     save(false)
     needs_draw=true
 end
-local function click(action)
+local function click(action,ignored)
+    if not action then return end
+    local op,key=action:match("^(%a+):([%w_]+)$")
+    if op=="go" or op=="via" then
+        start(key,op=="go" and "list" or "diagnostic",ignored)
+        return
+    end
+    if action=="city" or action=="star" then
+        local dest=prefs and (action=="city" and prefs.home or prefs.default)
+        if dest or action=="city" then
+            start(dest or "-",action,ignored)
+            return
+        end
+    end
+    if ignored then
+        if trip and (action=="spend" or action=="meeting" or action=="channel" or action=="barrack"
+            or action=="cancel" or action=="close") then trace("ignored","action="..action.." reason="..ignored) end
+        return
+    end
     if action=="cancel" or action=="close" then
         if trip and menu then stop("declined") else close() end
         return
     end
-    if paused or boot or not owner or not action then return end
-    if trip then confirm(action) return end
+    if paused or boot or not owner then return end
+    if trip then
+        if action=="spend" or action=="meeting" or action=="channel" or action=="barrack" then
+            trace("confirm","action="..action)
+            confirm(action)
+        end
+        return
+    end
     local s=snapshot()
     if not s or s.cid~=owner or not location or s.map~=location.map then return end
-    local op,key=action:match("^(%a+):([%w_]+)$")
-    if action=="star" or action=="city" or action=="guild" then
-        local dest=action=="star" and prefs.default or action=="city" and prefs.home
-        if dest then start(dest) else show(action) end
+    if action=="star" or action=="guild" then
+        show(action)
     elseif action=="settings" or action=="pins" or action=="homes" or action=="diag" then
         show(action)
     elseif not menu then return
     elseif action=="prev" or action=="next" then
         menu.page=menu.page+(action=="next" and 1 or -1)
         needs_draw=true
-    elseif op=="go" and menu.entries and menu.entries[key] then
-        local entry=menu.entries[key]
-        start(key,type(entry)=="table" and entry or nil)
-    elseif op=="via" and menu.kind=="diag" and items[key] then start(key,nil,true)
     elseif op and (menu.kind=="settings" or menu.kind=="pins" or menu.kind=="homes") then edit(op,key) end
 end
 
 local function draw()
     if not bar or not prefs or paused or boot then return end
-    if needs_draw then
+    if needs_draw and mouse.IsLBtnPressed()~=1 then
         needs_draw=false
         draw_bar()
         if menu then draw_menu() end
@@ -1188,10 +1382,18 @@ local function inside(f)
     local x,y=mouse.GetX()/ui.GetRatioWidth(),mouse.GetY()/ui.GetRatioHeight()
     return x>=f:GetX()-3 and y>=f:GetY()-3 and x<=f:GetX()+f:GetWidth()+3 and y<=f:GetY()+f:GetHeight()+3
 end
+local function over_icon(key)
+    local c=bar:GetChild(key)
+    if not c or c:IsVisible()~=1 or bar:IsVisible()~=1 then return false end
+    local x=mouse.GetX()/ui.GetRatioWidth()-bar:GetX()
+    local y=mouse.GetY()/ui.GetRatioHeight()-bar:GetY()
+    return x>=c:GetX() and x<c:GetX()+c:GetWidth() and y>=c:GetY() and y<c:GetY()+c:GetHeight()
+end
 function QUICKTRAVEL_HOVER(parent,ctrl,key)
     if trip or paused or boot or not prefs or mouse.IsLBtnPressed()==1 then return end
-    if menu and (not menu.hover or menu.kind==key) then return end
-    guarded(show,key,true)
+    if not menu then guarded(show,key,true)
+    elseif not menu.hover or menu.kind==key then hover=nil
+    elseif not hover or hover.key~=key then hover={key=key,at=now()} end
 end
 function QUICKTRAVEL_SETTINGS()
     if last_settings and now()-last_settings<0.15 then return end
@@ -1208,17 +1410,32 @@ function QUICKTRAVEL_SETTINGS()
         if menu and not menu.hover then close() else guarded(show,"settings") end
     end
 end
+function QUICKTRAVEL_PRESS(_,ctrl,action)
+    hover=nil
+    pressed={action=action,menu=menu}
+end
 function QUICKTRAVEL_CLICK(parent,ctrl,action)
-    if last_click and now()-last_click<0.15 then return end
-    last_click=now()
-    guarded(click,action)
+    local ignored
+    if ctrl and action and not action:match("^down:") and
+        (not pressed or pressed.action~=action or pressed.menu~=menu) then
+        ignored="press_changed"
+    elseif last_click and now()-last_click<0.15 then
+        ignored="debounce"
+    else
+        last_click=now()
+    end
+    pressed=nil
+    guarded(click,action,ignored)
     guarded(draw)
 end
 function QUICKTRAVEL_DRAG()
     if not layout or layout.lock or paused or boot then return end
     local w,h=bounds()
-    if w<bar:GetWidth() or h<26 then return end
-    layout.x,layout.y=clamp(bar:GetX(),w-bar:GetWidth()),clamp(bar:GetY(),h-26)
+    if w<bar:GetWidth() or h<bar:GetHeight() then return end
+    local x,y=clamp(bar:GetX(),w-bar:GetWidth()),clamp(bar:GetY(),h-bar:GetHeight())
+    if layout.x==x and layout.y==y then return end
+    if menu then menu.zoom_right=nil end
+    layout.x,layout.y=x,y
     needs_draw=true
     guarded(save,true)
 end
@@ -1266,7 +1483,8 @@ local function enter(s)
             reports[owner]={}
             local age=os.time()-last.at
             if age>=0 and age<=150 and GetClass("Map",last.goal) then
-                trace("reloaded","target="..last.goal)
+                local id=tostring(last.attempt or ""):match("^%d+%-%d+%-%d+$")
+                trace("reloaded","action=reselect",{number=id,target=last.goal,snapshot=s,phase="interrupted"})
                 note(map_text(s.map).." → "..map_text(last.goal)..t("　再確認してください"," • check destination"),8)
             end
         end
@@ -1299,10 +1517,14 @@ local function tick()
     scan(pc)
     if cache.save_routes then save_routes() end
     check_trip(s)
-    if menu and menu.hover then
+    if menu and menu.hover and mouse.IsLBtnPressed()~=1 then
+        if hover then
+            if not over_icon(hover.key) then hover=nil
+            elseif now()-hover.at>=0.15 then show(hover.key,true) end
+        end
         if inside(bar) or inside(ui.GetFrame("quicktravel_menu")) then menu.outside=nil
         elseif not menu.outside then menu.outside=now()
-        elseif now()-menu.outside>0.22 then close() end
+        elseif now()-menu.outside>=0.4 then close() end
     end
     if bar:IsVisible()~=1 then needs_draw=true end
     draw()
@@ -1328,11 +1550,14 @@ local function event(msg,arg,n)
         if paused or boot or not owner then paused,boot=false,"ready" end
         needs_draw=true
     elseif msg:find("^INV_") then inventory_dirty=true
-    elseif msg=="CHANGE_RESOLUTION" or msg=="LAYER_CHANGE" then needs_draw=true
+    elseif msg=="CHANGE_RESOLUTION" or msg=="CHANGE_CLIENT_SIZE" or msg=="LAYER_CHANGE" then
+        if menu then menu.zoom_right=nil end
+        needs_draw=true
     else changed(msg,arg,n) end
 end
 function QUICKTRAVEL_EVENT(_,msg,arg,n)
     guarded(event,msg,arg,n)
+    if msg=="MOVE_ZONE" or msg=="GAME_START" or msg=="GAMEEXIT_TIMER_END" then flush(true) end
 end
 function QUICKTRAVEL_TICK()
     guarded(tick)
@@ -1341,7 +1566,14 @@ function QUICKTRAVEL_TICK()
 end
 if type(QUICKTRAVEL_UNLOAD)=="function" then pcall(QUICKTRAVEL_UNLOAD) end
 function QUICKTRAVEL_UNLOAD()
-    if trip then restore(trip) end
+    if trip then
+        trace("unload")
+        restore(trip)
+    end
+    flush(true)
+    if #events>0 and ui.SysMsg then
+        pcall(ui.SysMsg,t("移動ログの末尾を保存できません","Could not save the last travel log entries"))
+    end
     trip=nil
     paused=true
     close()
@@ -1349,7 +1581,10 @@ end
 function QUICKTRAVEL_ON_INIT(addon,f)
     bar=f
     jp=option.GetCurrentCountry()=="Japanese"
-    for _,msg in ipairs({"GAME_START","GAME_START_3SEC","ZONE_ENTER_COMPLETE","MOVE_ZONE","CHANGE_RESOLUTION",
+    if not layout then read_layout() end
+    if trip then trace("reinit") end
+    flush(true)
+    for _,msg in ipairs({"GAME_START","GAME_START_3SEC","ZONE_ENTER_COMPLETE","MOVE_ZONE","CHANGE_RESOLUTION","CHANGE_CLIENT_SIZE",
         "LAYER_CHANGE","QUEST_UPDATE","QUEST_UPDATE_","QUEST_DELETED","GET_NEW_QUEST","QUEST_ABANDON_CONFIRM",
         "SESSIONOBJ_QUEST_ADD","INV_ITEM_LIST_GET","INV_ITEM_ADD","INV_ITEM_REMOVE","INV_ITEM_CHANGE_COUNT",
         "GAMEEXIT_TIMER_START","GAMEEXIT_TIMER_UPDATE","GAMEEXIT_TIMER_END"}) do

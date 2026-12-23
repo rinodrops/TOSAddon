@@ -21,6 +21,15 @@ local function widget()
     function c:ShowWindow(n) self.visible=n end
     function c:IsVisible() return self.visible end
     function c:SetPos(x,y) self.x,self.y=x,y end
+    function c:SetOffset(x,y) self:SetPos(x,y) end
+    function c:SetLayerLevel(n) self.level=n end
+    function c:SetEnable(n) self.enabled=n end
+    function c:SetColorTone(tone) self.tone=tone end
+    function c:SetTextTooltip(tip) self.tip=tip end
+    function c:SetCheck(n) self.check=n end
+    function c:EnableHitTest(n) self.hit=n end
+    function c:GetUserIValue(key) return tonumber(self[key]) or 0 end
+    function c:StopUpdateScript() self.update=nil end
     function c:Resize(w,h) self.w,self.h=w,h end
     function c:GetWidth() return self.w end
     function c:GetHeight() return self.h end
@@ -45,7 +54,7 @@ local function fixture(mode,english)
         quests={quest(1,O),quest(2,"field"),quest(3,F,"COMPLETE")},slots={},closed=false}
     local q=w.quests
     q[3].QuestName1="Q1"
-    local g={settings={instant_cc={use=mode or 0}},instant_cc={layer=2},
+    local g={settings={instant_cc={use=mode or 0},indun_list_viewer={use=1}},instant_cc={layer=2},
         instant_cc_settings={characters={{cid=w.cid,layer=2}}}}
     w.nx=g
     local function action(name) table.insert(w.actions,name) end
@@ -61,6 +70,10 @@ local function fixture(mode,english)
     local list={{ClassID=502,TabIndex=2,StartMap="meeting",GuildLv=3},{TabIndex=1,GuildLv=10}}
     local env={
         io={open=function(file,mode)
+            if mode=="a" then
+                w.writes=(w.writes or 0)+1
+                if w.fail_log then return nil end
+            end
             if w.unwritable then return nil end
             if mode=="r" and not w.docs[file] then return nil end
             return {close=yes,read=function() return w.docs[file] end,write=function(_,value)
@@ -71,12 +84,13 @@ local function fixture(mode,english)
         require=function() return codec or {encode=vim.json.encode,decode=vim.json.decode} end,
         ADDONS=mode and {yomae={_NEXUS_ADDONS=g}} or {},current_layer=2,g=g,
         imcTime={GetAppTime=function()return w.clock end},option={GetCurrentCountry=function()return english and "English" or "Japanese" end},
-        ui={CheckHoldedUI=function()return w.held end,GetClientInitialWidth=function()return 1920 end,
-            GetClientInitialHeight=function()return 1080 end,GetRatioWidth=one,GetRatioHeight=one,
-            MOUSEON=1,LBUTTONUP=2,RBUTTONDOWN=3,GetFrame=function(k)return f[k]end,
-            CreateNewFrame=function(_,k) f[k]=widget() return f[k] end,SysMsg=noop,
+        ui={CheckHoldedUI=function()return w.held end,IsImageExist=function(key)return key~=w.missing end,GetClientInitialWidth=function()return w.width or 1920 end,
+            GetClientInitialHeight=function()return w.height or 1080 end,GetRatioWidth=one,GetRatioHeight=one,
+            MOUSEON=1,MOUSEOFF=4,LBUTTONDOWN=5,LBUTTONUP=2,RBUTTONDOWN=3,GetFrame=function(k)return f[k]end,
+            CreateNewFrame=function(_,k) f[k]=widget() return f[k] end,SysMsg=function(text)w.error=text end,
             MsgBox=function(_,yes) w.prompt=yes action("channel") end},
-        mouse={GetX=zero,GetY=zero,IsLBtnPressed=zero},AUTO_CAST=noop,GET_CHILD=function(p,k)return p:CreateOrGetControl("",k)end,
+        mouse={GetX=function()return w.mx or 0 end,GetY=function()return w.my or 0 end,
+            IsLBtnPressed=function()return w.down and 1 or 0 end},AUTO_CAST=noop,GET_CHILD=function(p,k)return p:CreateOrGetControl("",k)end,
         dictionary={ReplaceDicIDInCompStr=identity},ScpArgMsg=identity,ClMsg=identity,
         GetClass=class,GetClassByType=class,GetClassByNameFromList=class,
         GetClassList=function(name)
@@ -108,7 +122,9 @@ local function fixture(mode,english)
             serverState={GetMap=function()return {pcCount=1}end,GetZoneInst=function(i)return {pcCount=w.closed and -1 or 4,channel=i}end}},
         control={IsRestSit=function()return w.sitting==true end,CustomCommand=function(_,id)action("guild"..id)end},
         item={GetCoolDown=function()return w.cooldown or 0 end,UseByGUID=function(id)action(id)end},
-        info={GetStat=function()return {HP=100}end,GetDestPosDistance=function()return w.dist end},
+        GET_CHILD_RECURSIVELY=function(p,k)return p:CreateOrGetControl("",k)end,
+        Indun_list_viewer_EXPIREDITEM_ALERT_OPEN=function(_,kind) a.TimerType=kind a:ShowWindow(1) end,
+        info={GetBuff=function()return nil end,GetStat=function()return {HP=100}end,GetDestPosDistance=function()return w.dist end},
         movie={QuestWarp=function(_,cmd)action("quest"..cmd:match("%d+"))end},packet={ClientDirect=noop},
         RUN_CLIENT_SCP=no,IsBattleState=function()return w.fight end,
         IS_ARCHEOLOGY_DUNGEON_BUFF_APPLIED=zero,IS_BOUNTY_BATTLE_BUFF_APPLIED=zero,IS_JUMP_MAP_BUFF_APPLIED=zero,
@@ -148,7 +164,11 @@ local function fixture(mode,english)
     env.ON_GAMEEXIT_TIMER_END=function()if exit.EXIT_TYPE=="Barrack" then env.GAME_TO_BARRACK()end end
     if native then run(native) end
     if mode==1 then
-        if nexus then run(nexus) else
+        if nexus then
+            run(nexus)
+            g.FUNCS={BARRACK_START_FRAME_OPEN=env.BARRACK_START_FRAME_OPEN}
+            env.BARRACK_START_FRAME_OPEN=env.Instant_cc_BARRACK_START_FRAME_OPEN
+        else
             env.Instant_cc_do_cc=function(cid,layer)
                 g.instant_cc.do_cc={cid=cid,layer=layer}
                 env.APPS_TRY_LEAVE("Barrack")
@@ -255,7 +275,7 @@ test("hover, drag, resize and layout",function()
     local w=fixture(nil,true)
     w.env.QUICKTRAVEL_HOVER(nil,nil,"city")
     w.tick()
-    assert(w.f.quicktravel_menu:GetChild("go1").text:find("c_Klaipe"))
+    assert(w.f.quicktravel_menu:GetChild("go1Name").text:find("c_Klaipe"))
     w.f.quicktravel:SetPos(9999,9999)
     w.env.QUICKTRAVEL_DRAG()
     w.tick()
@@ -705,4 +725,437 @@ test("an expired exit cannot arm a later selection",function()
     w.open()
     w.check("Barrack,leave")
 end)
+local path="../addons/quicktravel/"
+local log_path=path.."travel.log"
+local function log_on(w)
+    w.click("settings")
+    w.click("toggle:log")
+    w.click("close")
+end
+local function press(w,ctrl)
+    local env=w.env
+    w.clock=w.clock+0.2
+    env.QUICKTRAVEL_PRESS(nil,ctrl,assert(ctrl.actions[env.ui.LBUTTONDOWN]))
+    env.QUICKTRAVEL_CLICK(nil,ctrl,assert(ctrl.actions[env.ui.LBUTTONUP]))
+end
+
+test("global logging overrides legacy flags across characters and preserves preferences",function()
+    local w=fixture()
+    local ids={w.cid,"234567890123456","345678901234567"}
+    local old='{"log":true,"home":"c_orsha","channels":{"c_orsha":2},"pins":{"q2":{"map":"field","npc":"npc2"}}}'
+    w.docs[path..ids[1]..".json"]='{"log":false}'
+    w.docs[path..ids[2]..".json"]=old
+    w.docs[log_path]="old\n"
+    w.load()
+    w.tick()
+    w.click("city")
+    w.tick()
+    assert(w.docs[log_path]=="old\n")
+    log_on(w)
+    for _,id in ipairs(ids) do
+        w.cid=id
+        w.enter(K)
+        local _,_,p=w.state()
+        if id==ids[2] then assert(p.home==O and p.channels[O]==2 and p.pins.q2) end
+        local before=w.docs[log_path]
+        w.held=true
+        w.click("city")
+        assert(w.docs[log_path]==before)
+        w.tick()
+        assert(#w.docs[log_path]>#before and not w.docs[log_path]:find(id))
+    end
+    assert(w.docs[log_path]:find("^old\n"))
+    local _,n=w.docs[log_path]:gsub("event=click","")
+    assert(n==3)
+    log_on(w)
+    local before=w.docs[log_path]
+    w.cid=ids[2]
+    w.enter(K)
+    w.click("city")
+    w.tick()
+    assert(w.docs[log_path]==before and w.docs[path..ids[2]..".json"]==old)
+    w.check("")
+end)
+
+test("legacy logging works until an explicit shared setting is saved",function()
+    local w=fixture()
+    w.docs[path..w.cid..".json"]='{"log":true}'
+    w.load()
+    w.tick()
+    w.click("settings")
+    w.click("size:up")
+    w.click("close")
+    w.load()
+    w.tick()
+    w.click("city")
+    w.tick()
+    assert(w.docs[log_path]:find("event=done"))
+end)
+
+test("rapid, active, paused and stale clicks stay separate from the live trip",function()
+    local w=raid(1)
+    log_on(w)
+    w.click("city")
+    local id=w.state().number
+    assert(w.docs[log_path]:find("event=timer_requested"))
+    w.click("city",true)
+    w.click("city")
+    assert(w.state().number==id)
+    w.finish()
+    w.open()
+    w.nx.instant_cc.do_cc=nil
+    w.enter(K)
+    w.click("go:c_orsha")
+    w.fire("MOVE_ZONE")
+    w.click("city")
+    w.tick()
+    local log=w.docs[log_path]
+    local seen,count={},0
+    for value in log:gmatch("id=([%d%-]+) [^\n]-event=click ") do
+        assert(not seen[value])
+        seen[value]=true
+        count=count+1
+    end
+    assert(count==5 and seen[id] and log:find("reason=debounce") and log:find("reason=active_trip"))
+    assert(log:find("reason=loading") and log:find("reason=stale_row"))
+    assert(log:match("id=([%d%-]+) [^\n]-event=done ")==id)
+    assert(not log:find(w.cid) and not log:find("event=error"))
+    w.check("Barrack,leave")
+end)
+
+test("manual travel and hovering do not start a journal",function()
+    local w=fixture()
+    log_on(w)
+    w.env.QUICKTRAVEL_HOVER(nil,nil,"city")
+    w.tick()
+    w.enter("raid")
+    w.env.APPS_TRY_MOVE_BARRACK()
+    w.finish()
+    w.open()
+    w.enter(K)
+    assert(not w.docs[log_path])
+end)
+
+test("raid eligibility, controller and roster failures explain blocked travel",function()
+    local w=raid(1)
+    log_on(w)
+    w.env.current_layer=nil
+    w.click("city")
+    w.env.current_layer=1
+    w.click("city")
+    w.env.current_layer=2
+    w.nx.instant_cc_settings.characters={}
+    w.click("city")
+    w.nx.instant_cc.do_cc={cid=w.cid,layer=2}
+    w.click("city")
+    w.nx.instant_cc.do_cc=nil
+    w.env.INSTANTCC_DO_CC=noop
+    w.click("city")
+    w.tick()
+    local log=w.docs[log_path]
+    for _,reason in ipairs({"map_kind=warp_disabled","selector=no_layer","selector=layer_mismatch",
+        "selector=roster_mismatch","reason=cc_pending","selector=unknown_cc"}) do
+        assert(log:find(reason,1,true),reason)
+    end
+    w.check("")
+end)
+
+test("changed CC reservation is not consumed",function()
+    local w=raid(1)
+    log_on(w)
+    w.click("city")
+    w.nx.instant_cc.do_cc.cid="99999999999"
+    w.tick()
+    assert(not w.state() and w.docs[log_path]:find("reason=character_mismatch"))
+    assert(not w.docs[log_path]:find("99999999999"))
+    w.check("Barrack")
+end)
+
+test("zone events and reload preserve a correlation ID without replay",function()
+    local w=fixture()
+    log_on(w)
+    orsha(w)
+    w.click("city")
+    local id=w.state().number
+    assert(not w.docs[log_path])
+    w.fire("MOVE_ZONE")
+    assert(w.docs[log_path]:find("event=map_leaving"))
+    w.load()
+    assert(w.docs[log_path]:find("event=unload"))
+    w.tick()
+    w.tick()
+    assert(w.docs[log_path]:match("id=([%d%-]+) [^\n]-event=reloaded ")==id)
+    w.check("quest1")
+    assert(not w.state())
+end)
+
+test("transient storage failures retry only the journal and permanent errors stop",function()
+    for _,permanent in ipairs({true,false}) do
+        local w=fixture()
+        log_on(w)
+        orsha(w)
+        w.fail_log=true
+        w.click("city")
+        w.tick()
+        w.tick()
+        assert(w.writes==1)
+        w.fail_log=permanent
+        for i=1,6 do w.tick(1.1) end
+        w.check("quest1")
+        if permanent then
+            assert(w.writes==3 and w.error and not w.docs[log_path])
+        else
+            assert(w.writes==2 and w.docs[log_path]:find("event=request"))
+        end
+    end
+end)
+
+test("scroll prompts and channel changes share their initiating click",function()
+    local w=fixture()
+    w.enter("field")
+    w.add(scroll)
+    log_on(w)
+    w.click("settings")
+    w.click("homes")
+    w.click("up:"..K)
+    w.click("up:"..K)
+    w.click("close")
+    w.click("city")
+    w.click("cancel")
+    w.click("city")
+    w.click("spend")
+    w.enter(K)
+    w.enter(K,1)
+    local log=w.docs[log_path]
+    assert(log:find("event=declined") and log:find("action=spend") and log:find("wanted=2"))
+    assert(log:find("event=channel_done") and not log:find(scroll) and not log:find(w.cid))
+    w.check(scroll..",channel")
+end)
+
+if nexus then
+    test("installed Instant CC alert, barrack and onward route",function()
+        local w=raid(1)
+        orsha(w)
+        log_on(w)
+        w.alert=true
+        w.click("city")
+        w.check("")
+        assert(w.state().warning)
+        w.env.Indun_list_viewer_EXPIREDITEM_ALERT_OK_BTN(w.f.expireditem_alert)
+        w.wait(3)
+        w.finish()
+        w.open()
+        local frame=w.f.barrack_gamestart
+        assert(frame.update=="Instant_cc_start")
+        w.env[frame.update]()
+        assert(frame.update=="Instant_cc_to_game")
+        w.env[frame.update](frame)
+        w.nx.instant_cc.do_cc=nil
+        w.alert,w.restricted=false,false
+        w.enter(K)
+        w.enter(O)
+        w.check(back..",quest1")
+        local log=w.docs[log_path]
+        assert(log:find("event=warning_confirm") and log:find("event=barrack_open"))
+        assert(log:find("event=returned") and log:find("event=done") and not log:find(w.cid))
+    end)
+end
+
+local function fits(f,w,h)
+    assert(f.x>=0 and f.y>=0 and f.x+f.w<=w and f.y+f.h<=h)
+    for name,c in pairs(f.children) do
+        if c.visible==1 then
+            assert(c.x>=0 and c.y>=0 and c.x+c.w<=f.w and c.y+c.h<=f.h,name)
+        end
+    end
+end
+test("shared title zoom, HUD bounds, layers, drag lock and icon fallback",function()
+    for _,english in ipairs({false,true}) do
+        local w=fixture(nil,english)
+        local b=w.f.quicktravel
+        assert(b.w==87 and b.h==37 and b.level==92)
+        assert(b:GetChild("star").text:find("guild_community_favorite_clicked"))
+        assert(b:GetChild("city").text:find("minimap_personal_house"))
+        w.env.QUICKTRAVEL_SETTINGS()
+        w.tick()
+        local m=w.f.quicktravel_menu
+        assert(m.level==93)
+        local plus,minus=m:GetChild("larger"),m:GetChild("smaller")
+        assert(plus.text:find("btn_worldmap_zoomin") and minus.text:find("btn_worldmap_zoomout"))
+        assert(minus.x+minus.w<plus.x and plus.x+plus.w<m:GetChild("close").x)
+        press(w,minus)
+        assert(b.h==32 and minus.enabled==0 and select(4,w.state()).kind=="settings")
+        press(w,plus)
+        press(w,plus)
+        assert(b.h==42 and plus.enabled==0 and m.visible==1)
+        press(w,m:GetChild("guild"))
+        assert(b.w==138 and b:GetChild("guild").text:find("sysmenu_guild"))
+        w.width,w.height=1024,600
+        for _,action in ipairs({"size:down","size:down","size:up","size:up"}) do
+            w.click(action)
+            for _,x in ipairs({0,9999}) do
+                for _,y in ipairs({0,9999}) do
+                    b:SetPos(x,y)
+                    w.env.QUICKTRAVEL_DRAG()
+                    w.fire("CHANGE_CLIENT_SIZE")
+                    w.tick()
+                    fits(m,w.width,w.height)
+                    fits(b,w.width,w.height)
+                    assert(m.y+m.h==b.y or m.y==b.y+b.h)
+                end
+            end
+        end
+        w.click("toggle:lock")
+        local before=w.docs[path.."layout.json"]
+        b:SetPos(0,0)
+        w.env.QUICKTRAVEL_DRAG()
+        assert(w.docs[path.."layout.json"]==before)
+        w.missing="minimap_personal_house"
+        w.load()
+        w.tick()
+        assert(b.h==42 and b.w==138 and b.x>0 and b.y>0)
+        assert(not b:GetChild("city").text:find("{img",1,true))
+        w.check("")
+    end
+end)
+
+test("diagonal crossing, delayed switch, entire row and grace period",function()
+    local w=fixture()
+    local e,b=w.env,w.f.quicktravel
+    local city=b:GetChild("city")
+    w.mx,w.my=b.x+city.x+3,b.y+3
+    e.QUICKTRAVEL_HOVER(b,city,"city")
+    w.tick()
+    local m=w.f.quicktravel_menu
+    local hit=m:GetChild("go2")
+    local route=m:GetChild("go2Route")
+    assert(hit.hit==1 and hit.h>=35 and hit.h<=36 and route.hit==0)
+    assert(hit.x+hit.w>=route.x+route.w and m.y==b.y+b.h)
+    e.QUICKTRAVEL_ROW_TONE(m,hit,hit.actions[e.ui.MOUSEON])
+    assert(hit.tone=="FF756542")
+    local star=b:GetChild("star")
+    w.mx=b.x+star.x+3
+    e.QUICKTRAVEL_HOVER(b,star,"star")
+    w.tick(0.08)
+    w.my=m.y+3
+    w.tick(0.1)
+    assert(select(4,w.state()).kind=="city")
+    w.my=b.y+3
+    e.QUICKTRAVEL_HOVER(b,star,"star")
+    w.tick(0.16)
+    assert(select(4,w.state()).kind=="star")
+    w.mx,w.my=0,0
+    w.tick()
+    w.tick(0.38)
+    assert(m.visible==1)
+    w.tick(0.08)
+    assert(m.visible==0)
+    w.check("")
+end)
+
+test("release on a different row never changes the destination",function()
+    for _,right in ipairs({false,true}) do
+        local w=fixture()
+        log_on(w)
+        local e=w.env
+        e.QUICKTRAVEL_HOVER(nil,nil,"city")
+        w.tick()
+        local m=w.f.quicktravel_menu
+        local hit=m:GetChild("go2")
+        w.mx,w.my=m.x+hit.x+5,m.y+hit.y+1
+        w.down=true
+        e.QUICKTRAVEL_PRESS(m,hit,"go:c_orsha")
+        e.QUICKTRAVEL_HOVER(nil,nil,"star")
+        w.fire("CHANGE_RESOLUTION")
+        w.tick(0.6)
+        assert(select(4,w.state()).kind=="city")
+        w.down=false
+        e.QUICKTRAVEL_CLICK(m,m:GetChild("go1"),"go:c_Klaipe")
+        w.tick()
+        w.check("")
+        assert(w.docs[log_path]:find("reason=press_changed"))
+        w.mx,w.my=m.x+hit.x+(right and hit.w-1 or math.floor(hit.w/2)),m.y+hit.y+3
+        press(w,hit)
+        w.check("quest1")
+    end
+end)
+
+test("multiline favorites and paged lists stay reachable after resize",function()
+    local w=fixture(nil,true)
+    w.quests[2].Name=string.rep("Long quest ",20)
+    for i=4,34 do table.insert(w.quests,quest(i,"field")) end
+    w.load()
+    for i=1,6 do w.tick() end
+    pin(w)
+    w.width,w.height=800,600
+    w.click("settings")
+    w.click("size:up")
+    w.click("pins")
+    local m=w.f.quicktravel_menu
+    fits(m,w.width,w.height)
+    assert(m:GetChild("next").visible==1)
+    press(w,m:GetChild("next"))
+    assert(select(4,w.state()).page==2)
+    fits(m,w.width,w.height)
+    w.click("close")
+    w.env.QUICKTRAVEL_HOVER(nil,nil,"star")
+    w.tick()
+    assert(m:GetChild("go1Quest").text:find("Long quest") and m:GetChild("go1").tip:find("Long quest"))
+    w.width,w.height=640,480
+    w.fire("CHANGE_RESOLUTION")
+    w.tick()
+    fits(m,w.width,w.height)
+    w.check("")
+end)
+
+test("diagnostic travel is logged even with a missing channel or map change",function()
+    local w=fixture()
+    log_on(w)
+    w.enter("raid")
+    w.click("settings")
+    w.click("diag")
+    w.ch=-1
+    w.click("via:"..K)
+    w.ch=1
+    w.click("via:"..K)
+    w.ch=0
+    w.click("via:"..K)
+    local log=w.docs[log_path]
+    assert(log:find("reason=no_channel") and log:find("reason=location_changed"))
+    assert(log:find("source=diagnostic") and log:find("event=forced_exit"))
+    w.check("Barrack")
+end)
+
+test("resizing keeps the title tools together without changing the default destination",function()
+    local w=fixture()
+    w.f.quicktravel:SetPos(260,0)
+    w.env.QUICKTRAVEL_DRAG()
+    w.env.QUICKTRAVEL_SETTINGS()
+    w.tick()
+    local m=w.f.quicktravel_menu
+    local x=m.x+m.w
+    for _,op in ipairs({"smaller","larger","larger","smaller"}) do
+        press(w,m:GetChild(op))
+        assert(m.x+m.w==x and m.visible==1)
+    end
+    assert(select(3,w.state()).home==K)
+    w.check("")
+end)
+
+test("a prompt cannot be replaced by a hover or unrelated bar click",function()
+    local w=fixture()
+    w.enter("field")
+    w.add(scroll)
+    log_on(w)
+    w.click("city")
+    local id=w.state().number
+    w.env.QUICKTRAVEL_HOVER(nil,nil,"star")
+    w.click("city")
+    w.tick()
+    assert(w.state().number==id and select(4,w.state()).kind=="scroll")
+    assert(w.docs[log_path]:find("reason=active_trip"))
+    w.click("cancel")
+    w.check("")
+end)
+
 print("PASS QuickTravel "..count.." cases • "..(native and "client Lua" or "mock")..(nexus and " + Instant CC" or ""))

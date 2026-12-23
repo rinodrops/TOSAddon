@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<uiframe name="quicktravel" x="0" y="0" width="157" height="26" create="open">
+<uiframe name="quicktravel" x="0" y="0" width="87" height="37" create="open">
     <frame layout_gravity="left top" margin="16 378 0 0"/>
     <skin frameskin="blackbox_op_50"/>
     <draw drawtitlebar="false"/>
-    <layer topmostlayer="true" layerlevel="101"/>
+    <layer layerlevel="92""/>
     <input moveable="true" hittestframe="true" moveintitlebar="false"/>
     <option visible="true" alwaysVisible="true" hideable="false" closebutton="false"/>
     <controls>
-        <richtext name="grip" rect="0 0 16 26" textalign="center center" resizebytext="false" hittest="false" caption="{ol}{s12}{#9adffd}||"/>
+        <richtext name="grip" rect="0 0 18 37" textalign="center center" resizebytext="false" hittest="false" caption="{ol}{s12}{#9adffd}||"/>
         <timer name="refresh" rect="0 0 10 10"/>
     </controls>
 </uiframe>
