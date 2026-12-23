@@ -7,9 +7,20 @@ const { open } = require('../../../tools/ipf.cjs');
 
 const { addon, files, prefix, manual } = build('skipswitch');
 assert.equal(addon.name, 'SkipSwitch');
+assert.equal(addon.fileVersion, 'v1.2.1');
 assert.equal(path.basename(manual), '_skipswitch-💧-' + addon.fileVersion + '.ipf');
 const xml = files.get(prefix + 'skipswitch.xml')().toString();
 assert.match(xml, /<uiframe [^>]*create="open"/);
+const hud = require('../../../tools/test_hud_layers.cjs').assertHudLayer(xml, process.argv[2]);
+assert.match(xml, /<button name="settings"[^>]+skin="None"/);
+for (const key of ['NPC', 'BOOK']) {
+  assert.match(xml, new RegExp('<button name="' + key + '"[^>]+skin="None"'));
+  for (const [scale, dimensions] of [[100, '38 22'], [115, '44 26'], [130, '50 29']]) {
+    const marker = xml.match(new RegExp('<checkbox name="' + key + scale + '"[^>]+>'))?.[0];
+    assert(marker?.includes('imagesize="' + dimensions + '"'), key + scale);
+    assert(marker.includes('hittest="false"') && marker.includes('skin="skillability_trait_switch"'));
+  }
+}
 assert.match(xml, /<button name="SS"[^>]+LBtnUpScp="SKIPSWITCH_TOGGLE_PANEL"/);
 for (const name of ['NPC', 'BOOK']) {
   assert.match(xml, new RegExp('<button name="' + name + '"[^>]+LBtnUpScp="SKIPSWITCH_TOGGLE_' + name + '"'));
@@ -20,7 +31,7 @@ const quote = text => {
   return '[======[' + text + ']======]';
 };
 const source = files.get(prefix + 'skipswitch.lua')().toString();
-const tests = ["local check = dofile('switches.lua')", 'local source = ' + quote(source), 'check(source)'];
+const tests = ["local check = assert(loadfile('switches.lua'))(" + hud + ")", 'local source = ' + quote(source), 'check(source)'];
 const game = process.argv[2];
 if (game) {
   // Use the client's JSON codec and selected UI functions with a simulated session.

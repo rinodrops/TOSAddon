@@ -260,6 +260,8 @@ return function(source, helpers, codec, integration, nexus_first)
     local events = {}
     local addon = {RegisterMsg = function(_, msg, fn) events[msg] = fn end}
     local ui = frame("mini_addons_rd")
+    local hud_layer = assert(tonumber(xml:match('<layer%s+layerlevel="(%d+)"')))
+    ui.layer = hud_layer
     ui:add("grip")
     local options = ui:add("options")
     options.visible = 0
@@ -273,6 +275,7 @@ return function(source, helpers, codec, integration, nexus_first)
         env.MINI_ADDONS_RD_ON_INIT(addon, ui)
         assert(timer.timer == 0.5)
         env[events.GAME_START]()
+        assert(ui.layer == hud_layer)
     end
     local function tick() env[timer.callback]() end
     local function switch(key)
@@ -302,7 +305,10 @@ return function(source, helpers, codec, integration, nexus_first)
         env[b.events[1]](target, b, b.args[1])
         if previous then assert(b.checked == 1 - previous, "Expected one toggle for " .. k) end
     end
-    local function panel() env.MINI_ADDONS_RD_PANEL() end
+    local function panel()
+        env.MINI_ADDONS_RD_PANEL()
+        assert(ui.layer == hud_layer)
+    end
     local function check_size(pct)
         local labels = ({
             Japanese = {"表示サイズ", "小", "標準", "大"},
@@ -421,6 +427,7 @@ return function(source, helpers, codec, integration, nexus_first)
     end
     tick()
     assert(daily().children.rd_title.text:find("Daily"))
+    assert(daily().layer == hud_layer and ui.layer == hud_layer)
     assert(daily().children.rd_count.text:find("34/150"))
     assert(daily().children.rd_area.text:find("Area"))
     assert(row.children.rd_location.text:find("CH 2  Area") and player_name.text == "Player")
