@@ -8,7 +8,7 @@
 
 1. New Nexus Addons の設定で **Vakarine Equip 本体を OFF** にします。右クリックで自動着脱だけを切ると、バフの処理が残ることがあります。Auto Keeper の装備着脱とポーション解除も無効にします。
 2. ゲームを終了します。旧 Vakarine Helper と旧版の `_vakarineswitch-💧-*.ipf` は `data/` の外に退避し、テスト版 ZIP 内の `data/` と `addons/` をゲームの同名フォルダーに統合します。設定と復元記録は残してください。
-3. `data/_vakarineswitch-💧-v1.0.13.ipf` と **`addons/vakarineswitch/`** を確認し、ゲームを起動します。空フォルダーが展開されなかった場合は手動で作成してください。前提アドオンはありません。
+3. `data/_vakarineswitch-💧-v1.0.14.ipf` と **`addons/vakarineswitch/`** を確認し、ゲームを起動します。空フォルダーが展開されなかった場合は手動で作成してください。前提アドオンはありません。
 
 ## バーの操作
 
@@ -19,8 +19,8 @@
 | 操作 | 動作 |
 | --- | --- |
 | 左端の二本線をドラッグ | バーを移動 |
-| 鎧をクリック | 全身着脱を1回実行し、ネックレスが対象なら最後にアニマスを装着。右の ON/OFF はレイド入場後の自動着脱 |
-| ネックレスをクリック | アニマスを装着または付け直し。右の ON/OFF は入場後と退場後の自動実行 |
+| 鎧をクリック | 全身着脱を1回実行し、ネックレスが対象なら最後にアニマスを装着。右のスイッチはレイド入場後の自動着脱 |
+| ネックレスをクリック | アニマスを装着または付け直し。右のスイッチは入場後と退場後の自動実行 |
 | 白い小瓶をクリック | 黄色い斜線がある間、HP ポーションの継続回復を付与・更新時に解除 |
 | 歯車をクリック、またはバーを右クリック | 表示サイズ、通常のネックレスの登録・解除、通常のネックレスに戻す、復元、対象部位、位置固定、成功音 |
 
@@ -40,7 +40,9 @@
 
 歯車または右クリックで開き、**表示サイズ** で小・標準・大を選びます。新規導入時は「標準」、以前の設定を引き継いだときは「小」から始まります。位置を固定していてもサイズはすぐに反映されます。画面端での一時的な位置補正は保存位置に影響しません。
 
-自動着脱はアイコンの右のスライドスイッチで切り替えます。ON が橙色のときは他のアドオンと競合しているため休止中です。スイッチにカーソルを合わせると競合先を確認できます。インベントリやキャラクター情報を開くと、重なった部分のバー・設定窓・通知はその後ろに隠れます。
+右下に金色の矢印があるアイコンは、クリックしたときに1回だけ実行します。自動着脱は隣のスイッチで切り替えます。つまみが右なら ON、左なら OFF です。橙色の下線は他のアドオンとの競合による休止を示します。カーソルを合わせると現在の設定と競合先を確認できます。
+
+インベントリやキャラクター情報を開くと、重なった部分のバー・設定窓・通知はその後ろに隠れます。
 
 設定画面にはゲーム標準の半透明の黒い背景を使っています。見出しや部位、スイッチにカーソルを合わせると、その行が淡い金色になります。
 
@@ -78,7 +80,7 @@ VakarineSwitch is a team test build for Revenge users. All three switches start 
 
 1. Disable **Vakarine Equip itself** in New Nexus Addons. Disabling only its automatic gear changes can leave buff handling active. Disable overlapping gear and potion features in Auto Keeper.
 2. Close the game. Move Vakarine Helper and any older `_vakarineswitch-💧-*.ipf` outside `data/`. Merge the ZIP's `data/` and `addons/` directories into the game directory. Keep your settings and recovery files.
-3. Check for `data/_vakarineswitch-💧-v1.0.13.ipf` and **`addons/vakarineswitch/`**. Create the settings directory if your ZIP tool skipped it. Start the game. No other addon is required.
+3. Check for `data/_vakarineswitch-💧-v1.0.14.ipf` and **`addons/vakarineswitch/`**. Create the settings directory if your ZIP tool skipped it. Start the game. No other addon is required.
 
 ### Controls
 
@@ -101,7 +103,9 @@ After a map change, the bar shows `HP --%` until the game sends `GAME_START_3SEC
 
 Click the gear or right-click the bar to select **Small**, **Standard** or **Large** under **UI size**. New installations start at Standard. Existing layouts without a size start at Small. The change takes effect immediately, even when the bar is locked. Fitting the bar on screen preserves its saved position.
 
-Use the slide switches next to the equipment icons to toggle automatic swaps. An orange ON means another addon is blocking that action. Hover over the switch to identify the conflict. The inventory and character window cover the bar, settings and notices where they overlap.
+Click an icon with a gold arrow to run the action once. The switch beside it controls automatic swaps. The knob sits on the right when on and on the left when off. An orange underline means another addon is blocking the action. Hover over the switch to see its state and any conflict.
+
+The inventory and character window cover the bar, settings and notices where they overlap.
 
 The settings panel uses the game's translucent black menu background. Hover over a section heading, gear slot or switch to highlight it in pale gold.
 

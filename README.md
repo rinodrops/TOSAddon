@@ -15,7 +15,7 @@
 | [Popup Quest Warp RD](addons/popupquestwarp_rd/README.md) | クエストの行き先、街の帰還石・スクロール、お気に入りを一覧表示 | コマンドのみ `acutil.lua` | `popupquestwarp_rd-v1.0.1-manual.zip` |
 | [SkipSwitch](addons/skipswitch/README.md) | NPC の会話送りとカードブックの確認省略を個別に切り替え | なし | `skipswitch-v1.1.0-manual.zip` |
 | [tpJoyExt RD](addons/tpjoyext_rd/README.md) | ゲームパッド用の40枠を上下2段に表示 | `tpUtil`（別途導入） | `tpjoyext_rd-v1.0.0-manual.zip` |
-| [VakarineSwitch](addons/vakarineswitch/README.md)（テスト版） | 復讐用の全身着脱、アニマスの付け替え、HPポーションの継続回復解除 | Vakarine Equip を無効化 | `vakarineswitch-v1.0.13-manual.zip` |
+| [VakarineSwitch](addons/vakarineswitch/README.md)（テスト版） | 復讐用の全身着脱、アニマスの付け替え、HPポーションの継続回復解除 | Vakarine Equip を無効化 | `vakarineswitch-v1.0.14-manual.zip` |
 
 インストール後の IPF ファイル名には **💧** が入ります。原作を引き継いだ派生版は名前の末尾に **RD** が付きます。
 
@@ -108,7 +108,7 @@ Select an addon name to open its English guide.
 | [Popup Quest Warp RD](addons/popupquestwarp_rd/README.md#english) | Lists quest destinations, town stones, scrolls and favorite maps | `acutil.lua` for commands only | `popupquestwarp_rd-v1.0.1-manual.zip` |
 | [SkipSwitch](addons/skipswitch/README.md#english) | Toggles NPC dialogue advancement and card book prompts independently | None | `skipswitch-v1.1.0-manual.zip` |
 | [tpJoyExt RD](addons/tpjoyext_rd/README.md#english) | Displays 40 gamepad quickslots in two rows | `tpUtil` (install separately) | `tpjoyext_rd-v1.0.0-manual.zip` |
-| [VakarineSwitch](addons/vakarineswitch/README.md#english) (test build) | Re-equips gear, refreshes Animus and cancels HP potion regeneration for Revenge builds | Disable Vakarine Equip | `vakarineswitch-v1.0.13-manual.zip` |
+| [VakarineSwitch](addons/vakarineswitch/README.md#english) (test build) | Re-equips gear, refreshes Animus and cancels HP potion regeneration for Revenge builds | Disable Vakarine Equip | `vakarineswitch-v1.0.14-manual.zip` |
 
 Every installed IPF filename includes **💧**. The **RD** suffix identifies forks.
 

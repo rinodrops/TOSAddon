@@ -6,13 +6,21 @@ const { build } = require('../../../tools/build.cjs');
 const { open } = require('../../../tools/ipf.cjs');
 
 const { addon, files, prefix, manual } = build('vakarineswitch');
-assert.equal(path.basename(manual), '_vakarineswitch-💧-v1.0.13.ipf');
+assert.equal(path.basename(manual), '_vakarineswitch-💧-v1.0.14.ipf');
 const xml = files.get(prefix + 'vakarineswitch.xml')().toString();
 const lua = files.get(prefix + 'vakarineswitch.lua')().toString();
 assert(lua.includes('local version = "' + addon.fileVersion + '"'));
-assert.match(xml, /width="320" height="26"/);
+assert.match(xml, /width="258" height="26"/);
 const hud = require('../../../tools/test_hud_layers.cjs').assertHudLayer(xml, process.argv[2]);
 assert.match(xml, /<button name="settings"[^>]+skin="None"/);
+for (const key of ['gear', 'neck']) {
+  const action = xml.indexOf('<button name="' + key + '"');
+  assert(action > 0, key);
+  for (const part of ['Rim', 'bg', 'Icon', 'Arrow']) {
+    const picture = xml.match(new RegExp('<picture name="' + key + part + '"[^>]+>'));
+    assert(picture && picture.index < action && picture[0].includes('hittest="false"'), key + part);
+  }
+}
 for (const key of ['gearAuto', 'neckAuto']) {
   assert.match(xml, new RegExp('<button name="' + key + '"[^>]+skin="None"'));
   for (const [scale, dimensions] of [[100, '38 22'], [115, '44 26'], [130, '50 29']]) {
@@ -33,6 +41,8 @@ const base = process.argv[2];
 if (base) {
   const read = (revision, key) =>
     open(path.join(base, 'patch', revision + '_001001.ipf')).files.get(key)().toString();
+  const skins = fs.existsSync(path.join(base, 'patch', '418851_001001.ipf')) ? 418851 : 417421;
+  assert.match(read(skins, 'ui.ipf/baseskinset/baseskinset.xml'), /<image name="goldf_reset_button"/);
   const inventory = read(417723, 'addon.ipf/inventory/inventory.lua');
   const status = read(417723, 'addon.ipf/status/status.lua');
   const gear = read(417421, 'addon.ipf/inventory_old/inventory_old.lua');

@@ -1,6 +1,6 @@
 -- VakarineSwitch by rinodrops. Equipment changes are acknowledged by item identity.
 local folder = "../addons/vakarineswitch/"
-local version = "v1.0.13"
+local version = "v1.0.14"
 local notice_name, settings_name = "vakarineswitch_notice", "vakarineswitch_options"
 local animus = "NECK04_103"
 local slots = {"RH", "LH", "RH_SUB", "LH_SUB", "SHIRT", "PANTS", "GLOVES", "BOOTS",
@@ -24,6 +24,8 @@ local potions = {
 }
 local jp, bar, cid, prefs, zone, travel, auto, job, recovery
 local layout = {x = 16, y = 320, lock = false, ui_scale = 115}
+-- The settings window keeps its own width. The bar uses logical pixels.
+local strip = {gear = 68, gearAuto = 94, neck = 136, neckAuto = 162, pot = 204, settings = 230, width = 258}
 local scales = {100, 115, 130}
 local placed_x, placed_y
 local function px(n) return math.floor((n * layout.ui_scale + 50) / 100) end
@@ -153,6 +155,7 @@ local function load_layout(legacy)
     layout = {x = point and math.floor(source.x) or 16, y = point and math.floor(source.y) or 320,
         ui_scale = (source.ui_scale == 115 or source.ui_scale == 130) and source.ui_scale or 100,
         lock = source.lock == true}
+    if point and type(source.right) == "boolean" then layout.right = source.right end
     -- Only import an old character position until the shared file exists.
     if not saved then save("layout", layout) end
 end
@@ -460,27 +463,37 @@ local function paint_bar()
     local gear_conflict, pot_conflict = check_conflicts()
     for _, key in ipairs({"gearAuto", "neckAuto"}) do
         local on = prefs[key]
-        local x = key == "gearAuto" and 94 or 193
+        local x = strip[key]
         local text = key == "gearAuto" and t("全装備の自動着脱（入場後）", "Auto re-equip after entry")
             or t("アニマス自動（入場後・退場後）", "Auto Animus after entry and exit")
+        text = text .. (on and "  ON" or "  OFF")
         if gear_conflict then
             text = text .. "{nl}" .. gear_conflict .. t(" を OFF にすると使用できます。", " must be disabled first.")
         end
         local target = child(bar, key, "CButton")
         target:SetTextTooltip(text)
-        fit(target, x, 0, 73, 26)
+        fit(target, x, 0, 42, 26)
         for _, scale in ipairs(scales) do
             local c = child(bar, key .. scale, "CCheckBox")
             if scale == layout.ui_scale then
-                fit(c, x, 1, 73, 23)
+                -- Center the native sprite inside the larger click target.
+                local w, h = scale == 130 and 50 or px(38), px(22)
+                place(c, px(x + 21) - math.floor(w / 2), math.floor((px(26) - h) / 2), w, h)
                 c:SetCheck(on and 1 or 0)
-                local tone = not on and "D6DDE1" or gear_conflict and "FFCE87" or "99EDB4"
-                c:SetText("{ol}{s" .. px(13) .. "}{#" .. tone .. "}" .. (on and "ON" or "OFF"))
+                c:SetText("")
                 c:EnableHitTest(0)
                 c:ShowWindow(1)
             else
                 c:ShowWindow(0)
             end
+        end
+        local mark = bar:GetChild(key .. "Conflict")
+        if gear_conflict and on then
+            mark = mark or fill(bar, key .. "Conflict", 0, 0, 1, 1, "FFFFCE87")
+            fit(mark, x + 7, 24, 28, 2)
+            mark:ShowWindow(1)
+        elseif mark then
+            mark:ShowWindow(0)
         end
     end
     child(bar, "slash", "CPicture"):ShowWindow(prefs.pot and not pot_conflict and 1 or 0)
@@ -502,12 +515,15 @@ local function position(x, y)
     local w, h = screen_size()
     if not w then return end
     local dragged = x ~= nil and (x ~= placed_x or y ~= placed_y)
-    x = bound(math.floor(x or layout.x), w - px(320))
+    local right = w - px(strip.width)
+    -- Recognize the previous 320-unit bar at the screen edge on first load.
+    if layout.right == nil then layout.right = layout.x == w - px(320) or layout.x == right end
+    x = bound(math.floor(x or (layout.right and right or layout.x)), right)
     y = bound(math.floor(y or layout.y), h - px(26))
     if bar:GetX() ~= x or bar:GetY() ~= y then bar:SetPos(x, y) end
     placed_x, placed_y = x, y
-    if dragged and (layout.x ~= x or layout.y ~= y) then
-        layout.x, layout.y = x, y
+    if dragged and (layout.x ~= x or layout.y ~= y or layout.right ~= (x == right)) then
+        layout.x, layout.y, layout.right = x, y, x == right
         save("layout", layout)
     end
 end
@@ -556,7 +572,8 @@ local function place_settings()
 end
 
 local function outline(red)
-    for i, rect in ipairs({{167, 0, 26, 2}, {167, 24, 26, 2}, {167, 2, 2, 22}, {191, 2, 2, 22}}) do
+    local x = strip.neck
+    for i, rect in ipairs({{x, 0, 26, 2}, {x, 24, 26, 2}, {x, 2, 2, 22}, {x + 24, 2, 2, 22}}) do
         local edge = bar:GetChild("alert" .. i)
         if red and not edge then
             edge = fill(bar, "alert" .. i, rect[1], rect[2], rect[3], rect[4], "FFFF534C")
@@ -599,7 +616,8 @@ end
 local function position_notice()
     local popup = ui.GetFrame(notice_name)
     if not notice.w or not popup or not popup:GetChild("result") then popup = draw_notice() end
-    near_bar(popup, bar:GetX() + math.min(px(320) - notice.w, px(180) - math.floor(notice.w / 2)), px(26), true)
+    local offset = math.min(bar:GetWidth() - notice.w, px(strip.neck + 13) - math.floor(notice.w / 2))
+    near_bar(popup, bar:GetX() + offset, bar:GetHeight(), true)
 end
 
 local function place_notice()
@@ -640,19 +658,39 @@ local function combat_notice()
     notify(t("戦闘中のため着脱できません", "Cannot change gear in combat"))
 end
 
+-- Only the transparent button receives input, including over its corner badge.
+local function manual_face(key, state)
+    local x, down = strip[key], state == "down"
+    local icon = child(bar, key .. "Icon", "CPicture")
+    local rim = child(bar, key .. "Rim", "CPicture")
+    rim:SetColorTone(down and "FF8B672D" or state == "over" and "FFFFDF83" or "FFC5A269")
+    icon:SetColorTone(down and "FFCDCDCD" or "FFFFFFFF")
+    fit(icon, x + 2, down and 3 or 2, 22, 22)
+end
+
+function VAKARINESWITCH_MANUAL_FACE(frame, ctrl, state)
+    manual_face(ctrl:GetName(), state)
+end
+
 local function layout_icons()
-    bar:Resize(px(320), px(26))
+    bar:Resize(px(strip.width), px(26))
     local grip = child(bar, "grip", "CRichText")
     fit(grip, 0, 0, 12, 26)
     grip:SetText("{ol}{s" .. px(12) .. "}{#9adffd}||")
     fit(child(bar, "hp", "CRichText"), 12, 0, 56, 26)
-    for key, x in pairs({gearbg = 68, gear = 68, neckbg = 167, neck = 167, pot = 266}) do
-        fit(child(bar, key, "CPicture"), x, 0, 26, 26)
+    for _, key in ipairs({"gear", "neck"}) do
+        local x = strip[key]
+        fit(child(bar, key, "CButton"), x, 0, 26, 26)
+        fit(child(bar, key .. "Rim", "CPicture"), x, 0, 26, 26)
+        fit(child(bar, key .. "bg", "CPicture"), x + 2, 2, 22, 22)
+        fit(child(bar, key .. "Arrow", "CPicture"), x + 12, 12, 14, 14)
+        manual_face(key)
     end
-    fit(child(bar, "bottle", "CPicture"), 271, 3, 16, 20)
-    fit(child(bar, "slash", "CPicture"), 267, 1, 24, 24)
+    fit(child(bar, "pot", "CPicture"), strip.pot, 0, 26, 26)
+    fit(child(bar, "bottle", "CPicture"), strip.pot + 5, 3, 16, 20)
+    fit(child(bar, "slash", "CPicture"), strip.pot + 1, 1, 24, 24)
     local settings = child(bar, "settings", "CButton")
-    fit(settings, 292, 0, 28, 26)
+    fit(settings, strip.settings, 0, 28, 26)
     settings:SetText("{img option_icon " .. px(18) .. " " .. px(18) .. "}")
 end
 
@@ -676,10 +714,17 @@ local function setup_bar()
         elseif key ~= "hp" then c:SetEventScript(ui.LBUTTONUP, "VAKARINESWITCH_CLICK") end
     end
     local function pic(key, sprite, color, hit) image(child(bar, key, "CPicture"), sprite, color, hit) end
-    pic("gearbg", "fullwhite", "FFFAF6EC")
-    pic("neckbg", "fullwhite", "FFFAF6EC")
-    pic("gear", "indun_armour", "FFFFFFFF", true)
-    pic("neck", "item_necklace_07", "FFFFFFFF", true)
+    for key, sprite in pairs({gear = "indun_armour", neck = "item_necklace_07"}) do
+        pic(key .. "Rim", "fullwhite", "FFC5A269")
+        pic(key .. "bg", "fullwhite", "FFFAF6EC")
+        pic(key .. "Icon", sprite, "FFFFFFFF")
+        pic(key .. "Arrow", "goldf_reset_button", "FFFFFFFF")
+        local button = child(bar, key, "CButton")
+        for event, state in pairs({[ui.MOUSEON] = "over", [ui.MOUSEOFF] = "out", [ui.LBUTTONDOWN] = "down"}) do
+            button:SetEventScript(event, "VAKARINESWITCH_MANUAL_FACE")
+            button:SetEventScriptArgString(event, state)
+        end
+    end
     pic("pot", "fullwhite", "FF40484C", true)
     pic("bottle", "potionhud", "FFFFFFFF")
     pic("slash", "impossible_yellow", "FFFFFFFF")
@@ -1168,6 +1213,7 @@ function VAKARINESWITCH_CLICK(frame, ctrl)
     if not prefs or cid ~= identity() or leaving then return end
     local key = ctrl:GetName()
     if key == "gear" or key == "neck" then
+        manual_face(key, "over")
         local ok, err = protected_call(function() begin(key == "gear", key == "neck", key) end)
         if not ok then report_error("click/" .. key, err) end
     elseif key == "gearAuto" or key == "neckAuto" or key == "pot" then

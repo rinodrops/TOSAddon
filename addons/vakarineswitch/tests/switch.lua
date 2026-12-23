@@ -118,7 +118,7 @@ local function mock(source, names, json, client, saved)
     end}
     env.option = {GetCurrentCountry = function() return s.country or "Japanese" end}
     env.mouse = {IsLBtnPressed = function() return s.dragging and 1 or 0 end}
-    env.ui = {LBUTTONUP = 1, RBUTTONUP = 2, RBUTTONDOWN = 3, MOUSEON = 4, MOUSEOFF = 5,
+    env.ui = {LBUTTONUP = 1, RBUTTONUP = 2, RBUTTONDOWN = 3, MOUSEON = 4, MOUSEOFF = 5, LBUTTONDOWN = 6,
         GetClientInitialWidth = function() return s.width or 800 end,
         GetClientInitialHeight = function() return s.height or 600 end,
         GetSceneWidth = function() return s.scene_width or s.width or 800 end,
@@ -402,7 +402,7 @@ return function(source, names, json, client)
         local s = start()
         s.country = country
         s.init()
-        assert(s.bar.w == 368 and s.bar.h == 30)
+        assert(s.bar.w == 297 and s.bar.h == 30)
         s.bar:SetPos(432, 570)
         s.env.VAKARINESWITCH_DRAG_END()
         s.click("settings")
@@ -414,8 +414,8 @@ return function(source, names, json, client)
         local function check(n)
             s.option("size" .. n)
             local function px(v) return math.floor((v * n + 50) / 100) end
-            assert(s.bar.w == px(320) and s.bar.h == px(26) and p.w == s.bar.w)
-            assert(s.bar.move == 0 and s.bar.x == math.min(432, 800 - px(320)))
+            assert(s.bar.w == px(258) and s.bar.h == px(26) and p.w == px(320))
+            assert(s.bar.move == 0 and s.bar.x == 432)
             assert(p.visible == 1 and p.children.NECKLabel.visible == 1)
             assert(p.children["size" .. n .. "Fill"].tone == "FFC6D6DF")
             in_bounds(p, 800, 600)
@@ -427,11 +427,32 @@ return function(source, names, json, client)
                 edge = edge + b.w
             end
             assert(edge == s.bar.w)
+            for _, key in ipairs({"gear", "neck"}) do
+                local button, icon = controls[key], controls[key .. "Icon"]
+                local arrow, rim = controls[key .. "Arrow"], controls[key .. "Rim"]
+                assert(icon.image == (key == "gear" and "indun_armour" or "item_necklace_07"))
+                assert(arrow.image == "goldf_reset_button" and arrow.hit == 0 and icon.hit == 0)
+                assert(arrow.x + arrow.w == button.x + button.w and arrow.y + arrow.h == button.h)
+                assert(rim.hit == 0 and controls[key .. "bg"].hit == 0)
+                local y, idle = icon.y, rim.tone
+                s.click(key, nil, s.env.ui.MOUSEON)
+                assert(rim.tone ~= idle and icon.y == y)
+                s.click(key, nil, s.env.ui.LBUTTONDOWN)
+                assert(icon.y > y and icon.y + icon.h <= button.h)
+                s.click(key, nil, s.env.ui.MOUSEOFF)
+                assert(icon.y == y and rim.tone == idle)
+            end
             for _, key in ipairs({"gearAuto","neckAuto"}) do
                 for _, scale in ipairs({100,115,130}) do
                     local c = controls[key .. scale]
                     assert(c.visible == (scale == n and 1 or 0))
-                    if n == scale then assert(c.hit == 0 and c.checked == 0 and c.x == controls[key].x) end
+                    if n == scale then
+                        local target = controls[key]
+                        assert(c.hit == 0 and c.checked == 0 and c.text == "")
+                        assert(c.w == (n == 130 and 50 or px(38)) and c.h == px(22))
+                        assert(c.x >= target.x and c.x + c.w <= target.x + target.w)
+                        assert(c.y >= 0 and c.y + c.h <= target.h and target.tooltip:find("OFF"))
+                    end
                 end
             end
             assert(s.sound == 0 and #s.requests == 0 and #s.removed == 0 and not s.log)
@@ -446,21 +467,23 @@ return function(source, names, json, client)
         assert(p.children.current.visible == 1)
         s.readonly = true
         s.option("size100")
-        assert(s.bar.w == 416 and p.children.size130Fill.tone == "FFC6D6DF")
+        assert(s.bar.w == 335 and p.children.size130Fill.tone == "FFC6D6DF")
         s.readonly = false
         s = start(s)
         local layout = codec.decode(s.disk["layout.json"])
         assert(layout.x == 432 and layout.y == 570 and layout.ui_scale == 130)
-        assert(s.bar.w == 416 and s.bar.x == 224 and s.bar.y == 446)
+        assert(s.bar.w == 335 and s.bar.x == 305 and s.bar.y == 446)
         s.cid = "200"; s.event("GAME_START")
-        assert(s.bar.w == 416 and s.bar.move == 0 and #s.requests == 0)
+        assert(s.bar.w == 335 and s.bar.move == 0 and #s.requests == 0)
         s.click("gearAuto")
         s.env.ADDONS.Rakka = {VAKARINE_HELPER = {}}
         s.tick(0.6)
-        assert(s.bar.children.gearAuto130.checked == 1 and s.bar.children.gearAuto130.text:find("FFCE87"))
+        local mark = s.bar.children.gearAutoConflict
+        assert(s.bar.children.gearAuto130.checked == 1 and s.bar.children.gearAuto130.text == "")
+        assert(mark.visible == 1 and mark.hit == 0 and mark.tone == "FFFFCE87")
         assert(s.bar.children.gearAuto.tooltip:find("Vakarine Helper"))
         s.click("gearAuto")
-        assert(s.bar.children.gearAuto130.checked == 0 and #s.requests == 0)
+        assert(s.bar.children.gearAuto130.checked == 0 and mark.visible == 0 and #s.requests == 0)
     end
     do
         local s, scans = start(), 0
@@ -1083,14 +1106,14 @@ return function(source, names, json, client)
         s.disk["settings_100.json"] = old
         s.disk["settings_200.json"] = codec.encode({cid = "200", x = 17, y = 18, lock = false})
         s = start(s)
-        assert(s.bar.x == 480 and s.bar.y == 500 and s.bar.move == 0)
+        assert(s.bar.x == 542 and s.bar.y == 500 and s.bar.move == 0)
         local shared = codec.decode(s.disk["layout.json"])
         assert(shared.x == 750 and shared.ui_scale == 100 and shared.y == 500 and shared.lock == true)
         for key in pairs(shared) do assert(key == "x" or key == "y" or key == "lock" or key == "ui_scale") end
         assert(s.disk["settings_100.json"] == old)
         s.cid = "200"; s.event("GAME_START")
-        assert(s.bar.x == 480 and s.bar.y == 500 and s.bar.move == 0)
-        assert(s.bar.children.gearAuto100.text:find("OFF") and s.bar.children.neckAuto100.text:find("OFF"))
+        assert(s.bar.x == 542 and s.bar.y == 500 and s.bar.move == 0)
+        assert(s.bar.children.gearAuto.tooltip:find("OFF") and s.bar.children.neckAuto.tooltip:find("OFF"))
         assert(s.bar.children.slash.visible == 0)
         s.option("lock")
         s.option("slots")
@@ -1098,7 +1121,7 @@ return function(source, names, json, client)
         s.bar:SetPos(219, 144); s.env.VAKARINESWITCH_DRAG_END()
         s.cid = "100"; s = start(s)
         assert(s.bar.x == 219 and s.bar.y == 144 and s.bar.move == 1)
-        assert(s.bar.children.gearAuto100.text:find("ON") and s.bar.children.neckAuto100.text:find("ON"))
+        assert(s.bar.children.gearAuto.tooltip:find("ON") and s.bar.children.neckAuto.tooltip:find("ON"))
         assert(s.bar.children.slash.visible == 1)
         s.click("gearAuto")
         local prefs = codec.decode(s.disk["settings_100.json"])
@@ -1106,25 +1129,39 @@ return function(source, names, json, client)
         assert(prefs.x == nil and prefs.y == nil and prefs.lock == nil and prefs.cid == "100")
     end
     do
+        -- Preserve the old right edge without shifting bars deliberately placed elsewhere.
+        local s = start()
+        s.width, s.height = 1920, 1080
+        s.disk["layout.json"] = codec.encode({x = 1552, y = 460, lock = false, ui_scale = 115})
+        s = start(s)
+        assert(s.bar.x + s.bar.w == 1920 and s.bar.y == 460)
+        s.option("size130")
+        assert(s.bar.x + s.bar.w == 1920 and s.panel().x + s.panel().w == 1920)
+        s.bar:SetPos(1552, 460); s.env.VAKARINESWITCH_DRAG_END()
+        s.option("size115")
+        s = start(s)
+        assert(s.bar.x == 1552 and s.bar.w == 297)
+    end
+    do
         local s = start()
         s.bar:SetPos(650, 595); s.env.VAKARINESWITCH_DRAG_END()
         s.option("lock")
-        assert(s.bar.x == 432 and s.bar.y == 570)
+        assert(s.bar.x == 503 and s.bar.y == 570)
         s.width, s.height = 0, 0
         s.event("CHANGE_RESOLUTION"); s.tick(0.6)
-        assert(codec.decode(s.disk["layout.json"]).x == 432)
+        assert(codec.decode(s.disk["layout.json"]).x == 503)
         s.width, s.height = 640, 480
         s.event("CHANGE_RESOLUTION")
-        assert(s.bar.x == 272 and s.bar.y == 450 and s.bar.move == 0)
+        assert(s.bar.x == 343 and s.bar.y == 450 and s.bar.move == 0)
         local panel = s.frames.vakarineswitch_options
         assert(panel.x + panel.w <= 640 and panel.y >= 0 and panel.y + panel.h <= 480)
         if client then
             s.scene_width, s.scene_height = 300, 200
             s.tick(0.6)
-            assert(s.bar.x == 232 and s.bar.y == 370)
+            assert(s.bar.x == 303 and s.bar.y == 370)
         end
         local corrected = codec.decode(s.disk["layout.json"])
-        assert(corrected.x == 432 and corrected.y == 570 and corrected.lock)
+        assert(corrected.x == 503 and corrected.y == 570 and corrected.lock)
         s.width, s.height, s.scene_width, s.scene_height = 800, 600, nil, nil
         s.bar:SetPos(-500, 3000); s.tick(0.6)
         assert(s.bar.x == corrected.x and s.bar.y == corrected.y)
@@ -1139,7 +1176,7 @@ return function(source, names, json, client)
         s.click("neckAuto"); s.move("raid"); s.complete()
         assert(#s.requests == 2)
         s.init(); s.event("GAME_START"); s.event("ZONE_ENTER_COMPLETE"); s.tick(0.6)
-        assert(s.bar.visible == 1 and s.bar.children.neckAuto115.text:find("ON"))
+        assert(s.bar.visible == 1 and s.bar.children.neckAuto.tooltip:find("ON"))
         s.bar:ShowWindow(0); s.event("GAME_START_3SEC")
         assert(s.bar.visible == 1)
         s.bar:ShowWindow(0); s.tick(0.6)
@@ -1233,11 +1270,11 @@ return function(source, names, json, client)
     for mask = 0, 7 do
         local g, n, p = mask % 2 == 1, math.floor(mask / 2) % 2 == 1, mask >= 4
         local s = start()
-        for key, x in pairs({gear = 78, neck = 192, pot = 306, bottle = 312, slash = 307}) do
+        for key, x in pairs({gear = 78, neck = 156, pot = 235, bottle = 240, slash = 236}) do
             local pic = s.bar.children[key]
-            assert(pic.left == x and pic.x == x and pic.w + x <= 368 and pic.h + pic.y <= 30)
+            assert(pic.left == x and pic.x == x and pic.w + x <= 297 and pic.h + pic.y <= 30)
         end
-        assert(s.bar.children.gearAuto115.text:find("OFF") and s.bar.children.slash.visible == 0)
+        assert(s.bar.children.gearAuto.tooltip:find("OFF") and s.bar.children.slash.visible == 0)
         if g then s.click("gearAuto") end
         if n then s.click("neckAuto") end
         if p then s.click("pot") end
@@ -1431,14 +1468,14 @@ return function(source, names, json, client)
     end
     s.bar:SetPos(990, -40); s.env.VAKARINESWITCH_DRAG_END()
     s.click("gearAuto"); s.option("lock"); s = start(s)
-    assert(s.bar.x == 432 and s.bar.y == 0 and s.bar.move == 0)
+    assert(s.bar.x == 503 and s.bar.y == 0 and s.bar.move == 0)
     -- A new character can have neither Revenge nor Vakarine bonuses.
     s.revenge = 0
     for _, e in pairs(s.worn) do e.RandomOption_1, e.RandomOption_2 = nil, nil end
     s.cid = "200"; s.event("GAME_START"); s.tick(0.3)
-    assert(s.bar.visible == 1 and s.bar.x == 432 and s.bar.y == 0)
+    assert(s.bar.visible == 1 and s.bar.x == 503 and s.bar.y == 0)
     assert(s.bar.children.hp.text:find("ffffff"))
-    assert(s.bar.children.gearAuto115.text:find("OFF") and s.bar.move == 0)
+    assert(s.bar.children.gearAuto.tooltip:find("OFF") and s.bar.move == 0)
     s.country = "Korean"; s = start(s); s.click("neck"); s.complete(); s.result("Animus re-equipped")
     s.country = "Unknown"; s = start(s); s.battle = 1; s.click("gear"); s.result("in combat")
     print("PASS VakarineSwitch " .. (client and "with client helpers" or "with simulated session"))
