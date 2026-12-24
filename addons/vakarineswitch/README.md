@@ -8,13 +8,13 @@
 
 1. New Nexus Addons の設定で **Vakarine Equip 本体を OFF** にします。右クリックで自動着脱だけを切ると、バフの処理が残ることがあります。Auto Keeper の装備着脱とポーション解除も無効にします。
 2. ゲームを終了します。旧 Vakarine Helper と旧版の `_vakarineswitch-💧-*.ipf` は `data/` の外に退避し、テスト版 ZIP 内の `data/` と `addons/` をゲームの同名フォルダーに統合します。設定と復元記録は残してください。
-3. `data/_vakarineswitch-💧-v1.0.15.ipf` と **`addons/vakarineswitch/`** を確認し、ゲームを起動します。空フォルダーが展開されなかった場合は手動で作成してください。前提アドオンはありません。
+3. `data/_vakarineswitch-💧-v1.0.16.ipf` と **`addons/vakarineswitch/`** を確認し、ゲームを起動します。空フォルダーが展開されなかった場合は手動で作成してください。前提アドオンはありません。
 
 ## バーの操作
 
 上段は HP の残量と細いゲージ、ポーションの小瓶、設定の歯車です。下段は左に全身着脱、右にアニマスの操作をまとめています。
 
-**バーの位置・位置固定・表示サイズは、同じゲームフォルダーを使う全キャラクターで共通です。** 3つのスイッチ、対象部位、通常のネックレスの登録、成功音、復元記録はキャラクター別です。復讐やヴァカリネの恩恵がないキャラクターにもバーが表示されます。
+**バーの位置・位置固定・表示サイズ・診断ログは、同じゲームフォルダーを使う全キャラクターで共通です。** 3つのスイッチ、対象部位、通常のネックレスの登録、成功音、復元記録はキャラクター別です。復讐やヴァカリネの恩恵がないキャラクターにもバーが表示されます。
 
 新規導入時は画面左端から16、上から320の位置に表示されます。旧版から更新すると、共通設定がない場合に最初に読み込んだ保存済みの位置と固定状態を引き継ぎます。位置は左端の二本線で変更できます。画面の再初期化後はバーを再表示し、解像度が変わってはみ出した場合は、固定中でも画面内に戻します。
 
@@ -76,7 +76,17 @@
 
 「装備未復帰　主武器2 ほか10件」は、主武器2を含む計11枠が元に戻っていないことを示します。`addons/vakarineswitch/` の `layout.json` に共通の位置と固定状態を、それ以外の JSON ファイルにキャラクター別の設定と復元記録を保存します。書き込みができない場合は装備を外す前に停止します。復元が終わるまで記録を削除しないでください。
 
-Lua エラーや装備変更のタイムアウトが起きると、`addons/vakarineswitch/errors.log` に日時、バージョン、マップ、処理名、原因を追記します。着脱中は手順と部位も記録します。マップ切り替え時に中断が再発したら、設定は消さずに発生時刻付近のログを確認してください。
+## 診断ログ
+
+歯車 → **診断ログ（全キャラ共通）** で切り替えます。初期設定は ON です。OFF にすると以後の追記を止め、保存済みのログは残します。
+
+`addons/vakarineswitch/diagnostic.log` で、同じ `id` の行をたどると1回の操作を確認できます。`char` はキャラクター ID の末尾4桁です。名前や装備の個体 ID は記録しません。
+
+- `combat_wait` から `combat_resume` までが戦闘解除待ちです。`wait_ms` が待機時間（ミリ秒）です。
+- `retry` は空き枠への装着要求です。`retry_result` に部位、復元の回数、確認結果が残ります。`confirmed` は装着確認、`timeout` は時間内に確認できなかったことを示します。
+- `finish` は終了、`stop` は中断です。`missing=none` は未復帰なし、`missing=unknown` はマップ移動などで確認できなかった場合です。
+
+1ファイルの上限は1 MB（1,000,000バイト）です。上限を超える前にファイルを切り替え、直前の1世代だけを `diagnostic.previous.log` に残します。Lua エラーなどは診断ログの設定にかかわらず、別の `errors.log` に記録します。
 
 テストでは、町でのネックレスの付け替え、全身着脱後の武器2セットと左右の腕輪、入退場ごとの動作、通知、再起動後の設定を確認してください。不具合は、発生場面、3つのスイッチの状態、通知内容を添えてお知らせください。
 
@@ -88,11 +98,11 @@ VakarineSwitch is a team test build for Revenge users. All three switches start 
 
 1. Disable **Vakarine Equip itself** in New Nexus Addons. Disabling only its automatic gear changes can leave buff handling active. Disable overlapping gear and potion features in Auto Keeper.
 2. Close the game. Move Vakarine Helper and any older `_vakarineswitch-💧-*.ipf` outside `data/`. Merge the ZIP's `data/` and `addons/` directories into the game directory. Keep your settings and recovery files.
-3. Check for `data/_vakarineswitch-💧-v1.0.15.ipf` and **`addons/vakarineswitch/`**. Create the settings directory if your ZIP tool skipped it. Start the game. No other addon is required.
+3. Check for `data/_vakarineswitch-💧-v1.0.16.ipf` and **`addons/vakarineswitch/`**. Create the settings directory if your ZIP tool skipped it. Start the game. No other addon is required.
 
 ### Controls
 
-**All characters using the same game directory share the bar position, position lock and UI size** in `addons/vakarineswitch/layout.json`. Each character keeps separate switches, slot exclusions, necklace registration, sound preferences and recovery records. The bar also appears on characters without Revenge or Vakarine’s Grace.
+**All characters using the same game directory share the bar position, position lock, UI size and diagnostic log setting** in `addons/vakarineswitch/layout.json`. Each character keeps separate switches, slot exclusions, necklace registration, sound preferences and recovery records. The bar also appears on characters without Revenge or Vakarine’s Grace.
 
 New installations start 16 pixels from the left and 320 pixels from the top. On upgrade, the first saved character layout loaded becomes the shared layout unless a shared file already exists. The bar reappears after a UI reset and moves back on screen after a resolution change, even when locked.
 
@@ -146,6 +156,16 @@ Waiting ends after 30 seconds in combat. Changing maps or characters also stops 
 
 An interrupted swap to Animus in an older version may leave a **Missing gear  Necklace** warning. If you are wearing Animus and the recovery record contains only your registered regular necklace, right-click the bar and select **Equip regular necklace**. Once the original necklace is back on, the warning clears. Click the necklace icon to equip Animus again. Keep your settings files.
 
-Lua errors and gear change timeouts are recorded in `addons/vakarineswitch/errors.log`. Entries include the time, version, map, operation and cause, plus the step and slot during a swap. If an interruption occurs during a map change, keep your settings and check the log around the time of the interruption.
+### Diagnostic log
+
+Open the gear menu and select **Diagnostic log (all characters)**. Logging is on by default. Turning it off stops new entries and keeps the existing files.
+
+In `addons/vakarineswitch/diagnostic.log`, follow the same `id` across lines to review a single operation. The `char` field contains the last four digits of the character ID. The log omits character names and item IDs.
+
+- `combat_wait` and `combat_resume` mark the start and end of a combat pause. `wait_ms` gives its duration in milliseconds.
+- `retry` records a request to fill an empty slot. `retry_result` shows the slot, recovery round and outcome. `confirmed` indicates that the item was equipped. `timeout` means the addon could not confirm it in time.
+- `finish` marks the end of a swap and `stop` marks an interruption. `missing=none` means no gear remains missing. `missing=unknown` means the addon could not check, for example during a map change.
+
+Each file holds up to 1 MB (1,000,000 bytes). The addon keeps the preceding file as `diagnostic.previous.log`. Lua errors and other failures still go to the separate `errors.log` even when diagnostic logging is off.
 
 Please test manual swaps in town, both weapon sets and bracelet positions after a gear swap, raid entry and exit, notifications and restart persistence. When reporting a problem, include the trigger, all three switch states and the message shown.

@@ -6,7 +6,7 @@ const { build } = require('../../../tools/build.cjs');
 const { open } = require('../../../tools/ipf.cjs');
 
 const { addon, files, prefix, manual } = build('vakarineswitch');
-assert.equal(path.basename(manual), '_vakarineswitch-💧-v1.0.15.ipf');
+assert.equal(path.basename(manual), '_vakarineswitch-💧-v1.0.16.ipf');
 const xml = files.get(prefix + 'vakarineswitch.xml')().toString();
 const lua = files.get(prefix + 'vakarineswitch.lua')().toString();
 assert(lua.includes('local version = "' + addon.fileVersion + '"'));

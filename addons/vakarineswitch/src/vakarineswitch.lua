@@ -1,6 +1,6 @@
 -- VakarineSwitch by rinodrops. Equipment changes are acknowledged by item identity.
 local folder = "../addons/vakarineswitch/"
-local version = "v1.0.15"
+local version = "v1.0.16"
 local notice_name, settings_name = "vakarineswitch_notice", "vakarineswitch_options"
 local animus = "NECK04_103"
 local slots = {"RH", "LH", "RH_SUB", "LH_SUB", "SHIRT", "PANTS", "GLOVES", "BOOTS",
@@ -55,10 +55,11 @@ local function protected_call(fn)
     return pcall(fn)
 end
 
-local function current_action()
-    if not job then return end
-    if job.retry then return job.retry.pending end
-    return job.steps[job.index]
+local function current_action(plan)
+    plan = plan or job
+    if not plan then return end
+    if plan.retry then return plan.retry.pending end
+    return plan.steps[plan.index]
 end
 
 local recent_errors = {}
@@ -91,6 +92,62 @@ local function log_error(source, err)
     end)
     return not ok or fresh
 end
+
+-- Keep the two diagnostic files separate from errors.log and the recovery record.
+local log_path = folder .. "diagnostic.log"
+local previous_log = folder .. "diagnostic.previous.log"
+local log_limit, sequence = 1000000, 0
+
+local function append_diagnostic(row)
+    local f = assert(io.open(log_path, "ab"))
+    local size = f:seek("end")
+    if not size then f:close(); error("Cannot measure diagnostic log") end
+    if size + #row > log_limit then
+        assert(f:close())
+        -- Windows cannot rename a file over an existing destination.
+        os.remove(previous_log)
+        assert(os.rename(log_path, previous_log))
+        f = assert(io.open(log_path, "ab"))
+    end
+    local written = f:write(row)
+    local closed = f:close()
+    assert(written and closed, "Cannot append diagnostic log")
+end
+
+-- Keep all diagnostic work best effort, including the clock and file operations.
+local function diagnostic(plan, event, detail, missing)
+    if not plan or layout.diagnostics == false then return end
+    local ok = pcall(function()
+        local time = now()
+        if not plan.trace then
+            sequence = sequence + 1
+            plan.trace = {start = time, id = os.time() .. "-" .. sequence,
+                character = cid:sub(-4), map = zone and zone.map or "unknown"}
+        end
+        local trace = plan.trace
+        local elapsed = math.max(0, math.floor((time - trace.start) * 1000 + 0.5))
+        local stamp = os.date and os.date("%Y-%m-%d %H:%M:%S") or os.time()
+        local row = string.format("[%s] %s id=%s char=%s map=%s ms=%d mode=%s event=%s",
+            stamp, version, trace.id, trace.character, trace.map:gsub("[^%w_%-]", "_"):sub(1, 80),
+            elapsed, plan.mode or "check", event)
+        local action = plan.steps and current_action(plan)
+        if action and (event == "start" or event == "stop" or event == "combat_wait"
+            or event == "combat_resume" or event == "recovery_start") then
+            row = row .. " slot=" .. action.slot .. " action=" .. (action.target == "" and "unequip" or "equip")
+            if plan.retry then row = row .. " round=" .. plan.retry.round end
+        end
+        if plan.combat_until and (event == "combat_resume" or event == "stop") then
+            row = row .. " wait_ms=" .. math.floor((time - plan.combat_start) * 1000 + 0.5)
+        end
+        if detail then row = row .. " " .. detail end
+        if missing then
+            row = row .. " missing=" .. (#missing == 0 and "none" or table.concat(missing, ","))
+        end
+        append_diagnostic(row .. "\n")
+    end)
+    if not ok then log_error("diagnostic/write", "Cannot write or rotate the diagnostic log") end
+end
+
 local function bound(x, limit) return math.max(0, math.min(x, limit)) end
 local function child(frame, key, class) return GET_CHILD(frame, key, "ui::" .. class) end
 local function prop(obj, key, fallback)
@@ -165,6 +222,7 @@ local function load_layout(legacy)
         ui_scale = (source.ui_scale == 115 or source.ui_scale == 130) and source.ui_scale or 100,
         lock = source.lock == true}
     if point and type(source.right) == "boolean" then layout.right = source.right end
+    if saved and saved.diagnostics == false then layout.diagnostics = false end
     -- Only import an old character position until the shared file exists.
     if not saved then save("layout", layout) end
 end
@@ -180,6 +238,7 @@ local function hide_surface(name)
 end
 
 local function load_character(id)
+    diagnostic(job, "stop", "reason=character_change missing=unknown")
     cid, auto, job, travel, zone, notice, recovery = id
     last_settings_press, menu = nil, nil
     leaving, broken, last_conflict, observe_until = false, false, nil, nil
@@ -919,7 +978,10 @@ local function reconcile()
     if #missing == 0 then
         if observe_until and now() < observe_until then return end
         local changed = not observe_until
-        if finish_record() and changed then notify(t("装備を復元しました", "Equipment restored"), "green") end
+        if finish_record() and changed then
+            diagnostic({}, "reconciled", "missing=none")
+            notify(t("装備を復元しました", "Equipment restored"), "green")
+        end
         return
     end
     observe_until = nil
@@ -945,6 +1007,7 @@ local function progress(text)
 end
 
 local function stop(reason, slot)
+    local stopped = job
     local sent = job and job.deadline
     local action = current_action()
     if job and (reason == "timeout" or reason == "changed" or reason == "selector" or reason == "missing") then
@@ -954,8 +1017,11 @@ local function stop(reason, slot)
     job, auto = nil, nil
     clear_progress()
     next_scan = 0
-    if recovery and not leaving and cid == identity() and session.GetEquipItemList() then
-        if #missing_slots() > 0 then
+    local missing = recovery and not leaving and cid == identity() and session.GetEquipItemList() and missing_slots()
+    diagnostic(stopped, "stop", "reason=" .. reason .. (slot and " changed_slot=" .. slot or "")
+        .. (missing and "" or " missing=unknown"), missing)
+    if missing then
+        if #missing > 0 then
             if slot or action then
                 local label = names[slot or action.slot]
                 ui.SysMsg("[VS] " .. t(label[1], label[2]) .. "  " .. reason_text(reason))
@@ -979,7 +1045,13 @@ local function success()
     local done = job
     reset_set(done)
     job, next_scan = nil, 0
-    if not finish_record() then return end
+    if not finish_record() then
+        diagnostic(done, "stop", "reason=record_write missing=none")
+        return
+    end
+    local result = done.neck_warning and "neck_fallback" or done.animus and "animus"
+        or done.restore and "restored" or "ok"
+    diagnostic(done, "finish", "result=" .. result .. " missing=none")
     if done.neck_warning then
         notify(done.neck_warning)
     elseif done.animus then
@@ -1157,6 +1229,7 @@ local function start_retries(plan, reason, slot)
         for _, key in ipairs(equip_order) do
             if plan.expected[key] ~= nil and recovery.original[key] and worn(key) == "" then
                 -- Give late inventory notifications a chance to arrive before the first pass.
+                diagnostic(plan, "recovery_start", "reason=" .. reason .. (slot and " changed_slot=" .. slot or ""))
                 plan.retry = {round = 1, tried = {}, ready = now() + 0.5}
                 local last = plan.steps[plan.index]
                 if reason == "timeout" and last and last.slot == "NECK" and plan.animus
@@ -1186,10 +1259,14 @@ local function retry_empty(plan, time)
     local retry = plan.retry
     if retry.pending then
         local action = retry.pending
-        if time < plan.deadline and worn(action.slot) ~= action.target then
+        local confirmed = worn(action.slot) == action.target
+        if not confirmed then
             local other = other_wrist[action.slot]
-            if not other or not recovery.original[other] or worn(other) ~= action.target then return end
+            confirmed = other and recovery.original[other] and worn(other) == action.target
+            if not confirmed and time < plan.deadline then return end
         end
+        diagnostic(plan, "retry_result", "slot=" .. action.slot .. " round=" .. retry.round
+            .. " result=" .. (confirmed and "confirmed" or "timeout"))
         retry.pending, plan.deadline = nil, nil
     end
     if time < retry.ready then return end
@@ -1216,6 +1293,7 @@ local function retry_empty(plan, time)
                     if worn(slot) ~= "" then return end
                     retry.tried[target] = retry.round
                     retry.pending = {slot = slot, target = target}
+                    diagnostic(plan, "retry", "slot=" .. slot .. " round=" .. retry.round)
                     plan.deadline = time + 3
                     ITEM_EQUIP(e.invIndex, slot)
                     return
@@ -1231,6 +1309,7 @@ local function retry_empty(plan, time)
     if empty then
         log_error("gear/recovery", "Unrestored slots after three recovery passes: " .. table.concat(missing, ", "))
     end
+    diagnostic(plan, "finish", "result=partial rounds=" .. retry.round, missing)
     reset_set(plan)
     job, next_scan = nil, 0
     clear_progress()
@@ -1247,7 +1326,8 @@ local function wait_for_combat(plan, time)
     local reason = state_error(false)
     if reason == "combat" then
         if not plan.combat_until then
-            plan.combat_until = time + 30
+            plan.combat_start, plan.combat_until = time, time + 30
+            diagnostic(plan, "combat_wait")
             progress(t("戦闘解除待ち　解除後に装着を再開します", "Waiting for combat to end before equipping gear"))
         end
         plan.probe = time + 0.2
@@ -1255,7 +1335,8 @@ local function wait_for_combat(plan, time)
     end
     if reason then stop(reason); return true end
     if plan.combat_until then
-        plan.combat_until, plan.probe = nil, nil
+        diagnostic(plan, "combat_resume")
+        plan.combat_start, plan.combat_until, plan.probe = nil, nil, nil
         plan.no_more_removals = true
         clear_progress()
         if plan.retry then retry_status(plan) end
@@ -1267,6 +1348,7 @@ local function step()
     local plan = job
     local action = plan.steps[plan.index]
     if cid ~= identity() or leaving or session.GetMapName() ~= zone.map then
+        diagnostic(plan, "stop", "reason=zone missing=unknown")
         reset_set(plan)
         job = nil
         clear_progress()
@@ -1314,7 +1396,9 @@ local function step()
         end
     end
     if not action then
-        if plan.restore and #missing_slots() > 0 then
+        local missing = plan.restore and missing_slots()
+        if missing and #missing > 0 then
+            diagnostic(plan, "finish", "result=partial", missing)
             reset_set(plan)
             job = nil
             reconcile()
@@ -1426,11 +1510,15 @@ local function begin(full, use_animus, command)
     hide_surface(settings_name)
     menu = nil
     plan.index, job = 1, plan
+    plan.mode = command == "gear" and "manual_gear" or command == "neck" and "manual_neck"
+        or command or full and (use_animus and "auto_gear_animus" or "auto_gear") or "auto_neck"
+    diagnostic(plan, "start")
     step()
 end
 
 local function report_error(source, err)
     local fresh = log_error(source, err)
+    diagnostic(job, "stop", "reason=exception missing=unknown")
     reset_set(job)
     job, auto = nil, nil
     clear_progress()
@@ -1590,14 +1678,15 @@ local function menu_controls(panel)
             opened and "guild_arrow_down" or "grey_arrow_right")
         return button
     end
-    function c.switch(key, x, y, caption, on, tip)
-        c.row(key, x, y, 150, 30):SetTextTooltip(tip)
-        c.text(key .. "Label", x + 4, y + 6, 72, caption, "FFFFFF", jp and 14 or 12)
-        local track = make("checkbox", key .. "Track", x + 78, y + 4, 38, 22)
+    function c.switch(key, x, y, caption, on, tip, width)
+        width = width or 150
+        c.row(key, x, y, width, 30):SetTextTooltip(tip)
+        c.text(key .. "Label", x + 4, y + 6, width - 78, caption, "FFFFFF", jp and 14 or 12)
+        local track = make("checkbox", key .. "Track", x + width - 72, y + 4, 38, 22)
         track:SetSkinName("skillability_trait_switch")
         track:EnableHitTest(0)
         track:SetCheck(on and 1 or 0)
-        c.text(key .. "State", x + 120, y + 6, 30, on and "ON" or "OFF", on and "99EDB4" or "D6DDE1")
+        c.text(key .. "State", x + width - 30, y + 6, 30, on and "ON" or "OFF", on and "99EDB4" or "D6DDE1")
     end
     function c.sizes(y)
         c.box("sizeLine", 10, y, 300, 1, "76BFA47A")
@@ -1760,6 +1849,12 @@ local function show_settings()
             t("ON にすると成功音を1回再生します", "Turn on to preview the sound once"))
         y = y + 30
     end
+    if not height or px(y + 68) <= height then
+        c.switch("diagnostics", 7, y, t("診断ログ（全キャラ共通）", "Diagnostic log (all characters)"),
+            layout.diagnostics ~= false, t("着脱、戦闘解除待ち、復元の結果を記録します",
+                "Log gear swaps, combat waits and recovery results"), 306)
+        y = y + 30
+    end
     c.sizes(y)
     local h = px(y + 38)
     panel:Resize(px(320), h)
@@ -1854,10 +1949,11 @@ local function option_action(key)
         hide_surface(settings_name)
         begin(false, false, key)
         return
-    elseif key == "lock" then
-        layout.lock = not layout.lock
-        if not save("layout", layout) then layout.lock = not layout.lock end
-        paint_bar()
+    elseif key == "lock" or key == "diagnostics" then
+        local old = layout[key]
+        if key == "diagnostics" then layout[key] = old == false else layout[key] = not old end
+        if not save("layout", layout) then layout[key] = old end
+        if key == "lock" then paint_bar() end
         show_settings()
         return
     end
@@ -1924,6 +2020,7 @@ end
 local function depart()
     start_signal, menu = nil, nil
     if not zone or leaving then return end
+    diagnostic(job, "stop", "reason=zone missing=unknown")
     reset_set(job)
     clear_progress()
     auto, job, leaving = nil, nil, true
@@ -1934,6 +2031,7 @@ local function depart()
 end
 
 local function enter_zone(destination)
+    diagnostic(job, "stop", "reason=zone missing=unknown")
     reset_set(job)
     local previous = travel or zone
     if not previous then previous = read_file("travel") end
@@ -2018,6 +2116,7 @@ local function tick()
         next_watch = time + 0.25
         local id = identity()
         if not id then
+            diagnostic(job, "stop", "reason=character_change missing=unknown")
             job = nil
             clear_progress()
             if not start_signal then auto = nil end
