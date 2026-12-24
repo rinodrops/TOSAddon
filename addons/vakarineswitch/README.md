@@ -13,7 +13,7 @@
 ゲームを終了し、次のいずれかの方法で導入します。試用版から移行する場合は、先に未復帰の装備がないことを確認し、`addons/vakarineswitch/` をバックアップしてください。設定と復元記録は残し、古い `_vakarineswitch-💧-*.ipf` だけを `data/` の外に移します。
 
 - **Addon Manager** で `VakarineSwitch` を検索してインストールします。
-- **手動導入** では [Releases](https://github.com/rinodrops/TOSAddon/releases) から `vakarineswitch-v1.0.19-manual.zip` を取得し、`data/` と `addons/` をゲームの同名フォルダーに統合します。
+- **手動導入** では [Releases](https://github.com/rinodrops/TOSAddon/releases) から `vakarineswitch-v1.0.20-manual.zip` を取得し、`data/` と `addons/` をゲームの同名フォルダーに統合します。
 
 起動前に `data/` にある VakarineSwitch の IPF が1つだけで、設定用の `addons/vakarineswitch/` があることを確認します。手動展開時に空フォルダーが省略された場合は作成してください。
 
@@ -77,6 +77,8 @@
 
 **鎧が水色になったら予約済みです。** 戦闘解除後に1回だけ着脱します。「戦闘解除待ち　鎧を押すと取消」が出ている間に鎧を押すと取り消せます。待機は最長30秒です。設定を開く、バーの別のボタンを押す、対象装備や武器セットを変更するなどの操作でも予約は消えます。
 
+**紫の枠は手動着脱中です。** 全身着脱では最後のネックレス装着まで鎧だけが紫色になります。ネックレス単独の操作ではネックレスだけが紫色になります。途中で戦闘解除を待っている間や空き枠の復元中も紫色のままです。もう一度押しても取り消しや追加の着脱はできません。完了または中断すると通常の色に戻ります。
+
 歯車で確認の頻度を設定できます。**全身着脱を毎回確認**（初期 OFF）を ON にすると、戦闘外でも確認します。OFF のときだけ **戦闘中のみ確認**（初期 ON）が表示されます。両方 OFF なら1回で確定し、戦闘中はそのまま解除を待ちます。
 
 手動の全身着脱では、最後にダメージを受けてから約10秒間も戦闘中とみなすため、実際の制限より少し長く待つ場合があります。最初の取り外し直後にゲームから着脱制限の残り秒数を取得できた場合は、必要な確認を経て、制限が切れてから1回だけ再試行します。単なる応答待ちの時間切れでは取り外しを再送しません。
@@ -122,7 +124,7 @@ VakarineSwitch lets you re-equip gear, refresh Animus and cancel HP potion regen
 Close the game before installing. If you used a test build, resolve any missing gear warnings first and back up `addons/vakarineswitch/`. Keep your settings and recovery files in place. Move the old `_vakarineswitch-💧-*.ipf` out of `data/`.
 
 - **Addon Manager** — Search for `VakarineSwitch` and install it.
-- **Manual install** — Download `vakarineswitch-v1.0.19-manual.zip` from [Releases](https://github.com/rinodrops/TOSAddon/releases). Merge its `data/` and `addons/` folders into your game directory.
+- **Manual install** — Download `vakarineswitch-v1.0.20-manual.zip` from [Releases](https://github.com/rinodrops/TOSAddon/releases). Merge its `data/` and `addons/` folders into your game directory.
 
 Before starting the game, check that `data/` contains only one VakarineSwitch IPF and that `addons/vakarineswitch/` exists. Create the folder if your ZIP tool skipped it.
 
@@ -177,6 +179,8 @@ The game may remove both weapons in set two together. If both slots are occupied
 **Gold means the armor button needs confirmation.** Click it again within three seconds to confirm. Let the prompt expire to skip the swap. If combat ends while the prompt is open, you still need to click again to start.
 
 **Light blue means the swap is queued.** The addon waits up to 30 seconds to re-equip your gear once combat ends. Click the armor button to cancel. Opening settings, pressing another button on the bar or changing your selected gear or active weapon set also cancels the queued swap.
+
+**A purple border means a manual swap is in progress.** The armor button stays purple through the last necklace step of a full gear swap. If you clicked the necklace, only that button turns purple. The border stays purple during a combat pause or empty-slot recovery. Clicking again cannot cancel or repeat the swap. The normal color returns when the swap finishes or stops.
 
 In settings, turn on **Always confirm gear swaps** (default OFF) to require two clicks even outside combat. When this is off, **Confirm only in combat** (default ON) appears. With both off, one click confirms the swap. The addon still waits for combat to end.
 

@@ -359,6 +359,70 @@ return function(source, names, json, client, lock_samples)
         s.worn.NECK, s.bag[A], s.bag[N] = s.bag[N], s.worn.NECK, nil
         return s
     end
+    local function check_active(s, expected)
+        local c = s.bar.children
+        for _, key in ipairs({"gear", "neck"}) do
+            local rim, bg, icon = c[key .. "Rim"], c[key .. "bg"], c[key .. "Icon"]
+            assert((rim.tone == "FFD08AFF") == (key == expected), key .. " rim")
+            assert((bg.tone == "FF58327E") == (key == expected), key .. " background")
+            local tip = c[key].tooltip
+            local busy = s.country == "English" and "Cannot cancel" or "取消不可"
+            assert((tip:find(busy, 1, true) ~= nil) == (key == expected), tip)
+            if key == expected then
+                assert(icon.tone == "FFFFFFFF" and icon.w + 2 == bg.w and icon.x == bg.x + 1)
+                assert(icon.y == bg.y + 1 and rim.w == c[key].w and rim.w - bg.w >= 6)
+                assert(icon.hit == 0 and bg.hit == 0 and rim.hit == 0)
+            end
+        end
+        assert(c.potRim.tone ~= "FFD08AFF" and c.potbg.tone == "FF40484C")
+    end
+    for _, country in ipairs({"Japanese", "English"}) do
+        for _, size in ipairs({100, 115, 130}) do
+            for _, key in ipairs({"gear", "neck"}) do
+                local s = start()
+                s.country = country
+                s.init()
+                s.resize(size); s.option("close")
+                local c = s.bar.children
+                local tip, width = c[key].tooltip, c[key .. "Icon"].w
+                s.click(key)
+                assert(s.pending and #s.requests == 1)
+                check_active(s, key)
+                for _, event in ipairs({s.env.ui.MOUSEOFF, s.env.ui.MOUSEON, s.env.ui.LBUTTONDOWN}) do
+                    s.click(key, nil, event)
+                    check_active(s, key)
+                end
+                s.click(key); s.tick(0.8); s.event("CHANGE_RESOLUTION")
+                check_active(s, key)
+                s.init(); check_active(s, key)
+                assert(#s.requests == 1)
+                s.until_request("NECK", A)
+                check_active(s, key)
+                s.ack()
+                check_active(s)
+                assert(c[key].tooltip == tip and c[key .. "Icon"].w == width)
+                assert(c[key .. "Rim"].tone == "FFC5A269" and c[key .. "bg"].tone == "FFFAF6EC")
+                assert(#s.requests == (key == "gear" and 26 or 2) and not s.log)
+            end
+        end
+    end
+    do
+        local s = start()
+        s.option("confirm_always"); s.option("close")
+        s.click("gear"); check_active(s)
+        assert(s.bar.children.gearRim.tone == "FFFFD52E" and #s.requests == 0)
+        s.click("gear"); check_active(s, "gear")
+        s.event("MOVE_ZONE"); check_active(s)
+        s = start(); s.click("neck"); check_active(s, "neck")
+        s.cid = "200"; s.event("GAME_START"); check_active(s)
+        s = start(); s.option("returnNormal")
+        assert(s.pending and s.pending.id == N)
+        check_active(s)
+        s = start(); s.click("neckAuto"); s.move("raid")
+        assert(s.pending and s.pending.id == N)
+        check_active(s)
+    end
+    print("PASS manual gear and Animus highlights, both languages, all sizes and UI resets")
     do
         -- A saved full outfit can return on either wrist after a relog.
         local path = "recovery_100.json"
@@ -385,7 +449,10 @@ return function(source, names, json, client, lock_samples)
         s = start(s)
         s.result("装備未復帰　ネックレス")
         assert(#s.requests == 0 and not s.panel().children.warning.text:find("腕輪"))
-        s.option("recover"); s.complete()
+        s.option("recover")
+        assert(s.pending and s.pending.id == A)
+        check_active(s)
+        s.complete()
         assert(#s.requests == 1 and s.worn.NECK.id == A and not codec.decode(s.disk[path]).active)
 
         for _, slot in ipairs({"RING1", "RING2"}) do
@@ -576,6 +643,7 @@ return function(source, names, json, client, lock_samples)
             s.battle = 1; s.ack()
             s.result("戦闘解除待ち")
             assert(not s.pending and #s.requests == 24)
+            check_active(s, not automatic and "gear" or nil)
             return s
         end
         for _, automatic in ipairs({false, true}) do
@@ -585,9 +653,11 @@ return function(source, names, json, client, lock_samples)
                 s.env.IsBattleState = function() polls = polls + 1; return s.battle end
                 s.click("gear"); s.tick(0.1); assert(polls == 0)
                 s.advance(9.9)
+                check_active(s, not automatic and "gear" or nil)
                 assert(polls >= 39 and polls <= 50 and #s.requests == 24)
                 assert(select(2, s.diagnostic:gsub("\n", "")) == 2)
                 s.battle = 0; s.advance(1, true)
+                check_active(s)
                 assert(s.diagnostic:find("event=combat_wait slot=LH_SUB action=equip"))
                 local wait = tonumber(s.diagnostic:match("event=combat_resume[^\n]*wait_ms=(%d+)"))
                 assert(wait >= 10000 and wait <= 10300 and select(2, s.diagnostic:gsub("\n", "")) == 4)
@@ -653,7 +723,9 @@ return function(source, names, json, client, lock_samples)
         -- never responds. Do not start a new set of retries on relog.
         local s = lost("RH_SUB", "1003")
         s.reject = "1003"; s.tick(3.1); s.result("空き枠を復元中　1/3")
+        check_active(s, "gear")
         s.advance(24, true)
+        check_active(s)
         assert(count(s, "1003") == 4 and count(s, "1004") == 1 and count(s, A) == 1)
         assert(s.worn.LH_SUB.id == "1004" and s.worn.NECK.id == A and s.selected == 1)
         assert(s.log:find("gear/recovery") and codec.decode(s.disk["recovery_100.json"]).active)
@@ -795,8 +867,11 @@ return function(source, names, json, client, lock_samples)
         s = queued()
         s.worn.RING1, s.worn.RING2 = s.worn.RING2, s.worn.RING1
         s.battle = 0; s.tick(0.3); s.until_request("RH_SUB", "1003")
+        check_active(s, "gear")
         s.battle = 1; s.ack(); s.result("再開")
+        check_active(s, "gear")
         s.click("gear"); s.tick(1); s.battle = 0; s.advance(1, true)
+        check_active(s)
         assert(#s.requests == 26 and s.diagnostic:find("event=combat_resume") and not s.diagnostic:find("event=cancel"))
         s = start(); s.click("gearAuto"); s.move("raid", true)
         s.battle = 1; s.click("gear"); s.event("GAME_START_3SEC")
@@ -848,8 +923,10 @@ return function(source, names, json, client, lock_samples)
             assert(#s.requests == 1 and not s.pending and codec.decode(s.disk["recovery_100.json"]).active)
             s.advance(0.8)
             assert(s.pending and s.pending.slot == "NECK" and #s.requests == 2, s.diagnostic)
-            assert(c.gearRim.tone == "FFC5A269" and c.gearbg.w == w and c.gearbg.tone == bg and c.gear.tooltip == tip)
+            check_active(s, "gear")
             s.complete(); s.result("装備着脱完了")
+            check_active(s)
+            assert(c.gearRim.tone == "FFC5A269" and c.gearbg.w == w and c.gearbg.tone == bg and c.gear.tooltip == tip)
             assert(#s.requests == 27 and not s.log and not codec.decode(s.disk["recovery_100.json"]).active)
             assert(s.diagnostic:find("event=equip_lock slot=NECK seconds=8 source=event"))
             assert(s.diagnostic:find("retry=1 source=notice") and not s.diagnostic:find("アイテム"))
@@ -919,7 +996,10 @@ return function(source, names, json, client, lock_samples)
         for _, late in ipairs({true, false}) do
             s = start(); s.click("gear"); s.event("NOTICE_Dm_!", 3, lock)
             if late then s.tick(); s.click("gear"); s.tick(1) end
-            s.ack(); s.advance(11, true)
+            s.ack(); s.advance(0.4)
+            check_active(s, "gear")
+            s.advance(11, true)
+            check_active(s)
             assert(s.diagnostic:find("event=late_removal") and not s.log, s.diagnostic)
             assert(#s.requests == 2 and s.requests[2].id == A and s.worn.NECK.id == A)
         end
@@ -935,7 +1015,9 @@ return function(source, names, json, client, lock_samples)
         s.battle, s.manual_neck = 1, true
         s.click("neck")
         assert(s.pending and s.pending.id == A, "Manual Animus equip was blocked by the battle flag")
+        check_active(s, "neck")
         s.complete(); s.result("アニマス装着")
+        check_active(s)
         assert(#s.requests == 1 and s.worn.NECK.id == A)
         s.click("neck")
         assert(s.pending.id == N)
@@ -962,6 +1044,7 @@ return function(source, names, json, client, lock_samples)
         local s = start()
         s.battle, s.manual_neck, s.reject = 1, true, N
         s.click("neck"); s.tick(3.2); s.result("確認できません")
+        check_active(s)
         assert(#s.requests == 1 and s.requests[1].id == N and not s.pending)
         s.battle = 0; s.tick(16)
         assert(s.worn.NECK.id == A and #s.requests == 1 and s.sound == 0)
@@ -1778,6 +1861,7 @@ return function(source, names, json, client, lock_samples)
         s.click("neck")
         s.env.ITEM_EQUIP = function() error("Equip failed " .. A) end
         s.ack()
+        check_active(s)
         assert(s.log:find("tick/gear step=2 slot=NECK", 1, true))
         assert(s.log:find("Equip failed", 1, true) and not s.log:find(A, 1, true))
         assert(codec.decode(s.disk["recovery_100.json"]).active and #s.notices == 1)
@@ -1788,6 +1872,7 @@ return function(source, names, json, client, lock_samples)
         local s = start()
         s.worn.NECK = nil
         s.click("neck"); s.result("アニマスが見つかりません")
+        check_active(s)
         assert(not s.pending and not s.disk["recovery_100.json"])
         s.tick(2.2); assert(s.frames.vakarineswitch_notice.visible == 0)
         s.worn.NECK, s.bag[N] = s.bag[N], nil

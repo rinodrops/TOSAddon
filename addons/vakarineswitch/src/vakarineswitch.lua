@@ -1,6 +1,6 @@
 -- VakarineSwitch by rinodrops. Equipment changes are acknowledged by item identity.
 local folder = "../addons/vakarineswitch/"
-local version = "v1.0.19"
+local version = "v1.0.20"
 local notice_name, settings_name = "vakarineswitch_notice", "vakarineswitch_options"
 local animus = "NECK04_103"
 local slots = {"RH", "LH", "RH_SUB", "LH_SUB", "SHIRT", "PANTS", "GLOVES", "BOOTS",
@@ -761,7 +761,20 @@ local function combat_notice()
     notify(t("戦闘中のため着脱できません", "Cannot change gear in combat"))
 end
 
-local function armor_tip()
+-- Follow the initiating action through pauses and recovery, even when a
+-- full gear swap is equipping the necklace. A queued swap is still cancelable.
+local function active_button()
+    if not job or not job.sent then return end
+    if job.manual_gear then return "gear" end
+    if job.manual_neck then return "neck" end
+end
+
+local function manual_tip(key, active)
+    if key == "neck" then
+        if active then return t("アニマス着脱中（取消不可）", "Swapping Animus. Cannot cancel.") end
+        return t("アニマスを装着し直す", "Equip or re-equip Animus now")
+    end
+    if active then return t("全身着脱中（取消不可）", "Re-equipping gear. Cannot cancel.") end
     if pending_gear then
         if pending_gear.combat_start then return t("鎧を押して予約を取り消す", "Click armor to cancel the queued swap") end
         return t("鎧をもう一度押して確定", "Click armor again to confirm")
@@ -772,25 +785,39 @@ end
 
 -- Only the transparent button receives input, including over its corner badge.
 local function manual_face(key, state)
-    local x, down = strip[key], state == "down"
+    local active = key == active_button()
+    local x, down = strip[key], not active and state == "down"
     local icon = child(bar, key == "pot" and "bottle" or key .. "Icon", "CPicture")
     local rim = child(bar, key .. "Rim", "CPicture")
     local y = key == "pot" and strip.top or strip.bottom
     local pending = key == "gear" and pending_gear
     local waiting = pending and pending.combat_start
-    local inset = px(pending and 4 or 2)
+    local inset = px((active or pending) and 4 or 2)
     local inside = strip.side - 2 * inset
     local normal = down and "FF8B672D" or state == "over" and "FFFFDF83" or "FFC5A269"
-    rim:SetColorTone(waiting and "FF49E3EE" or pending and "FFFFD52E" or normal)
+    rim:SetColorTone(active and "FFD08AFF" or waiting and "FF49E3EE" or pending and "FFFFD52E" or normal)
     icon:SetColorTone(down and "FFCDCDCD" or "FFFFFFFF")
-    if key == "gear" then
-        local bg = child(bar, "gearbg", "CPicture")
-        bg:SetColorTone(waiting and "FF247487" or pending and "FFFF9426" or "FFFAF6EC")
-        place(bg, x + inset, y + inset, inside, inside)
-        child(bar, "gear", "CButton"):SetTextTooltip(armor_tip())
+    if key ~= "pot" then
+        local bg = child(bar, key .. "bg", "CPicture")
+        bg:SetColorTone(active and "FF58327E" or waiting and "FF247487" or pending and "FFFF9426" or "FFFAF6EC")
+        -- Leave a dark inner edge even behind opaque item icons.
+        local edge = active and inset - 1 or inset
+        place(bg, x + edge, y + edge, strip.side - 2 * edge, strip.side - 2 * edge)
+        child(bar, key, "CButton"):SetTextTooltip(manual_tip(key, active))
     end
     local w, h = key == "pot" and hud(18) or inside, key == "pot" and hud(23) or inside
     place(icon, x + math.floor((strip.side - w) / 2), y + math.floor((strip.side - h) / 2) + (down and 1 or 0), w, h)
+end
+
+-- Redraw only on transitions. A missing UI control must not abort an equip.
+local function sync_manual_face()
+    local active, previous = active_button(), strip.active
+    if active == previous then return end
+    local ok, err = protected_call(function()
+        if previous then manual_face(previous) end
+        if active then manual_face(active) end
+    end)
+    if ok then strip.active = active else log_error("ui/manual_face", err) end
 end
 
 function VAKARINESWITCH_MANUAL_FACE(frame, ctrl, state)
@@ -799,7 +826,7 @@ end
 
 local function layout_icons()
     local inset, side, column = hud(4), px(26), hud(90)
-    strip = {width = hud(172), height = hud(75), top = inset, bottom = hud(75) - inset - side,
+    strip = {active = active_button(), width = hud(172), height = hud(75), top = inset, bottom = hud(75) - inset - side,
         side = side, gear = inset, gearAuto = inset + side, neck = column, neckAuto = column + side,
         pot = column, track = hud(79) - hud(22)}
     bar:Resize(strip.width, strip.height)
@@ -837,8 +864,7 @@ end
 local function setup_bar()
     local right = ui.RBUTTONDOWN or ui.RBUTTONUP
     local tip = {
-        gear = armor_tip(),
-        neck = t("アニマスを装着し直す", "Equip or re-equip Animus now"),
+        gear = "", neck = "",
         gearAuto = "", neckAuto = "",
         settings = t("VakarineSwitch の共通設定", "VakarineSwitch settings"),
         pot = t("HPポーションの継続回復を付与・更新時に解除。即時回復は残ります。",
@@ -1839,6 +1865,7 @@ function VAKARINESWITCH_CLICK(frame, ctrl)
         manual_face(key, "over")
         local ok, err = protected_call(function() begin(key == "gear", key == "neck", key) end)
         if not ok then report_error("click/" .. key, err) end
+        sync_manual_face()
     elseif key == "gearAuto" or key == "neckAuto" or key == "pot" then
         release_gear("other_action")
         if key == "pot" then manual_face(key, "over") end
@@ -2490,6 +2517,7 @@ end
 function VAKARINESWITCH_TICK()
     local ok, err = protected_call(tick)
     if not ok then report_error("tick/" .. tick_stage, err) end
+    sync_manual_face()
     return 1
 end
 
@@ -2518,6 +2546,7 @@ end
 function VAKARINESWITCH_EVENT(frame, msg)
     local ok, err = protected_call(function() on_event(msg) end)
     if not ok then report_error(msg, err) end
+    sync_manual_face()
 end
 
 function VAKARINESWITCH_ON_INIT(addon, frame)
