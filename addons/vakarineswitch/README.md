@@ -8,20 +8,20 @@
 
 1. New Nexus Addons の設定で **Vakarine Equip 本体を OFF** にします。右クリックで自動着脱だけを切ると、バフの処理が残ることがあります。Auto Keeper の装備着脱とポーション解除も無効にします。
 2. ゲームを終了します。旧 Vakarine Helper と旧版の `_vakarineswitch-💧-*.ipf` は `data/` の外に退避し、テスト版 ZIP 内の `data/` と `addons/` をゲームの同名フォルダーに統合します。設定と復元記録は残してください。
-3. `data/_vakarineswitch-💧-v1.0.16.ipf` と **`addons/vakarineswitch/`** を確認し、ゲームを起動します。空フォルダーが展開されなかった場合は手動で作成してください。前提アドオンはありません。
+3. `data/_vakarineswitch-💧-v1.0.17.ipf` と **`addons/vakarineswitch/`** を確認し、ゲームを起動します。空フォルダーが展開されなかった場合は手動で作成してください。前提アドオンはありません。
 
 ## バーの操作
 
 上段は HP の残量と細いゲージ、ポーションの小瓶、設定の歯車です。下段は左に全身着脱、右にアニマスの操作をまとめています。
 
-**バーの位置・位置固定・表示サイズ・診断ログは、同じゲームフォルダーを使う全キャラクターで共通です。** 3つのスイッチ、対象部位、通常のネックレスの登録、成功音、復元記録はキャラクター別です。復讐やヴァカリネの恩恵がないキャラクターにもバーが表示されます。
+**バーの位置・位置固定・表示サイズ・全身着脱の確認・診断ログは、同じゲームフォルダーを使う全キャラクターで共通です。** バーの3つのスイッチ、対象部位、通常のネックレスの登録、成功音、復元記録はキャラクター別です。復讐やヴァカリネの恩恵がないキャラクターにもバーが表示されます。
 
 新規導入時は画面左端から16、上から320の位置に表示されます。旧版から更新すると、共通設定がない場合に最初に読み込んだ保存済みの位置と固定状態を引き継ぎます。位置は左端の二本線で変更できます。画面の再初期化後はバーを再表示し、解像度が変わってはみ出した場合は、固定中でも画面内に戻します。
 
 | 操作 | 動作 |
 | --- | --- |
 | 左端の二本線をドラッグ | バーを移動 |
-| 鎧をクリック | 全身着脱を1回実行し、ネックレスが対象なら最後にアニマスを装着。右のスイッチはレイド入場後の自動着脱 |
+| 鎧をクリック | 全身着脱を1回実行。確認の吹き出しが出たら3秒以内にもう一度鎧をクリック。右のスイッチはレイド入場後の自動着脱 |
 | ネックレスをクリック | アニマスを装着または付け直し。右のスイッチは入場後と退場後の自動実行 |
 | 白い小瓶をクリック | 黄色い斜線がある間、HP ポーションの継続回復を付与・更新時に解除 |
 | 歯車をクリック、またはバーを右クリック | 表示サイズ、通常のネックレスの登録・解除、通常のネックレスに戻す、復元、対象部位、位置固定、成功音 |
@@ -64,9 +64,15 @@
 
 2番セットは主武器と補助武器が一緒に外れることがあります。両方装着している場合、対象部位の「主武器2」「補助武器2」は両方にチェックを入れるか、両方のチェックを外してください。設定が異なると、除外した品を外さないよう全身着脱を開始しません。
 
-**ネックレスアイコンを手動で押した場合**は、戦闘中の表示が出ていても、ゲームが許可すればアニマスを付け替えられます。アンビリカルコードを受けた直後も同じ操作です。鎧ボタン、自動着脱、右クリックでの装備変更は戦闘中に停止します。
+**戦闘中に鎧を押した場合**は、初期設定では3秒以内にもう一度鎧を押すと全身着脱を予約します。吹き出しが消えるまで押さなければ何も起きません。確認中に戦闘が終わっても、2回目のクリックまでは開始しません。
 
-**「戦闘解除待ち」が出たら、そのままお待ちください。** 全身着脱の途中で PT バフなどにより戦闘中になると、0.2秒ごとに最長30秒間、解除を確認します。解除後は装備を確認し、残りの装着を続けます。取り外しの途中なら、それ以上外さずに空いた部位を戻します。操作開始前から戦闘中の場合は、解除後の実行を予約しません。
+**「戦闘解除待ち　鎧を押すと取消」** が出ている間は、鎧を押すと予約を取り消せます。そのまま待つと戦闘解除後に1回だけ着脱します。待機は最長30秒です。設定を開く、バーの別のボタンを押す、対象装備や武器セットを変更するなどの操作でも予約は消えます。
+
+歯車で確認の頻度を設定できます。**全身着脱を毎回確認**（初期 OFF）を ON にすると、戦闘外でも確認します。OFF のときだけ **戦闘中のみ確認**（初期 ON）が表示されます。両方 OFF なら1回で確定し、戦闘中はそのまま解除を待ちます。
+
+**ネックレス単独**は、戦闘中でもゲームが許可すればアニマスを付け替えられます。アンビリカルコードを受けた直後も同じ操作です。入退場時の自動着脱や右クリックからの装備変更は戦闘中に予約されません。
+
+**全身着脱の途中で戦闘になった場合**も、0.2秒ごとに最長30秒間、解除を確認します。解除後は装備を確認し、残りの装着を続けます。取り外しの途中なら、それ以上外さずに空いた部位を戻します。着脱開始後は鎧を押しても中断しません。
 
 **「空き枠を復元中」** は、全身着脱や「復元する」の途中で装備が抜けた場合の自動復元です。着脱要求の反映を1件につき最大3秒待ちます。復元時は空いた対象枠に限り、所持品にある元の個体を最大3回試します。別の品を着けた部位は上書きしません。戦闘中は再試行を止め、解除後も残り回数を引き継ぎます。
 
@@ -82,7 +88,8 @@
 
 `addons/vakarineswitch/diagnostic.log` で、同じ `id` の行をたどると1回の操作を確認できます。`char` はキャラクター ID の末尾4桁です。名前や装備の個体 ID は記録しません。
 
-- `combat_wait` から `combat_resume` までが戦闘解除待ちです。`wait_ms` が待機時間（ミリ秒）です。
+- `prompt` は確認表示、`confirm` は2回目のクリックです。`queue_wait` から `queue_ready` までは着脱開始前の待機です。取り消した場合は `cancel` と理由を記録します。
+- `combat_wait` から `combat_resume` までは着脱途中の戦闘解除待ちです。どちらの待機も `wait_ms` が待機時間（ミリ秒）です。
 - `retry` は空き枠への装着要求です。`retry_result` に部位、復元の回数、確認結果が残ります。`confirmed` は装着確認、`timeout` は時間内に確認できなかったことを示します。
 - `finish` は終了、`stop` は中断です。`missing=none` は未復帰なし、`missing=unknown` はマップ移動などで確認できなかった場合です。
 
@@ -98,11 +105,11 @@ VakarineSwitch is a team test build for Revenge users. All three switches start 
 
 1. Disable **Vakarine Equip itself** in New Nexus Addons. Disabling only its automatic gear changes can leave buff handling active. Disable overlapping gear and potion features in Auto Keeper.
 2. Close the game. Move Vakarine Helper and any older `_vakarineswitch-💧-*.ipf` outside `data/`. Merge the ZIP's `data/` and `addons/` directories into the game directory. Keep your settings and recovery files.
-3. Check for `data/_vakarineswitch-💧-v1.0.16.ipf` and **`addons/vakarineswitch/`**. Create the settings directory if your ZIP tool skipped it. Start the game. No other addon is required.
+3. Check for `data/_vakarineswitch-💧-v1.0.17.ipf` and **`addons/vakarineswitch/`**. Create the settings directory if your ZIP tool skipped it. Start the game. No other addon is required.
 
 ### Controls
 
-**All characters using the same game directory share the bar position, position lock, UI size and diagnostic log setting** in `addons/vakarineswitch/layout.json`. Each character keeps separate switches, slot exclusions, necklace registration, sound preferences and recovery records. The bar also appears on characters without Revenge or Vakarine’s Grace.
+**All characters using the same game directory share the bar position, position lock, UI size, gear swap confirmation and diagnostic log settings** in `addons/vakarineswitch/layout.json`. Each character keeps separate bar switches, slot exclusions, necklace registration, sound preferences and recovery records. The bar also appears on characters without Revenge or Vakarine’s Grace.
 
 New installations start 16 pixels from the left and 320 pixels from the top. On upgrade, the first saved character layout loaded becomes the shared layout unless a shared file already exists. The bar reappears after a UI reset and moves back on screen after a resolution change, even when locked.
 
@@ -146,9 +153,15 @@ Before removing gear, the addon checks that it can select each required weapon s
 
 The game may remove both weapons in set two together. If both slots are occupied, check or clear **Main 2** and **Off-hand 2** together. With mixed settings, the addon stops before removing any gear to protect the excluded item.
 
-**Click the necklace icon** to equip or refresh Animus whenever the game permits it, even if the combat indicator is active. This also applies immediately after receiving Lifeline. Combat still stops the armor button, automatic swaps and equipment changes from the right-click menu.
+**If you click the armor button in combat**, the default setting asks you to click it again within three seconds. Let the prompt expire to skip the swap. If combat ends while the prompt is open, you still need to click again to start.
 
-**Waiting for combat to end** means a swap is paused. If a party buff puts you in combat during a full gear swap, the addon checks every 0.2 seconds for up to 30 seconds. Once combat ends, it checks your gear and finishes equipping the remaining items. If interrupted while removing gear, it leaves the remaining items on and restores the empty slots. Starting a full swap in combat does not queue it for later.
+**While the message says “Click armor to cancel,”** the addon waits up to 30 seconds to re-equip your gear once combat ends. Click the armor button to cancel. Opening settings, pressing another button on the bar or changing your selected gear or active weapon set also cancels the queued swap.
+
+In settings, turn on **Always confirm gear swaps** (default OFF) to require two clicks even outside combat. When this is off, **Confirm only in combat** (default ON) appears. With both off, one click confirms the swap. The addon still waits for combat to end.
+
+**Click the necklace icon** to equip or refresh Animus whenever the game permits it, even in combat or immediately after receiving Lifeline. Automatic swaps and changes from the right-click menu do not queue during combat.
+
+**If combat starts during a swap**, the addon checks every 0.2 seconds for up to 30 seconds. Once combat ends, it checks your gear and finishes equipping the remaining items. If interrupted while removing gear, it leaves the remaining items on and restores the empty slots. Clicking armor cannot cancel a swap that has already started.
 
 **Restoring empty slots** means a full swap or a restore operation left gaps. The addon allows up to three seconds for each request. It makes up to three recovery attempts per empty slot using the original item from your inventory. It leaves replacement gear alone. Combat pauses recovery and preserves the remaining attempts.
 
@@ -162,7 +175,8 @@ Open the gear menu and select **Diagnostic log (all characters)**. Logging is on
 
 In `addons/vakarineswitch/diagnostic.log`, follow the same `id` across lines to review a single operation. The `char` field contains the last four digits of the character ID. The log omits character names and item IDs.
 
-- `combat_wait` and `combat_resume` mark the start and end of a combat pause. `wait_ms` gives its duration in milliseconds.
+- `prompt` marks the confirmation prompt and `confirm` marks the second click. A queued swap waits from `queue_wait` to `queue_ready`. A `cancel` entry includes the reason.
+- `combat_wait` and `combat_resume` mark a pause during a swap. For either kind of wait, `wait_ms` gives the duration in milliseconds.
 - `retry` records a request to fill an empty slot. `retry_result` shows the slot, recovery round and outcome. `confirmed` indicates that the item was equipped. `timeout` means the addon could not confirm it in time.
 - `finish` marks the end of a swap and `stop` marks an interruption. `missing=none` means no gear remains missing. `missing=unknown` means the addon could not check, for example during a map change.
 

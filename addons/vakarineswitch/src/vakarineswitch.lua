@@ -1,6 +1,6 @@
 -- VakarineSwitch by rinodrops. Equipment changes are acknowledged by item identity.
 local folder = "../addons/vakarineswitch/"
-local version = "v1.0.16"
+local version = "v1.0.17"
 local notice_name, settings_name = "vakarineswitch_notice", "vakarineswitch_options"
 local animus = "NECK04_103"
 local slots = {"RH", "LH", "RH_SUB", "LH_SUB", "SHIRT", "PANTS", "GLOVES", "BOOTS",
@@ -36,6 +36,7 @@ local notice, next_hp, next_scan, next_check, next_watch = nil, 0, 0, 0, 0
 local set_count, revenge, last_label = 0, 0
 local start_signal, tick_stage
 local last_settings_press, menu
+local pending_gear, release_gear
 local leaving, broken, last_conflict, observe_until = false, false, nil, nil
 local function t(ja, en) return jp and ja or en end
 local function now() return imcTime.GetAppTime() end
@@ -136,7 +137,8 @@ local function diagnostic(plan, event, detail, missing)
             row = row .. " slot=" .. action.slot .. " action=" .. (action.target == "" and "unequip" or "equip")
             if plan.retry then row = row .. " round=" .. plan.retry.round end
         end
-        if plan.combat_until and (event == "combat_resume" or event == "stop") then
+        if plan.combat_start and (event == "combat_resume" or event == "stop"
+            or event == "queue_ready" or event == "cancel") then
             row = row .. " wait_ms=" .. math.floor((time - plan.combat_start) * 1000 + 0.5)
         end
         if detail then row = row .. " " .. detail end
@@ -223,6 +225,8 @@ local function load_layout(legacy)
         lock = source.lock == true}
     if point and type(source.right) == "boolean" then layout.right = source.right end
     if saved and saved.diagnostics == false then layout.diagnostics = false end
+    if saved and saved.confirm_always == true then layout.confirm_always = true end
+    if saved and saved.confirm_combat == false then layout.confirm_combat = false end
     -- Only import an old character position until the shared file exists.
     if not saved then save("layout", layout) end
 end
@@ -238,6 +242,7 @@ local function hide_surface(name)
 end
 
 local function load_character(id)
+    release_gear("character_change")
     diagnostic(job, "stop", "reason=character_change missing=unknown")
     cid, auto, job, travel, zone, notice, recovery = id
     last_settings_press, menu = nil, nil
@@ -707,7 +712,8 @@ end
 local function position_notice()
     local popup = ui.GetFrame(notice_name)
     if not notice.w or not popup or not popup:GetChild("result") then popup = draw_notice() end
-    local offset = math.min(bar:GetWidth() - notice.w, strip.neck + math.floor((strip.side - notice.w) / 2))
+    local anchor = pending_gear and strip.gear or strip.neck
+    local offset = math.min(bar:GetWidth() - notice.w, anchor + math.floor((strip.side - notice.w) / 2))
     near_bar(popup, bar:GetX() + offset, popup:GetHeight(), true)
 end
 
@@ -857,21 +863,22 @@ function VAKARINESWITCH_DRAG_END()
 end
 
 -- Each operation has one request in flight. Only a matching update advances it.
-local function state_error(manual_neck)
+local function state_error(allow_combat)
     if leaving or cid ~= identity() or not zone or zone.map ~= session.GetMapName() then return "zone" end
     local pc = GetMyPCObject()
     if not pc then return "wait" end
     if not IsBattleState then return "unknown" end
     local fighting = tonumber(IsBattleState(pc))
     if fighting ~= 0 and fighting ~= 1 then return "unknown" end
-    -- Only the necklace button defers combat eligibility to the game's equip request.
-    if fighting == 1 and not manual_neck then return "combat" end
+    -- Manual preflight must still check trade, conflicts and life while in combat.
+    if fighting == 1 and not allow_combat then return "combat" end
     if BEING_TRADING_STATE and BEING_TRADING_STATE() == true then return "busy" end
     if conflict(false) then return "conflict" end
     local handle = session.GetMyHandle()
     local stat = handle and handle ~= 0 and info.GetStat(handle)
     if not stat or not stat.HP or stat.HP <= 0 or not stat.maxHP or stat.maxHP <= 0
         or not session.GetEquipItemList() or not session.GetInvItemList() then return "wait" end
+    return nil, fighting == 1
 end
 
 local function reason_text(reason)
@@ -1316,8 +1323,8 @@ local function retry_empty(plan, time)
     reconcile()
 end
 
--- Do not hold a new command until combat ends. Only a swap already in
--- progress can wait, and its outstanding request keeps its original deadline.
+-- Once a request has been sent, resume only the remaining equip steps.
+-- An outstanding request keeps its original deadline.
 local function wait_for_combat(plan, time)
     if plan.combat_until and time >= plan.combat_until then
         stop("combat_limit")
@@ -1434,12 +1441,108 @@ local function step()
     end
 end
 
-local function begin(full, use_animus, command)
+-- A pending click owns no equipment or recovery record. Never carry it across
+-- a zone transition, and never let the confirmation timer act as a click.
+release_gear = function(reason)
+    local request = pending_gear
+    if not request then return end
+    pending_gear = nil
+    if reason then diagnostic(request, "cancel", "reason=" .. reason) end
+    if notice == request.notice then clear_progress() end
+end
+
+local function gear_changed(request)
+    if request.line ~= quickslot.GetActiveWeaponLine() then return "line" end
+    for slot, id in pairs(request.worn) do
+        if worn(slot) ~= id then
+            local _, same_pair = bracelet_order(request.worn)
+            if not other_wrist[slot] or not same_pair then return "changed" end
+        end
+    end
+end
+
+local function gear_prompt(request, fighting)
+    local text = fighting and t("戦闘解除後に全身着脱　もう一度押して確定", "Re-equip after combat? Click armor again")
+        or t("全身着脱　もう一度押して確定", "Re-equip gear? Click armor again")
+    progress(text)
+    request.notice = notice
+end
+
+local function gear_ready(fighting, polling, time)
+    local request = pending_gear
+    if polling and not request then return false end
+    if request then
+        local reason = gear_changed(request)
+        if reason then release_gear(reason); notify(reason_text(reason)); return false end
+        request.probe = time + 0.2
+        if request.combat_start then
+            if fighting then return false end
+            diagnostic(request, "queue_ready")
+            request.combat_start = nil
+            return true
+        end
+        if polling then
+            gear_prompt(request, fighting)
+            return false
+        end
+        -- A lost or hidden prompt cannot authorize a second click.
+        local popup = ui.GetFrame(notice_name)
+        if notice ~= request.notice or not notice.w or not popup or popup:IsVisible() == 0 then
+            release_gear("prompt_lost")
+            return false
+        end
+        diagnostic(request, "confirm")
+        if not fighting then return true end
+    else
+        local confirm = layout.confirm_always or (fighting and layout.confirm_combat ~= false)
+        if not confirm and not fighting then return true end
+        request = {mode = "manual_gear", line = quickslot.GetActiveWeaponLine(), worn = {}, probe = time + 0.2}
+        if request.line == nil then notify(reason_text("line")); return false end
+        for _, slot in ipairs(slots) do
+            if not prefs.skip[slot] then
+                local id = worn(slot)
+                if not id then notify(reason_text("wait")); return false end
+                request.worn[slot] = id
+            end
+        end
+        hide_surface(settings_name)
+        menu, pending_gear = nil, request
+        if confirm then
+            request.expires = time + 3
+            diagnostic(request, "prompt", fighting and "combat=1" or "combat=0")
+            gear_prompt(request, fighting)
+            return false
+        end
+    end
+    request.combat_start, request.expires = time, time + 30
+    diagnostic(request, "queue_wait")
+    progress(t("戦闘解除待ち　鎧を押すと取消", "Waiting for combat to end. Click armor to cancel"))
+    request.notice = notice
+    return false
+end
+
+local function begin(full, use_animus, command, polling)
     if job then return end
     auto = nil
+    local time = now()
+    if pending_gear then
+        if command ~= "gear" then
+            release_gear("other_action")
+        elseif time >= pending_gear.expires then
+            if pending_gear.combat_start then
+                release_gear("combat_limit")
+                notify(reason_text("combat_limit"))
+            else release_gear("expired") end
+            return
+        elseif not polling and pending_gear.combat_start then
+            release_gear("user")
+            notify(t("全身着脱の予約を取り消しました", "Canceled queued gear swap"))
+            return
+        end
+    end
     local normal, restore = command == "returnNormal", command == "recover"
     local manual_neck = command == "neck" and use_animus and not full
-    local reason = state_error(manual_neck)
+    local reason, fighting = state_error(command == "gear" or manual_neck)
     local selected_animus
     if use_animus and not full and (not reason or reason == "combat" or reason == "conflict") then
         local id, current = worn("NECK")
@@ -1453,11 +1556,12 @@ local function begin(full, use_animus, command)
             end
         end
     end
+    if broken or recovery then release_gear("recovery") end
     if broken then
         notify(t("復元記録を確認してください", "Check recovery data"), "red", true)
         return
     end
-    if reason then stop(reason); return end
+    if reason then release_gear(reason); stop(reason); return end
     if recovery then
         reconcile()
         if observe_until then notify(t("装備の反映を確認中です", "Waiting for equipment update")); return end
@@ -1474,6 +1578,7 @@ local function begin(full, use_animus, command)
             end
         end
     end
+    if command == "gear" and not gear_ready(fighting, polling, time) then return end
     local plan, err
     if restore then
         if not recovery then notify(t("未復帰の装備はありません", "No missing equipment")); return end
@@ -1481,7 +1586,7 @@ local function begin(full, use_animus, command)
     else
         plan, err = plan_swap(full, use_animus, command, selected_animus)
     end
-    if not plan then notify(err); return end
+    if not plan then release_gear("unavailable"); notify(err); return end
     plan.manual_neck = manual_neck
     plan.can_restore = full or restore
     plan.can_pause = plan.can_restore or (use_animus and not manual_neck)
@@ -1491,6 +1596,7 @@ local function begin(full, use_animus, command)
         local ok, ready = protected_call(function() return prepare_sets(plan) end)
         if not ok then log_error("gear/prepare_sets", ready) end
         if not ok or not ready then
+            release_gear("selector")
             reset_set(plan)
             ui.SysMsg("[VS] " .. reason_text("selector"))
             if not restore then return end
@@ -1504,8 +1610,12 @@ local function begin(full, use_animus, command)
         end
     end
     if not restore and next(plan.record.original) then
-        if not save("recovery", plan.record) then return end
+        if not save("recovery", plan.record) then release_gear("record_write"); return end
         recovery = plan.record
+    end
+    if pending_gear then
+        plan.trace = pending_gear.trace
+        release_gear()
     end
     hide_surface(settings_name)
     menu = nil
@@ -1518,6 +1628,7 @@ end
 
 local function report_error(source, err)
     local fresh = log_error(source, err)
+    release_gear("exception")
     diagnostic(job, "stop", "reason=exception missing=unknown")
     reset_set(job)
     job, auto = nil, nil
@@ -1551,6 +1662,7 @@ function VAKARINESWITCH_CLICK(frame, ctrl)
         local ok, err = protected_call(function() begin(key == "gear", key == "neck", key) end)
         if not ok then report_error("click/" .. key, err) end
     elseif key == "gearAuto" or key == "neckAuto" or key == "pot" then
+        release_gear("other_action")
         if key == "pot" then manual_face(key, "over") end
         toggle(key)
     end
@@ -1842,6 +1954,19 @@ local function show_settings()
     end
     y = draw_necklaces(c, y)
     y = draw_slots(c, y)
+    -- Keep both choices reachable together when the detail lists are closed.
+    if not height or px(y + 98) <= height then
+        c.switch("confirm_always", 7, y, t("全身着脱を毎回確認", "Always confirm gear swaps"),
+            layout.confirm_always, t("全キャラクター共通。3秒以内に鎧をもう一度押すと確定します",
+                "All characters. Click the armor button again within 3 seconds to confirm."), 306)
+        y = y + 30
+        if not layout.confirm_always then
+            c.switch("confirm_combat", 7, y, t("戦闘中のみ確認", "Confirm only in combat"),
+                layout.confirm_combat ~= false, t("全キャラクター共通。戦闘中は3秒以内に鎧をもう一度押すと解除後に全身着脱します",
+                    "All characters. In combat, click armor again within 3 seconds to re-equip after combat."), 306)
+            y = y + 30
+        end
+    end
     if not height or px(y + 68) <= height then
         c.switch("lock", 7, y, t("位置固定", "Lock bar"), layout.lock,
             t("全キャラクター共通", "Shared by all characters"))
@@ -1879,6 +2004,7 @@ end
 
 function VAKARINESWITCH_SETTINGS()
     if not prefs or leaving or cid ~= identity() then return end
+    release_gear("settings")
     -- A child and the bar can both receive the same right-button press.
     local time = now()
     if last_settings_press and time >= last_settings_press and time - last_settings_press < 0.12 then return end
@@ -1949,9 +2075,11 @@ local function option_action(key)
         hide_surface(settings_name)
         begin(false, false, key)
         return
-    elseif key == "lock" or key == "diagnostics" then
+    elseif key == "lock" or key == "diagnostics" or key == "confirm_always" or key == "confirm_combat" then
+        if key == "confirm_combat" and layout.confirm_always then return end
         local old = layout[key]
-        if key == "diagnostics" then layout[key] = old == false else layout[key] = not old end
+        if key == "diagnostics" or key == "confirm_combat" then layout[key] = old == false
+        else layout[key] = not old end
         if not save("layout", layout) then layout[key] = old end
         if key == "lock" then paint_bar() end
         show_settings()
@@ -2018,6 +2146,7 @@ local function map_info()
 end
 
 local function depart()
+    release_gear("zone")
     start_signal, menu = nil, nil
     if not zone or leaving then return end
     diagnostic(job, "stop", "reason=zone missing=unknown")
@@ -2031,6 +2160,7 @@ local function depart()
 end
 
 local function enter_zone(destination)
+    release_gear("zone")
     diagnostic(job, "stop", "reason=zone missing=unknown")
     reset_set(job)
     local previous = travel or zone
@@ -2116,6 +2246,7 @@ local function tick()
         next_watch = time + 0.25
         local id = identity()
         if not id then
+            release_gear("character_change")
             diagnostic(job, "stop", "reason=character_change missing=unknown")
             job = nil
             clear_progress()
@@ -2125,10 +2256,18 @@ local function tick()
         if start_signal or id ~= cid or not zone or (not leaving and session.GetMapName() ~= zone.map) then arrive() end
         if leaving and travel and time > travel.clock + 90 then arrive() end
     end
-    if not prefs or not zone or leaving or cid ~= identity() or session.GetMapName() ~= zone.map then return end
+    if not prefs or not zone or leaving or cid ~= identity() or session.GetMapName() ~= zone.map then
+        if pending_gear then release_gear(cid ~= identity() and "character_change" or "zone") end
+        return
+    end
     if job then
         tick_stage = "gear"
         step()
+    elseif pending_gear then
+        if time >= pending_gear.probe or time >= pending_gear.expires then
+            tick_stage = "manual"
+            begin(true, false, "gear", true)
+        end
     elseif auto and zone.started then
         tick_stage = "auto"
         attempt_auto(time)

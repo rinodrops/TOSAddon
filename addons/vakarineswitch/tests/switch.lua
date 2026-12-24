@@ -119,7 +119,7 @@ local function mock(source, names, json, client, saved)
             return {read = function() return s.disk[key] end, close = noop}
         end
         assert(mode == "w")
-        if s.readonly then return nil, "Read-only", 13 end
+        if s.readonly or s.block_write == key then return nil, "Read-only", 13 end
         return {write = function(_, data) s.disk[key] = data; return true end, close = function() return true end}
     end}
     env.require = function(key) assert(key == "json_imc"); return json or vim.json end
@@ -705,6 +705,96 @@ return function(source, names, json, client)
         s.advance(10, true)
         assert(count(s, A) == 1 and not s.worn.NECK and not s.disk["recovery_200.json"])
     end
+    -- The armor prompt and the combat queue have no equipment side effects.
+    do
+        local function untouched(s)
+            assert(not s.pending and #s.requests == 0 and not s.selections)
+            assert(not s.disk["recovery_100.json"] and not s.log, s.log)
+        end
+        local function queued()
+            local s = start()
+            s.battle = 1
+            s.click("gear"); s.result("戦闘解除後に全身着脱")
+            s.tick(0.25); s.click("gear"); s.result("鎧を押すと取消")
+            untouched(s)
+            return s
+        end
+        local s = queued()
+        local polls = 0
+        s.env.IsBattleState = function() polls = polls + 1; return s.battle end
+        s.advance(10)
+        untouched(s)
+        assert(polls >= 39 and polls <= 50 and select(2, s.diagnostic:gsub("\n", "")) == 3)
+        s.battle = 0; s.tick(0.25)
+        assert(s.pending and s.pending.slot == "NECK" and s.pending.id == "")
+        s.click("gear"); s.complete(); s.result("装備着脱完了")
+        assert(#s.requests == 26 and not codec.decode(s.disk["recovery_100.json"]).active)
+        local id = s.diagnostic:match("id=(%S+)")
+        local events = {}
+        for line in s.diagnostic:gmatch("[^\n]+") do
+            assert(line:match("id=(%S+)") == id)
+            events[#events + 1] = line:match("event=(%S+)")
+        end
+        assert(table.concat(events, " ") == "prompt confirm queue_wait queue_ready start finish", s.diagnostic)
+        local ms = tonumber(s.diagnostic:match("event=queue_ready wait_ms=(%d+)"))
+        assert(ms >= 10000 and ms <= 10300)
+
+        s = queued(); s.tick(1); s.click("gear"); s.result("取り消しました")
+        s.battle = 0; s.advance(5, true); untouched(s)
+        assert(s.diagnostic:find("event=cancel wait_ms=1000 reason=user"))
+        s = queued(); s.tick(29.9); s.battle = 0; s.tick(0.11); s.result("30秒")
+        s.tick(1); untouched(s)
+        assert(s.diagnostic:find("reason=combat_limit"))
+        s = start(); s.battle = 1; s.click("gear"); s.battle = 0; s.tick(0.3)
+        s.result("もう一度押して確定"); untouched(s)
+        s.tick(2.8); s.tick(2); untouched(s)
+        assert(s.diagnostic:find("reason=expired") and not s.diagnostic:find("event=confirm"))
+        s = start(); s.battle = 1; s.click("gear"); s.destroy("vakarineswitch_notice")
+        s.click("gear"); s.battle = 0; s.tick(1); untouched(s)
+        assert(s.diagnostic:find("reason=prompt_lost"))
+        s = start(); s.battle = 1; s.click("gear"); s.time = s.time + 3.1
+        s.click("gear"); s.battle = 0; s.tick(1); untouched(s)
+        assert(s.diagnostic:find("reason=expired"))
+        s = start(); s.battle = 1; s.click("gear"); s.battle = 0; s.click("gear")
+        s.complete(); assert(#s.requests == 26 and not s.diagnostic:find("event=queue_wait"))
+
+        for _, reason in ipairs({"zone", "character_change", "line", "changed", "busy", "conflict",
+            "wait", "unknown", "settings", "other_action", "unavailable"}) do
+            s = queued()
+            if reason == "zone" then s.move("field")
+            elseif reason == "character_change" then s.cid = "200"; s.event("GAME_START")
+            elseif reason == "line" then s.line = 0
+            elseif reason == "changed" then s.remove("PANTS")
+            elseif reason == "busy" then s.env.BEING_TRADING_STATE = function() return true end
+            elseif reason == "conflict" then s.env.ADDONS.Rakka = {VAKARINE_HELPER = {}}
+            elseif reason == "wait" then s.stats.HP = 0
+            elseif reason == "unknown" then s.battle = 2
+            elseif reason == "settings" then s.click("settings")
+            elseif reason == "other_action" then s.click("pot")
+            elseif reason == "unavailable" then s.env.INV_USER_SLOT_LIMIT = 1 end
+            s.tick(0.3); s.battle = 0; s.advance(2, true)
+            untouched(s)
+            assert(s.diagnostic:find("reason=" .. reason), s.diagnostic)
+        end
+
+        s = queued()
+        s.battle = 0; s.block_write = "recovery_100.json"; s.tick(0.3); s.block_write = nil; s.tick(2)
+        assert(not s.pending and #s.requests == 0 and not s.disk["recovery_100.json"])
+        assert(s.diagnostic:find("reason=record_write"))
+        s = queued()
+        s.worn.RING1, s.worn.RING2 = s.worn.RING2, s.worn.RING1
+        s.battle = 0; s.tick(0.3); s.until_request("RH_SUB", "1003")
+        s.battle = 1; s.ack(); s.result("再開")
+        s.click("gear"); s.tick(1); s.battle = 0; s.advance(1, true)
+        assert(#s.requests == 26 and s.diagnostic:find("event=combat_resume") and not s.diagnostic:find("event=cancel"))
+        s = start(); s.click("gearAuto"); s.move("raid", true)
+        s.battle = 1; s.click("gear"); s.event("GAME_START_3SEC")
+        s.tick(0.4); s.click("gear"); s.battle = 0; s.advance(6, true)
+        assert(#s.requests == 26 and not s.diagnostic:find("mode=auto"))
+        s = start(); s.battle, s.manual_neck = 1, true
+        s.click("gear"); s.click("neck"); s.complete(); s.battle = 0; s.tick(4)
+        assert(#s.requests == 2 and s.diagnostic:find("reason=other_action"))
+    end
     -- IsBattleState and the game's acceptance of an equip request are independent.
     do
         local s = wearing_regular()
@@ -787,11 +877,53 @@ return function(source, names, json, client)
     for _, country in ipairs({"Japanese", "English"}) do
         local s = start()
         s.country, s.width, s.height = country, 640, 480
+        s = start(s)
+        local p = s.panel()
+        assert(p.children.confirm_alwaysTrack.checked == 0 and p.children.confirm_combatTrack.checked == 1)
+        assert(p.children.confirm_alwaysLabel.text:find(country == "Japanese" and "毎回確認" or "Always confirm"))
+        for _, size in ipairs({100, 115, 130}) do
+            s.option("size" .. size)
+            in_bounds(p, 640, 480)
+            assert(p.children.confirm_always.visible == 1 and p.children.confirm_combat.visible == 1)
+            assert(p.children.confirm_always.tooltip:find("3"))
+        end
+        s.readonly = true; s.option("confirm_always"); s.readonly = false
+        assert(p.children.confirm_alwaysTrack.checked == 0 and p.children.confirm_combat.visible == 1)
+        s.option("confirm_combat"); s.option("confirm_always")
+        assert(p.children.confirm_alwaysTrack.checked == 1 and p.children.confirm_combat.visible == 0)
+        s.option("close")
+        s.click("gear"); assert(not s.pending)
+        s.tick(2.9); s.click("gear"); s.complete(); assert(#s.requests == 26)
+        s.cid = "200"; s = start(s); p = s.panel()
+        assert(p.children.confirm_alwaysTrack.checked == 1)
+        s.option("close")
+        s.click("gear"); s.battle = 1; s.tick(0.3)
+        s.result(country == "Japanese" and "戦闘解除後" or "after combat")
+        s.click("gear"); assert(not s.pending)
+        s.battle = 0; s.tick(0.3); s.complete(); assert(#s.requests == 52)
+        s.option("confirm_always")
+        assert(p.children.confirm_combat.visible == 1 and p.children.confirm_combatTrack.checked == 0)
+        s.option("diagnostics"); s.option("close")
+        local before = s.diagnostic
+        s.battle = 1; s.click("gear")
+        s.result(country == "Japanese" and "鎧を押すと取消" or "Click armor to cancel")
+        s.tick(3.2); assert(not s.pending)
+        s.battle = 0; s.tick(0.3); s.complete()
+        assert(#s.requests == 78 and s.diagnostic == before)
+        s.click("gear"); s.complete()
+        assert(#s.requests == 104 and s.diagnostic == before)
+    end
+    for _, country in ipairs({"Japanese", "English"}) do
+        local s = start()
+        s.country, s.width, s.height = country, 640, 480
         s.disk["recovery_100.json"] = codec.encode({
             cid = "100", active = true, original = {RING1 = "1011", RING2 = "1012"}
         })
         s.remove("RING1"); s.remove("RING2")
-        s = start(s); s.option("slots")
+        s = start(s); s.battle = 1; s.click("gear"); s.tick(0.6)
+        s.result(country == "Japanese" and "未復帰" or "Missing gear")
+        assert(not s.diagnostic and not s.pending)
+        s.battle = 0; s.option("slots")
         for _, size in ipairs({100, 115, 130}) do
             s.option("size" .. size)
             in_bounds(s.panel(), 640, 480)
@@ -1825,8 +1957,8 @@ return function(source, names, json, client)
     s.move("weekly"); s.complete()
     assert(#s.requests == 26 and s.requests[25].id == N and s.requests[26].id == A)
     s.click("neckAuto"); s.move("town"); assert(not s.pending)
-    s = start(); s.battle = 1; s.click("gear"); s.result("戦闘中")
-    s.tick(2.1); assert(s.frames.vakarineswitch_notice.visible == 0)
+    s = start(); s.battle = 1; s.click("gear"); s.result("戦闘解除後")
+    s.tick(3.1); assert(s.frames.vakarineswitch_notice.visible == 0)
     s.click("neckAuto"); s.move("raid"); s.battle = 0; s.tick(15); assert(#s.requests == 0)
     s.click("neck"); s.pending = nil; s.tick(3.2); s.result("確認できません")
     assert(s.log:find("gear/stop step=1 slot=NECK", 1, true) and s.log:find("timeout", 1, true))
@@ -1907,6 +2039,6 @@ return function(source, names, json, client)
     assert(s.bar.children.hp.text:find("ffffff"))
     assert(s.bar.children.gearAuto.tooltip:find("OFF") and s.bar.move == 0)
     s.country = "Korean"; s = start(s); s.click("neck"); s.complete(); s.result("Animus re-equipped")
-    s.country = "Unknown"; s = start(s); s.battle = 1; s.click("gear"); s.result("in combat")
+    s.country = "Unknown"; s = start(s); s.battle = 1; s.click("gear"); s.result("after combat")
     print("PASS VakarineSwitch " .. (client and "with client helpers" or "with simulated session"))
 end
