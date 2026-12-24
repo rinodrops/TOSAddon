@@ -6,7 +6,7 @@ const { build } = require('../../../tools/build.cjs');
 const { open } = require('../../../tools/ipf.cjs');
 
 const { addon, files, prefix, manual } = build('vakarineswitch');
-assert.equal(path.basename(manual), '_vakarineswitch-💧-v1.0.17.ipf');
+assert.equal(path.basename(manual), '_vakarineswitch-💧-v1.0.18.ipf');
 const xml = files.get(prefix + 'vakarineswitch.xml')().toString();
 const lua = files.get(prefix + 'vakarineswitch.lua')().toString();
 assert(lua.includes('local version = "' + addon.fileVersion + '"'));
@@ -48,7 +48,22 @@ if (base) {
   const read = (revision, key) =>
     open(path.join(base, 'patch', revision + '_001001.ipf')).files.get(key)().toString();
   const skins = fs.existsSync(path.join(base, 'patch', '418851_001001.ipf')) ? 418851 : 417421;
-  assert.match(read(skins, 'ui.ipf/baseskinset/baseskinset.xml'), /<image name="goldf_reset_button"/);
+  const skinSet = read(skins, 'ui.ipf/baseskinset/baseskinset.xml');
+  assert.match(skinSet, /<image name="goldf_reset_button"/);
+  assert.match(skinSet, /<skin name="context_select"/);
+  assert(read(417421, 'addon.ipf/notice/notice.lua').includes("RegisterMsg('NOTICE_Dm_!'"));
+  assert(read(417421, 'addon.ipf/fieldloot/fieldloot.lua').includes("RegisterMsg('TAKE_DAMAGE'"));
+  assert(read(417421, 'script_client.ipf/skill/skill_buff_checkcontinue_c.lua').includes('actor:IsBattleState()'));
+  const lockSamples = new Set();
+  for (const [language, key] of [['Japanese', 'ETC_20210805_061144'], ['English', 'ETC_20210809_062619']]) {
+    const file = path.join(base, 'release', 'languageData', language, 'ETC.tsv');
+    if (!fs.existsSync(file)) continue;
+    const row = fs.readFileSync(file, 'utf8').split(/\r?\n/).find(line => line.startsWith(key + '\t'));
+    assert(row, language + ' equipment lock message not found');
+    for (const text of row.split('\t').slice(1, 3)) {
+      if (text.includes('{second}')) lockSamples.add(quote(text.replace('{second}', '8')));
+    }
+  }
   const inventory = read(417723, 'addon.ipf/inventory/inventory.lua');
   const status = read(417723, 'addon.ipf/status/status.lua');
   const gear = read(417421, 'addon.ipf/inventory_old/inventory_old.lua');
@@ -70,7 +85,7 @@ if (base) {
       helperSource(gear, 'DO_WEAPON_SLOT_CHANGE'), helperSource(frames, 'FRAME_HUD_SCREEN_BOUNDS'),
       helperSource(inventoryHelpers, 'GET_ITEM_ICON_IMAGE'));
   tests.push('local json = assert(loadstring(' + quote(codec) + '))()',
-    'run(source, names, json, ' + quote(functions.join('\n')) + ')');
+    'run(source, names, json, ' + quote(functions.join('\n')) + ',{' + [...lockSamples].join(',') + '})');
 }
 const proc = spawnSync(process.env.NVIM_EXE || 'nvim',
   ['--headless', '-u', 'NONE', '-i', 'NONE', '-n', '--noplugin', '-l', '-'],

@@ -31,6 +31,7 @@ local function window(name)
     function f:EnableDrawFrame(value) self.draw = value end
     function f:EnableScrollBar(value) self.scrollbar = value end
     function f:SetText(v) self.text = v end
+    function f:GetText() return self.text end
     function f:GetWidth() return self.w end
     function f:GetHeight() return self.h end
     function f:SetImage(key) self.image = key end
@@ -241,8 +242,8 @@ local function mock(source, names, json, client, saved)
         setmetatable(f, {__index = invalid, __newindex = invalid})
     end
     s.init()
-    function s.event(msg, id)
-        env[messages[msg]](bar, msg, "", id)
+    function s.event(msg, id, text)
+        env[messages[msg]](bar, msg, text or "", id)
         assert(bar.layer == hud)
     end
     function s.tick(dt)
@@ -340,7 +341,7 @@ local function mock(source, names, json, client, saved)
     return s
 end
 
-return function(source, names, json, client)
+return function(source, names, json, client, lock_samples)
     local function start(existing) return mock(source, names, json, client, existing) end
     local codec = json or vim.json
     local function wearing_regular()
@@ -795,6 +796,128 @@ return function(source, names, json, client)
         s.click("gear"); s.click("neck"); s.complete(); s.battle = 0; s.tick(4)
         assert(#s.requests == 2 and s.diagnostic:find("reason=other_action"))
     end
+    -- The PC battle flag can be clear while the server still locks equipment.
+    do
+        local lock = "キャラクターが現在{#FF0000}[戦闘中]{/}です。{nl}8秒後、アイテムの着脱がえきるようになります。"
+        local english = "Character is currently in {#FF0000}[Battle]{/}.{nl}You can equip or remove item in 8 second(s)."
+        local function display(s, text)
+            local notice = s.env.ui.CreateNewFrame(nil, "notice")
+            notice:CreateOrGetControl("richtext", "text"):SetText("{@st41_red}" .. text)
+        end
+        local function deny(s)
+            assert(s.battle == 0)
+            s.reject = ""
+            s.click("gear")
+            assert(not s.pending and #s.requests == 1 and s.requests[1].slot == "NECK")
+            s.reject = nil
+            s.event("NOTICE_Dm_!", 3, lock)
+            s.tick()
+        end
+        for _, text in ipairs(lock_samples or {}) do
+            local s = start()
+            s.reject = ""; s.click("gear"); display(s, text); s.tick()
+            assert(s.diagnostic:find("event=equip_lock slot=NECK seconds=8 source=notice"), s.diagnostic)
+        end
+        if lock_samples then print("Checked equipment lock translations:", #lock_samples) end
+        for _, size in ipairs({100, 115, 130}) do
+            local s = start()
+            s.option("size" .. size); s.option("close")
+            local c = s.bar.children
+            local tip, w, bg = c.gear.tooltip, c.gearbg.w, c.gearbg.tone
+            deny(s)
+            s.result("鎧をもう一度押して確定")
+            for _, event in ipairs({s.env.ui.MOUSEON, s.env.ui.LBUTTONDOWN, s.env.ui.MOUSEOFF}) do
+                s.click("gear", nil, event)
+                assert(c.gearRim.tone == "FFFFD52E" and c.gearbg.tone == "FFFF9426" and c.gearbg.w < w)
+                assert(c.gear.tooltip:find("もう一度") and c.neckbg.tone == bg and c.neckRim.tone == "FFC5A269")
+            end
+            s.click("gear"); s.result("鎧を押すと取消")
+            s.event("CHANGE_RESOLUTION")
+            assert(c.gearRim.tone == "FF49E3EE" and c.gear.tooltip:find("取り消す"))
+            s.advance(8, true)
+            assert(#s.requests == 1 and not s.pending and codec.decode(s.disk["recovery_100.json"]).active)
+            s.advance(0.8)
+            assert(s.pending and s.pending.slot == "NECK" and #s.requests == 2, s.diagnostic)
+            assert(c.gearRim.tone == "FFC5A269" and c.gearbg.w == w and c.gearbg.tone == bg and c.gear.tooltip == tip)
+            s.complete(); s.result("装備着脱完了")
+            assert(#s.requests == 27 and not s.log and not codec.decode(s.disk["recovery_100.json"]).active)
+            assert(s.diagnostic:find("event=equip_lock slot=NECK seconds=8 source=event"))
+            assert(s.diagnostic:find("retry=1 source=notice") and not s.diagnostic:find("アイテム"))
+            local id = s.diagnostic:match("id=(%S+)")
+            for row in s.diagnostic:gmatch("[^\n]+") do assert(row:match("id=(%S+)") == id) end
+        end
+
+        local s = start(); s.event("TAKE_DAMAGE"); s.click("gear"); s.click("gear")
+        assert(s.diagnostic:find("source=damage") and #s.requests == 0)
+        s.advance(10); assert(#s.requests == 0)
+        s.advance(0.6); s.complete(); assert(#s.requests == 26 and not s.log)
+        s = start(); s.event("TAKE_DAMAGE"); s.click("gear"); s.click("gear")
+        for _ = 1, 3 do s.advance(9); s.event("TAKE_DAMAGE") end
+        s.advance(3.3); s.result("30秒"); s.advance(10)
+        assert(#s.requests == 0 and s.bar.children.gearRim.tone == "FFC5A269")
+        s = start()
+        s.env.world = {GetActor = function(handle)
+            assert(handle == 7)
+            return {IsBattleState = function() return 1 end}
+        end}
+        s.click("gear"); s.click("gear"); s.tick(4)
+        assert(#s.requests == 0 and s.diagnostic:find("source=actor"))
+        s.env.world.GetActor = function() error("Actor unavailable") end
+        s.tick(0.3); s.complete(); assert(#s.requests == 26 and not s.log)
+        s = start(); s.event("TAKE_DAMAGE"); s.click("neck"); s.complete()
+        assert(#s.requests == 2 and not s.diagnostic:find("prompt"))
+        s.move("town"); s.click("gear"); s.complete(); assert(#s.requests == 28)
+
+        s = start(); s.option("confirm_always"); s.option("close")
+        s.click("gear"); deny(s); s.result("鎧を押すと取消")
+        assert(select(2, s.diagnostic:gsub("event=prompt", "")) == 1)
+        s.advance(11, true); assert(#s.requests == 27 and not s.log)
+        s = start(); s.battle = 1; s.click("gear"); s.click("gear")
+        s.tick(27); s.battle = 0; s.reject = ""; s.tick(0.3)
+        s.event("NOTICE_Dm_!", 3, lock); s.tick(); s.result("鎧を押すと取消")
+        s.advance(3); s.result("30秒"); s.advance(15)
+        assert(#s.requests == 1 and s.diagnostic:find("reason=combat_limit"))
+        s = start(); s.option("confirm_combat"); s.option("close")
+        s.reject = ""; s.click("gear"); display(s, english); s.tick()
+        s.result("鎧を押すと取消")
+        assert(s.diagnostic:find("source=notice") and not s.diagnostic:find("event=prompt"))
+        s.advance(8.9); assert(#s.requests == 2)
+        s.event("NOTICE_Dm_!", 3, english); s.tick(); s.result("着脱制限")
+        s.advance(32, true); assert(#s.requests == 2 and s.diagnostic:find("reason=locked"))
+
+        for _, reason in ipairs({"expired", "user", "zone", "line", "changed", "busy", "wait", "conflict"}) do
+            s = start(); deny(s)
+            if reason ~= "expired" then s.click("gear") end
+            if reason == "user" then s.click("gear")
+            elseif reason == "zone" then s.move("field")
+            elseif reason == "line" then s.line = 0
+            elseif reason == "changed" then s.worn.NECK = gear("98765", "NECK", "Regular")
+            elseif reason == "busy" then s.env.BEING_TRADING_STATE = function() return true end
+            elseif reason == "wait" then s.stats.HP = 0
+            elseif reason == "conflict" then s.env.ADDONS.Rakka = {VAKARINE_HELPER = {}} end
+            s.advance(18, true)
+            assert(#s.requests == 1 and not s.log and s.diagnostic:find("reason=" .. reason), s.diagnostic)
+            assert(s.bar.children.gearRim.tone == "FFC5A269")
+        end
+        -- A stale notice, unrelated countdown or timeout never authorizes another removal.
+        s = start(); display(s, lock); s.reject = ""; s.click("gear")
+        s.event("NOTICE_Dm_!", 2, "8 seconds in battle")
+        s.event("NOTICE_Dm_!", 2, "戦闘中です。8秒後に移動できます。")
+        s.advance(4); s.event("NOTICE_Dm_!", 3, lock); s.advance(16, true)
+        assert(#s.requests == 1 and not s.diagnostic:find("equip_lock") and s.diagnostic:find("reason=timeout"))
+        assert(s.diagnostic:find("notice_event=NOTICE_Dm_! notice_frame=notice") and not s.diagnostic:find("アイテム"))
+        for _, late in ipairs({true, false}) do
+            s = start(); s.click("gear"); s.event("NOTICE_Dm_!", 3, lock)
+            if late then s.tick(); s.click("gear"); s.tick(1) end
+            s.ack(); s.advance(11, true)
+            assert(s.diagnostic:find("event=late_removal") and not s.log, s.diagnostic)
+            assert(#s.requests == 2 and s.requests[2].id == A and s.worn.NECK.id == A)
+        end
+        s = start(); s.click("gear"); s.event("NOTICE_Dm_!", 3, lock); s.tick()
+        s.remove("PANTS"); s.ack(); s.advance(11, true)
+        assert(#s.requests == 2 and s.worn.NECK.id == A and not s.worn.PANTS)
+        assert(codec.decode(s.disk["recovery_100.json"]).active)
+    end
     -- IsBattleState and the game's acceptance of an equip request are independent.
     do
         local s = wearing_regular()
@@ -1055,17 +1178,18 @@ return function(source, names, json, client)
             assert(c.header.text:find("B9D9EF") and c.headerLine.tone == "68D0C8B6")
             assert(c.header.hit == 0 and c.headerLine.hit == 0)
         end
-        local function hover(key, base)
-            assert(c[key].tone == base and c[key].events[1] == "VAKARINESWITCH_OPTION")
+        local function hover(key)
+            assert(c[key].kind == "button" and c[key].skin == "None" and not c[key].image)
+            assert(c[key].text == "" and c[key].events[1] == "VAKARINESWITCH_OPTION")
             s.click(key, p, s.env.ui.MOUSEON)
-            assert(c[key].tone == "FF756542")
+            assert(c[key].skin == "context_select")
             s.click(key, p, s.env.ui.MOUSEOFF)
-            assert(c[key].tone == base)
+            assert(c[key].skin == "None")
         end
         check_skin()
-        hover("necklaces", "00000000")
-        hover("lock", "00000000")
-        hover("sound", "00000000")
+        for _, key in ipairs({"necklaces", "lock", "sound", "confirm_always", "confirm_combat", "diagnostics"}) do
+            hover(key)
+        end
         assert(c.currentIcon.tone == "FFFFFFFF" and c.registeredIconBg.tone == "FFE7E1D1")
         assert(s.bar.children.gearbg.tone == "FFFAF6EC" and s.bar.children.potbg.tone == "FF40484C")
         assert(c.current.text:find("NECK04_103") and c.registered.text:find("{#FFFFFF}青いしずく", 1, true))
@@ -1074,17 +1198,17 @@ return function(source, names, json, client)
         s.option("necklaces")
         assert(p.h > h and c.register.enabled == 0 and c.forget.enabled == 0)
         check_skin()
-        hover("necklaces", "613D3024")
-        hover("slots", "00000000")
+        hover("necklaces")
+        hover("slots")
         assert(c.candidate1.text:find("青いしずく") and c.candidate1Level.text:find("540"))
         assert(c.candidate1Check.visible == 1 and c.candidate2Level.text:find("480"))
         s.option("slots")
         assert(c.register.visible == 0 and c.candidate1.visible == 0 and c.NECKLabel.text:find("ネックレス"))
         assert(c.RH.y == c.LH.y and c.RH_SUB.y == c.LH_SUB.y and c.RH_SUB.y > c.RH.y)
         check_skin()
-        hover("necklaces", "00000000")
-        hover("slots", "613D3024")
-        hover("NECK", "00000000")
+        hover("necklaces")
+        hover("slots")
+        hover("NECK")
         assert(c.NECKCheck.image == "hero_btn_check_on" and c.slotCount.text:find("13 / 13"))
         s.option("slots")
         assert(p.h == h and c.NECK.visible == 0)
