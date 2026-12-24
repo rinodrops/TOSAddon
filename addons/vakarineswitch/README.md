@@ -2,15 +2,24 @@
 
 日本語 · [English](#english)
 
-復讐を使うプレイヤー向けのチームテスト版です。全身着脱とアニマスの装着をそれぞれ手動・自動で操作できます。HP ポーションの継続回復も個別に止められます。初回は3つとも OFF です。
+復讐を使うキャラクター向けに、全身着脱、アニマスの付け替え、HP ポーションの継続回復解除を個別に操作できます。前提アドオンはありません。日本語クライアントでは日本語、それ以外では英語で表示します。
+
+[導入](#導入) · [バーの操作](#バーの操作) · [設定](#設定) · [中断と復元](#中断と復元) · [診断ログ](#診断ログ)
 
 ## 導入
 
-1. New Nexus Addons の設定で **Vakarine Equip 本体を OFF** にします。右クリックで自動着脱だけを切ると、バフの処理が残ることがあります。Auto Keeper の装備着脱とポーション解除も無効にします。
-2. ゲームを終了します。旧 Vakarine Helper と旧版の `_vakarineswitch-💧-*.ipf` は `data/` の外に退避し、テスト版 ZIP 内の `data/` と `addons/` をゲームの同名フォルダーに統合します。設定と復元記録は残してください。
-3. `data/_vakarineswitch-💧-v1.0.18.ipf` と **`addons/vakarineswitch/`** を確認し、ゲームを起動します。空フォルダーが展開されなかった場合は手動で作成してください。前提アドオンはありません。
+**併用するアドオンを確認してください。** New Nexus Addons では **Vakarine Equip 本体を OFF** にします。右クリックで自動着脱だけを切るとバフ処理が残ることがあります。Auto Keeper の装備着脱とポーション解除も無効にします。旧 Vakarine Helper は外してください。
+
+ゲームを終了し、次のいずれかの方法で導入します。試用版から移行する場合は、先に未復帰の装備がないことを確認し、`addons/vakarineswitch/` をバックアップしてください。設定と復元記録は残し、古い `_vakarineswitch-💧-*.ipf` だけを `data/` の外に移します。
+
+- **Addon Manager** で `VakarineSwitch` を検索してインストールします。
+- **手動導入** では [Releases](https://github.com/rinodrops/TOSAddon/releases) から `vakarineswitch-v1.0.19-manual.zip` を取得し、`data/` と `addons/` をゲームの同名フォルダーに統合します。
+
+起動前に `data/` にある VakarineSwitch の IPF が1つだけで、設定用の `addons/vakarineswitch/` があることを確認します。手動展開時に空フォルダーが省略された場合は作成してください。
 
 ## バーの操作
+
+**3つのスイッチは初期 OFF です。** 鎧とネックレスのアイコンは1回だけ実行するボタンで、隣のスイッチが OFF でも動作します。鎧はネックレスが対象なら最後に装着可能なアニマスを着けます。小瓶に黄色い斜線がある間は低 HP でもポーションの継続回復を止めます。
 
 上段は HP の残量と細いゲージ、ポーションの小瓶、設定の歯車です。下段は左に全身着脱、右にアニマスの操作をまとめています。
 
@@ -23,7 +32,7 @@
 | 左端の二本線をドラッグ | バーを移動 |
 | 鎧をクリック | 全身着脱を1回実行。確認の吹き出しが出たら3秒以内にもう一度鎧をクリック。右のスイッチはレイド入場後の自動着脱 |
 | ネックレスをクリック | アニマスを装着または付け直し。右のスイッチは入場後と退場後の自動実行 |
-| 白い小瓶をクリック | 黄色い斜線がある間、HP ポーションの継続回復を付与・更新時に解除 |
+| 白い小瓶をクリック | HP ポーションの継続回復を付与・更新時に解除。黄色い斜線があれば ON |
 | 歯車をクリック、またはバーを右クリック | 表示サイズ、通常のネックレスの登録・解除、通常のネックレスに戻す、復元、対象部位、位置固定、成功音 |
 
 **鎧ボタンで手動着脱する場合**は、全身着脱で下げた HP 率を保つため、自動スイッチが両方 OFF でも最後にアニマスを着けます。通常のネックレスからは直接アニマスに替え、アニマスを装着中なら同じ個体を付け直します。装着できるアニマスがない場合や候補が複数ある場合は元のネックレスを戻して理由を表示します。ネックレスを対象から外すと、鎧ボタンではネックレスを変更しません。
@@ -35,12 +44,12 @@
 - ネックレスボタンでアニマスを付け直すときは、通常のネックレスを一度着けてから元のアニマスに戻します。アニマスを複数持っている場合は、使う品を先に装着してください。
 - ネックレスボタンを押すと、装備中のネックレスと所持品を確認します。アニマスがなければ「アニマスが見つかりません」、所持していても使えなければ「アニマスを装着できません」と2秒間表示します。どちらの場合も装備は変更しません。
 - 全身着脱は武器2セット、防具、肩、ベルト、腕輪2個、ネックレスの計13枠が対象です。空き枠と設定で除外した部位は飛ばします。所持品に空きを確保してください。両方 ON のときは、入場後の全身着脱の最後にアニマスを着けます。全身の対象からネックレスを外してもネックレス単独の操作は有効です。
-- **斜線ありの間は低 HP でも継続回復を止めます。** 飲んだ瞬間の回復や既に起きた回復は残るため、HP が必ず45%以下に収まる保証はありません。HP・SP 複合回復、リバイブ、ヒールは対象外です。ポーションを自動で使用する機能はありません。
-- HP の数値がオレンジになると復讐の条件を満たしている目安です。状態バフを取得できない場合は復讐の数値と HP 比率で判定します。通常は35%以下、ヴァカリネの恩恵が4つ以上なら45%以下です。
+- **斜線ありの間は低 HP でも継続回復を止めます。** 飲んだ瞬間の回復や既に起きた回復は残るため、HP が45%未満に収まるとは限りません。HP・SP 複合回復、リバイブ、ヒールは対象外です。ポーションを自動で使用する機能はありません。
+- **HP の数字がオレンジ**なら復讐が有効である目安です。状態バフを確認できればそちらを優先します。確認できない場合は復讐の値があるときに限り、ヴァカリネの恩恵が4つ以上なら **45%未満**（45%ちょうどは白）、それ以外は **35%以下** を目安にします。判定には表示用に切り捨てる前の HP 比率を使います。
 
 ## 設定
 
-歯車または右クリックで開き、**表示サイズ** で小・標準・大を選びます。新規導入時は「標準」、以前の設定を引き継いだときは「小」から始まります。位置を固定していてもサイズはすぐに反映されます。画面端での一時的な位置補正は保存位置に影響しません。
+歯車または右クリックで開き、右上の **−／＋** で小・標準・大を1段階ずつ切り替えます。カーソルを合わせると現在のサイズと変更先がわかります。最小・最大では使えないボタンが隠れます。新規導入時は標準、更新時は保存済みのサイズを使います。サイズ設定がなかった旧版では小から始まります。位置固定中もその場で変更でき、画面端での一時的な位置補正は保存位置に影響しません。
 
 右下に金色の矢印があるアイコンは、クリックしたときに1回だけ実行します。自動着脱は隣のスイッチで切り替えます。つまみが右なら ON、左なら OFF です。橙色の下線は他のアドオンとの競合による休止を示します。カーソルを合わせると現在の設定と競合先を確認できます。
 
@@ -98,19 +107,28 @@
 
 1ファイルの上限は1 MB（1,000,000バイト）です。上限を超える前にファイルを切り替え、直前の1世代だけを `diagnostic.previous.log` に残します。Lua エラーなどは診断ログの設定にかかわらず、別の `errors.log` に記録します。
 
-テストでは、町でのネックレスの付け替え、全身着脱後の武器2セットと左右の腕輪、入退場ごとの動作、通知、再起動後の設定を確認してください。不具合は、発生場面、3つのスイッチの状態、通知内容を添えてお知らせください。
+不具合を報告するときは、発生場面、3つのスイッチの状態、通知内容を添えてください。ログを共有する場合は、該当する操作と同じ `id` の行だけで十分です。共有前に時刻、マップ名、キャラクター ID の末尾などを必要に応じて伏せてください。設定や復元記録の JSON は不要です。
 
 ## English
 
-VakarineSwitch is a team test build for Revenge users. All three switches start off and are saved per character. The UI uses Japanese on Japanese clients and English elsewhere.
+VakarineSwitch lets you re-equip gear, refresh Animus and cancel HP potion regeneration independently on Revenge builds. It runs on its own. The UI uses Japanese on Japanese clients and English elsewhere.
+
+[Install](#install) · [Controls](#controls) · [Settings](#settings) · [Recovery](#recovery) · [Diagnostic log](#diagnostic-log)
 
 ### Install
 
-1. Disable **Vakarine Equip itself** in New Nexus Addons. Disabling only its automatic gear changes can leave buff handling active. Disable overlapping gear and potion features in Auto Keeper.
-2. Close the game. Move Vakarine Helper and any older `_vakarineswitch-💧-*.ipf` outside `data/`. Merge the ZIP's `data/` and `addons/` directories into the game directory. Keep your settings and recovery files.
-3. Check for `data/_vakarineswitch-💧-v1.0.18.ipf` and **`addons/vakarineswitch/`**. Create the settings directory if your ZIP tool skipped it. Start the game. No other addon is required.
+**Check for conflicts first.** Disable **Vakarine Equip itself** in New Nexus Addons. Turning off only automatic swaps can leave buff handling active. Disable the overlapping gear and potion features in Auto Keeper and remove Vakarine Helper.
+
+Close the game before installing. If you used a test build, resolve any missing gear warnings first and back up `addons/vakarineswitch/`. Keep your settings and recovery files in place. Move the old `_vakarineswitch-💧-*.ipf` out of `data/`.
+
+- **Addon Manager** — Search for `VakarineSwitch` and install it.
+- **Manual install** — Download `vakarineswitch-v1.0.19-manual.zip` from [Releases](https://github.com/rinodrops/TOSAddon/releases). Merge its `data/` and `addons/` folders into your game directory.
+
+Before starting the game, check that `data/` contains only one VakarineSwitch IPF and that `addons/vakarineswitch/` exists. Create the folder if your ZIP tool skipped it.
 
 ### Controls
+
+**All three switches start off.** The armor and necklace icons still work when the switches beside them are off. A manual gear swap equips Animus last if the necklace slot is included and a suitable Animus is available. A yellow slash over the bottle stops HP potion regeneration even at low HP.
 
 **All characters using the same game directory share the bar position, position lock, UI size, gear swap confirmation and diagnostic log settings** in `addons/vakarineswitch/layout.json`. Each character keeps separate bar switches, slot exclusions, necklace registration, sound preferences and recovery records. The bar also appears on characters without Revenge or Vakarine’s Grace.
 
@@ -124,13 +142,13 @@ New installations start 16 pixels from the left and 320 pixels from the top. On 
 - Keep a usable regular necklace in your inventory to refresh Animus. The addon briefly equips that necklace before putting the same Animus back on. If you own multiple copies of Animus, equip the one you want first.
 - Clicking the necklace checks your equipped necklace and inventory. The bar shows **Animus not found** if you have no Animus or **Cannot equip Animus** if you have one but cannot use it. Both messages last two seconds and leave your gear unchanged.
 - Click the white bottle to toggle cancellation. **A yellow slash cancels HP potion regeneration even at low HP.** The initial heal remains. Combined HP/SP effects, Revive and Heal are excluded. No items are consumed automatically. HP can exceed 45%.
-- An orange HP percentage indicates likely Revenge activation. If the state buff is unavailable, the addon checks the Revenge stat and the HP threshold of 35%, or 45% with at least four Vakarine bonuses.
+- **Orange HP text** indicates likely Revenge activation. A confirmed state buff takes priority. Otherwise, the addon requires a positive Revenge stat and checks your unrounded HP ratio. With four or more Vakarine bonuses, the estimate applies **below 45%**. Exactly 45% stays white. With fewer bonuses, it applies **at or below 35%**.
 
 After a map change, the bar shows `HP --%` until the game sends `GAME_START_3SEC`. HP and gear checks begin then. Automatic swaps run once when equipment and inventory are ready. The addon checks every 0.2 seconds, up to 25 times over five seconds. A timeout, combat or a manual swap while waiting cancels that automatic swap.
 
 ### Settings
 
-Click the gear or right-click the bar to select **Small**, **Standard** or **Large** under **UI size**. New installations start at Standard. Existing layouts without a size start at Small. The change takes effect immediately, even when the bar is locked. Fitting the bar on screen preserves its saved position.
+Click the gear or right-click the bar. Use **−** and **+** in the upper right to move one step between Small, Standard and Large. Hover to see the current and next sizes. Buttons disappear at their limits. New installations start at Standard. Updates keep your saved size. Older layouts without a size start at Small. The change takes effect immediately, even when locked. Fitting the bar on screen preserves its saved position.
 
 Click an icon with a gold arrow to run the action once. The switch beside it controls automatic swaps. The knob sits on the right when on and on the left when off. An orange underline means another addon is blocking the action. Hover over the switch to see its state and any conflict.
 
@@ -143,10 +161,10 @@ Right-click the bar to see the equipped item and the **Regular necklace** by nam
 - **Auto** (light blue) picks the usable regular necklace with the highest required level in your inventory. The collapsed row shows the number of candidates when there are several. If the highest level is tied or levels cannot be compared, the panel shows **Register** and waits for a manual choice.
 - For **Manual** (gold), equip your preferred item, then select **Regular necklace → Register equipped necklace**. Registration takes priority. If that item is unavailable, the addon stops. **Unregister** restores automatic selection. Neither action changes your gear.
 - **Equip regular necklace** equips the displayed item. If your inventory changes and a different item is selected, check the updated selection before clicking again.
-- Expand **Full gear slots** and check the slots to re-equip. **Lock position** applies to all characters.
-- Turn **Success sound** from OFF to ON to hear a single preview after the setting is saved. The sound then plays when an Animus equip is confirmed.
+- Expand **Full gear slots** and check the slots to re-equip. **Lock bar** applies to all characters.
+- Turn **Sound** from OFF to ON to hear a single preview after the setting is saved. The sound then plays when an Animus equip is confirmed.
 
-### Recovery and testing
+### Recovery
 
 **When both bracelets are tracked, wearing the original pair in either order completes bracelet recovery.** This also applies to older records when you log in. “Changed” means a different item is equipped, even if it has the same name. “Empty” means the slot is vacant. If only one slot was tracked, the addon checks that slot alone.
 
@@ -188,4 +206,4 @@ In `addons/vakarineswitch/diagnostic.log`, follow the same `id` across lines to 
 
 Each file holds up to 1 MB (1,000,000 bytes). The addon keeps the preceding file as `diagnostic.previous.log`. Lua errors and other failures still go to the separate `errors.log` even when diagnostic logging is off.
 
-Please test manual swaps in town, both weapon sets and bracelet positions after a gear swap, raid entry and exit, notifications and restart persistence. When reporting a problem, include the trigger, all three switch states and the message shown.
+When reporting a problem, include what you did, the three switch states and the message shown. If you share a log, include just the lines with the same `id` as the affected operation. You can redact timestamps, map names and the last four digits of your character ID. Keep your settings and recovery JSON files private.

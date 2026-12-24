@@ -144,6 +144,7 @@ local function mock(source, names, json, client, saved)
     env.option = {GetCurrentCountry = function() return s.country or "Japanese" end}
     env.mouse = {IsLBtnPressed = function() return s.dragging and 1 or 0 end}
     env.ui = {LBUTTONUP = 1, RBUTTONUP = 2, RBUTTONDOWN = 3, MOUSEON = 4, MOUSEOFF = 5, LBUTTONDOWN = 6,
+        IsImageExist = function(name) return (name == "btn_worldmap_zoomin" or name == "btn_worldmap_zoomout") and 1 or 0 end,
         GetClientInitialWidth = function() return s.width or 800 end,
         GetClientInitialHeight = function() return s.height or 600 end,
         GetSceneWidth = function() return s.scene_width or s.width or 800 end,
@@ -321,6 +322,15 @@ local function mock(source, names, json, client, saved)
         end
         s.click(key, p)
     end
+    function s.resize(scale)
+        local p = s.panel()
+        local width = 320 * scale / 100
+        for _ = 1, 2 do
+            if p.w == width then break end
+            s.option(p.w < width and "larger" or "smaller")
+        end
+        assert(p.visible == 1 and p.w == width, s.log or "Unexpected settings width")
+    end
     function s.move(map, defer)
         s.event("MOVE_ZONE")
         s.map = map
@@ -464,7 +474,7 @@ return function(source, names, json, client, lock_samples)
         assert(panel.children.diagnosticsLabel.text:find("診断ログ") and not next(s.disk))
         s.option("diagnostics")
         assert(codec.decode(s.disk["layout.json"]).diagnostics == false)
-        s.option("size130"); s.option("lock"); s.option("close")
+        s.option("larger"); s.option("lock"); s.option("close")
         s.click("gear"); s.complete()
         assert(not s.diagnostic and #s.requests == 26 and not s.log)
         s.cid, s.country = "123456789", "English"
@@ -821,7 +831,7 @@ return function(source, names, json, client, lock_samples)
         if lock_samples then print("Checked equipment lock translations:", #lock_samples) end
         for _, size in ipairs({100, 115, 130}) do
             local s = start()
-            s.option("size" .. size); s.option("close")
+            s.resize(size); s.option("close")
             local c = s.bar.children
             local tip, w, bg = c.gear.tooltip, c.gearbg.w, c.gearbg.tone
             deny(s)
@@ -998,6 +1008,27 @@ return function(source, names, json, client, lock_samples)
         end
     end
     for _, country in ipairs({"Japanese", "English"}) do
+        for _, corner in ipairs({{0, 0}, {640, 0}, {0, 480}, {640, 480}}) do
+            local s = start()
+            s.country, s.width, s.height = country, 640, 480
+            s.init()
+            s.bar:SetPos(corner[1], corner[2])
+            s.env.VAKARINESWITCH_DRAG_END()
+            local p = s.panel()
+            for _, scale in ipairs({100, 115, 130, 115}) do
+                s.resize(scale)
+                in_bounds(p, 640, 480)
+                assert(p.children.diagnostics.visible == 1 and p.children.close.visible == 1)
+            end
+            s.env.ui.IsImageExist = function() return 0 end
+            s.option("smaller")
+            assert(p.children.larger.text:find("+", 1, true) and p.children.smaller.visible == 0)
+            s.env.ui.IsImageExist = nil
+            s.option("larger")
+            assert(p.children.smaller.text:find("−", 1, true) and #s.requests == 0)
+        end
+    end
+    for _, country in ipairs({"Japanese", "English"}) do
         local s = start()
         s.country, s.width, s.height = country, 640, 480
         s = start(s)
@@ -1005,7 +1036,7 @@ return function(source, names, json, client, lock_samples)
         assert(p.children.confirm_alwaysTrack.checked == 0 and p.children.confirm_combatTrack.checked == 1)
         assert(p.children.confirm_alwaysLabel.text:find(country == "Japanese" and "毎回確認" or "Always confirm"))
         for _, size in ipairs({100, 115, 130}) do
-            s.option("size" .. size)
+            s.resize(size)
             in_bounds(p, 640, 480)
             assert(p.children.confirm_always.visible == 1 and p.children.confirm_combat.visible == 1)
             assert(p.children.confirm_always.tooltip:find("3"))
@@ -1048,7 +1079,7 @@ return function(source, names, json, client, lock_samples)
         assert(not s.diagnostic and not s.pending)
         s.battle = 0; s.option("slots")
         for _, size in ipairs({100, 115, 130}) do
-            s.option("size" .. size)
+            s.resize(size)
             in_bounds(s.panel(), 640, 480)
             assert(s.panel().children.warning.visible == 1)
         end
@@ -1064,17 +1095,35 @@ return function(source, names, json, client, lock_samples)
         s.click("settings")
         local p = s.frames.vakarineswitch_options
         assert(p and p.visible == 1 and p.w == 368)
-        assert(p.children.size115.text:find(country == "Japanese" and "標準" or "Standard"))
+        assert(not p.children.sizeLabel and not p.children.sizeTrack)
+        local labels = country == "Japanese" and {[100]="小", [115]="標準", [130]="大"}
+            or {[100]="Small", [115]="Standard", [130]="Large"}
+        assert(p.children.smaller.tooltip:find(labels[115] .. " → " .. labels[100], 1, true))
+        assert(p.children.larger.tooltip:find(labels[115] .. " → " .. labels[130], 1, true))
         s.option("lock")
         s.option("slots")
         local function check(n)
-            s.option("size" .. n)
+            s.resize(n)
             local function px(v) return math.floor((v * n + 50) / 100) end
             local function hud(v) return math.floor(v * n / 115 + 0.5) end
             assert(s.bar.w == hud(172) and s.bar.h == hud(75) and p.w == px(320))
             assert(s.bar.move == 0 and s.bar.x == 432)
             assert(p.visible == 1 and p.children.NECKLabel.visible == 1)
-            assert(p.children["size" .. n .. "Fill"].tone == "FFC6D6DF")
+            for _, key in ipairs({"smaller", "larger"}) do
+                local smaller = key == "smaller"
+                local b, next_size = p.children[key], n + (smaller and -15 or 15)
+                if labels[next_size] then
+                    assert(b.visible == 1 and b.hit == 1 and b.skin == "None")
+                    assert(b.text:find(smaller and "btn_worldmap_zoomout" or "btn_worldmap_zoomin", 1, true))
+                    assert(b.tooltip:find(labels[n] .. " → " .. labels[next_size], 1, true))
+                    assert(b.x == px(smaller and 223 or 254) and b.y == p.children.close.y)
+                    assert(b.x >= p.children.header.x + p.children.header.w and b.x + b.w <= p.children.close.x)
+                else
+                    assert(b.visible == 0)
+                    s.env.VAKARINESWITCH_OPTION(p, b)
+                    assert(p.w == px(320))
+                end
+            end
             in_bounds(p, 800, 600)
             local controls = s.bar.children
             assert(s.bar.y + s.bar.h <= 600)
@@ -1141,8 +1190,8 @@ return function(source, names, json, client, lock_samples)
         s.option("slots")
         assert(p.children.current.visible == 1)
         s.readonly = true
-        s.option("size100")
-        assert(s.bar.w == 194 and p.children.size130Fill.tone == "FFC6D6DF")
+        s.option("smaller")
+        assert(s.bar.w == 194 and p.children.larger.visible == 0 and p.children.smaller.visible == 1)
         s.readonly = false
         s = start(s)
         local layout = codec.decode(s.disk["layout.json"])
@@ -1302,7 +1351,12 @@ return function(source, names, json, client, lock_samples)
         s.option("next"); s.option("next")
         assert(c.page.text:find("3 / 3") and c.next.enabled == 0 and c.candidate3.visible == 0)
         assert(c.candidate2.text:find("Candidate 1") and c.candidate1Check.visible == 0)
-        s.option("prev"); s.option("slots"); in_bounds(p, 640, 480)
+        s.option("prev")
+        for _, size in ipairs({130, 100, 115}) do
+            s.resize(size); in_bounds(p, 640, 480)
+            assert(c.page.visible == 1 and c.page.text:find("2 / 3"))
+        end
+        s.option("slots"); in_bounds(p, 640, 480)
         assert(c.NECKLabel.text:find("Necklace") and c.next.visible == 0)
         s.option("BELT")
         assert(c.BELTCheck.image == "hero_btn_check_off" and c.slotCount.text:find("12 / 13"))
@@ -1493,7 +1547,7 @@ return function(source, names, json, client, lock_samples)
         s.destroy("vakarineswitch_notice"); s.init(); s.tick(0.6)
         s.result("アニマス未復帰")
         assert(s.bar.children.alert1.visible == 1 and s.disk["recovery_200.json"] == record)
-        s.option("size130")
+        s.resize(130)
         assert(s.bar.children.alert1.x == s.bar.children.neck.x and s.bar.children.alert1.w == s.bar.children.neck.w)
         assert(s.frames.vakarineswitch_notice.h == 34 and s.frames.vakarineswitch_notice.hit == 0)
         local panel, warning = s.panel(), s.frames.vakarineswitch_notice
@@ -1815,10 +1869,10 @@ return function(source, names, json, client, lock_samples)
         s.disk["layout.json"] = codec.encode({x = 1552, y = 460, lock = false, ui_scale = 115})
         s = start(s)
         assert(s.bar.x + s.bar.w == 1920 and s.bar.y == 460)
-        s.option("size130")
+        s.option("larger")
         assert(s.bar.x + s.bar.w == 1920 and s.panel().x + s.panel().w == 1920)
         s.bar:SetPos(1552, 460); s.env.VAKARINESWITCH_DRAG_END()
-        s.option("size115")
+        s.option("smaller")
         s = start(s)
         assert(s.bar.x == 1552 and s.bar.w == 172)
     end
@@ -2137,20 +2191,24 @@ return function(source, names, json, client, lock_samples)
     s.event("EQUIP_ITEM_LIST_GET"); s.tick(0.4)
     assert(s.bar.children.hp.text:find("ffffff"))
     s.stats.HP = 35; s.tick(0.4); assert(s.bar.children.hp.text:find("ff9926"))
+    s.stats.HP = 36; s.tick(0.4); assert(s.bar.children.hp.text:find("ffffff"))
+    s.stats.HP = 35
     s.revenge = 0
     for _, e in pairs(s.worn) do e.RandomOption_2 = nil end
     s.event("EQUIP_ITEM_LIST_GET"); s.tick(0.4); assert(s.bar.children.hp.text:find("ffffff"))
     s.buff, s.buff_name = 552, "RevengeState_buff"
+    s.stats.HP = 45
     s.tick(0.4); assert(s.bar.children.hp.text:find("ff9926"))
+    s.stats.HP = 0; s.tick(0.4); assert(s.bar.children.hp.text:find("ffffff"))
     s = start()
-    for hp, expected in pairs({[0]="0%", [1]="<1%", [450]="45%", [451]=">45%", [1000]="100%"}) do
+    for hp, expected in pairs({[0]="0%", [1]="<1%", [449]="44%", [450]="45%", [451]=">45%", [1000]="100%"}) do
         s.stats.HP, s.stats.maxHP = hp, 1000; s.tick(0.3)
         local label = s.bar.children.hp.text
         assert(label:sub(-#expected) == expected and not label:find("HP"), label)
         local fill, track = s.bar.children.hpFill, s.bar.children.hpTrack
         assert(fill.visible == (hp == 0 and 0 or 1))
         assert(fill.w == math.max(1, math.floor(track.w * hp / 1000 + 0.5)) and fill.h == 3)
-        assert((label:find("ff9926", 1, true) ~= nil) == (hp > 0 and hp <= 450))
+        assert((label:find("ff9926", 1, true) ~= nil) == (hp > 0 and hp < 450))
     end
     s.bar:SetPos(990, -40); s.env.VAKARINESWITCH_DRAG_END()
     s.click("gearAuto"); s.option("lock"); s = start(s)

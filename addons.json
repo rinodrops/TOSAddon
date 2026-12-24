@@ -53,10 +53,10 @@
     "name": "VakarineSwitch",
     "file": "vakarineswitch",
     "extension": "ipf",
-    "fileVersion": "v1.0.18",
-    "releaseTag": "vakarineswitch-v1.0.18",
+    "fileVersion": "v1.0.19",
+    "releaseTag": "vakarineswitch-v1.0.19",
     "unicode": "💧",
-    "description": "復讐用の装備着脱、アニマスの付け替え、HP ポーションの継続回復解除を個別に操作します。初期設定では戦闘中に鎧を2回押すと解除後に全身着脱します。バーの位置・位置固定・表示サイズ・着脱の確認・診断ログは共通です。バーの3つのスイッチは初期 OFF で、装備設定とともにキャラクター別に保存します。New Nexus Addons の Vakarine Equip 本体は OFF にし、旧 Vakarine Helper と併用しないでください。設定保存には addons/vakarineswitch/ が必要です。<br><br>Re-equip gear, refresh Animus and cancel HP potion regeneration independently. By default, click armor twice in combat to re-equip once combat ends. Characters share the bar position, position lock, UI size, swap confirmation and diagnostic log settings. The three bar switches start off and are saved with each character’s gear settings. Disable Vakarine Equip in New Nexus Addons and remove Vakarine Helper. Create addons/vakarineswitch/ to store settings and recovery data.",
+    "description": "復讐向けの全身着脱、アニマスの付け替え、HP ポーションの継続回復解除を個別に操作します。3つのスイッチはキャラクターごとに初期 OFF。鎧の手動操作ではネックレスが対象なら装着可能なアニマスを優先します。戦闘中は初期設定で鎧を2回押すと、解除後に実行します。New Nexus Addons の Vakarine Equip 本体と Auto Keeper の重複機能を無効にし、旧 Vakarine Helper を外してください。<br><br>Re-equip gear, refresh Animus and cancel HP potion regeneration independently. All three switches start off per character. Manual swaps favor Animus when the necklace slot is included. By default, click armor twice in combat to re-equip once combat ends. Disable Vakarine Equip in New Nexus Addons and overlapping Auto Keeper features. Remove Vakarine Helper.",
     "tags": ["vakarineswitch", "vakarine", "revenge", "animus", "rinodrops"]
   }
 ]

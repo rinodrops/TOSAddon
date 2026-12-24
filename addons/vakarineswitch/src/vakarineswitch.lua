@@ -1,6 +1,6 @@
 -- VakarineSwitch by rinodrops. Equipment changes are acknowledged by item identity.
 local folder = "../addons/vakarineswitch/"
-local version = "v1.0.18"
+local version = "v1.0.19"
 local notice_name, settings_name = "vakarineswitch_notice", "vakarineswitch_options"
 local animus = "NECK04_103"
 local slots = {"RH", "LH", "RH_SUB", "LH_SUB", "SHIRT", "PANTS", "GLOVES", "BOOTS",
@@ -469,7 +469,9 @@ local function display_hp(stat)
         -- Some clients omit hidden buffs. The four-piece bonus raises the threshold by 10 points.
         local effect = info.GetBuff(session.GetMyHandle(), 552)
         local direct = effect and prop(GetClassByType("Buff", 552), "ClassName", "") == "RevengeState_buff"
-        active = hp > 0 and (direct or revenge > 0 and pct <= (set_count >= 4 and 45 or 35))
+        -- Use the unrounded ratio. The four-piece condition excludes exactly 45%.
+        local low_hp = hp * 100 <= max * 35 or (set_count >= 4 and hp * 100 < max * 45)
+        active = hp > 0 and (direct or revenge > 0 and low_hp)
     end
     local label = "{ol}{s" .. hud(15) .. "}" .. (active and "{#ff9926}" or "{#ffffff}") .. text
     local amount = fraction > 0 and math.max(1, math.floor(strip.track * fraction + 0.5)) or 0
@@ -1972,21 +1974,26 @@ local function menu_controls(panel)
         track:SetCheck(on and 1 or 0)
         c.text(key .. "State", x + width - 30, y + 6, 30, on and "ON" or "OFF", on and "99EDB4" or "D6DDE1")
     end
-    function c.sizes(y)
-        c.box("sizeLine", 10, y, 300, 1, "76BFA47A")
-        c.text("sizeLabel", 11, y + 9, 93, t("表示サイズ", "UI size"), "FFFFFF", 14)
-        c.box("sizeTrack", 109, y + 5, 201, 27, "FF727E87")
+    function c.sizes()
         local labels = jp and {"小", "標準", "大"} or {"Small", "Standard", "Large"}
-        for i, scale in ipairs(scales) do
-            local x, key = 109 + (i - 1) * 67, "size" .. scale
-            local active = scale == layout.ui_scale
-            c.box(key .. "Fill", x + 1, y + 6, i == 3 and 65 or 66, 25, active and "FFC6D6DF" or "FF232B32")
-            local b = make("button", key, x, y + 5, 67, 27)
-            b:SetSkinName("None")
-            b:SetText("{s" .. px(jp and 14 or 13) .. "}{b}" .. (active and "{#15232C}" or "{#E3E9ED}") .. labels[i])
-            b:SetTextTooltip(t("全キャラクター共通", "Shared by all characters"))
-            b:SetEventScript(ui.LBUTTONUP, "VAKARINESWITCH_OPTION")
+        local i = layout.ui_scale == scales[1] and 1 or layout.ui_scale == scales[3] and 3 or 2
+        menu.resize = {}
+        local function zoom(key, x, target, sprite, fallback, caption)
+            if not scales[target] then return end
+            menu.resize[key] = scales[target]
+            local b = c.row(key, x, 2, 28, 25)
+            local exists = ui.IsImageExist and ui.IsImageExist(sprite)
+            local n = px(20)
+            if exists and exists ~= 0 then
+                b:SetText("{img " .. sprite .. " " .. n .. " " .. n .. "}")
+            else
+                b:SetText("{ol}{s" .. px(15) .. "}" .. fallback)
+            end
+            b:SetTextTooltip(caption .. "  " .. labels[i] .. " → " .. labels[target]
+                .. t("{nl}全キャラクター共通", "{nl}Shared by all characters"))
         end
+        zoom("smaller", 223, i - 1, "btn_worldmap_zoomout", "−", t("縮小", "Zoom out"))
+        zoom("larger", 254, i + 1, "btn_worldmap_zoomin", "+", t("拡大", "Zoom in"))
     end
     return c
 end
@@ -2093,13 +2100,14 @@ local function show_settings()
     bg:SetSkinName("blackbox_op_80")
     bg:ShowWindow(1)
     c.box("headerLine", 14, 27, 292, 1, "68D0C8B6")
-    c.text("header", 10, 5, 258, "VakarineSwitch", "B9D9EF", 15)
+    c.text("header", 10, 5, 210, "VakarineSwitch", "B9D9EF", 15)
+    c.sizes()
     c.button("close", 285, 2, 28, "X", true)
     local _, height = screen_size()
     local extra = menu.section == "slots" and 183 or menu.section == "necklaces" and 153 or 0
-    local y = 30
+    local y, padding = 30, 6
     if view.missing then
-        local compact = view.detailed and height and px(y + 62 + 46 + 32 + extra + 38) > height
+        local compact = view.detailed and height and px(y + 62 + 46 + 32 + extra + padding) > height
         local button = compact and 225 or 191
         local width = compact and 210 or view.detailed and 296 or 176
         c.box("warningBg", 7, y, 306, 29, "FF792729")
@@ -2114,7 +2122,7 @@ local function show_settings()
     -- On short screens give the open detail list priority over the equipment
     -- summary. Keep the recovery warning and both section headers accessible.
     local summary = wide and 67 or 41
-    if not height or extra == 0 or px(y + summary + 46 + 32 + extra + 68) <= height then
+    if not height or extra == 0 or px(y + summary + 46 + 32 + extra + 30 + padding) <= height then
         c.icon("currentIcon", 13, y + 4, 30, view.current)
         c.text("wornLabel", 49, y + 1, 104, t("装着中", "Equipped"), "C5CDD2")
         c.text("current", 49, y + 18, wide and 260 or 109, current, "FFFFFF", 13)
@@ -2127,7 +2135,7 @@ local function show_settings()
     y = draw_necklaces(c, y)
     y = draw_slots(c, y)
     -- Keep both choices reachable together when the detail lists are closed.
-    if not height or px(y + 98) <= height then
+    if not height or px(y + 60 + padding) <= height then
         c.switch("confirm_always", 7, y, t("全身着脱を毎回確認", "Always confirm gear swaps"),
             layout.confirm_always, t("全キャラクター共通。3秒以内に鎧をもう一度押すと確定します",
                 "All characters. Click the armor button again within 3 seconds to confirm."), 306)
@@ -2139,21 +2147,20 @@ local function show_settings()
             y = y + 30
         end
     end
-    if not height or px(y + 68) <= height then
+    if not height or px(y + 30 + padding) <= height then
         c.switch("lock", 7, y, t("位置固定", "Lock bar"), layout.lock,
             t("全キャラクター共通", "Shared by all characters"))
         c.switch("sound", 163, y, t("成功音", "Sound"), prefs.sound,
             t("ON にすると成功音を1回再生します", "Turn on to preview the sound once"))
         y = y + 30
     end
-    if not height or px(y + 68) <= height then
+    if not height or px(y + 30 + padding) <= height then
         c.switch("diagnostics", 7, y, t("診断ログ（全キャラ共通）", "Diagnostic log (all characters)"),
             layout.diagnostics ~= false, t("着脱、戦闘解除待ち、復元の結果を記録します",
                 "Log gear swaps, combat waits and recovery results"), 306)
         y = y + 30
     end
-    c.sizes(y)
-    local h = px(y + 38)
+    local h = px(y + padding)
     panel:Resize(px(320), h)
     place(bg, 0, 0, px(320), h)
     near_bar(panel, bar:GetX(), h, false)
@@ -2210,16 +2217,13 @@ local function option_action(key)
     if not menu then return end
     if key == "close" then menu = nil; hide_surface(settings_name); return end
     if job then return end
-    for _, scale in ipairs(scales) do
-        if key == "size" .. scale then
-            if layout.ui_scale == scale then return end
-            local old = layout.ui_scale
-            layout.ui_scale = scale
-            if not save("layout", layout) then layout.ui_scale = old; return end
-            refresh_bar()
-            show_settings()
-            return
-        end
+    if menu.resize[key] then
+        local old = layout.ui_scale
+        layout.ui_scale = menu.resize[key]
+        if not save("layout", layout) then layout.ui_scale = old; return end
+        refresh_bar()
+        show_settings()
+        return
     end
     if key == "necklaces" or key == "slots" then
         if menu.section == key then menu.section = nil else menu.section = key end

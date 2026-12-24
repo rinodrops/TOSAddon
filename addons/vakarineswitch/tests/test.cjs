@@ -6,7 +6,7 @@ const { build } = require('../../../tools/build.cjs');
 const { open } = require('../../../tools/ipf.cjs');
 
 const { addon, files, prefix, manual } = build('vakarineswitch');
-assert.equal(path.basename(manual), '_vakarineswitch-💧-v1.0.18.ipf');
+assert.equal(path.basename(manual), '_vakarineswitch-💧-v1.0.19.ipf');
 const xml = files.get(prefix + 'vakarineswitch.xml')().toString();
 const lua = files.get(prefix + 'vakarineswitch.lua')().toString();
 assert(lua.includes('local version = "' + addon.fileVersion + '"'));
@@ -50,6 +50,8 @@ if (base) {
   const skins = fs.existsSync(path.join(base, 'patch', '418851_001001.ipf')) ? 418851 : 417421;
   const skinSet = read(skins, 'ui.ipf/baseskinset/baseskinset.xml');
   assert.match(skinSet, /<image name="goldf_reset_button"/);
+  assert.match(skinSet, /<image name="btn_worldmap_zoomin"/);
+  assert.match(skinSet, /<image name="btn_worldmap_zoomout"/);
   assert.match(skinSet, /<skin name="context_select"/);
   assert(read(417421, 'addon.ipf/notice/notice.lua').includes("RegisterMsg('NOTICE_Dm_!'"));
   assert(read(417421, 'addon.ipf/fieldloot/fieldloot.lua').includes("RegisterMsg('TAKE_DAMAGE'"));
