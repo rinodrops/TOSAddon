@@ -1,6 +1,6 @@
 -- VakarineSwitch by rinodrops. Equipment changes are acknowledged by item identity.
 local folder = "../addons/vakarineswitch/"
-local version = "v1.0.20"
+local version = "v1.0.21"
 local notice_name, settings_name = "vakarineswitch_notice", "vakarineswitch_options"
 local animus = "NECK04_103"
 local slots = {"RH", "LH", "RH_SUB", "LH_SUB", "SHIRT", "PANTS", "GLOVES", "BOOTS",
@@ -718,7 +718,7 @@ end
 local function position_notice()
     local popup = ui.GetFrame(notice_name)
     if not notice.w or not popup or not popup:GetChild("result") then popup = draw_notice() end
-    local anchor = pending_gear and strip.gear or strip.neck
+    local anchor = (pending_gear or job and job.manual_gear and job.combat_until) and strip.gear or strip.neck
     local offset = math.min(bar:GetWidth() - notice.w, anchor + math.floor((strip.side - notice.w) / 2))
     near_bar(popup, bar:GetX() + offset, popup:GetHeight(), true)
 end
@@ -765,18 +765,21 @@ end
 -- full gear swap is equipping the necklace. A queued swap is still cancelable.
 local function active_button()
     if not job or not job.sent then return end
-    if job.manual_gear then return "gear" end
+    if job.manual_gear then return "gear", job.combat_until ~= nil end
     if job.manual_neck then return "neck" end
 end
 
-local function manual_tip(key, active)
+local function manual_tip(key, active, waiting)
     if key == "neck" then
         if active then return t("アニマス着脱中（取消不可）", "Swapping Animus. Cannot cancel.") end
         return t("アニマスを装着し直す", "Equip or re-equip Animus now")
     end
+    if active and waiting then
+        return t("戦闘解除後に装着を再開（取消不可）", "Equipping will resume after combat. Cannot cancel.")
+    end
     if active then return t("全身着脱中（取消不可）", "Re-equipping gear. Cannot cancel.") end
     if pending_gear then
-        if pending_gear.combat_start then return t("鎧を押して予約を取り消す", "Click armor to cancel the queued swap") end
+        if waiting then return t("戦闘解除待ち。鎧を押して予約を取り消す", "Waiting for combat to end. Click armor to cancel.") end
         return t("鎧をもう一度押して確定", "Click armor again to confirm")
     end
     return t("全装備を着直し、ネックレスが対象なら最後にアニマスを装着",
@@ -785,25 +788,26 @@ end
 
 -- Only the transparent button receives input, including over its corner badge.
 local function manual_face(key, state)
-    local active = key == active_button()
+    local button, paused = active_button()
+    local active = key == button
     local x, down = strip[key], not active and state == "down"
     local icon = child(bar, key == "pot" and "bottle" or key .. "Icon", "CPicture")
     local rim = child(bar, key .. "Rim", "CPicture")
     local y = key == "pot" and strip.top or strip.bottom
     local pending = key == "gear" and pending_gear
-    local waiting = pending and pending.combat_start
+    local waiting = pending and pending.combat_start or active and paused
     local inset = px((active or pending) and 4 or 2)
     local inside = strip.side - 2 * inset
     local normal = down and "FF8B672D" or state == "over" and "FFFFDF83" or "FFC5A269"
-    rim:SetColorTone(active and "FFD08AFF" or waiting and "FF49E3EE" or pending and "FFFFD52E" or normal)
+    rim:SetColorTone(waiting and "FF49E3EE" or active and "FFD08AFF" or pending and "FFFFD52E" or normal)
     icon:SetColorTone(down and "FFCDCDCD" or "FFFFFFFF")
     if key ~= "pot" then
         local bg = child(bar, key .. "bg", "CPicture")
-        bg:SetColorTone(active and "FF58327E" or waiting and "FF247487" or pending and "FFFF9426" or "FFFAF6EC")
+        bg:SetColorTone(waiting and "FF247487" or active and "FF58327E" or pending and "FFFF9426" or "FFFAF6EC")
         -- Leave a dark inner edge even behind opaque item icons.
         local edge = active and inset - 1 or inset
         place(bg, x + edge, y + edge, strip.side - 2 * edge, strip.side - 2 * edge)
-        child(bar, key, "CButton"):SetTextTooltip(manual_tip(key, active))
+        child(bar, key, "CButton"):SetTextTooltip(manual_tip(key, active, waiting))
     end
     local w, h = key == "pot" and hud(18) or inside, key == "pot" and hud(23) or inside
     place(icon, x + math.floor((strip.side - w) / 2), y + math.floor((strip.side - h) / 2) + (down and 1 or 0), w, h)
@@ -811,13 +815,14 @@ end
 
 -- Redraw only on transitions. A missing UI control must not abort an equip.
 local function sync_manual_face()
-    local active, previous = active_button(), strip.active
-    if active == previous then return end
+    local active, paused = active_button()
+    local previous = strip.active
+    if active == previous and paused == strip.paused then return end
     local ok, err = protected_call(function()
-        if previous then manual_face(previous) end
+        if previous and previous ~= active then manual_face(previous) end
         if active then manual_face(active) end
     end)
-    if ok then strip.active = active else log_error("ui/manual_face", err) end
+    if ok then strip.active, strip.paused = active, paused else log_error("ui/manual_face", err) end
 end
 
 function VAKARINESWITCH_MANUAL_FACE(frame, ctrl, state)
@@ -826,9 +831,10 @@ end
 
 local function layout_icons()
     local inset, side, column = hud(4), px(26), hud(90)
-    strip = {active = active_button(), width = hud(172), height = hud(75), top = inset, bottom = hud(75) - inset - side,
+    strip = {width = hud(172), height = hud(75), top = inset, bottom = hud(75) - inset - side,
         side = side, gear = inset, gearAuto = inset + side, neck = column, neckAuto = column + side,
         pot = column, track = hud(79) - hud(22)}
+    strip.active, strip.paused = active_button()
     bar:Resize(strip.width, strip.height)
     local grip = child(bar, "grip", "CRichText")
     place(grip, inset, inset, hud(12), side)
@@ -996,7 +1002,16 @@ function VAKARINESWITCH_LOCK_NOTICE(frame, msg, text)
     if not watch or watch.seconds or now() > job.deadline then return end
     watch.event = msg
     local seconds = lock_seconds(text)
-    if seconds then watch.seconds, watch.source = seconds, "event" end
+    if seconds then watch.seconds, watch.source, watch.seen = seconds, "event", now() end
+end
+
+-- Scope a visible notice to the current request, including recovery passes.
+local function track_request(plan)
+    plan.sent, plan.deadline = true, now() + 3
+    if plan.manual_gear then
+        plan.watch = {}
+        watch_lock(plan, true)
+    end
 end
 
 local function reason_text(reason)
@@ -1130,6 +1145,24 @@ local function progress(text)
     if notice and notice.progress and notice.text == text then return end
     notify(text, "amber", true)
     notice.progress = true
+end
+
+-- The safety timeout is not an estimate of when combat will end.
+local function gear_wait(plan, time)
+    local resume = plan.combat_until
+    local estimate = math.max(zone.damage_until or 0, zone.lock_until or 0)
+    local duration = ""
+    if estimate > time and estimate < (resume or plan.limit) then
+        -- Do not round the half-second lock margin up to another full second.
+        local seconds = math.max(1, math.ceil(estimate - time - 0.5))
+        duration = string.format(t("　約%d秒", " ~%ds"), seconds)
+    end
+    if resume then
+        progress(t("装着再開待ち", "Waiting to resume") .. duration .. t("　取消不可", ". Cannot cancel."))
+    else
+        progress(t("開始待ち", "Waiting to start") .. duration .. t("　鎧で取消", ". Click armor to cancel."))
+        plan.notice = notice
+    end
 end
 
 local function stop(reason, slot)
@@ -1396,7 +1429,7 @@ local function retry_empty(plan, time)
         end
         diagnostic(plan, "retry_result", "slot=" .. action.slot .. " round=" .. retry.round
             .. " result=" .. (confirmed and "confirmed" or "timeout"))
-        retry.pending, plan.deadline = nil, nil
+        retry.pending, plan.deadline, plan.watch = nil, nil, nil
     end
     if time < retry.ready then return end
     local missing, reversed = missing_slots(equip_order)
@@ -1423,7 +1456,7 @@ local function retry_empty(plan, time)
                     retry.tried[target] = retry.round
                     retry.pending = {slot = slot, target = target}
                     diagnostic(plan, "retry", "slot=" .. slot .. " round=" .. retry.round)
-                    plan.deadline = time + 3
+                    track_request(plan)
                     ITEM_EQUIP(e.invIndex, slot)
                     return
                 end
@@ -1453,17 +1486,22 @@ local function wait_for_combat(plan, time)
         return true
     end
     local reason = state_error(false)
-    if not reason and plan.lock_recovery and gear_combat(false, time) then reason = "combat" end
-    if reason == "combat" then
+    if reason and reason ~= "combat" then stop(reason); return true end
+    local source
+    if plan.manual_gear then source = gear_combat(reason == "combat", time)
+    elseif reason == "combat" then source = "pc" end
+    if source then
         if not plan.combat_until then
             plan.combat_start, plan.combat_until = time, time + 30
-            diagnostic(plan, "combat_wait")
-            progress(t("戦闘解除待ち　解除後に装着を再開します", "Waiting for combat to end before equipping gear"))
+            diagnostic(plan, "combat_wait", "source=" .. source)
+            if not plan.manual_gear then
+                progress(t("戦闘解除待ち　解除後に装着を再開します", "Waiting for combat to end before equipping gear"))
+            end
         end
+        if plan.manual_gear then gear_wait(plan, time) end
         plan.probe = time + 0.2
         return true
     end
-    if reason then stop(reason); return true end
     if plan.combat_until then
         diagnostic(plan, "combat_resume")
         plan.combat_start, plan.combat_until, plan.probe = nil, nil, nil
@@ -1490,8 +1528,15 @@ local function step()
     if plan.watch then
         if not plan.watch.seconds and time <= plan.deadline then watch_lock(plan, false) end
         if plan.watch.seconds then
-            hold_rejected(plan, action, time)
-            return
+            local watch, sent = plan.watch, current_action(plan)
+            plan.watch = nil
+            zone.lock_until = (watch.seen or time) + watch.seconds + 0.5
+            diagnostic(plan, "equip_lock", "slot=" .. sent.slot .. " seconds=" .. watch.seconds .. " source=" .. watch.source)
+            -- Only a rejected first removal can return to the cancelable queue.
+            if not plan.retry and plan.index == 1 and sent.target == "" then
+                hold_rejected(plan, sent, time)
+                return
+            end
         end
     end
     if plan.probe and time < plan.probe and time < plan.combat_until then return end
@@ -1553,11 +1598,7 @@ local function step()
     if plan.expected[action.slot] == action.target then stop("changed"); return end
     if not ready_for_set(plan, action.set) then return end
     if action.target == "" then
-        plan.sent, plan.deadline = true, now() + 3
-        if plan.manual_gear and plan.index == 1 then
-            plan.watch = {}
-            watch_lock(plan, true)
-        end
+        track_request(plan)
         item.UnEquip(item.GetEquipSpotNum(action.slot))
     else
         local e = session.GetInvItemByGuid(action.target)
@@ -1572,7 +1613,7 @@ local function step()
             action.target, plan.animus = original, false
             plan.neck_warning = t("アニマスを装着できません", "Cannot equip Animus")
         end
-        plan.sent, plan.deadline = true, now() + 3
+        track_request(plan)
         ITEM_EQUIP(e.invIndex, action.slot)
     end
 end
@@ -1615,8 +1656,7 @@ local function queue_gear(request, time, source)
     request.combat_start, request.expires = time, request.limit
     manual_face("gear")
     diagnostic(request, "queue_wait", "source=" .. source)
-    progress(t("戦闘解除待ち　鎧を押すと取消", "Waiting for combat to end. Click armor to cancel"))
-    request.notice = notice
+    gear_wait(request, time)
 end
 
 local function prompt_gear(request, time, source)
@@ -1629,7 +1669,7 @@ end
 -- removal in that case, even when the inventory notification is still late.
 local function recover_late(plan)
     release_gear()
-    job, plan.lock_recovery = plan, true
+    job = plan
     local slot = plan.steps[1].slot
     -- Only the originally requested slot and its linked weapon can be ours.
     plan.expected = {[slot] = plan.initial[slot]}
@@ -1639,10 +1679,6 @@ local function recover_late(plan)
 end
 
 hold_rejected = function(plan, action, time)
-    local watch = plan.watch
-    plan.watch = nil
-    zone.lock_until = time + watch.seconds + 0.5
-    diagnostic(plan, "equip_lock", "slot=" .. action.slot .. " seconds=" .. watch.seconds .. " source=" .. watch.source)
     local reason = state_error(true)
     if reason then stop(reason); return end
     if worn(action.slot) == "" then recover_late(plan); return end
@@ -1670,7 +1706,7 @@ local function gear_ready(fighting, polling, time)
         if reason then release_gear(reason); notify(reason_text(reason)); return false end
         request.probe = time + 0.2
         if request.combat_start then
-            if fighting then return false end
+            if fighting then gear_wait(request, time); return false end
             diagnostic(request, "queue_ready")
             request.combat_start = nil
             return true

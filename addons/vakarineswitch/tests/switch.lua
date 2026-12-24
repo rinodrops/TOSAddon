@@ -359,16 +359,20 @@ return function(source, names, json, client, lock_samples)
         s.worn.NECK, s.bag[A], s.bag[N] = s.bag[N], s.worn.NECK, nil
         return s
     end
-    local function check_active(s, expected)
+    local function check_active(s, expected, paused)
         local c = s.bar.children
         for _, key in ipairs({"gear", "neck"}) do
             local rim, bg, icon = c[key .. "Rim"], c[key .. "bg"], c[key .. "Icon"]
-            assert((rim.tone == "FFD08AFF") == (key == expected), key .. " rim")
-            assert((bg.tone == "FF58327E") == (key == expected), key .. " background")
+            assert((rim.tone == "FFD08AFF") == (key == expected and not paused), key .. " rim")
+            assert((bg.tone == "FF58327E") == (key == expected and not paused), key .. " background")
             local tip = c[key].tooltip
             local busy = s.country == "English" and "Cannot cancel" or "取消不可"
             assert((tip:find(busy, 1, true) ~= nil) == (key == expected), tip)
             if key == expected then
+                if paused then
+                    assert(rim.tone == "FF49E3EE" and bg.tone == "FF247487")
+                    assert(tip:find(s.country == "English" and "resume" or "再開", 1, true))
+                end
                 assert(icon.tone == "FFFFFFFF" and icon.w + 2 == bg.w and icon.x == bg.x + 1)
                 assert(icon.y == bg.y + 1 and rim.w == c[key].w and rim.w - bg.w >= 6)
                 assert(icon.hit == 0 and bg.hit == 0 and rim.hit == 0)
@@ -641,9 +645,9 @@ return function(source, names, json, client, lock_samples)
             end
             s.until_request("RH_SUB", "1003")
             s.battle = 1; s.ack()
-            s.result("戦闘解除待ち")
+            s.result(automatic and "戦闘解除待ち" or "装着再開待ち")
             assert(not s.pending and #s.requests == 24)
-            check_active(s, not automatic and "gear" or nil)
+            check_active(s, not automatic and "gear" or nil, not automatic)
             return s
         end
         for _, automatic in ipairs({false, true}) do
@@ -653,12 +657,12 @@ return function(source, names, json, client, lock_samples)
                 s.env.IsBattleState = function() polls = polls + 1; return s.battle end
                 s.click("gear"); s.tick(0.1); assert(polls == 0)
                 s.advance(9.9)
-                check_active(s, not automatic and "gear" or nil)
+                check_active(s, not automatic and "gear" or nil, not automatic)
                 assert(polls >= 39 and polls <= 50 and #s.requests == 24)
                 assert(select(2, s.diagnostic:gsub("\n", "")) == 2)
                 s.battle = 0; s.advance(1, true)
                 check_active(s)
-                assert(s.diagnostic:find("event=combat_wait slot=LH_SUB action=equip"))
+                assert(s.diagnostic:find("event=combat_wait slot=LH_SUB action=equip source=pc"))
                 local wait = tonumber(s.diagnostic:match("event=combat_resume[^\n]*wait_ms=(%d+)"))
                 assert(wait >= 10000 and wait <= 10300 and select(2, s.diagnostic:gsub("\n", "")) == 4)
                 assert(s.diagnostic:find(automatic and "mode=auto_gear" or "mode=manual_gear"))
@@ -768,7 +772,7 @@ return function(source, names, json, client, lock_samples)
         -- A second combat window must not reset the retry budget.
         s = lost("NECK", A); s.reject = A; s.advance(4)
         assert(count(s, A) == 2)
-        s.battle = 1; s.advance(10); s.result("戦闘解除待ち")
+        s.battle = 1; s.advance(10); s.result("装着再開待ち")
         assert(count(s, A) == 2)
         s.battle = 0; s.advance(16, true); s.result("装備未復帰")
         assert(count(s, A) == 4)
@@ -798,7 +802,7 @@ return function(source, names, json, client, lock_samples)
             local s = start()
             s.battle = 1
             s.click("gear"); s.result("戦闘解除後に全身着脱")
-            s.tick(0.25); s.click("gear"); s.result("鎧を押すと取消")
+            s.tick(0.25); s.click("gear"); s.result("鎧で取消")
             untouched(s)
             return s
         end
@@ -869,7 +873,7 @@ return function(source, names, json, client, lock_samples)
         s.battle = 0; s.tick(0.3); s.until_request("RH_SUB", "1003")
         check_active(s, "gear")
         s.battle = 1; s.ack(); s.result("再開")
-        check_active(s, "gear")
+        check_active(s, "gear", true)
         s.click("gear"); s.tick(1); s.battle = 0; s.advance(1, true)
         check_active(s)
         assert(#s.requests == 26 and s.diagnostic:find("event=combat_resume") and not s.diagnostic:find("event=cancel"))
@@ -898,6 +902,55 @@ return function(source, names, json, client, lock_samples)
             s.event("NOTICE_Dm_!", 3, lock)
             s.tick()
         end
+        do
+            local s = start()
+            s.click("gear"); s.until_request("RH_SUB", "")
+            s.pending = nil
+            display(s, lock); s.tick(); s.result("装着再開待ち　約8秒")
+            assert(s.diagnostic:find("event=equip_lock slot=RH_SUB seconds=8 source=notice"))
+            assert(s.diagnostic:find("event=combat_wait slot=RH_SUB action=unequip source=notice"))
+            s.advance(8); assert(#s.requests == 10 and not s.diagnostic:find("recovery_start"))
+            s.advance(4, true)
+            assert(#s.requests == 19 and not s.diagnostic:find("queue_wait") and not s.diagnostic:find("prompt"))
+            for i = 11, 19 do assert(s.requests[i].id ~= "") end
+
+            -- A visible older lock and an unrelated new notice cannot pause a swap.
+            s = start(); display(s, lock); s.click("gear"); s.until_request("RH_SUB", "")
+            s.event("NOTICE_Dm_!", 3, "8 seconds in battle")
+            s.pending = nil; s.tick(3.1); s.event("NOTICE_Dm_!", 3, lock); s.advance(4, true)
+            assert(#s.requests == 19 and not s.diagnostic:find("combat_wait") and not s.diagnostic:find("equip_lock"))
+
+            -- Take the later estimate, reconcile a late equip and resume the remaining steps.
+            s = start(); s.click("gear"); s.until_request("RH_SUB", "1003")
+            s.event("TAKE_DAMAGE"); s.event("NOTICE_Dm_!", 3, english); s.tick()
+            s.result("装着再開待ち　約10秒")
+            s.advance(4); s.ack(); s.advance(5)
+            assert(#s.requests == 24 and not s.diagnostic:find("recovery_start"))
+            s.advance(1.7); check_active(s, "gear")
+            assert(s.pending and s.pending.slot == "LH_SUB")
+            s.complete(); assert(#s.requests == 26 and not s.log)
+
+            -- An interrupted recovery pass retains its round and the outstanding request.
+            s = start(); s.click("gear"); s.until_request("NECK", A)
+            s.pending = nil; s.advance(3.7); assert(s.pending and #s.requests == 27)
+            s.event("TAKE_DAMAGE"); s.tick()
+            s.event("NOTICE_Dm_!", 3, (lock:gsub("8秒", "12秒"))); s.advance(0.3)
+            s.result("装着再開待ち　約12秒"); check_active(s, "gear", true)
+            s.advance(10.5)
+            assert(#s.requests == 27 and not s.diagnostic:find("event=retry_result"))
+            s.ack(); s.advance(2)
+            assert(#s.requests == 27 and s.diagnostic:find("round=1 result=confirmed") and not s.log)
+            check_active(s)
+
+            for _, command in ipairs({"gearAuto", "neck"}) do
+                s = start(); s.click(command)
+                if command == "gearAuto" then s.move("raid") end
+                s.event("TAKE_DAMAGE"); s.event("NOTICE_Dm_!", 3, lock)
+                s.complete()
+                assert(#s.requests == (command == "gearAuto" and 26 or 2) and not s.diagnostic:find("combat_wait"))
+                assert(not s.diagnostic:find("equip_lock") and not s.log)
+            end
+        end
         for _, text in ipairs(lock_samples or {}) do
             local s = start()
             s.reject = ""; s.click("gear"); display(s, text); s.tick()
@@ -916,7 +969,7 @@ return function(source, names, json, client, lock_samples)
                 assert(c.gearRim.tone == "FFFFD52E" and c.gearbg.tone == "FFFF9426" and c.gearbg.w < w)
                 assert(c.gear.tooltip:find("もう一度") and c.neckbg.tone == bg and c.neckRim.tone == "FFC5A269")
             end
-            s.click("gear"); s.result("鎧を押すと取消")
+            s.click("gear"); s.result("鎧で取消")
             s.event("CHANGE_RESOLUTION")
             assert(c.gearRim.tone == "FF49E3EE" and c.gear.tooltip:find("取り消す"))
             s.advance(8, true)
@@ -956,17 +1009,17 @@ return function(source, names, json, client, lock_samples)
         s.move("town"); s.click("gear"); s.complete(); assert(#s.requests == 28)
 
         s = start(); s.option("confirm_always"); s.option("close")
-        s.click("gear"); deny(s); s.result("鎧を押すと取消")
+        s.click("gear"); deny(s); s.result("鎧で取消")
         assert(select(2, s.diagnostic:gsub("event=prompt", "")) == 1)
         s.advance(11, true); assert(#s.requests == 27 and not s.log)
         s = start(); s.battle = 1; s.click("gear"); s.click("gear")
         s.tick(27); s.battle = 0; s.reject = ""; s.tick(0.3)
-        s.event("NOTICE_Dm_!", 3, lock); s.tick(); s.result("鎧を押すと取消")
+        s.event("NOTICE_Dm_!", 3, lock); s.tick(); s.result("鎧で取消")
         s.advance(3); s.result("30秒"); s.advance(15)
         assert(#s.requests == 1 and s.diagnostic:find("reason=combat_limit"))
         s = start(); s.option("confirm_combat"); s.option("close")
         s.reject = ""; s.click("gear"); display(s, english); s.tick()
-        s.result("鎧を押すと取消")
+        s.result("鎧で取消")
         assert(s.diagnostic:find("source=notice") and not s.diagnostic:find("event=prompt"))
         s.advance(8.9); assert(#s.requests == 2)
         s.event("NOTICE_Dm_!", 3, english); s.tick(); s.result("着脱制限")
@@ -997,7 +1050,7 @@ return function(source, names, json, client, lock_samples)
             s = start(); s.click("gear"); s.event("NOTICE_Dm_!", 3, lock)
             if late then s.tick(); s.click("gear"); s.tick(1) end
             s.ack(); s.advance(0.4)
-            check_active(s, "gear")
+            check_active(s, "gear", true)
             s.advance(11, true)
             check_active(s)
             assert(s.diagnostic:find("event=late_removal") and not s.log, s.diagnostic)
@@ -1143,7 +1196,7 @@ return function(source, names, json, client, lock_samples)
         s.option("diagnostics"); s.option("close")
         local before = s.diagnostic
         s.battle = 1; s.click("gear")
-        s.result(country == "Japanese" and "鎧を押すと取消" or "Click armor to cancel")
+        s.result(country == "Japanese" and "鎧で取消" or "Click armor to cancel")
         s.tick(3.2); assert(not s.pending)
         s.battle = 0; s.tick(0.3); s.complete()
         assert(#s.requests == 78 and s.diagnostic == before)
@@ -1548,7 +1601,7 @@ return function(source, names, json, client, lock_samples)
         local s = wearing_regular()
         s.click("gear"); s.battle = 1; s.ack()
         assert(#s.requests == 1 and not s.worn.NECK)
-        s.advance(10); s.result("戦闘解除待ち"); assert(#s.requests == 1)
+        s.advance(10); s.result("装着再開待ち"); assert(#s.requests == 1)
         s.battle = 0; s.advance(2, true)
         assert(#s.requests == 2 and s.worn.NECK.id == N)
     end
@@ -2025,6 +2078,75 @@ return function(source, names, json, client, lock_samples)
         assert(#s.requests == 10)
         return s
     end
+    -- A hit after the RH_SUB request can outlast its deadline with both
+    -- battle flags clear. Recover only the slots that actually became empty.
+    for _, country in ipairs({"Japanese", "English"}) do
+        for _, size in ipairs({100, 115, 130}) do
+            for _, late in ipairs({false, true}) do
+                local s = start()
+                local jp = country == "Japanese"
+                s.country = country
+                s.init(); s.resize(size); s.option("close")
+                local c = s.bar.children
+                s.event("TAKE_DAMAGE"); s.click("gear")
+                assert(c.gearRim.tone == "FFFFD52E")
+                s.click("gear"); s.result(jp and "開始待ち　約10秒　鎧で取消" or "Waiting to start ~10s. Click armor to cancel.")
+                assert(c.gearRim.tone == "FF49E3EE" and c.gear.tooltip:find(jp and "取り消す" or "to cancel"))
+                s.advance(2.1); s.result(jp and "約8秒" or "~8s")
+                s.click("gear"); s.result(jp and "取り消しました" or "Canceled queued gear swap")
+                assert(#s.requests == 0 and c.gearRim.tone == "FFC5A269")
+                s.advance(8.5)
+                s.click("gear"); s.until_request("RH_SUB", "")
+                check_active(s, "gear")
+                s.event("TAKE_DAMAGE"); s.tick()
+                s.result(jp and "装着再開待ち　約10秒　取消不可" or "Waiting to resume ~10s. Cannot cancel.")
+                s.click("gear"); s.event("CHANGE_RESOLUTION")
+                for _, event in ipairs({s.env.ui.MOUSEON, s.env.ui.LBUTTONDOWN, s.env.ui.MOUSEOFF}) do
+                    s.click("gear", nil, event)
+                    check_active(s, "gear", true)
+                end
+                local log = s.diagnostic
+                assert(log:find("event=combat_wait slot=RH_SUB action=unequip source=damage"), log)
+                s.advance(4); s.result(jp and "約6秒" or "~6s")
+                if late then s.ack() else s.pending = nil end
+                s.event("TAKE_DAMAGE"); s.advance(0.3); s.result(jp and "約10秒" or "~10s")
+                s.advance(9.7); s.result(jp and "約1秒" or "~1s")
+                check_active(s, "gear", true)
+                assert(s.diagnostic == log and #s.requests == 10 and not s.pending)
+                s.advance(0.6)
+                check_active(s, "gear")
+                s.advance(4, true)
+                check_active(s)
+                assert(#s.requests == (late and 20 or 19), s.diagnostic)
+                local restored = {}
+                for i = 11, #s.requests do
+                    local op = s.requests[i]
+                    assert(op.id ~= "" and not restored[op.slot] and s.worn[op.slot].id == op.id)
+                    restored[op.slot] = true
+                end
+                assert((restored.RH_SUB or false) == late and not restored.LH_SUB)
+                assert(s.worn.RH_SUB.id == "1003" and s.worn.LH_SUB.id == "1004")
+                assert(s.diagnostic:find("event=combat_resume") and not s.diagnostic:find("round=2"))
+                assert(not s.log and not codec.decode(s.disk["recovery_100.json"]).active)
+            end
+        end
+    end
+    do
+        local s = at_second_set()
+        s.pending = nil
+        s.env.world = {GetActor = function() return {IsBattleState = function() return 1 end} end}
+        s.tick(); s.result("装着再開待ち　取消不可")
+        assert(s.diagnostic:find("action=unequip source=actor"))
+        s.event("TAKE_DAMAGE"); s.advance(1); s.result("約9秒")
+        s.advance(10); s.result("装着再開待ち　取消不可")
+        s.advance(11); s.event("TAKE_DAMAGE"); s.advance(1)
+        s.result("装着再開待ち　取消不可")
+        s.advance(7.2)
+        assert(#s.requests == 10 and s.diagnostic:find("reason=combat_limit") and not s.diagnostic:find("combat_resume"))
+        assert(codec.decode(s.disk["recovery_100.json"]).active)
+        s.result("装備未復帰"); check_active(s)
+    end
+    print("PASS manual gear pauses after damage, delayed replies, countdowns and time limits")
     for _, delayed in ipairs({false, true}) do
         local s = at_second_set()
         s.linked, s.delay_partner = delayed, true
@@ -2064,7 +2186,7 @@ return function(source, names, json, client, lock_samples)
     do
         local s = at_second_set()
         s.linked, s.battle = true, 1
-        s.ack(); s.advance(10); s.result("戦闘解除待ち")
+        s.ack(); s.advance(10); s.result("装着再開待ち")
         assert(#s.requests == 10 and not s.pending)
         s.battle = 0; s.advance(3, true)
         assert(#s.requests == 21 and not s.pending and s.selected == 1)

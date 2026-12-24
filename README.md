@@ -15,7 +15,7 @@
 | [Popup Quest Warp RD](addons/popupquestwarp_rd/README.md) | クエストの行き先、街の帰還石・スクロール、お気に入りを一覧表示 | コマンドのみ `acutil.lua` | `popupquestwarp_rd-v1.0.1-manual.zip` |
 | [SkipSwitch](addons/skipswitch/README.md) | NPC の会話送りとカードブックの確認省略を個別に切り替え | なし | `skipswitch-v1.1.0-manual.zip` |
 | [tpJoyExt RD](addons/tpjoyext_rd/README.md) | ゲームパッド用の40枠を上下2段に表示 | `tpUtil`（別途導入） | `tpjoyext_rd-v1.0.0-manual.zip` |
-| [VakarineSwitch](addons/vakarineswitch/README.md) | 復讐用の全身着脱、アニマスの付け替え、HPポーションの継続回復解除 | Vakarine Equip を無効化 | `vakarineswitch-v1.0.20-manual.zip` |
+| [VakarineSwitch](addons/vakarineswitch/README.md) | 復讐用の全身着脱、アニマスの付け替え、HPポーションの継続回復解除 | Vakarine Equip を無効化 | `vakarineswitch-v1.0.21-manual.zip` |
 
 インストール後の IPF ファイル名には **💧** が入ります。原作を引き継いだ派生版は名前の末尾に **RD** が付きます。
 
@@ -82,7 +82,7 @@ Toukibi さんの Clover Finder v2.0.1 をもとにしています。[コマン�
 
 ### VakarineSwitch
 
-**v1.0.20**　初回公開。復讐向けの全身着脱、アニマスの付け替え、HP ポーションの継続回復解除を個別に操作できます。初期設定では、戦闘中に鎧を2回押すと、戦闘が終わってから着脱します。手動着脱中は押したボタンに紫の枠が付きます。
+**v1.0.21**　初回公開。復讐向けの全身着脱、アニマスの付け替え、HP ポーションの継続回復解除を個別に操作できます。初期設定では、戦闘中に鎧を2回押すと、戦闘が終わってから着脱します。手動着脱中は紫色、戦闘解除待ちは水色の枠で示します。待ち時間を推定できるときは残り秒数も表示します。
 
 併用前に New Nexus Addons の Vakarine Equip 本体と Auto Keeper の重複機能を無効にし、旧 Vakarine Helper を外してください。[導入と試用版からの移行](addons/vakarineswitch/README.md#導入) ・ [中断と復元](addons/vakarineswitch/README.md#中断と復元)
 
@@ -114,7 +114,7 @@ Select an addon name to open its English guide.
 | [Popup Quest Warp RD](addons/popupquestwarp_rd/README.md#english) | Lists quest destinations, town stones, scrolls and favorite maps | `acutil.lua` for commands only | `popupquestwarp_rd-v1.0.1-manual.zip` |
 | [SkipSwitch](addons/skipswitch/README.md#english) | Toggles NPC dialogue advancement and card book prompts independently | None | `skipswitch-v1.1.0-manual.zip` |
 | [tpJoyExt RD](addons/tpjoyext_rd/README.md#english) | Displays 40 gamepad quickslots in two rows | `tpUtil` (install separately) | `tpjoyext_rd-v1.0.0-manual.zip` |
-| [VakarineSwitch](addons/vakarineswitch/README.md#english) | Re-equips gear, refreshes Animus and cancels HP potion regeneration for Revenge builds | Disable Vakarine Equip | `vakarineswitch-v1.0.20-manual.zip` |
+| [VakarineSwitch](addons/vakarineswitch/README.md#english) | Re-equips gear, refreshes Animus and cancels HP potion regeneration for Revenge builds | Disable Vakarine Equip | `vakarineswitch-v1.0.21-manual.zip` |
 
 Every installed IPF filename includes **💧**. The **RD** suffix identifies forks.
 
@@ -181,7 +181,7 @@ Based on [tpJoyExt v0.2.5](https://github.com/kuronekotei/ToSAddon/tree/9b8abc93
 
 #### VakarineSwitch
 
-**v1.0.20** — First public release. Re-equip gear, refresh Animus and cancel HP potion regeneration independently. By default, clicking armor twice in combat queues a swap for when combat ends. A purple border marks the button you clicked until the swap ends.
+**v1.0.21** — First public release. Re-equip gear, refresh Animus and cancel HP potion regeneration independently. By default, clicking armor twice in combat queues a swap for when combat ends. The border turns purple during a manual swap and light blue while waiting for combat to end. An estimated wait time appears when available.
 
 Disable Vakarine Equip in New Nexus Addons and overlapping features in Auto Keeper. Remove Vakarine Helper. [Installation and migration](addons/vakarineswitch/README.md#install) · [Recovery](addons/vakarineswitch/README.md#recovery)
 

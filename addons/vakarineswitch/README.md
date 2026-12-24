@@ -13,7 +13,7 @@
 ゲームを終了し、次のいずれかの方法で導入します。試用版から移行する場合は、先に未復帰の装備がないことを確認し、`addons/vakarineswitch/` をバックアップしてください。設定と復元記録は残し、古い `_vakarineswitch-💧-*.ipf` だけを `data/` の外に移します。
 
 - **Addon Manager** で `VakarineSwitch` を検索してインストールします。
-- **手動導入** では [Releases](https://github.com/rinodrops/TOSAddon/releases) から `vakarineswitch-v1.0.20-manual.zip` を取得し、`data/` と `addons/` をゲームの同名フォルダーに統合します。
+- **手動導入** では [Releases](https://github.com/rinodrops/TOSAddon/releases) から `vakarineswitch-v1.0.21-manual.zip` を取得し、`data/` と `addons/` をゲームの同名フォルダーに統合します。
 
 起動前に `data/` にある VakarineSwitch の IPF が1つだけで、設定用の `addons/vakarineswitch/` があることを確認します。手動展開時に空フォルダーが省略された場合は作成してください。
 
@@ -75,13 +75,15 @@
 
 **鎧が金色の間は確認待ちです。** 3秒以内にもう一度鎧を押すと確定します。そのまま待つと確認は消えます。確認中に戦闘が終わっても、2回目のクリックまでは開始しません。
 
-**鎧が水色になったら予約済みです。** 戦闘解除後に1回だけ着脱します。「戦闘解除待ち　鎧を押すと取消」が出ている間に鎧を押すと取り消せます。待機は最長30秒です。設定を開く、バーの別のボタンを押す、対象装備や武器セットを変更するなどの操作でも予約は消えます。
+**鎧の水色の枠は戦闘解除待ちです。** 「開始待ち　鎧で取消」の間は、鎧を押すと予約を取り消せます。設定を開く、バーの別のボタンを押す、対象装備や武器セットを変える操作でも予約は消えます。すでに着脱が始まっている場合は「装着再開待ち　取消不可」と表示され、取り消せません。いずれも待機は最長30秒です。
 
-**紫の枠は手動着脱中です。** 全身着脱では最後のネックレス装着まで鎧だけが紫色になります。ネックレス単独の操作ではネックレスだけが紫色になります。途中で戦闘解除を待っている間や空き枠の復元中も紫色のままです。もう一度押しても取り消しや追加の着脱はできません。完了または中断すると通常の色に戻ります。
+**紫の枠は手動着脱の実行中です。** 全身着脱では、最後のネックレス装着や空き枠の復元も鎧の枠で示します。ネックレス単独の操作ではネックレスだけが紫色になります。戦闘解除後に装着を再開すると、鎧の枠は水色から紫色に戻ります。完了または中断すると通常の色に戻ります。
 
 歯車で確認の頻度を設定できます。**全身着脱を毎回確認**（初期 OFF）を ON にすると、戦闘外でも確認します。OFF のときだけ **戦闘中のみ確認**（初期 ON）が表示されます。両方 OFF なら1回で確定し、戦闘中はそのまま解除を待ちます。
 
-手動の全身着脱では、最後にダメージを受けてから約10秒間も戦闘中とみなすため、実際の制限より少し長く待つ場合があります。最初の取り外し直後にゲームから着脱制限の残り秒数を取得できた場合は、必要な確認を経て、制限が切れてから1回だけ再試行します。単なる応答待ちの時間切れでは取り外しを再送しません。
+**「約8秒」などの表示は、開始または再開までの目安です。** ゲームの着脱制限通知と最後の被弾から約10秒のうち、遅い方に合わせます。再び被弾すると表示が更新されます。解除時刻が不明なとき、予想を過ぎても戦闘が続いたとき、30秒の期限に間に合わない見込みのときは秒数を表示しません。
+
+最初の取り外し要求をゲームが拒否し、制限時間を通知した場合に限り、必要な確認を経て解除後に1回だけ取り外しを再試行します。着脱途中の制限通知や単なる応答待ちの時間切れで取り外しを再送することはありません。
 
 **ネックレス単独**は、戦闘中でもゲームが許可すればアニマスを付け替えられます。アンビリカルコードを受けた直後も同じ操作です。入退場時の自動着脱や右クリックからの装備変更は戦闘中に予約されません。
 
@@ -103,7 +105,7 @@
 
 - `prompt` は確認表示、`confirm` は2回目のクリックです。`queue_wait` から `queue_ready` までは着脱開始前の待機です。取り消した場合は `cancel` と理由を記録します。
 - `source=pc` と `source=actor` は自分の戦闘状態、`source=damage` は直近の被弾、`source=notice` はゲームの着脱制限通知による待機です。`equip_lock` に残り秒数、再試行時の `start` に `retry=1` が残ります。初回の取り外しが遅れて反映された場合は `late_removal` を記録し、復元を優先します。
-- `combat_wait` から `combat_resume` までは着脱途中の戦闘解除待ちです。どちらの待機も `wait_ms` が待機時間（ミリ秒）です。
+- `combat_wait` の `source` は着脱途中で待機に入った理由です。`combat_resume` が再開を示します。どちらの待機も `wait_ms` が実際の待機時間（ミリ秒）です。残り秒数の更新は記録しません。
 - `retry` は空き枠への装着要求です。`retry_result` に部位、復元の回数、確認結果が残ります。`confirmed` は装着確認、`timeout` は時間内に確認できなかったことを示します。
 - `finish` は終了、`stop` は中断です。`missing=none` は未復帰なし、`missing=unknown` はマップ移動などで確認できなかった場合です。
 
@@ -124,7 +126,7 @@ VakarineSwitch lets you re-equip gear, refresh Animus and cancel HP potion regen
 Close the game before installing. If you used a test build, resolve any missing gear warnings first and back up `addons/vakarineswitch/`. Keep your settings and recovery files in place. Move the old `_vakarineswitch-💧-*.ipf` out of `data/`.
 
 - **Addon Manager** — Search for `VakarineSwitch` and install it.
-- **Manual install** — Download `vakarineswitch-v1.0.20-manual.zip` from [Releases](https://github.com/rinodrops/TOSAddon/releases). Merge its `data/` and `addons/` folders into your game directory.
+- **Manual install** — Download `vakarineswitch-v1.0.21-manual.zip` from [Releases](https://github.com/rinodrops/TOSAddon/releases). Merge its `data/` and `addons/` folders into your game directory.
 
 Before starting the game, check that `data/` contains only one VakarineSwitch IPF and that `addons/vakarineswitch/` exists. Create the folder if your ZIP tool skipped it.
 
@@ -178,13 +180,15 @@ The game may remove both weapons in set two together. If both slots are occupied
 
 **Gold means the armor button needs confirmation.** Click it again within three seconds to confirm. Let the prompt expire to skip the swap. If combat ends while the prompt is open, you still need to click again to start.
 
-**Light blue means the swap is queued.** The addon waits up to 30 seconds to re-equip your gear once combat ends. Click the armor button to cancel. Opening settings, pressing another button on the bar or changing your selected gear or active weapon set also cancels the queued swap.
+**Light blue means the addon is waiting for combat to end.** When you see **Waiting to start**, click armor to cancel. Opening settings, pressing another button on the bar or changing your selected gear or active weapon set also cancels the queue. **Waiting to resume** means the swap has already started and cannot be canceled. Each wait lasts up to 30 seconds.
 
-**A purple border means a manual swap is in progress.** The armor button stays purple through the last necklace step of a full gear swap. If you clicked the necklace, only that button turns purple. The border stays purple during a combat pause or empty-slot recovery. Clicking again cannot cancel or repeat the swap. The normal color returns when the swap finishes or stops.
+**Purple means a manual swap is in progress.** The armor button indicates a full gear swap, including the final necklace step and empty-slot recovery. Only the necklace button turns purple for a necklace-only swap. The armor border changes from light blue back to purple when equipping resumes. The normal color returns when the swap finishes or stops.
 
 In settings, turn on **Always confirm gear swaps** (default OFF) to require two clicks even outside combat. When this is off, **Confirm only in combat** (default ON) appears. With both off, one click confirms the swap. The addon still waits for combat to end.
 
-Manual gear swaps treat the first ten seconds after you take damage as combat. This may add a short delay after the game unlocks your gear. If the game reports how many seconds remain immediately after the first removal request, the addon asks for confirmation if needed, waits for the lock to expire and retries once. A timeout alone never triggers another removal.
+**A time such as ~8s is an estimate of how long until the swap starts or resumes.** The addon waits for the equipment lock reported by the game and for about ten seconds after your last hit. Another hit updates the estimate. The time disappears if the estimate is unknown, combat outlasts it or the wait would reach the 30-second limit.
+
+If the game rejects the first removal and reports the remaining lock time, the addon asks for confirmation if needed, waits for the lock to expire and retries once. Later lock messages and timeouts never trigger another removal.
 
 **Click the necklace icon** to equip or refresh Animus whenever the game permits it, even in combat or immediately after receiving Lifeline. Automatic swaps and changes from the right-click menu do not queue during combat.
 
@@ -204,7 +208,7 @@ In `addons/vakarineswitch/diagnostic.log`, follow the same `id` across lines to 
 
 - `prompt` marks the confirmation prompt and `confirm` marks the second click. A queued swap waits from `queue_wait` to `queue_ready`. A `cancel` entry includes the reason.
 - The wait source is a combat flag (`pc` or `actor`), recent damage (`damage`) or an equipment lock message (`notice`). The `equip_lock` entry gives the remaining seconds. A second `start` with `retry=1` records the single retry. If the original removal arrives late, `late_removal` marks the switch to recovery.
-- `combat_wait` and `combat_resume` mark a pause during a swap. For either kind of wait, `wait_ms` gives the duration in milliseconds.
+- The `source` in `combat_wait` identifies what paused a swap. The addon logs `combat_resume` when it resumes. For either kind of wait, `wait_ms` gives the actual duration in milliseconds. Countdown updates do not generate log entries.
 - `retry` records a request to fill an empty slot. `retry_result` shows the slot, recovery round and outcome. `confirmed` indicates that the item was equipped. `timeout` means the addon could not confirm it in time.
 - `finish` marks the end of a swap and `stop` marks an interruption. `missing=none` means no gear remains missing. `missing=unknown` means the addon could not check, for example during a map change.
 
