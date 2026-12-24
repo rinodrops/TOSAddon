@@ -1,6 +1,6 @@
 -- VakarineSwitch by rinodrops. Equipment changes are acknowledged by item identity.
 local folder = "../addons/vakarineswitch/"
-local version = "v1.0.14"
+local version = "v1.0.15"
 local notice_name, settings_name = "vakarineswitch_notice", "vakarineswitch_options"
 local animus = "NECK04_103"
 local slots = {"RH", "LH", "RH_SUB", "LH_SUB", "SHIRT", "PANTS", "GLOVES", "BOOTS",
@@ -55,6 +55,12 @@ local function protected_call(fn)
     return pcall(fn)
 end
 
+local function current_action()
+    if not job then return end
+    if job.retry then return job.retry.pending end
+    return job.steps[job.index]
+end
+
 local recent_errors = {}
 local function log_error(source, err)
     -- Diagnostics are best effort and must never interrupt recovery.
@@ -69,7 +75,7 @@ local function log_error(source, err)
             return false
         end
         recent_errors[source] = {at = time, detail = detail, map = map}
-        local action = job and job.steps[job.index]
+        local action = current_action()
         local operation = action and (" step=" .. job.index .. " slot=" .. action.slot) or ""
         local stamp = os and os.date and os.date("%Y-%m-%d %H:%M:%S") or string.format("app %.2f", time)
         local line = string.format("[%s] VakarineSwitch %s map=%s event=%s%s\n%s\n",
@@ -810,6 +816,7 @@ local function state_error(manual_neck)
 end
 
 local function reason_text(reason)
+    if reason == "combat_limit" then return t("戦闘解除待ちが30秒を超えました", "Still in combat after 30 seconds") end
     if reason == "combat" then return t("戦闘中のため着脱できません", "Cannot change gear in combat") end
     if reason == "busy" then return t("取引中です", "Trade in progress") end
     if reason == "conflict" then return t("重複機能を OFF にしてください", "Disable conflicting addons") end
@@ -927,14 +934,25 @@ local function reconcile()
     end
 end
 
+local function clear_progress()
+    if notice and notice.progress then clear_notice() end
+end
+
+local function progress(text)
+    if notice and notice.progress and notice.text == text then return end
+    notify(text, "amber", true)
+    notice.progress = true
+end
+
 local function stop(reason, slot)
     local sent = job and job.deadline
-    local action = job and job.steps[job.index]
+    local action = current_action()
     if job and (reason == "timeout" or reason == "changed" or reason == "selector" or reason == "missing") then
         log_error("gear/stop", "Reason: " .. reason .. (slot and " at " .. slot or ""))
     end
     reset_set(job)
     job, auto = nil, nil
+    clear_progress()
     next_scan = 0
     if recovery and not leaving and cid == identity() and session.GetEquipItemList() then
         if #missing_slots() > 0 then
@@ -946,7 +964,7 @@ local function stop(reason, slot)
             return
         end
         -- A late reply can still change the slot after combat starts or the UI times out.
-        -- Keep the original identity during the client's acknowledgment window. Never resend.
+        -- Keep the original identity during the client's acknowledgment window.
         if sent then observe_until = sent + 12 else finish_record() end
     end
     if reason == "combat" then combat_notice() else notify(reason_text(reason)) end
@@ -1126,16 +1144,140 @@ local function confirmed_steps(plan, action)
     return now() >= action.settle and 1 or 0
 end
 
+-- Only the current transaction can initiate recovery. Saved records from a
+-- different login or map always require an explicit restore.
+local max_rounds = 3
+
+local function retry_status(plan)
+    progress(string.format(t("空き枠を復元中　%d/%d", "Restoring empty slots  %d/%d"), plan.retry.round, max_rounds))
+end
+
+local function start_retries(plan, reason, slot)
+    if plan.sent and plan.can_restore and recovery and recovery == plan.record then
+        for _, key in ipairs(equip_order) do
+            if plan.expected[key] ~= nil and recovery.original[key] and worn(key) == "" then
+                -- Give late inventory notifications a chance to arrive before the first pass.
+                plan.retry = {round = 1, tried = {}, ready = now() + 0.5}
+                local last = plan.steps[plan.index]
+                if reason == "timeout" and last and last.slot == "NECK" and plan.animus
+                    and plan.index == #plan.steps and last.target ~= recovery.original.NECK then
+                    plan.retry.late_animus = last.target
+                end
+                plan.deadline, plan.ready = nil, nil
+                retry_status(plan)
+                return
+            end
+        end
+    end
+    stop(reason, slot)
+end
+
+local function ready_for_set(plan, set)
+    if not set then return true end
+    local changed = plan.selected ~= set
+    if not select_set(plan, set) then stop("selector"); return false end
+    if changed then plan.ready = now() + 0.1 end
+    return not plan.ready or now() >= plan.ready
+end
+
+-- Re-read both wrists and every slot before choosing the next original item.
+-- A failed item cannot block other slots for the rest of this pass.
+local function retry_empty(plan, time)
+    local retry = plan.retry
+    if retry.pending then
+        local action = retry.pending
+        if time < plan.deadline and worn(action.slot) ~= action.target then
+            local other = other_wrist[action.slot]
+            if not other or not recovery.original[other] or worn(other) ~= action.target then return end
+        end
+        retry.pending, plan.deadline = nil, nil
+    end
+    if time < retry.ready then return end
+    local missing, reversed = missing_slots(equip_order)
+    -- The requested Animus can arrive just after the normal deadline.
+    if retry.late_animus and #missing == 1 and missing[1] == "NECK" and worn("NECK") == retry.late_animus then
+        success()
+        return
+    end
+    if #missing == 0 then
+        plan.restore, plan.animus, plan.neck_warning = true, false, nil
+        success()
+        return
+    end
+    local empty = false
+    for _, slot in ipairs(missing) do
+        if plan.expected[slot] ~= nil and worn(slot) == "" then
+            empty = true
+            local target = recovery.original[reversed and other_wrist[slot] or slot]
+            if retry.tried[target] ~= retry.round then
+                local e = session.GetInvItemByGuid(target)
+                if item_id(e) == target and can_equip(e) then
+                    if not ready_for_set(plan, weapon_sets[slot]) then return end
+                    if worn(slot) ~= "" then return end
+                    retry.tried[target] = retry.round
+                    retry.pending = {slot = slot, target = target}
+                    plan.deadline = time + 3
+                    ITEM_EQUIP(e.invIndex, slot)
+                    return
+                end
+            end
+        end
+    end
+    if empty and retry.round < max_rounds then
+        retry.round, retry.ready = retry.round + 1, time + 1
+        retry_status(plan)
+        return
+    end
+    if empty then
+        log_error("gear/recovery", "Unrestored slots after three recovery passes: " .. table.concat(missing, ", "))
+    end
+    reset_set(plan)
+    job, next_scan = nil, 0
+    clear_progress()
+    reconcile()
+end
+
+-- Do not hold a new command until combat ends. Only a swap already in
+-- progress can wait, and its outstanding request keeps its original deadline.
+local function wait_for_combat(plan, time)
+    if plan.combat_until and time >= plan.combat_until then
+        stop("combat_limit")
+        return true
+    end
+    local reason = state_error(false)
+    if reason == "combat" then
+        if not plan.combat_until then
+            plan.combat_until = time + 30
+            progress(t("戦闘解除待ち　解除後に装着を再開します", "Waiting for combat to end before equipping gear"))
+        end
+        plan.probe = time + 0.2
+        return true
+    end
+    if reason then stop(reason); return true end
+    if plan.combat_until then
+        plan.combat_until, plan.probe = nil, nil
+        plan.no_more_removals = true
+        clear_progress()
+        if plan.retry then retry_status(plan) end
+    end
+    return false
+end
+
 local function step()
     local plan = job
     local action = plan.steps[plan.index]
     if cid ~= identity() or leaving or session.GetMapName() ~= zone.map then
         reset_set(plan)
         job = nil
+        clear_progress()
         return
     end
+    if plan.line ~= quickslot.GetActiveWeaponLine() then stop("line"); return end
+    local time = now()
+    if plan.probe and time < plan.probe and time < plan.combat_until then return end
     if not session.GetEquipItemList() or not session.GetInvItemList() then stop("wait"); return end
-    if plan.deadline then
+    -- Account for the last reply even when a buff has just started combat.
+    if plan.deadline and not plan.retry then
         local count, paired = confirmed_steps(plan, action)
         if count > 0 then
             for i = plan.index, plan.index + count - 1 do
@@ -1147,23 +1289,30 @@ local function step()
             end
             plan.index, plan.deadline = plan.index + count, nil
             action = plan.steps[plan.index]
-        elseif now() >= plan.deadline then stop("timeout"); return
+        end
+    end
+    if plan.retry or action then
+        if plan.sent and plan.can_pause then
+            if wait_for_combat(plan, time) then return end
         else
             local reason = state_error(plan.manual_neck)
-            if reason then stop(reason) end
-            return
+            if reason then stop(reason); return end
         end
+    end
+    if plan.retry then retry_empty(plan, time); return end
+    if plan.deadline then
+        if time >= plan.deadline then start_retries(plan, "timeout") end
+        return
     end
     for slot, id in pairs(plan.expected) do
         if worn(slot) ~= id then
             local _, complete = bracelet_order(plan.expected)
             if not other_wrist[slot] or not complete or action and action.target == "" then
-                stop("changed", slot)
+                start_retries(plan, "changed", slot)
                 return
             end
         end
     end
-    if plan.line ~= quickslot.GetActiveWeaponLine() then stop("line"); return end
     if not action then
         if plan.restore and #missing_slots() > 0 then
             reset_set(plan)
@@ -1174,17 +1323,14 @@ local function step()
         success()
         return
     end
-    local reason = state_error(plan.manual_neck)
-    if reason then stop(reason); return end
-    if plan.expected[action.slot] == action.target then stop("changed"); return end
-    if action.set then
-        local changed = plan.selected ~= action.set
-        if not select_set(plan, action.set) then stop("selector"); return end
-        if changed then plan.ready = now() + 0.1 end
-        if plan.ready and now() < plan.ready then return end
+    if plan.no_more_removals and action.target == "" then
+        start_retries(plan, "combat")
+        return
     end
+    if plan.expected[action.slot] == action.target then stop("changed"); return end
+    if not ready_for_set(plan, action.set) then return end
     if action.target == "" then
-        plan.deadline = now() + 3
+        plan.sent, plan.deadline = true, now() + 3
         item.UnEquip(item.GetEquipSpotNum(action.slot))
     else
         local e = session.GetInvItemByGuid(action.target)
@@ -1193,13 +1339,13 @@ local function step()
             -- the original necklace can replace it before the request is sent.
             local original = plan.record.original.NECK
             if not (plan.manual_gear and action.slot == "NECK" and plan.animus and original
-                and original ~= action.target) then stop("missing"); return end
+                and original ~= action.target) then start_retries(plan, "missing"); return end
             e = session.GetInvItemByGuid(original)
-            if item_id(e) ~= original or not can_equip(e) then stop("missing"); return end
+            if item_id(e) ~= original or not can_equip(e) then start_retries(plan, "missing"); return end
             action.target, plan.animus = original, false
             plan.neck_warning = t("アニマスを装着できません", "Cannot equip Animus")
         end
-        plan.deadline = now() + 3
+        plan.sent, plan.deadline = true, now() + 3
         ITEM_EQUIP(e.invIndex, action.slot)
     end
 end
@@ -1253,6 +1399,8 @@ local function begin(full, use_animus, command)
     end
     if not plan then notify(err); return end
     plan.manual_neck = manual_neck
+    plan.can_restore = full or restore
+    plan.can_pause = plan.can_restore or (use_animus and not manual_neck)
     -- A saved recovery can belong to an earlier session with another active line.
     plan.line = quickslot.GetActiveWeaponLine()
     if plan.sets then
@@ -1285,6 +1433,7 @@ local function report_error(source, err)
     local fresh = log_error(source, err)
     reset_set(job)
     job, auto = nil, nil
+    clear_progress()
     if fresh then
         ui.SysMsg(t("VS の処理を中断しました。装備を確認してください。",
             "VakarineSwitch stopped. Check your gear."))
@@ -1776,6 +1925,7 @@ local function depart()
     start_signal, menu = nil, nil
     if not zone or leaving then return end
     reset_set(job)
+    clear_progress()
     auto, job, leaving = nil, nil, true
     travel = {map = zone.map, kind = zone.kind, at = os.time(), clock = now()}
     -- Some loading screens recreate the Lua state. Only a real departure arms a transfer.
@@ -1869,6 +2019,7 @@ local function tick()
         local id = identity()
         if not id then
             job = nil
+            clear_progress()
             if not start_signal then auto = nil end
             return
         end

@@ -254,6 +254,11 @@ local function mock(source, names, json, client, saved)
         end
         error("Operation did not finish")
     end
+    function s.advance(seconds, acknowledge)
+        for _ = 1, math.floor(seconds * 20 + 0.5) do
+            if acknowledge and s.pending then s.ack() else s.tick() end
+        end
+    end
     function s.until_request(slot, id)
         for _ = 1, 80 do
             if s.pending and s.pending.slot == slot and s.pending.id == id then return end
@@ -424,6 +429,145 @@ return function(source, names, json, client)
             assert(#s.requests == (when == "both" and 25 or 26) and not s.log)
             assert(not codec.decode(s.disk[path]).active)
         end
+    end
+    do
+        -- A party buff can start combat between two confirmations. Keep the same
+        -- transaction and finish only the outstanding equip requests.
+        local function interrupted(automatic, animus)
+            local s = wearing_regular()
+            if not animus then s.bag[A], s.bag["333"] = nil, gear("333", "BELT") end
+            if automatic then
+                s.click("gearAuto")
+                if animus then s.click("neckAuto") end
+                s.move("raid")
+            else
+                s.click("gear")
+            end
+            s.until_request("RH_SUB", "1003")
+            s.battle = 1; s.ack()
+            s.result("戦闘解除待ち")
+            assert(not s.pending and #s.requests == 24)
+            return s
+        end
+        for _, automatic in ipairs({false, true}) do
+            for _, animus in ipairs({false, true}) do
+                local s = interrupted(automatic, animus)
+                local polls = 0
+                s.env.IsBattleState = function() polls = polls + 1; return s.battle end
+                s.click("gear"); s.tick(0.1); assert(polls == 0)
+                s.advance(9.9)
+                assert(polls >= 39 and polls <= 50 and #s.requests == 24)
+                s.battle = 0; s.advance(1, true)
+                assert(s.requests[25].slot == "LH_SUB" and s.requests[26].slot == "NECK")
+                assert(#s.requests == 26 and s.selected == 1 and s.worn.NECK.id == (animus and A or N))
+                assert(not codec.decode(s.disk["recovery_100.json"]).active and not s.log)
+            end
+        end
+        local s = interrupted(true, false)
+        s.advance(29); s.result("戦闘解除待ち"); s.advance(1.1); s.result("補助武器2")
+        assert(s.selected == 1 and s.notices[1]:find("30秒"))
+        s.battle = 0; s.advance(10, true)
+        assert(#s.requests == 24 and codec.decode(s.disk["recovery_100.json"]).active)
+        s.option("recover"); s.complete(); assert(#s.requests == 26)
+        for _, cause in ipairs({"map", "character", "weapon", "trade", "conflict", "dead"}) do
+            s = interrupted(false, true)
+            if cause == "map" then s.move("field")
+            elseif cause == "character" then s.cid = "200"; s.event("GAME_START")
+            elseif cause == "weapon" then s.line = 0
+            elseif cause == "trade" then s.env.BEING_TRADING_STATE = function() return true end
+            elseif cause == "conflict" then s.env.ADDONS.Rakka = {VAKARINE_HELPER = {}}
+            else s.stats.HP = 0 end
+            s.battle = 0; s.advance(5, true)
+            assert(#s.requests == 24 and codec.decode(s.disk["recovery_100.json"]).active, cause)
+        end
+        s = interrupted(true, false)
+        s.worn.LH_SUB = gear("988", "LH_SUB")
+        s.battle = 0; s.advance(3, true)
+        assert(s.worn.LH_SUB.id == "988" and #s.requests == 25 and s.requests[25].id == N)
+        s.result("補助武器2")
+
+        -- A reply during combat must not be sent again on resume.
+        s = start(); s.click("gear"); s.until_request("RING1", "1011")
+        s.battle = 1; s.advance(5); s.pending.slot = "RING2"; s.ack(); s.advance(5)
+        assert(#s.requests == 20 and not s.pending)
+        s.battle = 0; s.advance(2, true)
+        assert(#s.requests == 26 and s.worn.RING1.id == "1012" and s.worn.RING2.id == "1011")
+        s = wearing_regular(); s.click("gear"); s.until_request("NECK", A)
+        s.battle = 1; s.ack(); s.result("装備着脱完了")
+        assert(not codec.decode(s.disk["recovery_100.json"]).active)
+        s = start(); s.click("neckAuto"); s.move("raid")
+        s.battle = 1; s.ack(); s.advance(10); s.battle = 0; s.advance(1, true)
+        assert(s.worn.NECK.id == A and #s.requests == 2)
+    end
+    do
+        local function lost(slot, id)
+            local s = start()
+            s.click("gear"); s.until_request(slot, id)
+            s.pending = nil
+            return s
+        end
+        local function count(s, id)
+            local n = 0
+            for _, op in ipairs(s.requests) do if op.id == id then n = n + 1 end end
+            return n
+        end
+        -- Give each missing item up to three retries, even when another item
+        -- never responds. Do not start a new set of retries on relog.
+        local s = lost("RH_SUB", "1003")
+        s.reject = "1003"; s.tick(3.1); s.result("空き枠を復元中　1/3")
+        s.advance(24, true)
+        assert(count(s, "1003") == 4 and count(s, "1004") == 1 and count(s, A) == 1)
+        assert(s.worn.LH_SUB.id == "1004" and s.worn.NECK.id == A and s.selected == 1)
+        assert(s.log:find("gear/recovery") and codec.decode(s.disk["recovery_100.json"]).active)
+        s.result("装備未復帰　主武器2")
+        s.reject = nil; s = start(s); s.advance(35, true)
+        assert(count(s, "1003") == 4 and not s.pending)
+        s.option("recover"); s.complete(); assert(s.worn.RH_SUB.id == "1003")
+
+        -- A late reply, a replacement or a different inventory identity must
+        -- never cause a duplicate or an overwrite.
+        s = lost("NECK", A); s.tick(3.1)
+        s.worn.NECK, s.bag[A] = s.bag[A], nil; s.advance(5, true)
+        assert(count(s, A) == 1 and not codec.decode(s.disk["recovery_100.json"]).active)
+        s = wearing_regular(); s.click("gear"); s.until_request("NECK", A)
+        s.tick(3.1); s.ack(); s.advance(0.6); s.result("アニマス装着")
+        assert(count(s, A) == 1 and count(s, N) == 0 and not codec.decode(s.disk["recovery_100.json"]).active)
+        s = lost("RING1", "1011"); s.advance(4)
+        assert(s.pending.id == "1011"); s.pending.slot = "RING2"; s.ack()
+        s.advance(2, true)
+        assert(s.worn.RING1.id == "1012" and s.worn.RING2.id == "1011" and not s.log)
+        s = lost("RING2", "1012")
+        s.worn.RING2 = gear("777", "RING2"); s.advance(10, true)
+        assert(s.worn.RING2.id == "777" and count(s, "1012") == 1 and s.worn.NECK.id == A)
+        s.result("腕輪2 別の品")
+        s = lost("RING1", "1011")
+        s.worn.RING2, s.bag["1011"] = s.bag["1011"], nil
+        s.advance(10, true)
+        assert(s.worn.RING1.id == "1012" and s.worn.RING2.id == "1011" and count(s, "1011") == 1)
+        s = lost("NECK", A); s.bag[A] = gear("888", "NECK")
+        s.advance(9, true); s.result("装備未復帰")
+        assert(count(s, "888") == 0 and count(s, A) == 1)
+
+        -- A second combat window must not reset the retry budget.
+        s = lost("NECK", A); s.reject = A; s.advance(4)
+        assert(count(s, A) == 2)
+        s.battle = 1; s.advance(10); s.result("戦闘解除待ち")
+        assert(count(s, A) == 2)
+        s.battle = 0; s.advance(16, true); s.result("装備未復帰")
+        assert(count(s, A) == 4)
+        s = lost("NECK", A); s.reject = A; s.advance(8)
+        assert(count(s, A) == 3)
+        s.reject = nil; s.advance(7, true)
+        assert(count(s, A) == 4 and s.worn.NECK.id == A and not s.log)
+        s = lost("NECK", A); s.tick(3.1); s.move("field"); s.advance(10, true)
+        assert(count(s, A) == 1 and not s.worn.NECK)
+        s = start(); s.click("gear"); s.until_request("RH_SUB", "1003")
+        s.pending = nil; s.battle = 1; s.advance(10); s.battle = 0; s.advance(3, true)
+        assert(count(s, "1003") == 2 and s.worn.LH_SUB.id == "1004" and s.worn.NECK.id == A)
+        assert(s.selected == 1 and not codec.decode(s.disk["recovery_100.json"]).active)
+        s = lost("NECK", A); s.tick(3.1); s.cid = "200"; s.event("GAME_START")
+        s.advance(10, true)
+        assert(count(s, A) == 1 and not s.worn.NECK and not s.disk["recovery_200.json"])
     end
     -- IsBattleState and the game's acceptance of an equip request are independent.
     do
@@ -855,11 +999,12 @@ return function(source, names, json, client)
         s.result("アニマスを装着できません")
         s = wearing_regular()
         s.click("gear"); s.until_request("NECK", A)
-        s.pending = nil; s.tick(3.1); s.tick(10)
+        s.pending = nil; s.tick(3.1)
         assert(#s.requests == 26 and not s.worn.NECK)
         assert(codec.decode(s.disk["recovery_100.json"]).original.NECK == N)
-        s.option("recover"); s.complete()
+        s.advance(2, true)
         assert(s.worn.NECK.id == N and #s.requests == 27)
+        s.result("装備を復元しました")
     end
     do
         for _, scenario in ipairs({"missing", "unusable", "ambiguous"}) do
@@ -874,8 +1019,8 @@ return function(source, names, json, client)
         local s = wearing_regular()
         s.click("gear"); s.battle = 1; s.ack()
         assert(#s.requests == 1 and not s.worn.NECK)
-        s.battle = 0; s.tick(12); assert(#s.requests == 1)
-        s.option("recover"); s.complete()
+        s.advance(10); s.result("戦闘解除待ち"); assert(#s.requests == 1)
+        s.battle = 0; s.advance(2, true)
         assert(#s.requests == 2 and s.worn.NECK.id == N)
     end
     do
@@ -950,6 +1095,7 @@ return function(source, names, json, client)
         assert(not s.log and #s.notices == 0)
         s.click("neckAuto"); s.move("raid"); assert(s.pending and s.pending.id == N)
         s.battle = 1; s.ack()
+        s.result("戦闘解除待ち"); s.tick(30.1)
         s.result("アニマス未復帰")
         local record = s.disk["recovery_200.json"]
         s.destroy("vakarineswitch_notice"); s.init(); s.tick(0.6)
@@ -989,7 +1135,7 @@ return function(source, names, json, client)
         s.result("アニマス未復帰")
         s.battle = 0; s.option("recover"); s.complete(); s.result("アニマス再装着")
         assert(#s.requests == 2 and not s.log)
-        assert(#s.notices == 1 and s.notices[1]:find("戦闘中"), table.concat(s.notices, " "))
+        assert(#s.notices == 1 and s.notices[1]:find("30秒"), table.concat(s.notices, " "))
     end
     do
         local s = start()
@@ -1365,11 +1511,11 @@ return function(source, names, json, client)
         s.linked, s.delay_partner = true, true
         s.ack()
         s.bag[s.delayed.id] = gear("2222", "LH_SUB")
-        s.tick(3.1); s.tick(10)
-        assert(not s.pending and #s.requests == 10)
-        s.result("主武器2 ほか10件")
+        s.advance(10, true)
+        assert(not s.pending and #s.requests == 20 and s.worn.RH_SUB.id == "1003")
+        s.result("補助武器2")
         s.country = "Korean"; s = start(s)
-        s.result("Main 2 and 10 more")
+        s.result("Off-hand 2")
         s.bag[s.delayed.id] = s.delayed
         s.option("recover"); s.complete()
         assert(#s.requests == 21 and s.worn.LH_SUB.id == "1004")
@@ -1377,9 +1523,8 @@ return function(source, names, json, client)
     do
         local s = at_second_set()
         s.worn.LH_SUB = gear("3333", "LH_SUB")
-        s.ack(); s.tick(5)
-        assert(#s.requests == 10 and s.worn.LH_SUB.id == "3333")
-        assert(s.notices[1]:find("補助武器2") and s.notices[1]:find("装備が変わった"))
+        s.ack(); s.advance(5, true)
+        assert(#s.requests == 20 and s.worn.LH_SUB.id == "3333")
         s.option("recover"); s.complete()
         assert(s.worn.LH_SUB.id == "3333" and s.worn.RH_SUB.id == "1003")
         s.result("補助武器2")
@@ -1388,9 +1533,12 @@ return function(source, names, json, client)
     do
         local s = at_second_set()
         s.linked, s.battle = true, 1
-        s.ack(); s.battle = 0; s.tick(10)
-        assert(#s.requests == 10 and not s.pending and s.selected == 1)
-        s.result("主武器2 ほか10件")
+        s.ack(); s.advance(10); s.result("戦闘解除待ち")
+        assert(#s.requests == 10 and not s.pending)
+        s.battle = 0; s.advance(3, true)
+        assert(#s.requests == 21 and not s.pending and s.selected == 1)
+        for i = 11, 21 do assert(s.requests[i].id ~= "") end
+        assert(not codec.decode(s.disk["recovery_100.json"]).active)
     end
     for _, slot in ipairs({"RH_SUB", "LH_SUB"}) do
         local s = start()
@@ -1486,10 +1634,10 @@ return function(source, names, json, client)
     s.click("gear"); s.complete()
     assert(#s.requests == 18 and not s.selections)
     s = start(); s.click("gear"); s.until_request("RH_SUB", "1003")
-    s.pending = nil; s.tick(3.1); s.tick(10)
+    s.pending = nil; s.battle = 1; s.tick(); s.tick(30.1); s.battle = 0
     assert(s.selected == 1 and #s.requests == 24 and s.worn.RING2 and s.worn.SHIRT)
     s.result("主武器2 ほか2件")
-    assert(s.notices[1]:find("主武器2") and s.notices[1]:find("確認できません"))
+    assert(s.notices[1]:find("主武器2") and s.notices[1]:find("30秒"))
     s.refuse_selection = true
     s.option("recover"); s.complete()
     s.result("主武器2 ほか1件")
@@ -1498,8 +1646,8 @@ return function(source, names, json, client)
     s.option("recover"); s.complete()
     assert(s.selected == 1 and #s.requests == 27 and s.worn.RH_SUB.id == "1003")
     s = start(); s.click("gear"); s.until_request("RH_SUB", "1003")
-    s.battle = 1; s.ack(); s.battle = 0; s.tick(15)
-    assert(s.selected == 1 and #s.requests == 24 and not s.worn.LH_SUB)
+    s.battle = 1; s.ack(); s.advance(10); s.battle = 0; s.advance(2, true)
+    assert(s.selected == 1 and #s.requests == 26 and s.worn.LH_SUB.id == "1004")
     s = start(); s.click("gear"); s.until_request("LH", "1002"); s.ack()
     assert(s.selected == 2 and not s.pending)
     s.selected = 1; s.tick(0.2); s.tick(3)
