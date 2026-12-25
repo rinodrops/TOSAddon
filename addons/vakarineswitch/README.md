@@ -13,7 +13,7 @@
 ゲームを終了し、次のいずれかの方法で導入します。試用版から移行する場合は、先に未復帰の装備がないことを確認し、`addons/vakarineswitch/` をバックアップしてください。設定と復元記録は残し、古い `_vakarineswitch-💧-*.ipf` だけを `data/` の外に移します。
 
 - **Addon Manager** で `VakarineSwitch` を検索してインストールします。
-- **手動導入** では [Releases](https://github.com/rinodrops/TOSAddon/releases) から `vakarineswitch-v1.0.21-manual.zip` を取得し、`data/` と `addons/` をゲームの同名フォルダーに統合します。
+- **手動導入** では [Releases](https://github.com/rinodrops/TOSAddon/releases) から `vakarineswitch-v1.0.22-manual.zip` を取得し、`data/` と `addons/` をゲームの同名フォルダーに統合します。
 
 起動前に `data/` にある VakarineSwitch の IPF が1つだけで、設定用の `addons/vakarineswitch/` があることを確認します。手動展開時に空フォルダーが省略された場合は作成してください。
 
@@ -99,7 +99,9 @@
 
 ## 診断ログ
 
-歯車 → **診断ログ（全キャラ共通）** で切り替えます。初期設定は ON です。OFF にすると以後の追記を止め、保存済みのログは残します。
+**診断ログとエラーログは初期 OFF です。** v1.0.21 以前から更新した場合も、旧版での設定にかかわらず OFF で始まります。
+
+不具合を調べるときは、操作の前に歯車 → **診断ログ（全キャラ共通）** を ON にしてください。両方のログが有効になり、設定は次回起動後も保持されます。OFF に戻すと記録が止まり、既存のログは残ります。画面の警告や装備の復元記録は OFF でも機能します。
 
 `addons/vakarineswitch/diagnostic.log` で、同じ `id` の行をたどると1回の操作を確認できます。`char` はキャラクター ID の末尾4桁です。名前や装備の個体 ID は記録しません。
 
@@ -109,7 +111,7 @@
 - `retry` は空き枠への装着要求です。`retry_result` に部位、復元の回数、確認結果が残ります。`confirmed` は装着確認、`timeout` は時間内に確認できなかったことを示します。
 - `finish` は終了、`stop` は中断です。`missing=none` は未復帰なし、`missing=unknown` はマップ移動などで確認できなかった場合です。
 
-1ファイルの上限は1 MB（1,000,000バイト）です。上限を超える前にファイルを切り替え、直前の1世代だけを `diagnostic.previous.log` に残します。Lua エラーなどは診断ログの設定にかかわらず、別の `errors.log` に記録します。
+診断ログは1ファイルの上限が1 MB（1,000,000バイト）です。上限を超える前にファイルを切り替え、直前の1世代だけを `diagnostic.previous.log` に残します。ログが ON の間、Lua エラーなどは別の `errors.log` に記録します。
 
 不具合を報告するときは、発生場面、3つのスイッチの状態、通知内容を添えてください。ログを共有する場合は、該当する操作と同じ `id` の行だけで十分です。共有前に時刻、マップ名、キャラクター ID の末尾などを必要に応じて伏せてください。設定や復元記録の JSON は不要です。
 
@@ -126,7 +128,7 @@ VakarineSwitch lets you re-equip gear, refresh Animus and cancel HP potion regen
 Close the game before installing. If you used a test build, resolve any missing gear warnings first and back up `addons/vakarineswitch/`. Keep your settings and recovery files in place. Move the old `_vakarineswitch-💧-*.ipf` out of `data/`.
 
 - **Addon Manager** — Search for `VakarineSwitch` and install it.
-- **Manual install** — Download `vakarineswitch-v1.0.21-manual.zip` from [Releases](https://github.com/rinodrops/TOSAddon/releases). Merge its `data/` and `addons/` folders into your game directory.
+- **Manual install** — Download `vakarineswitch-v1.0.22-manual.zip` from [Releases](https://github.com/rinodrops/TOSAddon/releases). Merge its `data/` and `addons/` folders into your game directory.
 
 Before starting the game, check that `data/` contains only one VakarineSwitch IPF and that `addons/vakarineswitch/` exists. Create the folder if your ZIP tool skipped it.
 
@@ -202,7 +204,9 @@ An interrupted swap to Animus in an older version may leave a **Missing gear  Ne
 
 ### Diagnostic log
 
-Open the gear menu and select **Diagnostic log (all characters)**. Logging is on by default. Turning it off stops new entries and keeps the existing files.
+**Diagnostic and error logging are off by default.** Upgrading from v1.0.21 or earlier turns both off, even if you previously enabled diagnostic logging.
+
+To troubleshoot a problem, open the gear menu and turn on **Diagnostic log (all characters)** before reproducing it. This enables both logs for all characters and persists across restarts. Turning it off stops new entries and keeps the existing files. On-screen warnings and gear recovery records remain available with logging off.
 
 In `addons/vakarineswitch/diagnostic.log`, follow the same `id` across lines to review a single operation. The `char` field contains the last four digits of the character ID. The log omits character names and item IDs.
 
@@ -212,6 +216,6 @@ In `addons/vakarineswitch/diagnostic.log`, follow the same `id` across lines to 
 - `retry` records a request to fill an empty slot. `retry_result` shows the slot, recovery round and outcome. `confirmed` indicates that the item was equipped. `timeout` means the addon could not confirm it in time.
 - `finish` marks the end of a swap and `stop` marks an interruption. `missing=none` means no gear remains missing. `missing=unknown` means the addon could not check, for example during a map change.
 
-Each file holds up to 1 MB (1,000,000 bytes). The addon keeps the preceding file as `diagnostic.previous.log`. Lua errors and other failures still go to the separate `errors.log` even when diagnostic logging is off.
+Each diagnostic log holds up to 1 MB (1,000,000 bytes). The addon keeps the preceding file as `diagnostic.previous.log`. While logging is on, Lua errors and other failures go to a separate `errors.log` file.
 
 When reporting a problem, include what you did, the three switch states and the message shown. If you share a log, include just the lines with the same `id` as the affected operation. You can redact timestamps, map names and the last four digits of your character ID. Keep your settings and recovery JSON files private.
