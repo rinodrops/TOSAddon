@@ -1,31 +1,50 @@
 -- All objects, chat, sound, files and time are simulated, including in client helper tests.
-return function(source, helpers)
+return function(source, helpers, switches, codec)
   local now, zone, alerts, visits, reads = 0, "town", 0, 0, 0
   local objects, actors, buffs, frames = {}, {}, {}, {}
   local logs, party, events, timers = {}, {}, {}, {}
   local legacy = "../addons/cloverfinder/setting.json"
   local target = "../addons/cloverfinder_rd/setting.json"
-  local files = {[legacy] = {Enabled = false, Lang = "ja", UsePartyChat = false}}
-  local slash, missingUI, failSelect, skipTimer
-  local function noop() end
-  local function clone(t)
-    if t then
+  local slash, finder, missingUI, failSelect, skipTimer, failRename
+  local lib = {
+    slashCommand = function(cmd, fn)
+      if cmd == "/clover" then slash = fn else assert(cmd == "/finder") finder = fn end
+    end
+  }
+  -- Use the installed JSON codec when available. Keep every write in memory.
+  local stored = {}
+  local json = codec and assert(loadstring(codec))() or {
+    encode = function(t)
       local copy = {}
-      for k, v in pairs(t) do copy[k] = v end
+      for k,v in pairs(t) do copy[k] = v end
+      stored[#stored+1] = copy
+      return "{" .. #stored .. "}"
+    end,
+    decode = function(s)
+      local copy = {}
+      for k,v in pairs(assert(stored[tonumber(s:match("%d+"))])) do copy[k] = v end
       return copy
     end
-  end
-  local lib = {
-    loadJSON = function(p)
-      if files[p] == "invalid" then error("malformed JSON") end
-      return clone(files[p])
-    end,
-    saveJSON = function(p, value)
-      assert(p == target)
-      files[p] = clone(value)
-    end,
-    slashCommand = function(cmd, fn) assert(cmd == "/clover") slash = fn end
   }
+  local files = {[legacy] = json.encode({Enabled = false, Lang = "ja", UsePartyChat = false})}
+  local function saved(p) return json.decode(files[p or target]) end
+  local function noop() end
+  local disk = {
+    open = function(p, mode)
+      if mode == "rb" and not files[p] then return nil, "No such file", 2 end
+      return {read = function() return files[p] end, close = function() return true end,
+        write = function(_, raw) assert(p ~= legacy) files[p] = raw return true end}
+    end,
+    remove = function(p) files[p]=nil return true end,
+    rename = function(from, to)
+      if failRename and from == target .. ".tmp" then return nil end
+      assert(not files[to])
+      files[to], files[from] = assert(files[from]), nil
+      return true
+    end
+  }
+  local restricted, colony = false, false
+  local far, wide_calls, failWide = {}, 0, false
   local function frame(name)
     local function image()
       return {SetImage = function(self, value) self.value = value end,
@@ -53,20 +72,27 @@ return function(source, helpers)
   local env = {
     string = string, table = table, pairs = pairs, type = type, pcall = pcall,
     tostring = tostring, tonumber = tonumber, math = math, ipairs = ipairs,
-    require = function(name) assert(name == "acutil") return lib end,
+    require = function(name) if name == "json" then return json end assert(name == "acutil") return lib end,
+    assert = assert, error = error, io = disk, os = disk,
     CHAT_SYSTEM = function(msg) logs[#logs + 1] = msg end,
     option = {GetCurrentCountry = function() return "English" end},
     imcTime = {GetAppTime = function() return now end},
-    session = {GetMyHandle = function() return 777 end, GetMapName = function() return zone end},
+    session = {colonywar = {GetIsColonyWarMap = function() return colony end}, GetMyHandle = function() return 777 end, GetMapName = function() return zone end},
     GetMyPCObject = function() return "player" end,
     SelectObject = function(pc, distance, filter)
+      if distance == 700 then
+        assert(filter == "ENEMY")
+        wide_calls = wide_calls + 1
+        if failWide then error("wide failure") end
+        return far, #far
+      end
       visits = visits + 1
       assert(pc == "player" and distance == 200 and filter == "ENEMY")
       if failSelect then error("simulated zone load") end
       return objects, #objects
     end,
     GetHandle = function(obj) return obj end,
-    world = {GetActor = function(id) return actors[id] end},
+    world = {IsPVPMap = function() return restricted end, GetActor = function(id) return actors[id] end},
     GetClassByType = function(name) assert(name == "Monster") return {Name = "Target"} end,
     info = {
       GetBuffCount = function(id) reads = reads + 1 return #buffs[id] end,
@@ -84,7 +110,7 @@ return function(source, helpers)
       Chat = function(text) party[#party + 1] = text end
     },
     AUTO_CAST = noop,
-    GET_CHILD_RECURSIVELY = function(f, k) return f[k] end,
+    GET_CHILD_RECURSIVELY = function(f, k) return f:GetChildRecursivelyCast(k) end,
     FRAME_AUTO_POS_TO_OBJ = function(f, id, dx, dy)
       assert(actors[id])
       f:MoveFrame(400 + dx, 350 + dy)
@@ -93,7 +119,7 @@ return function(source, helpers)
   if helpers then setfenv(assert(loadstring(helpers)), env)() end
   setfenv(assert(loadstring(source, "@cloverfinder_rd.lua")), env)()
   local function init()
-    local ctrl = {GetChildRecursivelyCast = function(self, key) return self[key] end}
+    local ctrl = {ShowWindow = noop, GetChildRecursivelyCast = function(self, key) return self[key] end}
     if not skipTimer then
       ctrl.scan_timer = {
         SetUpdateScript = function(_, name) timers.callback = env[name] end,
@@ -115,9 +141,9 @@ return function(source, helpers)
   local function marker(id) return frames["cloverfinder_rd_mark_" .. id] end
   init()
   tick()
-  assert(visits == 0 and files[target].Lang == "jp" and files[target].Enabled == false)
+  assert(visits == 0 and saved().Lang == "jp" and saved().Enabled == false)
   slash({"on"})
-  assert(files[target].Enabled and not files[legacy].Enabled)
+  assert(saved().Enabled and not saved(legacy).Enabled)
   local cases = {
     {5028, 1, "icon_item_jewelrybox", "gacha_01"},
     {5028, 0, "icon_item_jewelrybox", "gacha_02"},
@@ -152,7 +178,7 @@ return function(source, helpers)
   assert(marker(13).itembgimg.value == "gacha_01" and alerts == 7)
   local before = reads
   tick(16)
-  assert(reads - before == 4)
+  assert(reads - before == 6)
   buffs[11] = {{buffID = 5079}}
   tick(8)
   assert(marker(11) and alerts == 8 and not marker(12))
@@ -170,7 +196,7 @@ return function(source, helpers)
   slash({"party", "on"})
   slash({"en"})
   init()
-  assert(files[target].Lang == "en" and files[target].UsePartyChat)
+  assert(saved().Lang == "en" and saved().UsePartyChat)
   add(20, {{buffID = 5086}})
   missingUI = true
   tick()
@@ -190,12 +216,12 @@ return function(source, helpers)
   tick(4)
   assert(visits == count)
   slash({"reset"})
-  assert(files[target].Enabled and not files[target].UsePartyChat)
+  assert(saved().Enabled and not saved().UsePartyChat)
   files[target] = "invalid"
   init()
   assert(files[target] == "invalid")
   skipTimer, failSelect = true, true
-  files[target], files[legacy] = nil, nil
+  files[target], files[legacy], files[target .. ".bak"] = nil, nil, nil
   init()
   tick()
   failSelect = false
@@ -203,5 +229,339 @@ return function(source, helpers)
   assert(marker(20) and #party == 1)
   slash({"status"})
   assert(logs[#logs]:find("simulated zone load"))
-  print("PASS CloverFinder RD settings, preview, opt-in chat and recovery", helpers and "client" or "mock")
+  -- Model the UI primitives used by switches, map pins and AC-Util.
+  local C = {}
+  function C:GetName() return self.name end
+  function C:GetX() return self.x end
+  function C:GetY() return self.y end
+  C.GetGlobalX, C.GetGlobalY = C.GetX, C.GetY
+  function C:GetWidth() return self.w end
+  function C:GetHeight() return self.h end
+  function C:Resize(w,h) self.w,self.h=w,h end
+  function C:ShowWindow(v) self.visible=v end
+  function C:IsVisible() return self.visible end
+  function C:SetOffset(x,y) self.x,self.y=x,y end
+  function C:SetMargin(x,y) self.x,self.y=x,y self.writes=(self.writes or 0)+1 end
+  function C:GetOriginalMargin() return {left=self.ox,top=self.oy,right=0,bottom=0} end
+  function C:GetChild(name) return self.by_name[name] end
+  C.GetChildRecursivelyCast=C.GetChild
+  function C:GetChildByIndex(i) return self.children[i+1] end
+  function C:GetChildCount() return #self.children end
+  function C:RemoveChild(name)
+    for i,c in ipairs(self.children) do
+      if c.name==name then table.remove(self.children,i) self.by_name[name]=nil return end
+    end
+    error("Attempt to remove a missing control")
+  end
+  function C:EnableHitTest(v) self.hit=v end
+  function C:SetImage(v) self.img=v end
+  function C:SetText(v) self.caption=v end
+  function C:SetCheck(v) self.checked=v end
+  function C:SetEventScript(_,v) self.callback=v end
+  function C:SetEventScriptArgString(_,v) self.arg=v end
+  C.SetColorTone=noop C.SetEnableStretch=noop C.SetTextTooltip=noop C.SetSkinName=noop
+  C.EnableResizeByText=noop C.SetTextFixWidth=noop C.SetTextMaxWidth=noop C.SetTextAlign=noop
+  C.SetUserValue=noop C.Invalidate=noop
+  function C:GetUserIValue() return -1 end
+  local function widget(name,x,y,w,h)
+    return setmetatable({name=name,x=x,y=y,ox=x,oy=y,w=w,h=h,visible=1,children={},by_name={}}, {__index=C})
+  end
+  function C:CreateOrGetControl(t,name,x,y,w,h)
+    if not self.by_name[name] then
+      local c=widget(name,x,y,w,h)
+      self.by_name[name]=c
+      self.children[#self.children+1]=c
+    end
+    return self.by_name[name]
+  end
+  local panel=widget("cloverfinder_rd",0,0,460,363)
+  frames.cloverfinder_rd=panel
+  for _,name in ipairs(switches) do
+    local scale=tonumber(name:match("sw_(%d+)"))
+    panel:CreateOrGetControl("checkbox",name,0,0,math.floor(74*scale/100+0.5),math.floor(23*scale/100+0.5))
+  end
+  env.ui.GetClientInitialWidth=function() return 1920 end
+  env.ui.GetClientInitialHeight=function() return 1080 end
+  local function click(name)
+    local c=assert(panel:GetChild(name),name)
+    assert(c.visible==1,name.." hidden")
+    env[c.callback](panel,c,c.arg,0)
+  end
+  local function action(key) env.CLOVERFINDER_RD_ACTION(panel,nil,key,0) end
+  local function check_panel()
+    for _,c in ipairs(panel.children) do
+      if c.visible==1 then
+        assert(c.x>=0 and c.y>=0 and c.x+c.w<=panel.w and c.y+c.h<=panel.h, c.name)
+      end
+    end
+  end
+  files[target]=json.encode({Enabled=true,Lang="jp",UsePartyChat=false,Unknown="preserved"})
+  files[target..".v1.bak"]=nil
+  objects,far={},{}
+  local old=files[target]
+  init()
+  finder({})
+  assert(files[target]==old)
+  for i=1,12 do assert(panel:GetChild("sw_115_"..i).checked==1) end
+  click("tab_output")
+  assert(panel:GetChild("sw_115_1").checked==1 and panel:GetChild("sw_115_2").checked==1)
+  assert(panel:GetChild("sw_115_5").checked==0)
+  click("gear")
+  click("larger")
+  assert(files[target..".v1.bak"]==old and saved().Unknown=="preserved")
+  for _,locale in ipairs({"jp","en","kr"}) do
+    action(locale)
+    for _,size in ipairs({130,115,100}) do
+      assert(saved().Size==size)
+      check_panel()
+      click("gear")
+      click("tab_special")
+      check_panel()
+      click("tab_output")
+      check_panel()
+      click("gear")
+      if size>100 then click("smaller") end
+    end
+    click("larger")
+    click("larger")
+  end
+  click("smaller")
+  click("gear")
+  assert(panel:GetChild("out_AreaMap").visible==1)
+  click("close")
+  slash({})
+  assert(panel.visible==1)
+  failRename=true
+  click("sw_115_1")
+  failRename=false
+  assert(saved().Minimap and panel:GetChild("sw_115_1").checked==1)
+  click("sw_115_1")
+  init()
+  finder({})
+  assert(not saved().Minimap and panel:GetChild("sw_115_1").checked==0)
+  click("sw_115_1")
+  files[target]="{bad json"
+  init()
+  slash({"party","on"})
+  assert(files[target]=="{bad json")
+  files[target]=old
+  init()
+  print("PASS 12 defaults, 3 sizes and languages, legacy backup, explicit off, corrupt settings and rollback")
+
+  local bar=widget("hudMenuDock",0,0,306,55)
+  frames.sysmenu=widget("sysmenu",0,0,1920,55)
+  frames.sysmenu.by_name.hudMenuDock=bar
+  local ids={"character","content","community"}
+  for i,k in ipairs(ids) do
+    local b=bar:CreateOrGetControl("button","hudGroup_"..k,5+50*i,1,46,53)
+    local badge=bar:CreateOrGetControl("groupbox","hudNotice_"..k,b.x+33,3,8,8)
+    b.x=b.x+50
+    if i==2 then badge.x=badge.x+50 end
+    if i==3 then badge.visible=0 end
+  end
+  local registry={other={}}
+  env.ACUTIL_sysmenuAddons=registry
+  local registrations=0
+  lib.addSysIcon=function(name,icon,title,callback)
+    registrations=registrations+1
+    assert(title=="ObjectFinder RD" and name=="cloverfinder_rd")
+    registry[name]={functionString=callback}
+    bar:CreateOrGetControl("button","acutiladdon",5,1,46,53)
+  end
+  events.GAME_START()
+  finder({"status"})
+  assert(logs[#logs-1]:find("0,0 / 0,0 / 0,0",1,true))
+  events.GAME_START_3SEC()
+  env[registry.cloverfinder_rd.functionString]()
+  assert(registrations==1 and registry.other and panel.visible==1)
+  for i,k in ipairs(ids) do
+    local badge=bar:GetChild("hudNotice_"..k)
+    assert((badge.writes or 0)==(i==2 and 0 or 1))
+    assert(badge.visible==(i==3 and 0 or 1))
+  end
+  local shifted=bar:GetChild("hudNotice_character")
+  shifted.x=shifted.ox
+  finder({"status"})
+  assert(shifted.x==shifted.ox)
+  events.GAME_START_3SEC()
+  assert(shifted.x==shifted.ox+50)
+  registry.cloverfinder_rd=nil
+  lib.addSysIcon=function() error("unsupported") end
+  events.GAME_START()
+  finder({})
+  assert(panel.visible==1)
+  print("PASS Addons registration, delayed alignment, visibility, fallback and read-only status")
+
+  local mini=widget("minimap",0,0,310,230)
+  local area=widget("map",0,0,1920,1080)
+  frames.minimap,frames.map=mini,area
+  local m=mini:CreateOrGetControl("picture","map",-345,-135,1000,500)
+  local a=area:CreateOrGetControl("picture","map",460,290,1000,500)
+  local function pin(parent,id) return parent:GetChild("ofrd_pin_"..id.."_edge") end
+  local bad_pos
+  env.info.GetPositionInMap=function(id,w,h)
+    if id==bad_pos then error("missing position") end
+    return {x=w*(id==777 and 0.5 or 0.55),y=h*0.5}
+  end
+  env.session.GetCurrentMapProp=function() return {WorldPosToMinimapPos=function(_,x,z,w,h) return {x=w*x,y=h*z} end} end
+  env.world.GetActorPos=function(id) return {x=id==777 and 0.5 or 0.55, z=0.5} end
+  env.ui.GetCursorPosX=function() return 205 end
+  env.ui.GetCursorPosY=function() return 115 end
+  env.ui.GetSceneWidth=env.ui.GetClientInitialWidth
+  env.ui.GetSceneHeight=env.ui.GetClientInitialHeight
+  env.GET_CHILD=function(parent,k) return parent:GetChild(k) end
+  env.UPDATE_QUEST_INDICATOR=noop
+  env.mini_frame_hw,env.mini_frame_hh=155,115
+  mini:CreateOrGetControl("picture","map_bg",0,0,1,1)
+  mini:CreateOrGetControl("groupbox","npclist",0,0,1,1)
+  local function zoom(w,h)
+    m:Resize(w,h)
+    if helpers then env.MINIMAP_CHAR_UDT(mini,nil,nil,nil,true)
+    else m:SetOffset(155-w/2,115-h/2) end
+  end
+  local start, messages=alerts,#party
+  add(123,{{buffID=5028,arg2=1}})
+  add(1234,{{buffID=5087}})
+  add(700,{})
+  objects,far={}, {123,1234,700}
+  tick(4)
+  assert(wide_calls==2 and alerts==start and #party==messages)
+  assert(pin(mini,123).x==196 and pin(mini,123).y==106 and pin(mini,123).hit==0)
+  assert(pin(area,123).x==998 and pin(area,123).y==528 and not pin(area,700))
+  assert(mini:GetChild("ofrd_hint").visible==1)
+  for _,w in ipairs({800,1000,1200,2000,4000,1000}) do
+    zoom(w,w/2)
+    tick()
+    if w==4000 then assert(not pin(mini,123))
+    else assert(pin(mini,123).x==155+w/20-9) end
+    assert(pin(area,123).x==998)
+  end
+  slash({"party","on"})
+  objects={123}
+  tick(4)
+  assert(alerts==start+1 and #party==messages+1 and marker(123))
+  for i=1,5 do
+    area.visible=1-area.visible
+    finder({})
+    events.GAME_START_3SEC()
+    tick()
+  end
+  area.visible=1
+  tick()
+  assert(alerts==start+1 and #party==messages+1)
+  assert(wide_calls==10)
+  action("map_gold")
+  tick()
+  assert(marker(123) and not pin(mini,123) and not pin(area,123) and pin(mini,1234))
+  action("alert_gold")
+  tick()
+  assert(not marker(123) and not pin(mini,123))
+  action("map_gold")
+  tick()
+  assert(pin(mini,123) and not marker(123))
+  objects={}
+  tick()
+  objects={123}
+  tick()
+  assert(alerts==start+1 and #party==messages+1 and not marker(123))
+  action("alert_gold")
+  tick()
+  assert(marker(123) and alerts==start+1 and #party==messages+1)
+  objects={}
+  tick()
+  objects={123}
+  tick()
+  assert(alerts==start+2 and #party==messages+2)
+  action("Minimap")
+  area.visible=0
+  local scans=wide_calls
+  tick(4)
+  assert(wide_calls==scans and not pin(mini,123) and not pin(area,123))
+  action("AreaMap")
+  area.visible=1
+  tick(4)
+  assert(wide_calls==scans)
+  action("AreaMap")
+  tick()
+  assert(pin(area,123) and not pin(mini,123))
+  action("Minimap")
+  action("AreaMap")
+  tick()
+  assert(not pin(area,123) and pin(mini,123))
+  action("AreaMap")
+  tick()
+  assert(alerts==start+2 and #party==messages+2)
+  print("PASS both maps, zoom, clipping, shared scan, four settings combinations and nearby entry")
+
+  finder({"test"})
+  tick()
+  assert(pin(area,"test") and pin(mini,"test") and #party==messages+2)
+  tick(16)
+  assert(not pin(area,"test") and not pin(mini,"test"))
+  bad_pos=123
+  tick()
+  assert(not pin(mini,123) and pin(mini,1234))
+  bad_pos=nil
+  buffs[700]={{buffID=5086}}
+  tick(10)
+  assert(pin(area,700))
+  far={1234,700}
+  objects={}
+  tick(3)
+  assert(not pin(area,123) and pin(area,1234))
+  failWide=true
+  objects={123}
+  tick(3)
+  assert(marker(123) and not pin(mini,1234))
+  failWide=false
+  tick(3)
+  assert(pin(mini,1234))
+  for i=1,3 do
+    if i==1 then colony=true elseif i==2 then restricted=true else restricted=nil end
+    scans=wide_calls
+    tick(3)
+    assert(not marker(123) and not pin(area,1234) and scans==wide_calls)
+    colony,restricted=false,false
+    tick(3)
+    assert(marker(123) and pin(area,1234))
+  end
+  slash({"off"})
+  assert(not pin(area,123) and not marker(123))
+  scans=wide_calls
+  tick(4)
+  assert(wide_calls==scans)
+  local sent=#party
+  slash({"on"})
+  tick(2)
+  assert(#party==sent)
+  objects,far={},{}
+  zone="new"
+  tick()
+  assert(not pin(mini,123) and not pin(area,1234))
+  print("PASS local preview, map recovery, late buffs, precise cleanup, suppression and map changes")
+  objects,far={},{}
+  for i,c in ipairs(cases) do add(i,{{buffID=c[1],arg2=c[2]}}) end
+  tick(3)
+  local previous, announced=alerts,#party
+  local keys={"gold","silver","blue","red","elite","challenge"}
+  for i,key in ipairs(keys) do
+    for _,flag in ipairs({"map_","alert_","map_","alert_"}) do
+      action(flag..key)
+      tick()
+      local state=saved()
+      for id,other in ipairs(keys) do
+        assert((marker(id)~=nil)==state["alert_"..other])
+        assert((pin(mini,id)~=nil)==state["map_"..other])
+        assert((pin(area,id)~=nil)==state["map_"..other])
+        if id~=i then assert(state["alert_"..other] and state["map_"..other]) end
+      end
+      assert(alerts==previous and #party==announced)
+    end
+  end
+  for _,key in ipairs(keys) do action("map_"..key) end
+  scans=wide_calls
+  tick(5)
+  assert(wide_calls==scans and marker(1) and not pin(area,1) and not pin(mini,1))
+  print("PASS all four choices for each type, independent neighbors and no unwanted scans or alerts")
+  print("PASS ObjectFinder RD settings, preview, opt-in chat and recovery", helpers and "client" or "mock")
 end

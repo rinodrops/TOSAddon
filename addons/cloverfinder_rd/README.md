@@ -1,8 +1,10 @@
-# CloverFinder RD 💧
+# ObjectFinder RD 💧
 
-日本語 · [English](#english)
+日本語 · [English](#english) · [한국어](#한국어)
 
-近くに特別なバフを持つ敵が現れると、頭上にマークを表示し、効果音を鳴らします。Toukibi さんの [Clover Finder v2.0.1](https://github.com/Toukibi/ToSAddon/tree/454bce3e221003410f1a11ca96e9776bc1e72419/Do-It-Yourself/With_ipf/CloverFinder) をもとにした非公式の派生版です。
+**v1.9.0 はローカル試用版です。** CloverFinder RD の設定を引き継ぎ、特殊モンスター6種をミニマップとエリアマップ（M）に表示します。近づくと頭上のマークと効果音で知らせます。通常モンスターなどの追加分類と名前検索は今後の対応です。
+
+Toukibi さんの [Clover Finder v2.0.1](https://github.com/Toukibi/ToSAddon/tree/454bce3e221003410f1a11ca96e9776bc1e72419/Do-It-Yourself/With_ipf/CloverFinder) をもとにした非公式の派生版です。
 
 | 対象 | マーク |
 | --- | --- |
@@ -12,7 +14,20 @@
 | エリート | フィールドボス |
 | チャレンジモード | ダンジョン入口 |
 
+## 設定と動作確認
+
+右下の書類アイコンで **Addons → ObjectFinder RD** を選びます。`/finder` と `/clover` でも開けます。
+
+- 「特殊モンスター」では、種類ごとに「接近時の通知」と「地図への表示」を切り替えます。初期設定では6種すべてで両方が有効です。地図上で見つけても、接近するまで音や PT 通知は出ません。
+- 「表示・通知」では、ミニマップとエリアマップの表示先、頭上マーク、効果音、PT 通知を個別に選べます。歯車から検出全体の開始・停止、表示サイズ、言語を変更できます。
+- 地図にはクライアントが取得できる範囲の対象だけを表示します。PvP・コロニー戦では検出を停止します。
+
+試用時はログイン直後とマップ移動後に、設定を開く前に `/finder status` を実行してください。正常なら `Addons OK` と通知マーク3件のずれ `0,0 / 0,0 / 0,0` が表示されます。次に `/finder test` を実行し、4秒以内に M を押すと、初期設定では自分の位置に金色のマークがあるか両地図で確認できます。テストで PT 発言は行いません。
+
 ## 導入と移行
+
+CloverFinder RD v1 から更新するときは、IPF を1本だけ入れ替え、`addons/cloverfinder_rd/setting.json` をそのまま残します。初回の設定変更時に旧ファイルを `setting.json.v1.bak` に退避します。以下の「旧版」は Toukibi さんのオリジナル版です。
+
 
 1. ゲームを終了してください。旧版を使っていた場合は `addons/cloverfinder/` をバックアップし、`_cloverfinder-⛄-*.ipf` を `data/` の外に退避します。**旧版とは併用できません。**
 2. 旧版の `addons/cloverfinder/setting.json` を元の場所に残します。RD 版の設定がないときにだけ、有効状態、言語、パーティー通知の設定を引き継ぎます。旧設定は書き換えません。
@@ -25,9 +40,12 @@
 
 | 入力 | 動作 |
 | --- | --- |
+| `/finder` ・ `/clover` | 設定を開きます |
+| `/finder status` | メニューの登録、通知のずれ、広域の取得回数、地図上のマーク数と処理時間を確認します |
+| `/finder test` | 自分の頭上と表示中の地図でマークを確認します |
 | `/clover on` ・ `/clover off` | 検出を開始・停止します。停止時にマークを消します |
 | `/clover party on` ・ `/clover party off` | 検出をパーティーチャットに通知するか切り替えます |
-| `/clover jp` ・ `/clover ja` ・ `/clover en` | 通知を日本語・英語に切り替えます |
+| `/clover jp` ・ `/clover ja` ・ `/clover en` ・ `/clover kr` | 表示と通知を日本語・英語・韓国語に切り替えます |
 | `/clover test` | 自分のキャラクターで表示と音を確認します |
 | `/clover status` | 検出状態、走査回数、周囲の敵の数、検出数、エラー数を表示します |
 | `/clover reset` | 初期設定に戻します。パーティー通知も無効になります |
@@ -39,7 +57,15 @@
 
 ## English
 
-CloverFinder RD marks nearby enemies with special buffs and plays a sound. This unofficial fork of [Clover Finder v2.0.1 by Toukibi](https://github.com/Toukibi/ToSAddon/tree/454bce3e221003410f1a11ca96e9776bc1e72419/Do-It-Yourself/With_ipf/CloverFinder) detects gold, silver, blue, red, elite and challenge targets. Gold and silver share a jewel box icon with different backgrounds.
+**Local trial v1.9.0.** ObjectFinder RD retains your CloverFinder RD settings. The trial covers six special monster types. Additional categories and name search are planned.
+
+Open **Addons → ObjectFinder RD** from the bottom-right menu, or enter `/finder` or `/clover`. Nearby alerts and map markers start enabled for each type. Distant sightings are silent. Select the minimap and area map (M) separately under Display & alerts. The gear opens general settings. Detection pauses in PvP and Colony Wars.
+
+After logging in or changing zones, run `/finder status` before opening settings. Look for `Addons OK` and `0,0 / 0,0 / 0,0`. Run `/finder test` and press M within four seconds to check the gold marker at your position on both maps. The test never sends a party message.
+
+When upgrading from CloverFinder RD, replace its IPF and keep `addons/cloverfinder_rd/setting.json`. The first settings change backs up the v1 file as `setting.json.v1.bak`.
+
+This unofficial fork of [Clover Finder v2.0.1 by Toukibi](https://github.com/Toukibi/ToSAddon/tree/454bce3e221003410f1a11ca96e9776bc1e72419/Do-It-Yourself/With_ipf/CloverFinder) detects gold, silver, blue, red, elite and challenge targets. Gold and silver share a jewel box icon with different backgrounds.
 
 ### Installation and migration
 
@@ -56,7 +82,7 @@ A fresh installation enables detection and disables party chat. **An imported se
 | --- | --- |
 | `/clover on` or `/clover off` | Start or stop detection. Stopping clears the markers. |
 | `/clover party on` or `/clover party off` | Enable or disable party chat notifications. |
-| `/clover jp`, `/clover ja` or `/clover en` | Switch notifications between Japanese and English. |
+| `/clover jp`, `/clover ja`, `/clover en` or `/clover kr` | Switch the interface and notifications to Japanese, English or Korean. |
 | `/clover test` | Preview the marker and sound on your character. |
 | `/clover status` | Show the current state, scan count, nearby enemy count, detections and errors. |
 | `/clover reset` | Restore defaults, including turning off party chat. |
@@ -64,6 +90,14 @@ A fresh installation enables detection and disables party chat. **An imported se
 
 New enemies are checked every 0.25 seconds, then every two seconds if detection is delayed. Enemies that leave the area and return may trigger another alert. Please include the map name and the output of `/clover status` when [reporting a problem](../../README.md#contact).
 
+## 한국어
+
+**v1.9.0은 로컬 테스트 버전입니다.** CloverFinder RD에서 업데이트할 때는 IPF 파일만 교체하고 `addons/cloverfinder_rd/setting.json`은 그대로 두세요. 기존 설정을 유지합니다.
+
+오른쪽 아래 문서 아이콘에서 **Addons → ObjectFinder RD**를 선택하거나 `/finder` 또는 `/clover`를 입력하세요. `/clover kr`로 한국어를 선택할 수 있습니다. 특수 몬스터 6종은 기본적으로 접근 시 알림과 지도 표시가 모두 켜져 있습니다. 멀리 있는 몬스터는 지도에만 표시됩니다. 미니맵과 지역 지도(M)를 각각 켜고 끌 수 있습니다. PvP와 콜로니전에서는 탐지를 중지합니다.
+
+로그인 또는 지역 이동 직후 설정을 열기 전에 `/finder status`로 `Addons OK`와 `0,0 / 0,0 / 0,0`을 확인하세요. `/finder test`를 입력하고 4초 안에 M을 누르면 두 지도에서 내 위치의 금색 표시를 확인할 수 있습니다. 테스트 메시지는 파티 채팅으로 전송되지 않습니다.
+
 ## License
 
-Clover Finder v2.0.1 by Toukibi. Modified by rinodrops on 2026-12-16 to handle delayed buffs, disappearing actors, settings migration and marker cleanup. CloverFinder RD is distributed under the [GNU General Public License v3](LICENSE), without warranty. The manual ZIP includes source and build tools. From its `source/` directory, run `node tools/build.cjs cloverfinder_rd` with Node.js 22.2 or later.
+Clover Finder v2.0.1 by Toukibi. Modified by rinodrops on 2026-12-16 to handle delayed buffs, disappearing actors, settings migration and marker cleanup. On 2026-12-26, rinodrops renamed CloverFinder RD to ObjectFinder RD and added independent map markers, nearby alerts and Addons menu settings. ObjectFinder RD is distributed under the [GNU General Public License v3](LICENSE), without warranty. The manual ZIP includes source and build tools. From its `source/` directory, run `node tools/build.cjs cloverfinder_rd` with Node.js 22.2 or later.
