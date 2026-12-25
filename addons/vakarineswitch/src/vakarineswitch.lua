@@ -1,6 +1,6 @@
 -- VakarineSwitch by rinodrops. Equipment changes are acknowledged by item identity.
 local folder = "../addons/vakarineswitch/"
-local version = "v1.0.21"
+local version = "v1.0.22"
 local notice_name, settings_name = "vakarineswitch_notice", "vakarineswitch_options"
 local animus = "NECK04_103"
 local slots = {"RH", "LH", "RH_SUB", "LH_SUB", "SHIRT", "PANTS", "GLOVES", "BOOTS",
@@ -77,6 +77,8 @@ local function log_error(source, err)
             return false
         end
         recent_errors[source] = {at = time, detail = detail, map = map}
+        -- Keep on-screen warnings and their duplicate suppression independent of logging.
+        if layout.log_opt_in ~= true then return true end
         local action = current_action()
         local operation = action and (" step=" .. job.index .. " slot=" .. action.slot) or ""
         local stamp = os and os.date and os.date("%Y-%m-%d %H:%M:%S") or string.format("app %.2f", time)
@@ -117,7 +119,7 @@ end
 
 -- Keep all diagnostic work best effort, including the clock and file operations.
 local function diagnostic(plan, event, detail, missing)
-    if not plan or layout.diagnostics == false then return end
+    if not plan or layout.log_opt_in ~= true then return end
     local ok = pcall(function()
         local time = now()
         if not plan.trace then
@@ -228,7 +230,8 @@ local function load_layout(legacy)
         ui_scale = (source.ui_scale == 115 or source.ui_scale == 130) and source.ui_scale or 100,
         lock = source.lock == true}
     if point and type(source.right) == "boolean" then layout.right = source.right end
-    if saved and saved.diagnostics == false then layout.diagnostics = false end
+    -- The old diagnostics flag did not cover error logs. Require a new opt-in.
+    if saved and saved.log_opt_in == true then layout.log_opt_in = true end
     if saved and saved.confirm_always == true then layout.confirm_always = true end
     if saved and saved.confirm_combat == false then layout.confirm_combat = false end
     -- Only import an old character position until the shared file exists.
@@ -251,6 +254,8 @@ local function load_character(id)
     cid, auto, job, travel, zone, notice, recovery = id
     last_settings_press, menu = nil, nil
     leaving, broken, last_conflict, observe_until = false, false, nil, nil
+    -- Missing or unreadable settings must not inherit the previous session's consent.
+    layout.log_opt_in = nil
     local settings, bad = read_file("settings")
     load_layout(settings)
     prefs = {skip = {}}
@@ -2219,8 +2224,8 @@ local function show_settings()
     end
     if not height or px(y + 30 + padding) <= height then
         c.switch("diagnostics", 7, y, t("診断ログ（全キャラ共通）", "Diagnostic log (all characters)"),
-            layout.diagnostics ~= false, t("着脱、戦闘解除待ち、復元の結果を記録します",
-                "Log gear swaps, combat waits and recovery results"), 306)
+            layout.log_opt_in == true, t("ON にすると着脱・戦闘解除待ち・復元の結果とエラーを記録します（初期 OFF）",
+                "Log gear swaps, combat waits, recovery and errors for all characters. Off by default."), 306)
         y = y + 30
     end
     local h = px(y + padding)
@@ -2314,10 +2319,18 @@ local function option_action(key)
         hide_surface(settings_name)
         begin(false, false, key)
         return
-    elseif key == "lock" or key == "diagnostics" or key == "confirm_always" or key == "confirm_combat" then
+    elseif key == "diagnostics" then
+        -- A failed attempt to opt in must not log the save failure itself.
+        local updated = {}
+        for field, value in pairs(layout) do updated[field] = value end
+        updated.log_opt_in = not layout.log_opt_in
+        if save("layout", updated) then layout = updated end
+        show_settings()
+        return
+    elseif key == "lock" or key == "confirm_always" or key == "confirm_combat" then
         if key == "confirm_combat" and layout.confirm_always then return end
         local old = layout[key]
-        if key == "diagnostics" or key == "confirm_combat" then layout[key] = old == false
+        if key == "confirm_combat" then layout[key] = old == false
         else layout[key] = not old end
         if not save("layout", layout) then layout[key] = old end
         if key == "lock" then paint_bar() end
