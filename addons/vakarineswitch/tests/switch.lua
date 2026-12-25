@@ -86,13 +86,16 @@ local function mock(source, names, json, client, saved)
     bar.layer = hud
     for _, name in ipairs(names) do bar:CreateOrGetControl(nil, name) end
     s.env, s.frames, s.bar = env, frames, bar
+    s.log_access = s.log_access or 0
     env.print = function(err)
+        s.log_access = s.log_access + 1
         if not s.readonly then error(err) end
         s.printed = err
     end
     local diagnostics = "../addons/vakarineswitch/diagnostic.log"
     local previous = "../addons/vakarineswitch/diagnostic.previous.log"
     env.io = {open = function(path, mode)
+        if path:match("%.log$") then s.log_access = s.log_access + 1 end
         if path == diagnostics then
             assert(mode == "ab")
             if s.readonly or s.no_diagnostics then return nil, "Read-only", 13 end
@@ -126,11 +129,13 @@ local function mock(source, names, json, client, saved)
     env.require = function(key) assert(key == "json_imc"); return json or vim.json end
     env.os = {time = function() return math.floor(s.time) end}
     env.os.remove = function(name)
+        s.log_access = s.log_access + 1
         assert(name == previous)
         s.previous = nil
         return true
     end
     env.os.rename = function(from, to)
+        s.log_access = s.log_access + 1
         assert(from == diagnostics and to == previous and not s.previous)
         if s.fail_rotation then return nil, "Access denied" end
         s.previous, s.diagnostic = s.diagnostic, nil
@@ -353,6 +358,13 @@ end
 
 return function(source, names, json, client, lock_samples)
     local function start(existing) return mock(source, names, json, client, existing) end
+    local function start_logged(s)
+        s = s or start()
+        s.option("diagnostics")
+        assert(s.panel().children.diagnosticsTrack.checked == 1)
+        s.option("close")
+        return s
+    end
     local codec = json or vim.json
     local function wearing_regular()
         local s = start()
@@ -537,25 +549,26 @@ return function(source, names, json, client, lock_samples)
         end
     end
     do
-        -- Logging starts only with an actual swap. The shared choice survives
-        -- a character change, a size change and a fresh Lua environment.
+        -- Logging requires a saved opt-in. The choice is shared across characters.
         local s = start()
         local panel = s.panel()
-        assert(panel.children.diagnosticsTrack.checked == 1 and not s.diagnostic)
+        assert(panel.children.diagnosticsTrack.checked == 0 and not s.diagnostic)
         assert(panel.children.diagnosticsLabel.text:find("診断ログ") and not next(s.disk))
-        s.option("diagnostics")
-        assert(codec.decode(s.disk["layout.json"]).diagnostics == false)
+        assert(panel.children.diagnostics.tooltip:find("エラー"))
         s.option("larger"); s.option("lock"); s.option("close")
         s.click("gear"); s.complete()
-        assert(not s.diagnostic and #s.requests == 26 and not s.log)
+        assert(s.log_access == 0 and #s.requests == 26 and not s.log)
         s.cid, s.country = "123456789", "English"
         s = start(s)
         panel = s.panel()
         assert(panel.children.diagnosticsLabel.text:find("Diagnostic log"))
+        assert(panel.children.diagnostics.tooltip:find("errors"))
         assert(panel.children.diagnosticsTrack.checked == 0 and panel.children.lockTrack.checked == 1)
         s.readonly = true; s.option("diagnostics")
-        assert(panel.children.diagnosticsTrack.checked == 0)
+        assert(panel.children.diagnosticsTrack.checked == 0 and s.log_access == 0 and not s.printed)
         s.readonly = false; s.option("diagnostics"); s.option("close")
+        assert(codec.decode(s.disk["layout.json"]).log_opt_in == true)
+        s.cid = "987656789"
         s = start(s); s.click("gear"); s.complete()
         local text = s.diagnostic
         assert(text:find("char=6789") and not text:find(s.cid) and not text:find(A) and not text:find(N))
@@ -568,16 +581,78 @@ return function(source, names, json, client, lock_samples)
             rows = rows + 1
         end
         assert(rows == 2)
-        s.option("diagnostics"); s.option("close")
         s.click("neck"); s.pending = nil; s.tick(3.2)
-        assert(s.diagnostic == text and s.log:find("gear/stop"))
+        assert(s.log:find("gear/stop") and s.diagnostic:find("reason=timeout"))
+        local errors, access = s.log, s.log_access
+        text = s.diagnostic
+        s.option("diagnostics"); s.option("close")
+        assert(codec.decode(s.disk["layout.json"]).log_opt_in == false)
+        s = start(s)
+        s.click("neck"); s.pending = nil; s.tick(3.2)
+        assert(s.diagnostic == text and s.log == errors and s.log_access == access)
+    end
+    -- Upgrading must never interpret the old default or an explicit legacy
+    -- diagnostics flag as permission to write diagnostic and error logs.
+    for _, raw in ipairs({'{}', '{"diagnostics":true}', '{"diagnostics":false}',
+        '{"log_opt_in":"true"}', '{"log_opt_in":1}', '{"log_opt_in":true,broken}'}) do
+        local s = start()
+        s.disk["layout.json"] = raw
+        local existing = string.rep("x", 1000000)
+        s.diagnostic, s.previous, s.log = existing, "previous", "errors"
+        s = start(s)
+        assert(s.panel().children.diagnosticsTrack.checked == 0)
+        s.option("close")
+        s.click("gear"); s.until_request("RH_SUB", "")
+        s.pending = nil
+        s.event("TAKE_DAMAGE"); s.tick()
+        check_active(s, "gear", true)
+        s.advance(14, true)
+        assert(#s.requests == 19 and not codec.decode(s.disk["recovery_100.json"]).active)
+        s.click("neck"); s.pending = nil; s.tick(3.2); s.result("確認できません")
+        assert(s.log_access == 0 and s.diagnostic == existing and s.previous == "previous" and s.log == "errors")
     end
     do
+        -- A character change reloads the shared file in the same Lua runtime.
+        -- A missing or broken file cannot leave the previous opt-in active.
+        for _, raw in ipairs({false, '{"log_opt_in":true,broken}'}) do
+            local s = start_logged()
+            s.disk["layout.json"] = raw or nil
+            s.cid = "200"; s.event("GAME_START"); s.tick()
+            assert(s.panel().children.diagnosticsTrack.checked == 0)
+            s.option("close")
+            s.click("gear"); s.complete()
+            assert(#s.requests == 26 and s.log_access == 0)
+        end
+        -- Errors still warn once and leave recovery available while logging is off.
         local s = start()
+        s.env.GetClass = function() error("Map lookup failed") end
+        s.event("ZONE_ENTER_COMPLETE"); s.event("ZONE_ENTER_COMPLETE")
+        assert(#s.notices == 1 and s.log_access == 0)
+        s = start()
+        s.click("neck")
+        s.env.ITEM_EQUIP = function() error("Equip failed") end
+        s.ack(); s.tick(1); s.result("アニマス未復帰")
+        assert(#s.notices == 1 and codec.decode(s.disk["recovery_100.json"]).active and s.log_access == 0)
+        -- A failed save leaves the existing setting and switch in sync.
+        s = start_logged()
+        s.block_write = "layout.json"
+        s.option("diagnostics")
+        assert(s.panel().children.diagnosticsTrack.checked == 1 and codec.decode(s.disk["layout.json"]).log_opt_in)
+        s.option("close"); s.click("gear"); s.complete()
+        assert(s.diagnostic:find("event=finish") and s.log:find("save/layout"))
+        s.block_write = nil; s.option("diagnostics"); s.option("close")
+        local access = s.log_access
+        s.readonly = true; s.env.GetClass = function() error("Map lookup failed") end
+        s.event("ZONE_ENTER_COMPLETE")
+        assert(s.log_access == access and not s.printed)
+    end
+    print("PASS opt-in logging, upgrades, saved choices, warnings and recovery without log access")
+    do
+        local s = start_logged()
         s.no_diagnostics = true; s.click("gear"); s.complete()
         assert(s.log:find("diagnostic/write") and not s.diagnostic and #s.requests == 26)
         assert(not codec.decode(s.disk["recovery_100.json"]).active)
-        s = start()
+        s = start_logged()
         s.diagnostic = string.rep("x", 1000000)
         s.fail_rotation = true; s.click("gear"); s.complete()
         assert(#s.diagnostic == 1000000 and #s.requests == 26 and s.log:find("diagnostic/write"))
@@ -586,7 +661,7 @@ return function(source, names, json, client, lock_samples)
     do
         -- Verify the byte boundary and two rotations with real binary streams.
         -- All names are private to this test, outside the game directory.
-        local s = start()
+        local s = start_logged()
         local current, previous = vim.fn.tempname(), vim.fn.tempname()
         local mock_open = s.env.io.open
         s.env.io.open = function(path, mode)
@@ -634,7 +709,7 @@ return function(source, names, json, client, lock_samples)
         -- A party buff can start combat between two confirmations. Keep the same
         -- transaction and finish only the outstanding equip requests.
         local function interrupted(automatic, animus)
-            local s = wearing_regular()
+            local s = start_logged(wearing_regular())
             if not animus then s.bag[A], s.bag["333"] = nil, gear("333", "BELT") end
             if automatic then
                 s.click("gearAuto")
@@ -713,7 +788,7 @@ return function(source, names, json, client, lock_samples)
     end
     do
         local function lost(slot, id)
-            local s = start()
+            local s = start_logged()
             s.click("gear"); s.until_request(slot, id)
             s.pending = nil
             return s
@@ -799,7 +874,7 @@ return function(source, names, json, client, lock_samples)
             assert(not s.disk["recovery_100.json"] and not s.log, s.log)
         end
         local function queued()
-            local s = start()
+            local s = start_logged()
             s.battle = 1
             s.click("gear"); s.result("戦闘解除後に全身着脱")
             s.tick(0.25); s.click("gear"); s.result("鎧で取消")
@@ -832,17 +907,17 @@ return function(source, names, json, client, lock_samples)
         s = queued(); s.tick(29.9); s.battle = 0; s.tick(0.11); s.result("30秒")
         s.tick(1); untouched(s)
         assert(s.diagnostic:find("reason=combat_limit"))
-        s = start(); s.battle = 1; s.click("gear"); s.battle = 0; s.tick(0.3)
+        s = start_logged(); s.battle = 1; s.click("gear"); s.battle = 0; s.tick(0.3)
         s.result("もう一度押して確定"); untouched(s)
         s.tick(2.8); s.tick(2); untouched(s)
         assert(s.diagnostic:find("reason=expired") and not s.diagnostic:find("event=confirm"))
-        s = start(); s.battle = 1; s.click("gear"); s.destroy("vakarineswitch_notice")
+        s = start_logged(); s.battle = 1; s.click("gear"); s.destroy("vakarineswitch_notice")
         s.click("gear"); s.battle = 0; s.tick(1); untouched(s)
         assert(s.diagnostic:find("reason=prompt_lost"))
-        s = start(); s.battle = 1; s.click("gear"); s.time = s.time + 3.1
+        s = start_logged(); s.battle = 1; s.click("gear"); s.time = s.time + 3.1
         s.click("gear"); s.battle = 0; s.tick(1); untouched(s)
         assert(s.diagnostic:find("reason=expired"))
-        s = start(); s.battle = 1; s.click("gear"); s.battle = 0; s.click("gear")
+        s = start_logged(); s.battle = 1; s.click("gear"); s.battle = 0; s.click("gear")
         s.complete(); assert(#s.requests == 26 and not s.diagnostic:find("event=queue_wait"))
 
         for _, reason in ipairs({"zone", "character_change", "line", "changed", "busy", "conflict",
@@ -877,11 +952,11 @@ return function(source, names, json, client, lock_samples)
         s.click("gear"); s.tick(1); s.battle = 0; s.advance(1, true)
         check_active(s)
         assert(#s.requests == 26 and s.diagnostic:find("event=combat_resume") and not s.diagnostic:find("event=cancel"))
-        s = start(); s.click("gearAuto"); s.move("raid", true)
+        s = start_logged(); s.click("gearAuto"); s.move("raid", true)
         s.battle = 1; s.click("gear"); s.event("GAME_START_3SEC")
         s.tick(0.4); s.click("gear"); s.battle = 0; s.advance(6, true)
         assert(#s.requests == 26 and not s.diagnostic:find("mode=auto"))
-        s = start(); s.battle, s.manual_neck = 1, true
+        s = start_logged(); s.battle, s.manual_neck = 1, true
         s.click("gear"); s.click("neck"); s.complete(); s.battle = 0; s.tick(4)
         assert(#s.requests == 2 and s.diagnostic:find("reason=other_action"))
     end
@@ -903,7 +978,7 @@ return function(source, names, json, client, lock_samples)
             s.tick()
         end
         do
-            local s = start()
+            local s = start_logged()
             s.click("gear"); s.until_request("RH_SUB", "")
             s.pending = nil
             display(s, lock); s.tick(); s.result("装着再開待ち　約8秒")
@@ -915,13 +990,13 @@ return function(source, names, json, client, lock_samples)
             for i = 11, 19 do assert(s.requests[i].id ~= "") end
 
             -- A visible older lock and an unrelated new notice cannot pause a swap.
-            s = start(); display(s, lock); s.click("gear"); s.until_request("RH_SUB", "")
+            s = start_logged(); display(s, lock); s.click("gear"); s.until_request("RH_SUB", "")
             s.event("NOTICE_Dm_!", 3, "8 seconds in battle")
             s.pending = nil; s.tick(3.1); s.event("NOTICE_Dm_!", 3, lock); s.advance(4, true)
             assert(#s.requests == 19 and not s.diagnostic:find("combat_wait") and not s.diagnostic:find("equip_lock"))
 
             -- Take the later estimate, reconcile a late equip and resume the remaining steps.
-            s = start(); s.click("gear"); s.until_request("RH_SUB", "1003")
+            s = start_logged(); s.click("gear"); s.until_request("RH_SUB", "1003")
             s.event("TAKE_DAMAGE"); s.event("NOTICE_Dm_!", 3, english); s.tick()
             s.result("装着再開待ち　約10秒")
             s.advance(4); s.ack(); s.advance(5)
@@ -931,7 +1006,7 @@ return function(source, names, json, client, lock_samples)
             s.complete(); assert(#s.requests == 26 and not s.log)
 
             -- An interrupted recovery pass retains its round and the outstanding request.
-            s = start(); s.click("gear"); s.until_request("NECK", A)
+            s = start_logged(); s.click("gear"); s.until_request("NECK", A)
             s.pending = nil; s.advance(3.7); assert(s.pending and #s.requests == 27)
             s.event("TAKE_DAMAGE"); s.tick()
             s.event("NOTICE_Dm_!", 3, (lock:gsub("8秒", "12秒"))); s.advance(0.3)
@@ -943,7 +1018,7 @@ return function(source, names, json, client, lock_samples)
             check_active(s)
 
             for _, command in ipairs({"gearAuto", "neck"}) do
-                s = start(); s.click(command)
+                s = start_logged(); s.click(command)
                 if command == "gearAuto" then s.move("raid") end
                 s.event("TAKE_DAMAGE"); s.event("NOTICE_Dm_!", 3, lock)
                 s.complete()
@@ -952,13 +1027,13 @@ return function(source, names, json, client, lock_samples)
             end
         end
         for _, text in ipairs(lock_samples or {}) do
-            local s = start()
+            local s = start_logged()
             s.reject = ""; s.click("gear"); display(s, text); s.tick()
             assert(s.diagnostic:find("event=equip_lock slot=NECK seconds=8 source=notice"), s.diagnostic)
         end
         if lock_samples then print("Checked equipment lock translations:", #lock_samples) end
         for _, size in ipairs({100, 115, 130}) do
-            local s = start()
+            local s = start_logged()
             s.resize(size); s.option("close")
             local c = s.bar.children
             local tip, w, bg = c.gear.tooltip, c.gearbg.w, c.gearbg.tone
@@ -987,15 +1062,15 @@ return function(source, names, json, client, lock_samples)
             for row in s.diagnostic:gmatch("[^\n]+") do assert(row:match("id=(%S+)") == id) end
         end
 
-        local s = start(); s.event("TAKE_DAMAGE"); s.click("gear"); s.click("gear")
+        local s = start_logged(); s.event("TAKE_DAMAGE"); s.click("gear"); s.click("gear")
         assert(s.diagnostic:find("source=damage") and #s.requests == 0)
         s.advance(10); assert(#s.requests == 0)
         s.advance(0.6); s.complete(); assert(#s.requests == 26 and not s.log)
-        s = start(); s.event("TAKE_DAMAGE"); s.click("gear"); s.click("gear")
+        s = start_logged(); s.event("TAKE_DAMAGE"); s.click("gear"); s.click("gear")
         for _ = 1, 3 do s.advance(9); s.event("TAKE_DAMAGE") end
         s.advance(3.3); s.result("30秒"); s.advance(10)
         assert(#s.requests == 0 and s.bar.children.gearRim.tone == "FFC5A269")
-        s = start()
+        s = start_logged()
         s.env.world = {GetActor = function(handle)
             assert(handle == 7)
             return {IsBattleState = function() return 1 end}
@@ -1004,20 +1079,20 @@ return function(source, names, json, client, lock_samples)
         assert(#s.requests == 0 and s.diagnostic:find("source=actor"))
         s.env.world.GetActor = function() error("Actor unavailable") end
         s.tick(0.3); s.complete(); assert(#s.requests == 26 and not s.log)
-        s = start(); s.event("TAKE_DAMAGE"); s.click("neck"); s.complete()
+        s = start_logged(); s.event("TAKE_DAMAGE"); s.click("neck"); s.complete()
         assert(#s.requests == 2 and not s.diagnostic:find("prompt"))
         s.move("town"); s.click("gear"); s.complete(); assert(#s.requests == 28)
 
-        s = start(); s.option("confirm_always"); s.option("close")
+        s = start_logged(); s.option("confirm_always"); s.option("close")
         s.click("gear"); deny(s); s.result("鎧で取消")
         assert(select(2, s.diagnostic:gsub("event=prompt", "")) == 1)
         s.advance(11, true); assert(#s.requests == 27 and not s.log)
-        s = start(); s.battle = 1; s.click("gear"); s.click("gear")
+        s = start_logged(); s.battle = 1; s.click("gear"); s.click("gear")
         s.tick(27); s.battle = 0; s.reject = ""; s.tick(0.3)
         s.event("NOTICE_Dm_!", 3, lock); s.tick(); s.result("鎧で取消")
         s.advance(3); s.result("30秒"); s.advance(15)
         assert(#s.requests == 1 and s.diagnostic:find("reason=combat_limit"))
-        s = start(); s.option("confirm_combat"); s.option("close")
+        s = start_logged(); s.option("confirm_combat"); s.option("close")
         s.reject = ""; s.click("gear"); display(s, english); s.tick()
         s.result("鎧で取消")
         assert(s.diagnostic:find("source=notice") and not s.diagnostic:find("event=prompt"))
@@ -1026,7 +1101,7 @@ return function(source, names, json, client, lock_samples)
         s.advance(32, true); assert(#s.requests == 2 and s.diagnostic:find("reason=locked"))
 
         for _, reason in ipairs({"expired", "user", "zone", "line", "changed", "busy", "wait", "conflict"}) do
-            s = start(); deny(s)
+            s = start_logged(); deny(s)
             if reason ~= "expired" then s.click("gear") end
             if reason == "user" then s.click("gear")
             elseif reason == "zone" then s.move("field")
@@ -1040,14 +1115,14 @@ return function(source, names, json, client, lock_samples)
             assert(s.bar.children.gearRim.tone == "FFC5A269")
         end
         -- A stale notice, unrelated countdown or timeout never authorizes another removal.
-        s = start(); display(s, lock); s.reject = ""; s.click("gear")
+        s = start_logged(); display(s, lock); s.reject = ""; s.click("gear")
         s.event("NOTICE_Dm_!", 2, "8 seconds in battle")
         s.event("NOTICE_Dm_!", 2, "戦闘中です。8秒後に移動できます。")
         s.advance(4); s.event("NOTICE_Dm_!", 3, lock); s.advance(16, true)
         assert(#s.requests == 1 and not s.diagnostic:find("equip_lock") and s.diagnostic:find("reason=timeout"))
         assert(s.diagnostic:find("notice_event=NOTICE_Dm_! notice_frame=notice") and not s.diagnostic:find("アイテム"))
         for _, late in ipairs({true, false}) do
-            s = start(); s.click("gear"); s.event("NOTICE_Dm_!", 3, lock)
+            s = start_logged(); s.click("gear"); s.event("NOTICE_Dm_!", 3, lock)
             if late then s.tick(); s.click("gear"); s.tick(1) end
             s.ack(); s.advance(0.4)
             check_active(s, "gear", true)
@@ -1165,7 +1240,7 @@ return function(source, names, json, client, lock_samples)
         end
     end
     for _, country in ipairs({"Japanese", "English"}) do
-        local s = start()
+        local s = start_logged()
         s.country, s.width, s.height = country, 640, 480
         s = start(s)
         local p = s.panel()
@@ -1519,7 +1594,7 @@ return function(source, names, json, client, lock_samples)
         assert(c.registered.text:find("Regular") and not s.log and not next(s.disk))
     end
     do
-        local s = start()
+        local s = start_logged()
         local c = s.panel().children
         assert(s.sound == 0 and c.soundState.text:find("OFF"))
         assert(c.soundTrack.checked == 0 and c.soundTrack.hit == 0 and c.soundTrack.skin == "skillability_trait_switch")
@@ -1733,7 +1808,7 @@ return function(source, names, json, client, lock_samples)
     end
     do
         -- A display failure while a request is in flight must not cancel it.
-        local s = start()
+        local s = start_logged()
         s.battle = 1; s.click("gear"); s.battle = 0
         s.click("neck"); assert(s.pending)
         s.destroy("vakarineswitch_notice")
@@ -1881,7 +1956,7 @@ return function(source, names, json, client, lock_samples)
     end
     do
         -- Log isolated display errors without dropping a gear transaction.
-        local s = start()
+        local s = start_logged()
         local stat = s.env.info.GetStat
         s.env.info.GetStat = function() error("Stat not ready") end
         for _ = 1, 4 do s.tick(0.25) end
@@ -1899,7 +1974,7 @@ return function(source, names, json, client, lock_samples)
         assert(#s.requests == 2 and s.worn.NECK.id == A and s.log:find("Buff not ready", 1, true))
     end
     do
-        local s = start()
+        local s = start_logged()
         s.env.debug = false
         s.env.GetClass = function() error("Map lookup failed") end
         s.event("ZONE_ENTER_COMPLETE")
@@ -1910,7 +1985,7 @@ return function(source, names, json, client, lock_samples)
         assert(s.printed:find("event=GAME_START", 1, true) and not s.pending)
     end
     do
-        local s = start()
+        local s = start_logged()
         s.click("neck")
         s.env.ITEM_EQUIP = function() error("Equip failed " .. A) end
         s.ack()
@@ -2072,8 +2147,8 @@ return function(source, names, json, client, lock_samples)
         s.result(automatic and "アニマス再装着" or "装備着脱完了")
     end
     -- The off-hand can disappear later or reach the bag after the slot clears.
-    local function at_second_set()
-        local s = start()
+    local function at_second_set(s)
+        s = s or start()
         s.click("gear"); s.until_request("RH_SUB", "")
         assert(#s.requests == 10)
         return s
@@ -2083,7 +2158,7 @@ return function(source, names, json, client, lock_samples)
     for _, country in ipairs({"Japanese", "English"}) do
         for _, size in ipairs({100, 115, 130}) do
             for _, late in ipairs({false, true}) do
-                local s = start()
+                local s = start_logged()
                 local jp = country == "Japanese"
                 s.country = country
                 s.init(); s.resize(size); s.option("close")
@@ -2132,7 +2207,7 @@ return function(source, names, json, client, lock_samples)
         end
     end
     do
-        local s = at_second_set()
+        local s = at_second_set(start_logged())
         s.pending = nil
         s.env.world = {GetActor = function() return {IsBattleState = function() return 1 end} end}
         s.tick(); s.result("装着再開待ち　取消不可")
@@ -2342,7 +2417,7 @@ return function(source, names, json, client, lock_samples)
     s.move("weekly"); s.complete()
     assert(#s.requests == 26 and s.requests[25].id == N and s.requests[26].id == A)
     s.click("neckAuto"); s.move("town"); assert(not s.pending)
-    s = start(); s.battle = 1; s.click("gear"); s.result("戦闘解除後")
+    s = start_logged(); s.battle = 1; s.click("gear"); s.result("戦闘解除後")
     s.tick(3.1); assert(s.frames.vakarineswitch_notice.visible == 0)
     s.click("neckAuto"); s.move("raid"); s.battle = 0; s.tick(15); assert(#s.requests == 0)
     s.click("neck"); s.pending = nil; s.tick(3.2); s.result("確認できません")
