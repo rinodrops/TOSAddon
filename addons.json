@@ -48,5 +48,15 @@
     "unicode": "💧",
     "description": "SS を押してスイッチを開きます。歯車または SS の右クリックで表示サイズを選べます。NPC は文字を高速表示し、通常の台詞を自動で送ります。選択と決定は手動です。初回は両方 OFF。スイッチとパネルの位置・開閉状態は全キャラクターで共有されます。BOOK を ON にすると再起動後もカードブック使用時の確認が省略されます。前提アドオンはありません。旧 FastRead は外してください。確認を残すには New Nexus Addons の No Check も無効にしてください。<br><br>Click SS to open the switches. Click the gear or right-click SS to choose a UI size. NPC reveals text quickly and advances ordinary dialogue. Choices and confirmations remain manual. Both switches default to OFF. All characters share the switches, panel position and open or collapsed state. BOOK stays ON across restarts if enabled and skips the card book prompt. No dependencies. Remove FastRead and disable No Check in New Nexus Addons if you want card book prompts.",
     "tags": ["skipswitch", "dialogue", "npc", "cardbook", "rinodrops"]
+  },
+  {
+    "name": "VakarineSwitch",
+    "file": "vakarineswitch",
+    "extension": "ipf",
+    "fileVersion": "v1.0.21",
+    "releaseTag": "vakarineswitch-v1.0.21",
+    "unicode": "💧",
+    "description": "復讐向けの全身着脱、アニマスの付け替え、HP ポーションの継続回復解除を個別に操作します。3つのスイッチはキャラクターごとに初期 OFF。鎧の手動操作ではネックレスが対象なら装着可能なアニマスを優先します。戦闘中は初期設定で鎧を2回押すと、解除後に実行します。New Nexus Addons の Vakarine Equip 本体と Auto Keeper の重複機能を無効にし、旧 Vakarine Helper を外してください。<br><br>Re-equip gear, refresh Animus and cancel HP potion regeneration independently. All three switches start off per character. Manual swaps favor Animus when the necklace slot is included. By default, click armor twice in combat to re-equip once combat ends. Disable Vakarine Equip in New Nexus Addons and overlapping Auto Keeper features. Remove Vakarine Helper.",
+    "tags": ["vakarineswitch", "vakarine", "revenge", "animus", "rinodrops"]
   }
 ]
