@@ -213,6 +213,17 @@ New Nexus があれば Indun Panel、Dungeon RP Charger、Quickslot Operate、Se
 
 実機では、各サイズのスイッチの状態、文字の見切れとクリック範囲、クエスト開始・完了、PT メンバーの移動・離脱、レリックの有無、分離バフの背景復元、ズーム変更後のマップ移動、キャラクターごとのオートキャスト、街への再入場時の商店ボタン、パッド時の復活窓と Indun Panel の設定維持を確認します。模擬試験で照合する座標と、実際のスキンの描画やマウス操作は区別して記録します。
 
+## HUD Tuner
+
+```powershell
+node addons/hudtuner/tests/test.cjs
+node addons/hudtuner/tests/test.cjs "C:\Program Files (x86)\Steam\steamapps\common\Tree of Savior (Japanese Ver.)"
+```
+
+[試用版の操作](../addons/hudtuner/README.md)。配布 IPF から Lua を読み、選択、重なり、直近300秒の境界、非表示中の編集、再生成、表示条件、復元、公式 HUD 編集中の停止を日本語と英語の模擬画面で確認します。第1引数を指定すると、標準 HUD、詠唱バー、画面通知の定義と AC-Util の登録処理も確認します。
+
+検出補助の名前は、418936 までの日本語版クライアントの addon.ipf にある XML からコメントを除き、uiframe の name を重複なく抽出したものです。フレーム定義を追加する際も、新しい対象を選択する条件にこの表への登録を要求しないでください。ゲームデータ本体は同梱しません。
+
 ## アドオンを追加するとき
 
 1. 原作をおおむねそのまま移植する場合は `Mini Addons RD` と `mini_addons_rd` のように、表示名と識別子に接尾辞を付けます。独自開発は `SkipSwitch` と `skipswitch` のように両方を省きます。ObjectFinder は旧 CloverFinder RD の更新経路を保つため、例外として識別子 `cloverfinder_rd` を維持します。改称後も原作の配布条件を確認し、出典を記載します。識別子は英小文字で始め、英小文字・数字・アンダースコアだけを使います。`unicode` は共通で 💧 です。
