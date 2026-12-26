@@ -5,7 +5,8 @@
 -- Modified by rinodrops on 2026-12-26: optional general map markers and scan timing diagnostics.
 -- Modified by rinodrops on 2026-12-26: filter followers, inspect nearby classes and handle opaque base objects.
 -- Modified by rinodrops on 2026-12-26: recognize numbered doll variants on both maps.
-local NAME, VERSION = "ObjectFinder RD", "v1.9.3"
+-- Modified by rinodrops on 2026-12-26: exact display name search and map highlights.
+local NAME, VERSION = "ObjectFinder RD", "v1.9.4"
 local ID = "cloverfinder_rd"
 local SETTINGS, LEGACY = "../addons/cloverfinder_rd/setting.json", "../addons/cloverfinder/setting.json"
 local INTERVAL, RADIUS, MAP_RADIUS = 0.25, 200, 700
@@ -40,6 +41,10 @@ local styles = {
 }
 local general = {}
 local followers = {active = {}}
+-- The active search lives only in memory. The edit control owns the unsubmitted text.
+local query
+local page, previous_page = "special", "special"
+local highlight = "FF49FFEC"
 
 local function general_enabled()
   for _, key in ipairs(categories) do
@@ -241,7 +246,7 @@ end
 
 local function drop_pin(frame, prefix)
   if not frame then return end
-  for _, suffix in ipairs({"edge", "fill", "icon"}) do
+  for _, suffix in ipairs({"edge", "fill", "icon", "match"}) do
     local name = prefix .. suffix
     if frame:GetChild(name) then frame:RemoveChild(name) end
   end
@@ -284,6 +289,25 @@ local function project(view, handle, size)
   end
 end
 
+-- Share the translated hover name between both maps. Never compare internal class names.
+local function display_name(entry)
+  if entry.demo then return "TEST" end
+  if entry.display then return entry.display end
+  local name = entry.title
+  if not entry.category then
+    local monster = GetClassByType("Monster", entry.class_id)
+    name = monster and monster.Name
+  end
+  if type(name) ~= "string" or name == "" or name == "None" then return end
+  if dictionary and dictionary.ReplaceDicIDInCompStr then
+    name = dictionary.ReplaceDicIDInCompStr(name)
+  end
+  if type(name) == "string" and name ~= "" then
+    entry.display = name
+    return name
+  end
+end
+
 local function draw_pin(view, pins, handle, entry)
   local frame, kind = view.frame, entry.kind
   local key = entry.category
@@ -294,18 +318,30 @@ local function draw_pin(view, pins, handle, entry)
   local prefix = "ofrd_pin_" .. (entry.demo and "test" or handle) .. "_"
   local pin = pins[prefix]
   local icon = key and kind.icon or kind[2]
+  local matched = false
+  if query and not entry.demo then
+    local ok, name = pcall(display_name, entry)
+    matched = ok and name == query
+  end
   local pulse = key and settings["blink_" .. key] and view.dim
   local color = pulse and "FF464F5A" or kind.color or kind[7]
-  if not pin or pin.kind ~= kind or not frame:GetChild(prefix .. "edge")
+  -- Keep the original marker centered and clickable map space unchanged, even at the edge.
+  local pad = matched and math.min(3, x, y, view.width-x-size, view.height-y-size) or 0
+  if not pin or pin.kind ~= kind or pin.matched ~= matched or pin.pad ~= pad
+      or (pad > 0 and not frame:GetChild(prefix .. "match")) or not frame:GetChild(prefix .. "edge")
       or not frame:GetChild(prefix .. "fill") or (icon and not frame:GetChild(prefix .. "icon")) then
     if pin then drop_pin(frame, prefix) end
-    pin = {kind = kind}
+    pin = {kind = kind, matched = matched, pad = pad}
     pins[prefix] = pin
-    picture(frame, prefix .. "edge", "fullwhite", x, y, size, size, "FF14181E")
+    if pad > 0 then
+      picture(frame, prefix .. "match", "fullwhite", x-pad, y-pad, size+2*pad, size+2*pad, highlight)
+    end
+    picture(frame, prefix .. "edge", "fullwhite", x, y, size, size, matched and pad == 0 and highlight or "FF14181E")
     picture(frame, prefix .. "fill", "fullwhite", x+1, y+1, size-2, size-2, color)
     if icon then picture(frame, prefix .. "icon", icon, x+3, y+3, size-6, size-6) end
   else
     if x ~= pin.x or y ~= pin.y then
+      if pad > 0 then frame:GetChild(prefix .. "match"):SetOffset(x-pad, y-pad) end
       frame:GetChild(prefix .. "edge"):SetOffset(x, y)
       frame:GetChild(prefix .. "fill"):SetOffset(x+1, y+1)
       if icon then frame:GetChild(prefix .. "icon"):SetOffset(x+3, y+3) end
@@ -314,23 +350,15 @@ local function draw_pin(view, pins, handle, entry)
   end
   pin.x, pin.y, pin.seen, pin.color = x, y, true, color
   if view.mx and math.abs(view.mx - x - size/2) <= size/2 and math.abs(view.my - y - size/2) <= size/2 then
-    view.hover = entry
+    if matched or not view.hover_match then view.hover, view.hover_match = entry, matched end
   end
 end
 
 local function hint_text(entry)
   local key = entry.category
   local kind = key and entry.kind.label[lang()-3] or entry.kind[lang()]
-  local name = entry.title
-  if entry.demo then name = "TEST"
-  elseif not key then
-    local monster = GetClassByType("Monster", entry.class_id)
-    name = monster and monster.Name
-  end
-  if name and dictionary and dictionary.ReplaceDicIDInCompStr then
-    name = dictionary.ReplaceDicIDInCompStr(name)
-  end
-  return "{ol}{b}{s15}{#FFE198}" .. kind .. "  {#FFFFFF}" .. (name or "")
+  local ok, name = pcall(display_name, entry)
+  return "{ol}{b}{s15}{#FFE198}" .. kind .. "  {#FFFFFF}" .. (ok and name or "")
 end
 
 local function cursor(view)
@@ -338,7 +366,7 @@ local function cursor(view)
   view.my = ui.GetCursorPosY() * ui.GetClientInitialHeight() / ui.GetSceneHeight() - view.frame:GetGlobalY()
 end
 
-local function render(name, view)
+local function render(name, view, results, counted)
   if not view then clear_map(name) return 0 end
   local frame, pins = view.frame, drawn[name]
   for _, pin in pairs(pins) do pin.seen = false end
@@ -362,8 +390,17 @@ local function render(name, view)
     if not ok then report_error(err) end
   end
   local count = 0
+  if results then results[name] = 0 end
   for prefix, pin in pairs(pins) do
-    if pin.seen then count = count + 1
+    if pin.seen then
+      count = count + 1
+      if results and pin.matched then
+        results[name] = results[name] + 1
+        if not counted[prefix] then
+          results.total = results.total + 1
+          counted[prefix] = true
+        end
+      end
     else
       drop_pin(frame, prefix)
       pins[prefix] = nil
@@ -392,7 +429,7 @@ local function clear_tracking()
     clear_map(name)
     stats[name] = 0
   end
-  stats.nearby, stats.wide_count = 0, 0
+  stats.nearby, stats.wide_count, stats.matches = 0, 0, nil
 end
 
 function CLOVERFINDER_RD_RESET()
@@ -705,20 +742,30 @@ local function allowed()
   return (pvp == false or pvp == 0) and (colony == false or colony == 0)
 end
 
-local function get_views()
-  if general_enabled() or (preview and preview.demo) then return map_view("minimap"), map_view("map") end
+local function has_categories()
+  if general_enabled() then return true end
   for _, key in ipairs(order) do
-    if settings["map_" .. key] then return map_view("minimap"), map_view("map") end
+    if settings["map_" .. key] then return true end
+  end
+  return false
+end
+
+local function get_views()
+  if has_categories() or (preview and preview.demo) then
+    return map_view("minimap"), map_view("map")
   end
 end
 
 local function update_views(mini, area)
+  local results, counted
+  if query then results, counted = {total = 0}, {} end
   for name in pairs(destinations) do
     local view = mini
     if name == "map" then view = area end
-    local ok, count = pcall(render, name, view)
+    local ok, count = pcall(render, name, view, results, counted)
     if ok then stats[name] = count else report_error(count) end
   end
+  stats.matches = results
 end
 
 local function scan(now, scheduled)
@@ -783,6 +830,7 @@ local function deadline(now, due, interval)
   return due + interval
 end
 
+local refresh_search
 local function update(timer)
   if not settings or (not settings.Enabled and not preview) then return 1 end
   local now = imcTime.GetAppTime()
@@ -793,6 +841,10 @@ local function update(timer)
   local ok, err = pcall(scan, now, next_time - INTERVAL)
   next_scan = next_time
   if not ok then report_error(err) end
+  if page == "search" then
+    local refreshed, reason = pcall(refresh_search)
+    if not refreshed then report_error(reason) end
+  end
   if not timer then stats.fallback = stats.fallback + 1 end
   stats.ms = (scan_clock() - start) * 1000
   stats.peak = math.max(stats.peak, stats.ms)
@@ -876,6 +928,11 @@ local function status(details)
       stats.wide, stats.wide_count, stats.wide_errors, stats.minimap, stats.map, stats.ms, stats.peak))
     say(string.format("Timer ticks %d | FPS scans %d | near %s Hz | wide %s Hz", stats.ticks, stats.fallback,
       frequency(stats.scans, stats.first, stats.last), frequency(stats.wide, stats.firstWide, stats.lastWide)))
+    local matches = stats.matches
+    if matches then
+      say(string.format("Matches %d | mini %s / area %s", matches.total,
+        tostring(matches.minimap or "-"), tostring(matches.map or "-")))
+    end
     if general_enabled() then
       local counts, parts = {}, {}
       for handle, entry in pairs(general) do
@@ -910,7 +967,21 @@ local words = {
   blink = {"Blink", "点滅", "깜박임"},
   target_note = {"Map only. No sound or party chat.", "地図にだけ表示し、通知はしません", "지도에만 표시합니다. 알림 없음"},
   special = {"Special monsters", "特殊モンスター", "특수 몬스터"},
-  output = {"Display & alerts", "表示・通知", "표시 및 알림"},
+  output = {"Display", "表示", "표시"},
+  alerts = {"Alerts", "通知", "알림"},
+  search = {"Search", "検索", "검색"},
+  clear = {"Clear", "解除", "해제"},
+  search_title = {"Display name (exact match)", "表示名で検索（完全一致）", "표시 이름 검색 (정확히 일치)"},
+  search_note = {"Searches enabled map categories only.", "地図表示が ON の種類だけを検索します", "지도 표시가 켜진 종류만 검색합니다"},
+  idle = {"Enter a name to highlight matches", "名前を入力して検索してください", "이름을 입력하고 검색하세요"},
+  pending = {"Press Enter to apply changes", "Enter で検索を更新します", "Enter 키로 검색을 갱신하세요"},
+  waiting = {"Updating…", "更新中…", "갱신 중…"},
+  hidden = {"Closed", "非表示", "닫힘"},
+  no_types = {"Enable a map category first", "検索する種類の地図表示を ON にしてください", "먼저 탐지 대상의 지도 표시를 켜세요"},
+  paused = {"Detection paused", "検出休止中", "탐지 일시 중지"},
+  no_view = {"Open an enabled map", "表示先の地図を開いてください", "활성화된 지도를 여세요"},
+  matches = {"Matches on either map  %d", "地図上の一致数　%d 件", "지도에서 일치하는 대상  %d개"},
+  on_map = {"%d found", "%d 件", "%d개"},
   common = {"General settings", "共通設定", "공통 설정"},
   back = {"Back", "戻る", "뒤로"},
   close = {"Close", "閉じる", "닫기"},
@@ -939,7 +1010,6 @@ local function tr(key) return words[key][lang()-3] end
 local function px(n) return math.floor(n * settings.Size / 100 + 0.5) end
 local function font(n, tone) return "{ol}{b}{s" .. px(n) .. "}{#" .. (tone or "FFFFFF") .. "}" end
 local gold, muted = "FFE198", "CCD4DB"
-local page, previous_page = "special", "special"
 local function label(f, id, x, y, w, h, value, align)
   local c = control(f, "richtext", id, px(x), px(y), px(w), px(h))
   c:EnableHitTest(0)
@@ -1006,13 +1076,100 @@ local function targets_page(f)
 end
 
 local function output_page(f)
-  for i, key in ipairs({"Minimap","AreaMap","Overhead","Sound","UsePartyChat"}) do
-    local y = 82 + (i-1)*31
+  local keys = page == "output" and {"Minimap","AreaMap","Overhead"} or {"Sound","UsePartyChat"}
+  for i, key in ipairs(keys) do
+    local y = 86 + (i-1)*36
     label(f, "out_" .. key, 18, y, 284, 24, font(14) .. tr(key))
     toggle(f, i, key, 305, y)
   end
-  action(f, "test", "test", 16, 244, 206, font(13) .. tr("test"), "test_gray_button")
-  label(f, "private", 231, 244, 154, 25, font(12, muted) .. tr("personal"))
+  if page == "alerts" then
+    action(f, "test", "test", 16, 178, 206, font(13) .. tr("test"), "test_gray_button")
+    label(f, "private", 231, 178, 154, 25, font(12, muted) .. tr("personal"))
+  end
+end
+
+local function search_input(f)
+  local edit = f:GetChild("query")
+  if edit then AUTO_CAST(edit) end
+  return edit
+end
+
+local function trim(text)
+  -- Lua's %s excludes ideographic spaces. Keep both kinds of space inside the name.
+  local value = (text or ""):match("^%s*(.-)%s*$")
+  while value:find("^　") or value:find("　$") do
+    value = value:gsub("^　", ""):gsub("　$", ""):match("^%s*(.-)%s*$")
+  end
+  return value
+end
+
+local function search_status(f)
+  local results = stats.matches
+  local state
+  if not settings.Enabled then state = "stopped"
+  elseif paused then state = "paused"
+  elseif not settings.Minimap and not settings.AreaMap then state = "both_off"
+  elseif not has_categories() then state = "no_types"
+  elseif trim(search_input(f):GetText()) ~= (query or "") then state = "pending"
+  elseif not query then state = "idle"
+  elseif not results then state = "waiting"
+  elseif not results.minimap and not results.map then state = "no_view" end
+  local summary = state and tr(state) or string.format(tr("matches"), results.total)
+  local function set(id, text)
+    local c = f:GetChild(id)
+    AUTO_CAST(c)
+    if c:GetText() ~= text then c:SetText(text) end
+  end
+  set("summary", font(14, state and muted or highlight:sub(3)) .. summary)
+  for name, key in pairs(destinations) do
+    local text = ""
+    if settings[key] and results and (not state or state == "no_view") then
+      text = results[name] and string.format(tr("on_map"), results[name]) or tr("hidden")
+    end
+    set("count_" .. name, font(13, muted) .. text)
+  end
+end
+
+-- Update only the result labels. Rebuilding the panel would interrupt typing and IME input.
+refresh_search = function()
+  local f = ui.GetFrame(ID)
+  if f and f:IsVisible() == 1 then search_status(f) end
+end
+
+local function search_page(f)
+  label(f, "search_title", 16, 77, 366, 23, font(13, muted) .. tr("search_title"))
+  picture(f, "search_edge", "fullwhite", px(16), px(104), px(220), px(27), "FF80989F")
+  picture(f, "search_bg", "fullwhite", px(16)+1, px(104)+1, px(220)-2, px(27)-2, "FF0D171B")
+  local fresh = not f:GetChild("query")
+  local edit = control(f, "edit", "query", px(21), px(105), px(210), px(25))
+  edit:SetSkinName("None")
+  edit:SetFontName("white_" .. px(14) .. "_ol")
+  edit:SetTextAlign("left", "center")
+  edit:SetMaxLen(128)
+  edit:SetEventScript(ui.ENTERKEY, "CLOVERFINDER_RD_SEARCH")
+  if fresh then edit:SetText(query or "") end
+  action(f, "submit", "submit", 242, 105, 70, font(13, gold) .. tr("search"), "test_gray_button")
+  action(f, "clear", "clear", 318, 105, 66, font(13) .. tr("clear"), "test_gray_button")
+  label(f, "summary", 16, 142, 368, 26, "")
+  rule(f, "map_rule", 16, 178, 368)
+  for i, name in ipairs({"minimap", "map"}) do
+    local key, y = destinations[name], 191 + (i-1)*36
+    label(f, "out_" .. key, 18, y, 182, 24, font(14) .. tr(key))
+    label(f, "count_" .. name, 204, y, 84, 24, "", "right")
+    toggle(f, i, key, 305, y)
+  end
+  search_status(f)
+end
+
+function CLOVERFINDER_RD_SEARCH()
+  local f = ui.GetFrame(ID)
+  if not f or page ~= "search" or f:IsVisible() ~= 1 then return end
+  local edit = search_input(f)
+  local text = trim(edit:GetText())
+  query, stats.matches = text ~= "" and text or nil, nil
+  edit:SetText(text)
+  edit:ReleaseFocus()
+  search_status(f)
 end
 
 local function common_page(f)
@@ -1054,8 +1211,8 @@ local function draw(f, center)
   if common then common_page(f)
   else
     local left = 12
-    for i, tab in ipairs({"special","targets","output"}) do
-      local width = ({144, 102, 130})[i]
+    for i, tab in ipairs({"output","targets","special","alerts","search"}) do
+      local width = ({65, 70, 124, 56, 61})[i]
       action(f, "tab_" .. tab, tab, left, 41, width, "")
       label(f, "caption_" .. tab, left, 41, width, 25, font(13, page == tab and gold or muted) .. tr(tab), "center")
       if page == tab then rule(f, "underline", left+8, 68, width-16, true) end
@@ -1063,12 +1220,14 @@ local function draw(f, center)
     end
     if page == "special" then special_page(f)
     elseif page == "targets" then targets_page(f)
+    elseif page == "search" then search_page(f)
     else output_page(f) end
   end
   rule(f, "foot", 12, 281, 376)
-  local note = read_only and "error" or not settings.Enabled and "stopped"
-      or (not settings.AreaMap and not settings.Minimap) and "both_off" or page == "targets" and "target_note" or "note"
-  label(f, "note", 16, 284, 275, 25, font(12, (note == "note" or note == "target_note") and muted or "FFCE87") .. tr(note))
+  local warning = read_only and "error" or not settings.Enabled and "stopped"
+      or (not settings.AreaMap and not settings.Minimap) and "both_off"
+  local note = warning or page == "targets" and "target_note" or page == "search" and "search_note" or "note"
+  label(f, "note", 16, 284, 275, 25, font(12, warning and "FFCE87" or muted) .. tr(note))
   label(f, "slash", 293, 284, 90, 25, font(12, gold) .. "/finder", "right")
 end
 
@@ -1093,11 +1252,18 @@ local function change(key, value)
   end
   local was_enabled = settings.Enabled
   if save(candidate) then
+    if key == "reset" then
+      query = nil
+      local f = ui.GetFrame(ID)
+      local edit = f and search_input(f)
+      if edit then edit:SetText("") end
+    end
     if key == "reset" or was_enabled ~= settings.Enabled then
       CLOVERFINDER_RD_RESET()
       quiet = settings.Enabled
     else
       if key:match("^map_") then next_wide = 0 end
+      if key:match("^map_") or key == "Minimap" or key == "AreaMap" then stats.matches = nil end
       for _, entry in pairs(tracked) do
         if entry.kind and (not settings.Overhead or not settings["alert_" .. order[entry.kind[1]]]) then
           remove_marker(entry)
@@ -1115,10 +1281,16 @@ end
 function CLOVERFINDER_RD_ACTION(parent, ctrl, key)
   local f = ui.GetFrame(ID)
   if not settings or not f then return end
+  if page == "search" then
+    local edit = search_input(f)
+    if key == "clear" then edit:SetText("") end
+    if key == "clear" or key == "submit" then return CLOVERFINDER_RD_SEARCH() end
+    edit:ReleaseFocus()
+  end
   if key == "close" then return f:ShowWindow(0) end
   if key == "test" then return test_marker(true) end
   if key == "center" then return draw(f, true) end
-  if key == "special" or key == "output" or key == "targets" then page = key
+  if key == "special" or key == "output" or key == "targets" or key == "alerts" or key == "search" then page = key
   elseif key == "gear" then
     if page == "common" then page = previous_page
     else previous_page, page = page, "common" end

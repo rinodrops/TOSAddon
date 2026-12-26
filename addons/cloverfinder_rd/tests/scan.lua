@@ -257,8 +257,14 @@ return function(source, helpers, switches, codec)
   function C:EnableHitTest(v) self.hit=v end
   function C:SetImage(v) self.img=v end
   function C:SetText(v) self.caption=v end
+  function C:GetText() return self.caption end
+  function C:ReleaseFocus() self.focused=false end
+  function C:SetMaxLen(n) self.limit=n end
+  function C:SetFontName(name) self.font=name end
   function C:SetCheck(v) self.checked=v end
-  function C:SetEventScript(_,v) self.callback=v end
+  function C:SetEventScript(event,v)
+    if event==env.ui.ENTERKEY then self.enter=v else self.callback=v end
+  end
   function C:SetEventScriptArgString(_,v) self.arg=v end
   function C:SetColorTone(value) self.color=value end
   C.SetEnableStretch=noop C.SetTextTooltip=noop C.SetSkinName=noop
@@ -277,6 +283,7 @@ return function(source, helpers, switches, codec)
     return self.by_name[name]
   end
   local panel=widget("cloverfinder_rd",0,0,460,363)
+  env.ui.ENTERKEY,env.ui.LBUTTONUP=1,2
   frames.cloverfinder_rd=panel
   for _,name in ipairs(switches) do
     local scale=tonumber(name:match("sw_(%d+)"))
@@ -307,9 +314,10 @@ return function(source, helpers, switches, codec)
   for i=1,12 do assert(panel:GetChild("sw_115_"..i).checked==1) end
   click("tab_targets")
   for i=1,14 do assert(panel:GetChild("sw_115_"..i).checked==0) end
+  click("tab_alerts")
+  assert(panel:GetChild("sw_115_1").checked==1 and panel:GetChild("sw_115_2").checked==0)
   click("tab_output")
   assert(panel:GetChild("sw_115_1").checked==1 and panel:GetChild("sw_115_2").checked==1)
-  assert(panel:GetChild("sw_115_5").checked==0)
   click("gear")
   click("larger")
   assert(files[target..".v1.bak"]==old and saved().Unknown=="preserved")
@@ -323,6 +331,12 @@ return function(source, helpers, switches, codec)
       check_panel()
       click("tab_targets")
       check_panel()
+      click("tab_alerts")
+      check_panel()
+      click("tab_search")
+      check_panel()
+      assert(panel:GetChild("query").enter=="CLOVERFINDER_RD_SEARCH")
+      assert(panel:GetChild("query").x+panel:GetChild("query").w<panel:GetChild("submit").x)
       click("tab_output")
       check_panel()
       click("gear")
@@ -898,5 +912,190 @@ return function(source, helpers, switches, codec)
   slash({"off"})
   assert(inspect_report():find("unavailable") and prior_broad==broad)
   print("PASS opaque base userdata, doll and Kupole filtering, class inspection, privacy and restrictions")
+  -- Search operates on visible pins only and must never feed the nearby alert pipeline.
+  group,objects,far={},{},{}
+  slash({"reset"})
+  action("map_monster")
+  action("map_npc")
+  action("map_item")
+  action("map_player")
+  action("blink_monster")
+  slash({"party","on"})
+  local names={Onion="ポポリオン",Coin="傭兵団のコイン",Target="ポポリオン"}
+  env.dictionary.ReplaceDicIDInCompStr=function(s)
+    if s=="Broken" then error("Missing translation") end
+    return names[s] or s
+  end
+  entity(501,"Monster","Popolion_Blue").Name="Onion"
+  entity(502,"Monster","Popolion_Red").Name="赤いポポリオン"
+  entity(503,"NPC","Board1").Name="掲示板　A"
+  entity(504,nil,"Coin").ItemType="Material"
+  props[504].Name="Coin"
+  actors[504]=nil
+  entity(505,"Monster","Popolion_Gold").Name="Onion"
+  buffs[505]={{buffID=5028,arg2=1}}
+  entity(506,"PC","PC")
+  pc[506],targets[506].name=1,"Player_01"
+  entity(507,"NPC","none").Name="Broken"
+  entity(508,"NPC","Kupole_Sky").Name="Onion"
+  objects={505}
+  events.GAME_START()
+  tick(4)
+  assert(pin(mini,501) and pin(area,505) and marker(505) and not pin(area,508))
+  local function ring(map,id) return map:GetChild("ofrd_pin_"..id.."_match") end
+  local function results(total,small,large)
+    local summary=panel:GetChild("summary").caption
+    assert(summary:find("Matches on either map  "..total,1,true),summary)
+    for id,n in pairs({count_minimap=small,count_map=large}) do
+      local txt=panel:GetChild(id).caption
+      assert(txt:find(type(n)=="number" and n.." found" or n,1,true),txt)
+    end
+  end
+  finder({})
+  click("tab_search")
+  local input=panel:GetChild("query")
+  local function search(term,enter)
+    input:SetText(term)
+    input.focused=true
+    if enter then env[input.enter](panel,input) else click("submit") end
+    assert(not input.focused)
+    tick()
+  end
+  messages,start=#party,alerts
+  local disk_before,wide_before,near_before,log_before=files[target],bases,visits,#logs
+  search("　 ポポリオン  ",true)
+  results(2,2,2)
+  for _,map in ipairs({mini,area}) do
+    for _,id in ipairs({501,505}) do
+      local border=assert(ring(map,id))
+      local p=pin(map,id)
+      assert(border.hit==0 and border.w==p.w+6 and border.x==p.x-3 and border.y==p.y-3)
+      assert(border.color=="FF49FFEC")
+    end
+    assert(map:GetChild("ofrd_pin_505_icon").img=="icon_item_jewelrybox")
+    assert(not ring(map,502) and pin(map,502) and pin(map,507))
+  end
+  assert(mini:GetChild("ofrd_hint").caption:find("ポポリオン",1,true))
+  local ring_before=ring(mini,501)
+  tick(3)
+  assert(ring_before==ring(mini,501) and bases==wide_before+2 and visits==near_before+4)
+  input:SetText("掲示板　A")
+  tick()
+  assert(panel:GetChild("summary").caption:find("Press Enter") and ring(mini,501))
+  click("gear")
+  click("gear")
+  click("close")
+  tick()
+  slash({})
+  assert(input:GetText()=="掲示板　A" and ring(area,505))
+  click("submit")
+  tick()
+  results(1,1,1)
+  assert(ring(mini,503) and not ring(area,505) and not ring(mini,501))
+  for _,term in ipairs({"掲示板 A","ポポ","Onion","Popolion_Blue",".*","%","player_01"}) do
+    search(term)
+    results(0,0,0)
+  end
+  search("傭兵団のコイン")
+  assert(ring(area,504) and ring(mini,504))
+  click("clear")
+  tick()
+  assert(input:GetText()=="" and not ring(mini,504) and not ring(area,504) and pin(area,504))
+  search("Player_01")
+  results(1,1,1)
+  targets[506].isHidden=1
+  tick(2)
+  results(0,0,0)
+  assert(not pin(mini,506) and not ring(area,506))
+  search("  　 ",true)
+  assert(input:GetText()=="" and panel:GetChild("summary").caption:find("Enter a name"))
+  assert(files[target]==disk_before and #logs==log_before and #party==messages and alerts==start)
+  print("PASS translated exact names, Enter, clear, pending edits, special types, drops and private searches")
+
+  search("ポポリオン")
+  local get_pos=env.info.GetPositionInMap
+  env.info.GetPositionInMap=function(id,w,h)
+    if id==501 then return {x=0,y=0} end
+    return get_pos(id,w,h)
+  end
+  tick()
+  results(2,1,2)
+  assert(not ring(mini,501) and ring(area,501))
+  area.visible=0
+  tick()
+  results(1,1,"Closed")
+  assert(not ring(area,501))
+  finder({"status"})
+  assert(logs[#logs-1]:find("Matches 1 | mini 1 / area -",1,true))
+  assert(not table.concat(logs,"\n",log_before+1):find("ポポリオン",1,true))
+  -- A pin touching the viewport must keep its original footprint and stay highlighted.
+  env.info.GetPositionInMap=function(id,w,h)
+    if id==501 then return {x=348,y=250} end
+    return get_pos(id,w,h)
+  end
+  tick()
+  results(2,2,"Closed")
+  assert(pin(mini,501).x==0 and pin(mini,501).color=="FF49FFEC" and not ring(mini,501))
+  click("sw_115_1")
+  tick()
+  assert(panel:GetChild("summary").caption:find("Open an enabled map"))
+  click("sw_115_2")
+  area.visible=1
+  wide_before=bases
+  tick(4)
+  assert(bases==wide_before and not ring(mini,505) and not ring(area,505))
+  assert(panel:GetChild("summary").caption:find("Both maps are off"))
+  click("sw_115_2")
+  tick(2)
+  results(2,nil,2)
+  env.info.GetPositionInMap=get_pos
+  click("sw_115_1")
+  tick(2)
+  results(2,2,2)
+  action("map_gold")
+  tick(2)
+  results(1,1,1)
+  assert(not ring(area,505) and not pin(area,505) and marker(505))
+  action("map_monster")
+  tick(2)
+  results(0,0,0)
+  action("map_gold")
+  tick(2)
+  results(1,1,1)
+  assert(#party==messages and alerts==start)
+  for k,v in pairs(saved()) do assert(not tostring(v):find("ポポリオン",1,true) and k~="query") end
+  restricted=true
+  tick()
+  assert(not ring(mini,505) and not ring(area,505) and panel:GetChild("summary").caption:find("paused"))
+  restricted=false
+  group,objects={},{}
+  zone="field2"
+  tick()
+  results(0,0,0)
+  entity(505,"Monster","Popolion_Gold")
+  buffs[505]={{buffID=5028,arg2=1}}
+  tick(3)
+  results(1,1,1)
+  assert(ring(area,505))
+  slash({"off"})
+  assert(not ring(mini,505) and not ring(area,505) and panel:GetChild("summary").caption:find("Detection off"))
+  slash({"reset"})
+  tick(2)
+  assert(input:GetText()=="" and not ring(area,505))
+  for _,key in ipairs(keys) do action("map_"..key) end
+  wide_before=wide_calls
+  search("ポポリオン")
+  tick(3)
+  assert(wide_calls==wide_before and panel:GetChild("summary").caption:find("Enable a map category"))
+  action("map_gold")
+  far={505}
+  tick(2)
+  results(1,1,1)
+  search("TEST")
+  finder({"test"})
+  tick()
+  results(0,0,0)
+  assert(pin(area,"test") and not ring(area,"test"))
+  print("PASS unique counts, clipped markers, map selection, category changes, no new notifications and cleanup")
   print("PASS ObjectFinder RD settings, preview, opt-in chat and recovery", helpers and "client" or "mock")
 end
