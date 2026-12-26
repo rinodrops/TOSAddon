@@ -47,6 +47,10 @@ return stg;
       end,
     }
     local env = {
+      GET_CHILD_RECURSIVELY = function()
+        local function noop() end
+        return { EnableHideUpdate = noop, SetUpdateScript = noop, Start = noop }
+      end,
       io = { open = open },
       GetTpUtil = function()
         return util
