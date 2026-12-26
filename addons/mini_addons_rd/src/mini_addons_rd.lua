@@ -278,6 +278,7 @@ local messages = {
     party_info = {"PT 欄の幅を調整", "Fit party width", "파티 너비 조정"},
     mini_btn = {"インスタンスの小ボタン非表示", "Hide instance buttons", "인던 버튼 숨기기"},
     market_display = {"街で商店ボタンを表示", "Shop buttons in town", "마을 상점 버튼"},
+    shop_size = {"商店アイコンの大きさ", "Shop icon size", "상점 아이콘 크기"},
     cupole_portion = {"クポルポーション欄を隠す", "Hide Kupole potions", "큐폴 포션 숨기기"},
     pet_ring = {"ペットメニューを隠す", "Hide pet menu", "펫 메뉴 숨기기"},
     multiple_item = {"追加報酬券のお知らせ", "Reward ticket alert", "추가 보상권 알림"},
@@ -320,7 +321,7 @@ local messages = {
     same = {"変更はありません", "No changes", "변경 사항 없음"},
     zoom_value = {"入場時ズーム値", "Zoom level", "확대 값"},
     confirm_reset = {"表示位置を初期位置に戻しますか？", "Reset window positions?", "창 위치를 초기화할까요?"},
-    reset_targets = {"Mini RD・デイリー・レイド記録・CH", "Mini RD, quests, raid record and CH", "Mini RD, 일일 퀘스트, 레이드 기록, 채널"},
+    reset_targets = {"設定・商店・デイリー・レイド記録・CH", "Panel, shops, quests, raid record, CH", "설정, 상점, 일일 퀘스트, 레이드 기록, 채널"},
     retry = {"保存失敗。再試行できます", "Save failed. Please retry.", "저장 실패. 다시 시도하세요."},
     invalid = {"設定を読めません。保存を停止中", "Invalid settings. Saving disabled.", "설정 오류. 저장 중지"},
     unsaved = {"保存失敗。このセッションのみ有効", "Save failed. Session only.", "저장 실패. 현재 세션만 적용"},
@@ -349,6 +350,7 @@ local messages = {
     loading = {"起動待ち", "Starting", "시작 중"},
     paused = {"一括停止中", "Paused", "중지됨"},
     drag = {"左端をドラッグして移動", "Drag the left edge to move", "왼쪽 끝을 드래그하여 이동"},
+    close_panel = {"設定を閉じる", "Close settings", "설정 닫기"},
     reset = {"位置を戻す", "Reset position", "위치 초기화"}
 }
 local language = 2
@@ -360,6 +362,11 @@ local function select_language(code)
     language = languages[code] or (country == "Japanese" and 1 or country == "kr" and 3 or 2)
 end
 local scales = {100, 115, 130}
+local shop_sizes = {
+    [44] = {shop_larger = 56},
+    [56] = {shop_smaller = 44, shop_larger = 64},
+    [64] = {shop_smaller = 56}
+}
 local function valid_scale(value)
     for _, percent in ipairs(scales) do
         if percent == value then return true end
@@ -481,7 +488,7 @@ local gauges = {
 
 local function defaults()
     local options = {version = 2, paused = false, zoom = 336, ui_scale = 115, channel_scale = 115,
-        ui_language = "auto", party_ids = ""}
+        shop_size = 56, ui_language = "auto", party_ids = ""}
     options.weekly_boss_reward, options.keep_first, options.reward_week = false, false, "previous"
     options.coin_use, options.coin_scope = false, "new"
     options.bet_enabled, options.bet_first, options.bet_second = false, true, true
@@ -627,6 +634,7 @@ local function load_prefs()
     valid.ui_scale = valid_scale(data.ui_scale) and data.ui_scale or 100
     -- Inherit the old window size once, before either setting can change.
     valid.channel_scale = valid_scale(data.channel_scale) and data.channel_scale or valid.ui_scale
+    if shop_sizes[data.shop_size] then valid.shop_size = data.shop_size end
     for i, key in ipairs(keys) do
         if key == "party_buff" then
             valid.party_buff = data.party_buff == true
@@ -698,7 +706,7 @@ local function load_prefs()
             if key:match("^cast_%d+$") and (v == 0 or v == 1) then valid[key] = v end
         end
     end
-    for _, key in ipairs({"x", "y", "daily_x", "daily_y", "record_x", "record_y", "channel_x", "channel_y"}) do
+    for _, key in ipairs({"x", "y", "shop_x", "shop_y", "daily_x", "daily_y", "record_x", "record_y", "channel_x", "channel_y"}) do
         if data[key] ~= nil then
             if type(data[key]) ~= "number" or data[key] % 1 ~= 0 then return false end
             valid[key] = data[key]
@@ -1678,6 +1686,53 @@ local function shop_menu()
     if menu and menu:GetChild("hudMenuDock") then return menu end
 end
 
+-- AC-Util owns the shared Addons button. A standalone IPF can still open settings.
+local launcher = {}
+do
+    local callback = "MINI_ADDONS_RD_OPEN"
+    local function registered(dock)
+        local entry = ACUTIL_sysmenuAddons and ACUTIL_sysmenuAddons[id]
+        return entry and entry.functionString == callback and dock:GetChild("acutiladdon") ~= nil
+    end
+
+    -- Only correct the stock one-slot shift. ObjectFinder may have fixed it already.
+    local function align_badge(dock, key)
+        local group = dock:GetChild("hudGroup_" .. key)
+        local badge = dock:GetChild("hudNotice_" .. key)
+        if not group or not badge then return end
+        local x, y = group:GetX() + 33, group:GetY() + 2
+        if badge:GetX() ~= x - 50 or badge:GetY() ~= y then return end
+        local origin, margin = group:GetOriginalMargin(), badge:GetOriginalMargin()
+        if group:GetX() == origin.left + 50 and group:GetY() == origin.top
+            and badge:GetX() == margin.left and badge:GetY() == margin.top then
+            badge:SetMargin(x, y, margin.right, margin.bottom)
+        end
+    end
+
+    local function register()
+        local lib = require("acutil")
+        if lib.slashCommand and (not lib.slashCommands or lib.slashCommands["/minird"] ~= MINI_ADDONS_RD_OPEN) then
+            pcall(lib.slashCommand, "/minird", MINI_ADDONS_RD_OPEN)
+        end
+        local menu = shop_menu()
+        if not menu then return false end
+        local dock = menu:GetChild("hudMenuDock")
+        if not registered(dock) then
+            lib.addSysIcon(id, "option_icon", "Mini Addons RD", callback)
+            if not registered(dock) then return false end
+        end
+        for _, key in ipairs({"character", "content", "community"}) do
+            pcall(align_badge, dock, key)
+        end
+        return true
+    end
+
+    function launcher.register()
+        local ok, available = pcall(register)
+        state.menu = ok and available
+    end
+end
+
 local function shops_allowed()
     local prop = session.GetCurrentMapProp()
     local map = prop and GetClassByType("Map", prop.type)
@@ -1687,7 +1742,13 @@ end
 
 local function clear_shops()
     if state.shop_icons then
-        state.shop_icons, state.redraw = nil, true
+        local strip = ui.GetFrame(id .. "_shops")
+        if strip then
+            strip:EnableHitTest(0)
+            strip:EnableHittestFrame(0)
+            strip:ShowWindow(0)
+        end
+        state.shop_icons, state.shop_layout = nil, nil
     end
 end
 
@@ -1696,16 +1757,23 @@ local function modern_shops(menu)
         clear_shops()
         return "wait_shops"
     end
-    if state.shop_icons then return end
-    local icons = {}
-    for i, shop in ipairs(shops) do
-        local c = child(menu, "hudLabel_" .. shop[1])
-        local text = c and c:GetText()
-        local icon = text and text:match("{img%s+([%w_]+)%s+")
-        if not icon or type(_G[shop[2]]) ~= "function" then return "wait_ui" end
-        icons[i] = {icon = icon, tooltip = text}
+    if not state.shop_icons then
+        local icons = {}
+        for i, shop in ipairs(shops) do
+            local c = child(menu, "hudLabel_" .. shop[1])
+            local text = c and c:GetText()
+            local icon = text and text:match("{img%s+([%w_]+)%s+")
+            if not icon or type(_G[shop[2]]) ~= "function" then return "wait_ui" end
+            icons[i] = {icon = icon, tooltip = text}
+            for key, suffix in pairs({over = "_cursoron", down = "_clicked"}) do
+                local image = icon .. suffix
+                local exists = not ui.IsImageExist or ui.IsImageExist(image)
+                if exists and exists ~= 0 then icons[i][key] = image end
+            end
+        end
+        state.shop_icons = icons
     end
-    state.shop_icons, state.redraw = icons, true
+    return launcher.shops()
 end
 
 features.market_display = {
@@ -3155,6 +3223,91 @@ end
 
 local function fixed_label(parent, name, x, y, w, h, size, value, align, scale)
     return fixed_text(rd_control(parent, "richtext", name, x, y, w, h, scale), size, value, align, scale)
+end
+
+-- Leave the stock TP and event column untouched. The HUD uses logical
+-- coordinates, which can be wider than the initial resolution.
+function launcher.bounds()
+    if FRAME_HUD_SCREEN_BOUNDS then
+        local _, w, h = FRAME_HUD_SCREEN_BOUNDS()
+        if w and h and w > 0 and h > 0 then return w, h end
+    end
+    return ui.GetClientInitialWidth(), ui.GetClientInitialHeight()
+end
+
+function launcher.place(strip, w, h, x, y)
+    strip:SetPos(clamp(x, w - strip:GetWidth()), clamp(y, h - strip:GetHeight()))
+    state.shop_x, state.shop_y = strip:GetX(), strip:GetY()
+end
+
+function MINI_ADDONS_RD_SHOP_FACE(_, picture, face)
+    local index = tonumber(picture:GetName():match("^shop_(%d+)$"))
+    local entry = state.shop_icons and state.shop_icons[index]
+    if not entry or not state.active or state.left_map then return end
+    AUTO_CAST(picture)
+    local side = prefs.shop_size
+    local y = (index - 1) * (side + 8)
+    picture:SetImage(entry[face] or entry.icon)
+    -- Loading a texture can restore its original dimensions and offset.
+    picture:SetGravity(ui.LEFT, ui.TOP)
+    picture:Resize(side, side)
+    picture:SetMargin(14, y, 0, 0)
+    picture:SetOffset(14, y)
+end
+
+function launcher.shops()
+    local name = id .. "_shops"
+    local strip = ui.GetFrame(name)
+    if not strip then
+        strip = ui.CreateNewFrame("notice_on_pc", name, 0, 0, 0, 0)
+        if not strip then return "wait_ui" end
+        AUTO_CAST(strip)
+        hide(strip, "icon")
+        strip:SetSkinName("None")
+        strip:SetLayerLevel(92)
+        strip:EnableMove(1)
+        strip:SetEventScript(ui.LBUTTONUP, "MINI_ADDONS_RD_SHOPS_MOVED")
+        state.shop_layout = nil
+    end
+    local w, h = launcher.bounds()
+    local side = prefs.shop_size
+    local layout = table.concat({side, w, h}, "/")
+    if layout ~= state.shop_layout then
+        strip:EnableHitTest(1)
+        strip:EnableHittestFrame(1)
+        strip:Resize(14 + side, #shops * (side + 8) - 8)
+        -- The native event frame occupies the band 332..432 from the right.
+        -- Even the largest icon leaves a 12-unit gap.
+        launcher.place(strip, w, h, prefs.shop_x or w - 476 - side / 2 - 14,
+            prefs.shop_y or 60 - side / 2)
+        fixed_label(strip, "grip", 0, 0, 14, side, 13, "{#9adffd}||", "center", 100)
+        for i, entry in ipairs(state.shop_icons) do
+            local pic = control(strip, "picture", "shop_" .. i, 0, 0, side, side)
+            pic:SetEnableStretch(1)
+            pic:EnableHitTest(1)
+            pic:SetTextTooltip(font(14, 100) .. entry.tooltip)
+            for event, face in pairs({[ui.MOUSEON] = "over", [ui.MOUSEOFF] = "icon", [ui.LBUTTONDOWN] = "down"}) do
+                pic:SetEventScript(event, "MINI_ADDONS_RD_SHOP_FACE")
+                pic:SetEventScriptArgString(event, face)
+            end
+            pic:SetEventScript(ui.LBUTTONUP, "MINI_ADDONS_RD_SHOP")
+            pic:SetEventScriptArgString(ui.LBUTTONUP, tostring(i))
+            MINI_ADDONS_RD_SHOP_FACE(strip, pic, "icon")
+            pic:ShowWindow(1)
+        end
+        state.shop_layout = layout
+    end
+    if strip:IsVisible() == 0 then strip:ShowWindow(1) end
+end
+
+function MINI_ADDONS_RD_SHOPS_MOVED(frame)
+    if not state.active or not state.shop_layout or state.left_map then return end
+    local w, h = launcher.bounds()
+    local x, y = state.shop_x, state.shop_y
+    launcher.place(frame, w, h, frame:GetX(), frame:GetY())
+    if x == state.shop_x and y == state.shop_y then return end
+    prefs.shop_x, prefs.shop_y = state.shop_x, state.shop_y
+    save()
 end
 
 -- Use pixel edges after scaling. A native button can recenter its own
@@ -6527,6 +6680,7 @@ function MINI_ADDONS_RD_CLEAR_SEEN()
     rewards.cancel()
     seen = {}
     state.left_map, state.bag_checked = true, nil
+    stop("market_display")
     stop("relic_gauge")
     stop("inventory_mod")
     stop("icor_status_search")
@@ -7018,6 +7172,7 @@ local function render_tabs(panel, mutable)
     for i = 2, #page do
         local key = page[i]
         local y = 34 + (i - 2) * 26
+        if page[1] == "buttons" and i > 3 then y = y + 26 end
         local text = tr(key)
         if key == "auto_zoom" then text = text .. "  " .. prefs.zoom end
         if key == "relic_gauge" then
@@ -7058,6 +7213,29 @@ local function render_tabs(panel, mutable)
     end
     render_size(panel, "channel_", prefs.channel_scale, language == 2 and 94 or 122,
         page[1] == "hud" and 35 + (#page - 1) * 26, mutable)
+    launcher.size_row(panel, page[1] == "buttons", mutable)
+end
+
+function launcher.size_row(panel, show, mutable)
+    if not show then
+        for _, key in ipairs({"shop_size", "shop_value", "shop_smaller", "shop_larger"}) do hide(panel, key) end
+        return
+    end
+    local y = 34 + 2 * 26
+    fixed_label(panel, "shop_size", 20, y, 164, 23, 14, tr("shop_size"))
+    fixed_label(panel, "shop_value", 217, y, 58, 23, 14, prefs.shop_size .. " px", "center")
+    for i, key in ipairs({"shop_smaller", "shop_larger"}) do
+        if shop_sizes[prefs.shop_size][key] then
+            local image = i == 1 and "btn_worldmap_zoomout" or "btn_worldmap_zoomin"
+            local exists = ui.IsImageExist and ui.IsImageExist(image)
+            local n = px(21)
+            local caption = exists and exists ~= 0 and "{img " .. image .. " " .. n .. " " .. n .. "}"
+                or (i == 1 and "−" or "+")
+            action(panel, key, i == 1 and 185 or 276, y, 31, 23, caption, key, true):SetEnable(mutable and 1 or 0)
+        else
+            hide(panel, key)
+        end
+    end
 end
 
 -- Reuse the same native switch controls as the tabs. Clear the previous
@@ -7221,7 +7399,7 @@ local function render_header(frame, mutable)
     local reason = state.duplicate and "duplicate" or not state.ready and "loading"
         or state.retry and "retry" or state.read_only and "invalid" or state.unsaved and "unsaved"
         or main and prefs.paused and "paused"
-    local title = main and "Mini Addons RD   v1.0.1"
+    local title = main and "Mini Addons RD   v1.1.0"
         or state.view == "gauges" and tr("gauges")
         or state.view == "coins" and tr("coins")
         or state.view == "goddess" and tr("goddess")
@@ -7229,18 +7407,18 @@ local function render_header(frame, mutable)
         or state.view == "settings" and tr("settings")
         or state.view == "reset" and tr("reset") or tr("import")
     local resume = main and prefs.paused and mutable
-    rd_label(frame, "headline", 101, 6, resume and 110 or mutable and 163 or 214, 21, reason and 12 or 13,
+    rd_label(frame, "headline", 18, 6, resume and 160 or main and 235 or 207, 21, reason and 12 or 13,
         reason and "{#ffce87}" .. tr(reason) or "{#b9d9ef}" .. title)
     if resume then
-        action(frame, "resume", 212, 0, 72, 28, "{#9ff2c5}{ul}" .. tr("resume"), "resume", true)
+        action(frame, "resume", 182, 0, 72, 28, "{#9ff2c5}{ul}" .. tr("resume"), "resume", true)
     end
     if not mutable then return end
     if main then
         local n = px(18)
-        local gear = action(frame, "gear", 290, 0, 28, 28, "{img option_icon " .. n .. " " .. n .. "}", "gear", true)
+        local gear = action(frame, "gear", 258, 0, 28, 28, "{img option_icon " .. n .. " " .. n .. "}", "gear", true)
         gear:SetTextTooltip(font(14) .. tr("gear"))
     else
-        action(frame, "back", 266, 0, 51, 28, "{#ffe6a1}{ul}" .. tr("back"), "back", true)
+        action(frame, "back", 230, 0, 56, 28, "{#ffe6a1}{ul}" .. tr("back"), "back", true)
     end
 end
 
@@ -7258,31 +7436,41 @@ local function render()
         main_view()
     end
     local expanded = state.expanded
-    local show_shops = state.shop_icons and not expanded and state.active
-    local page = pages[state.tab or 1]
-    local height = state.view == "review" and review_height() or state.view == "settings" and 175
-        or state.view == "gauges" and 168 or state.view == "goddess" and 220 or (state.view == "rewards" or state.view == "coins") and 148 or state.view and 142
-        or 38 + 26 * (#page - 1) + (page[1] == "hud" and 30 or (page[1] == "content" or page[1] == "equipment") and 26 or 0)
-    frame:Resize(px(expanded and 318 or show_shops and 122 or 94), px(expanded and (height + 30) or show_shops and 59 or 28))
-    place_window(frame, prefs.x or 16, prefs.y or 490, "")
-    local grip = fit(frame:GetChild("grip"), 0, 0, px(14), px(28))
-    grip:SetText(font(13) .. "{#9adffd}||")
-    local open = fit(frame:GetChild("open"), px(14), px(1), px(78), px(26))
-    open:SetText(font(14) .. (state.duplicate and "Mini !" or prefs.paused and "Mini II" or "Mini RD"))
-    open:SetTextTooltip(font(14) .. tr("drag"))
-    if show_shops then
-        for i, entry in ipairs(state.shop_icons) do
-            local icon = "{img " .. entry.icon .. " " .. px(21) .. " " .. px(24) .. "}"
-            local b = button(frame, "shop_" .. i, 1 + (i - 1) * 40, 30, 39, icon,
-                "MINI_ADDONS_RD_SHOP", tostring(i))
-            b:SetTextTooltip(font(14) .. entry.tooltip)
-        end
-    else
-        for i = 1, #shops do hide(frame, "shop_" .. i) end
-    end
     for _, name in ipairs({"headline", "gear", "back", "resume", "options", "settings", "prompt", "review"}) do
         hide(frame, name)
     end
+    -- Keep the frame's deferred gauge, party and equipment updates running
+    -- without leaving any visible controls or mouse targets on the HUD.
+    state.idle = not expanded and state.menu and not state.duplicate and not prefs.paused
+    local grip, open = frame:GetChild("grip"), frame:GetChild("open")
+    local visible = state.idle and 0 or 1
+    grip:ShowWindow(visible)
+    open:ShowWindow(visible)
+    frame:EnableHitTest(visible)
+    frame:EnableHittestFrame(visible)
+    if frame:IsVisible() == 0 then frame:ShowWindow(1) end
+    if state.idle then
+        frame:SetSkinName("None")
+        frame:Resize(1, 1)
+        return
+    end
+    frame:SetSkinName("chat_window")
+    local page = pages[state.tab or 1]
+    local height = state.view == "review" and review_height() or state.view == "settings" and 175
+        or state.view == "gauges" and 168 or state.view == "goddess" and 220 or (state.view == "rewards" or state.view == "coins") and 148 or state.view and 142
+        or 38 + 26 * (#page - 1) + (page[1] == "hud" and 30
+            or (page[1] == "content" or page[1] == "equipment" or page[1] == "buttons") and 26 or 0)
+    frame:Resize(px(expanded and 318 or 94), px(expanded and (height + 30) or 28))
+    -- Anchor the default header to the tallest tab so switching tabs never moves it.
+    local center = expanded and state.menu
+    place_window(frame, prefs.x or (center and (ui.GetClientInitialWidth() - frame:GetWidth()) / 2 or 16),
+        prefs.y or (center and (ui.GetClientInitialHeight() - px(354)) / 2 or 490), "")
+    fit(grip, 0, 0, px(14), px(28))
+    grip:SetText(font(13) .. "{#9adffd}||")
+    fit(open, px(expanded and 290 or 14), px(1), px(expanded and 26 or 78), px(26))
+    open:SetText(font(14) .. (expanded and "×" or state.duplicate and "Mini !" or prefs.paused and "Mini II" or "Mini RD"))
+    open:SetTextTooltip(font(14) .. tr(expanded and "close_panel" or state.duplicate and "duplicate"
+        or prefs.paused and "paused" or "drag"))
     if not expanded then return end
     local mutable = state.ready and not state.duplicate
     render_header(frame, mutable)
@@ -7300,7 +7488,8 @@ local function render()
 end
 
 function MINI_ADDONS_RD_SHOP(_, ctrl, arg)
-    if not state.active or state.expanded or not state.shop_icons then return end
+    if not state.active or state.left_map or not state.shop_layout then return end
+    MINI_ADDONS_RD_SHOP_FACE(nil, ctrl, "over")
     local shop = shops[tonumber(arg)]
     if shop and shop_menu() and shops_allowed() and type(_G[shop[2]]) == "function" then
         _G[shop[2]]()
@@ -7329,18 +7518,35 @@ end
 function MINI_ADDONS_RD_PANEL()
     if state.editor then return MINI_ADDONS_RD_ESCAPE() end
     state.expanded = not state.expanded
+    if state.expanded then launcher.register() end
     main_view()
     offer_import()
     render()
 end
 
+function MINI_ADDONS_RD_OPEN()
+    if not state.started or state.left_map then return end
+    if not state.expanded then return MINI_ADDONS_RD_PANEL() end
+    launcher.register()
+    local window = ui.GetFrame(state.editor and picker_id or id)
+    if window then window:ShowWindow(1) end
+end
+
+function MINI_ADDONS_RD_REGISTER()
+    if not state.started or state.left_map then return end
+    local previous = state.menu
+    launcher.register()
+    if previous ~= state.menu and not state.expanded then render() end
+end
+
 function MINI_ADDONS_RD_MOVED(frame)
-    if not state.ready or state.duplicate or state.editor then return end
+    if not state.ready or state.duplicate or state.editor or state.idle then return end
     save_drag(frame, "")
 end
 
 local function reset_positions()
     prefs.x, prefs.y, prefs.daily_x, prefs.daily_y = nil, nil, nil, nil
+    prefs.shop_x, prefs.shop_y, state.shop_layout = nil, nil, nil
     state.daily_placed = false
     prefs.record_x, prefs.record_y = nil, nil
     prefs.channel_x, prefs.channel_y, state.channel_layout = nil, nil, nil
@@ -7400,6 +7606,11 @@ function MINI_ADDONS_RD_ACTION(_, ctrl, arg)
         elseif channel_scale and state.tab == 2 then
             if not valid_scale(channel_scale) or channel_scale == prefs.channel_scale then return end
             prefs.channel_scale = channel_scale
+        elseif state.tab == 3 and shop_sizes[prefs.shop_size][arg] then
+            prefs.shop_size = shop_sizes[prefs.shop_size][arg]
+            save()
+            refresh({"market_display"})
+            return render()
         elseif (arg == "minus" or arg == "plus") and state.tab == 2 then
             prefs.zoom = math.max(1, math.min(700, prefs.zoom + (arg == "minus" and -10 or 10)))
         elseif arg == "solodun_reward" then
@@ -7604,11 +7815,11 @@ function MINI_ADDONS_RD_START()
     rewards.cancel()
     hide_picker()
     stop_all()
-    local frame = ui.GetFrame(id)
     state = {started = true, running = {}}
     prefs, status = defaults(), {}
     select_language("auto")
-    hide(frame, "headline")
+    ui.GetFrame(id):ShowWindow(0)
+    launcher.register()
     start()
 end
 
@@ -7618,11 +7829,13 @@ function MINI_ADDONS_RD_ON_INIT(addon, frame)
     seen = {}
     stop_all()
     prefs, state, status = defaults(), {}, {}
+    frame:ShowWindow(0)
     hide(frame, "headline")
     hide(frame, "options")
     select_language("auto")
     frame:SetEventScript(ui.LBUTTONUP, "MINI_ADDONS_RD_MOVED")
     addon:RegisterMsg("GAME_START", "MINI_ADDONS_RD_START")
+    addon:RegisterMsg("GAME_START_3SEC", "MINI_ADDONS_RD_REGISTER")
     addon:RegisterMsg("ITEM_PICK", "MINI_ADDONS_RD_COIN_PICK")
     addon:RegisterMsg("RELIC_AUTO_CHARGE", "MINI_ADDONS_RD_RP_EVENT")
     addon:RegisterMsg("MSG_SUCCESS_RELIC_CHARGE", "MINI_ADDONS_RD_RP_EVENT")

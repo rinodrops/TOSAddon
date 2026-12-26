@@ -70,6 +70,12 @@ return function(t)
                 for i = 1,6 do
                     t.press("page_" .. i)
                     t.layout(ui)
+                    local shop = ui.children.options.children.shop_size
+                    if i == 3 then
+                        assert(shop.visible == 1 and shop:GetTextWidth() <= shop.width, shop.text)
+                        local expected = {ja="商店アイコンの大きさ", en="Shop icon size", ko="상점 아이콘 크기"}
+                        assert(plain(shop) == expected[actual])
+                    elseif shop then assert(shop.visible == 0) end
                     for name,c in pairs(ui.children.options.children) do
                         if c.visible == 1 and name:match("^name_") then
                             assert(c:GetTextWidth() <= c.width, name .. ": " .. c.text)
