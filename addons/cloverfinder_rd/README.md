@@ -2,7 +2,7 @@
 
 日本語 · [English](#english) · [한국어](#한국어)
 
-**v1.9.2 はローカル試用版です。** CloverFinder RD の設定を引き継ぎ、特殊モンスター6種をミニマップとエリアマップ（M）に表示します。近づくと頭上のマークと効果音で知らせます。「検出対象」タブで通常モンスターや NPC なども地図に追加できます。名前検索は今後の対応です。
+**v1.9.3 はローカル試用版です。** CloverFinder RD の設定を引き継ぎ、特殊モンスター6種をミニマップとエリアマップ（M）に表示します。近づくと頭上のマークと効果音で知らせます。「検出対象」タブで通常モンスターや NPC なども地図に追加できます。名前検索は今後の対応です。
 
 Toukibi さんの [Clover Finder v2.0.1](https://github.com/Toukibi/ToSAddon/tree/454bce3e221003410f1a11ca96e9776bc1e72419/Do-It-Yourself/With_ipf/CloverFinder) をもとにした非公式の派生版です。
 
@@ -66,7 +66,7 @@ CloverFinder RD v1 から更新するときは、IPF を1本だけ入れ替え�
 
 ## English
 
-**Local trial v1.9.2.** ObjectFinder RD retains your CloverFinder RD settings. The trial covers six special monster types and seven optional map categories. Name search is planned.
+**Local trial v1.9.3.** ObjectFinder RD retains your CloverFinder RD settings. The trial covers six special monster types and seven optional map categories. Name search is planned.
 
 In **Objects**, enable map markers and blinking separately for monsters, bosses, NPCs, root crystals, chests, drops and other players. All start off. These categories never send alerts. Special monster settings take precedence. Hover over a marker for details. Some objects may be unavailable on certain maps. The addon excludes your character, pets and players identified as hidden or whose visibility cannot be determined.
 
@@ -107,7 +107,7 @@ New enemies are checked every 0.25 seconds, then every two seconds if detection 
 
 ## 한국어
 
-**v1.9.2은 로컬 테스트 버전입니다.** CloverFinder RD에서 업데이트할 때는 IPF 파일만 교체하고 `addons/cloverfinder_rd/setting.json`은 그대로 두세요. 기존 설정을 유지합니다.
+**v1.9.3은 로컬 테스트 버전입니다.** CloverFinder RD에서 업데이트할 때는 IPF 파일만 교체하고 `addons/cloverfinder_rd/setting.json`은 그대로 두세요. 기존 설정을 유지합니다.
 
 오른쪽 아래 문서 아이콘에서 **Addons → ObjectFinder RD**를 선택하거나 `/finder` 또는 `/clover`를 입력하세요. `/clover kr`로 한국어를 선택할 수 있습니다. 특수 몬스터 6종은 기본적으로 접근 시 알림과 지도 표시가 모두 켜져 있습니다. 멀리 있는 몬스터는 지도에만 표시됩니다. 미니맵과 지역 지도(M)를 각각 켜고 끌 수 있습니다. PvP와 콜로니전에서는 탐지를 중지합니다.
 
@@ -119,4 +119,4 @@ New enemies are checked every 0.25 seconds, then every two seconds if detection 
 
 ## License
 
-Clover Finder v2.0.1 by Toukibi. Modified by rinodrops on 2026-12-16 to handle delayed buffs, disappearing actors, settings migration and marker cleanup. On 2026-12-26, rinodrops renamed CloverFinder RD to ObjectFinder RD and added independent map markers, nearby alerts and Addons menu settings. The same day, rinodrops added seven optional map categories and revised the scan timer. Version 1.9.2 filters known doll and Kupole followers, corrects drop scanning and adds local class inspection. ObjectFinder RD is distributed under the [GNU General Public License v3](LICENSE), without warranty. The manual ZIP includes source and build tools. From its `source/` directory, run `node tools/build.cjs cloverfinder_rd` with Node.js 22.2 or later.
+Clover Finder v2.0.1 by Toukibi. Modified by rinodrops on 2026-12-16 to handle delayed buffs, disappearing actors, settings migration and marker cleanup. On 2026-12-26, rinodrops renamed CloverFinder RD to ObjectFinder RD and added independent map markers, nearby alerts and Addons menu settings. The same day, rinodrops added seven optional map categories and revised the scan timer. Version 1.9.2 filters known doll and Kupole followers, corrects drop scanning and adds local class inspection. Version 1.9.3 also matches numbered doll equipment to its unnumbered follower class. ObjectFinder RD is distributed under the [GNU General Public License v3](LICENSE), without warranty. The manual ZIP includes source and build tools. From its `source/` directory, run `node tools/build.cjs cloverfinder_rd` with Node.js 22.2 or later.

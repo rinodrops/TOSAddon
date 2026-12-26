@@ -854,6 +854,30 @@ return function(source, helpers, switches, codec)
   assert(report:find("Doll_Shop [NPC] npc",1,true),report)
   assert(report:find("6 of 8",1,true) and not report:find("PrivatePlayer") and not report:find("Secret_Character"))
   assert(#party==messages and alerts==start and prior==files[target] and pin(mini,403))
+  -- The live client reported Doll_tiny_2 in the equipment slot and doll_tiny on the map.
+  local previous_group=group
+  group={}
+  entity(421,"NPC","doll_tiny")
+  entity(422,"Neutral","Doll_tiny_2")
+  entity(423,"NPC","doll_tiny_20")
+  entity(424,"NPC","doll_tiny_shop")
+  entity(425,"Neutral","Board1")
+  tick(4)
+  assert(pin(mini,421) and pin(area,421))
+  doll={ClassName="Doll_tiny_2"}
+  tick(6)
+  report=inspect_report()
+  assert(report:find("doll_tiny [NPC] excluded doll",1,true),report)
+  for _,id in ipairs({421,422}) do assert(not pin(mini,id) and not pin(area,id),id) end
+  for _,id in ipairs({423,424,425}) do assert(pin(mini,id) and pin(area,id),id) end
+  doll={ClassName="Doll_tiny_2_10"}
+  tick(6)
+  assert(pin(mini,421) and not pin(mini,422) and pin(area,423))
+  doll={ClassName="Doll_tiny_blue"}
+  tick(6)
+  assert(pin(mini,421) and pin(area,422))
+  group=previous_group
+  print("PASS numbered doll equipment, exact NPC matching and refresh on equipment change")
   doll=nil
   equips={"1","-1","-1"}
   tick(6)

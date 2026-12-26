@@ -4,7 +4,8 @@
 -- Modified by rinodrops on 2026-12-26: ObjectFinder RD trial, two maps and an Addons panel.
 -- Modified by rinodrops on 2026-12-26: optional general map markers and scan timing diagnostics.
 -- Modified by rinodrops on 2026-12-26: filter followers, inspect nearby classes and handle opaque base objects.
-local NAME, VERSION = "ObjectFinder RD", "v1.9.2"
+-- Modified by rinodrops on 2026-12-26: recognize numbered doll variants on both maps.
+local NAME, VERSION = "ObjectFinder RD", "v1.9.3"
 local ID = "cloverfinder_rd"
 local SETTINGS, LEGACY = "../addons/cloverfinder_rd/setting.json", "../addons/cloverfinder/setting.json"
 local INTERVAL, RADIUS, MAP_RADIUS = 0.25, 200, 700
@@ -487,6 +488,10 @@ local function equipped_doll(set)
   if doll then
     set.doll = property(doll, "ClassName")
     add_follower(set.active, doll, "doll")
+    -- Only the equipment gets an alias. NPC classes must still match exactly.
+    local equipped = class_key(set.doll)
+    local base = equipped and equipped:match("^(doll_.+)_%d+$")
+    if base then set.active[base] = "doll" end
     local model = property(doll, "StringArg")
     if class_key(model) and GetClass and GetClass("Monster", model) then
       set.active[class_key(model)] = "doll"
