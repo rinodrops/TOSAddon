@@ -15,7 +15,12 @@ function validateCatalog(entries = catalog) {
     const { name, file, fileVersion, releaseTag, extension, unicode } = addon;
     assert(typeof name === 'string' && name.trim() === name && name.length > 0, 'Invalid display name');
     assert.match(file, /^[a-z][a-z0-9_]*$/);
-    assert.equal(name.endsWith(' RD'), file.endsWith('_rd'), 'Expected paired RD suffixes');
+    // ObjectFinder retains the published CloverFinder RD ID for in-place upgrades.
+    if (name === 'ObjectFinder') {
+      assert.equal(file, 'cloverfinder_rd', 'Keep the original ObjectFinder update path');
+    } else {
+      assert.equal(name.endsWith(' RD'), file.endsWith('_rd'), 'Expected paired RD suffixes');
+    }
     assert.match(fileVersion, /^v\d+\.\d+\.\d+$/);
     assert.equal(releaseTag, `${file}-${fileVersion}`);
     assert.equal(extension, 'ipf');
