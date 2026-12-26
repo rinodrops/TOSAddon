@@ -1,4 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<uiframe name="tpjoyext_rd" x="0" y="0" width="0" height="0" create="open">
-    <controls/>
+<uiframe name="tpjoyext_rd" x="0" y="0" width="408" height="368" create="open">
+    <frame layout_gravity="center center" margin="0 0 0 0"/>
+    <input moveable="true" moveintitlebar="false" hittestframe="true" hittest="true"/>
+    <layer layerlevel="92"/>
+    <skin frameskin="blackbox_op_80"/>
+    <draw drawtitlebar="false" drawtitlebarframe="false"/>
+    <option visible="false" closebutton="false" hideable="false"/>
+    <controls>
+        <timer name="action_timer" rect="0 0 10 10" hittest="false"/>
+    </controls>
 </uiframe>

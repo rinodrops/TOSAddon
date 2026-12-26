@@ -14,7 +14,7 @@
 | [Mini Addons RD](addons/mini_addons_rd/README.md) · [English](addons/mini_addons_rd/README.en.md) · [한국어](addons/mini_addons_rd/README.ko.md) | キャラクターゲージ、PT バフの絞り込み、所持品の表示、報酬受領など 49 項目 | 単独で動作 | `mini_addons_rd-v1.0.1-manual.zip` |
 | [Popup Quest Warp RD](addons/popupquestwarp_rd/README.md) | クエストの行き先、街の帰還石・スクロール、お気に入りを一覧表示 | コマンドのみ `acutil.lua` | `popupquestwarp_rd-v1.0.1-manual.zip` |
 | [SkipSwitch](addons/skipswitch/README.md) | NPC の会話送りとカードブックの確認省略を個別に切り替え | なし | `skipswitch-v1.2.1-manual.zip` |
-| [tpJoyExt RD](addons/tpjoyext_rd/README.md) | ゲームパッド用の40枠を上下2段に表示 | `tpUtil`（別途導入） | `tpjoyext_rd-v1.0.0-manual.zip` |
+| [tpJoyExt RD](addons/tpjoyext_rd/README.md) | ゲームパッド用の40枠を上下2段に表示 | `tpUtil`（別途導入） | `tpjoyext_rd-v1.1.0-manual.zip` |
 | [VakarineSwitch](addons/vakarineswitch/README.md) | 復讐用の全身着脱、アニマスの付け替え、HPポーションの継続回復解除 | Vakarine Equip を無効化 | `vakarineswitch-v1.0.22-manual.zip` |
 
 インストール後の IPF ファイル名には **💧** が入ります。原作を引き継いだ派生版は名前の末尾に **RD** が付きます。
@@ -79,12 +79,14 @@ Toukibi さんの Clover Finder v2.0.1 をもとにしています。[コマン�
 
 ### tpJoyExt RD
 
-**v1.0.0**　ゲームパッドのクイックスロットを上下2段に並べ、合計40枠を同時に使えます。肩ボタンの組み合わせで枠を選びます。L2＋R2 は上段中央です。
+**v1.1.0**　ゲームパッドのクイックスロットを上下2段に並べ、合計40枠を同時に使えます。肩ボタンの組み合わせで枠を選びます。L2＋R2 は上段中央です。
 
 | 画面上の位置 | 左端 | 左から2番目 | 中央 | 右から2番目 | 右端 |
 | --- | --- | --- | --- | --- | --- |
 | 上段 | L1＋L2 | L2＋R1 | L2＋R2 | L1＋R2 | R1＋R2 |
 | 下段 | L1 | L2 | L1＋R1 | R2 | R1 |
+
+空き枠を右クリックすると、ポーズやチャットマクロをキャラクター別に登録できます。マップ移動後も登録が残ります。特性の切り替えは通知を受けるとアイコンの明暗に反映します。
 
 旧 tpJoyExt の設定をバックアップしたら、旧版の IPF だけを `data/` の外に退避し、初回起動まで設定フォルダーを残します。旧版との同時使用はできません。
 
@@ -125,7 +127,7 @@ Select an addon name to open its English guide.
 | [Mini Addons RD](addons/mini_addons_rd/README.en.md) · [日本語](addons/mini_addons_rd/README.md) · [한국어](addons/mini_addons_rd/README.ko.md) | 49 options including character gauges, party buff filters, bag decorations and reward claims | Standalone | `mini_addons_rd-v1.0.1-manual.zip` |
 | [Popup Quest Warp RD](addons/popupquestwarp_rd/README.md#english) | Lists quest destinations, town stones, scrolls and favorite maps | `acutil.lua` for commands only | `popupquestwarp_rd-v1.0.1-manual.zip` |
 | [SkipSwitch](addons/skipswitch/README.md#english) | Toggles NPC dialogue advancement and card book prompts independently | None | `skipswitch-v1.2.1-manual.zip` |
-| [tpJoyExt RD](addons/tpjoyext_rd/README.md#english) | Displays 40 gamepad quickslots in two rows | `tpUtil` (install separately) | `tpjoyext_rd-v1.0.0-manual.zip` |
+| [tpJoyExt RD](addons/tpjoyext_rd/README.md#english) | Displays 40 gamepad quickslots in two rows | `tpUtil` (install separately) | `tpjoyext_rd-v1.1.0-manual.zip` |
 | [VakarineSwitch](addons/vakarineswitch/README.md#english) | Re-equips gear, refreshes Animus and cancels HP potion regeneration for Revenge builds | Disable Vakarine Equip | `vakarineswitch-v1.0.22-manual.zip` |
 
 Every installed IPF filename includes **💧**. The **RD** suffix identifies forks.
@@ -190,7 +192,9 @@ I built SkipSwitch independently. The card book feature takes inspiration from [
 
 #### tpJoyExt RD for gamepads
 
-**v1.0.0** — Displays all 40 quickslots in two rows. Hold the shoulder buttons shown below and press a face button to use a slot. L2+R2 selects the middle group in the top row.
+**v1.1.0** — Displays all 40 quickslots in two rows. Hold the shoulder buttons shown below and press a face button to use a slot. L2+R2 selects the middle group in the top row.
+
+Right-click an empty slot to assign a pose or chat macro. Shortcuts persist per character across map changes. Gamepad ability icons update when the game confirms a toggle.
 
 | Row | Far left | Left | Center | Right | Far right |
 | --- | --- | --- | --- | --- | --- |

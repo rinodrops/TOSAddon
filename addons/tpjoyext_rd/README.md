@@ -4,13 +4,13 @@
 
 TP＠黒猫亭さんの [tpJoyExt](https://github.com/kuronekotei/ToSAddon/tree/master/tpJoyExt) を、2026年12月の Tree of Savior クライアント更新に合わせて改修した非公式の派生版です。
 
-日本語環境で動作確認を行っています。英語・韓国語環境での動作報告も歓迎します。
+英語・韓国語環境での動作報告も歓迎します。
 
 RD 版に関するお問い合わせは [rinodrops の連絡先](../../README.md#連絡先) をご覧ください。
 
 ## インストール
 
-**tpUtil は自動でインストールされません。** 手動で RD 版を導入する場合も必要です。動作確認には v1.6.0 を使用しました。
+**tpUtil は自動でインストールされません。** 手動で RD 版を導入する場合も必要です。v1.0.0 の動作確認には tpUtil v1.6.0 を使用しました。
 
 1. ゲームを終了し、先に Addon Manager で `tpUtil` を検索して別途インストールしてください。導入済みの場合はそのまま使えます。
 2. 旧版を使っていた場合は次の「旧版からの移行」を確認します。
@@ -19,13 +19,13 @@ RD 版に関するお問い合わせは [rinodrops の連絡先](../../README.md
 
 手動で導入する場合は、[Releases](https://github.com/rinodrops/TOSAddon/releases) から `tpjoyext_rd-v…-manual.zip` をダウンロードして展開します。中の `data` と `addons` をゲームの同名フォルダーに**統合**し、既存のファイルは残してください。
 
-v1.0.0 の配置例です。
+v1.1.0 の配置例です。
 
 ```text
 Tree of Savior (Japanese Ver.)/
 ├── data/
 │   ├── __tputil-🐈-v1.6.0.ipf
-│   └── _tpjoyext_rd-💧-v1.0.0.ipf
+│   └── _tpjoyext_rd-💧-v1.1.0.ipf
 └── addons/
     └── tpjoyext_rd/
         └── stg_tpjoyext_rd.lua   （初回起動時に生成）
@@ -33,7 +33,7 @@ Tree of Savior (Japanese Ver.)/
 
 ZIP の展開時に 💧 を含むファイル名が読めない場合は、7-Zip または PowerShell の `Expand-Archive` をお使いください。
 
-Releases の `tpjoyext_rd-v1.0.0.ipf` は Addon Manager が取得し、上記の名前に変更して配置するためのファイルです。
+Releases の `tpjoyext_rd-v1.1.0.ipf` は Addon Manager が取得し、上記の名前に変更して配置するためのファイルです。
 
 ## 旧版からの移行
 
@@ -59,6 +59,24 @@ Releases の `tpjoyext_rd-v1.0.0.ipf` は Addon Manager が取得し、上記の
 
 R1＋R2 は休憩、L1＋L2 はコンパニオン操作と重なることがあります。ゲーム側のホットキー設定を確認してください。RD 版は `hotkey_joystick.xml` を変更しません。
 
+## ポーズとチャットマクロ
+
+1. パッド表示でスロットのロックを解除し、空き枠を右クリックします。
+2. 「ポーズ」でアイコンを選ぶか、「チャットマクロ」で F8 のマクロ番号（1～10）を選びます。「登録」を押すと、このキャラクターに保存されます。登録操作では発言しません。
+3. 通常のスキルと同じように、肩ボタンと正面ボタンを組み合わせて使います。変更や解除は登録した枠を右クリックします。
+
+**「本文あり」のマクロは実行時に発言します。** 吹き出しの数字は F8 の行番号です。F8 で本文やポーズを編集すると、次回の実行に反映されます。空の行は何もせず、ポーズだけの行は発言しません。ポーズ単独を登録するとマクロの行を使わずに済みます。
+
+たとえば、上段左端の下の枠（22番）にマクロ3番を登録すると、L1＋L2＋× / A で実行できます。標準のクイックアクションボードを使う場合、L1＋L2 の長押しでボードの操作に入ると、このマクロは実行されません。
+
+マップ移動後や再ログイン後は、標準枠の読み込みを待って登録を復元します。アイコンが戻るまでは実行できません。標準スキルやアイテムと枠が重なると、標準の登録が優先されます。後で空き枠になっても、停止した登録を再び使うには右クリックで内容を確認し、「登録」を押してください。
+
+登録は `addons/tpjoyext_rd/bindings_<CID>.txt` に保存します。マクロ本文は記録しません。旧 hotkeyabilityforjoy の割り当ては自動移行しません。併用は避けてください。
+
+## 特性の表示
+
+標準の方法で登録した特性は、ゲームから切り替えの通知が届くと ON で明るく、OFF で暗くなります。同じ特性を複数の枠に置いても同時に反映します。ゲームの連打制限は変わりません。
+
 ## 設定
 
 ゲーム終了中に `addons/tpjoyext_rd/stg_tpjoyext_rd.lua` の各行の値を変更します。初回の設定ファイルが作られない場合は、tpUtil と `addons/tpjoyext_rd/` フォルダーの有無を確認してください。
@@ -77,13 +95,13 @@ R1＋R2 は休憩、L1＋L2 はコンパニオン操作と重なることがあ�
 
 tpJoyExt RD puts all 40 gamepad quickslots on screen in two rows. It’s an unofficial fork of [tpJoyExt](https://github.com/kuronekotei/ToSAddon/tree/master/tpJoyExt) by TP＠黒猫亭, adapted for the December 2026 update to the Tree of Savior client.
 
-I test tpJoyExt RD with the game’s display language set to Japanese. Feedback from players using English or Korean is welcome.
+Feedback from players using English or Korean is welcome.
 
 For questions or bug reports about the RD version, [contact rinodrops](../../README.md#contact).
 
 ### Installation
 
-**[tpUtil](https://github.com/kuronekotei/ToSAddon/tree/master/tpUtil) is not installed automatically.** It is required even if you use the manual ZIP. This release was tested with tpUtil v1.6.0.
+**[tpUtil](https://github.com/kuronekotei/ToSAddon/tree/master/tpUtil) is not installed automatically.** It is required even if you use the manual ZIP. tpJoyExt RD v1.0.0 was tested with tpUtil v1.6.0.
 
 1. Close the game, then search for `tpUtil` in Addon Manager and install it separately before installing tpJoyExt RD. Skip this step if you already have tpUtil.
 2. If you already use tpJoyExt, follow the [migration steps](#switching-from-tpjoyext) below before installing RD.
@@ -92,13 +110,13 @@ For questions or bug reports about the RD version, [contact rinodrops](../../REA
 
 For manual installation, download `tpjoyext_rd-v…-manual.zip` from [Releases](https://github.com/rinodrops/TOSAddon/releases) and extract it. **Merge** the `data` and `addons` folders into the matching folders in your game directory. Keep the existing folders and their contents.
 
-After you launch the game with v1.0.0 for the first time, the files should look like this.
+After you launch the game with v1.1.0 for the first time, the files should look like this.
 
 ```text
 Tree of Savior (Japanese Ver.)/
 ├── data/
 │   ├── __tputil-🐈-v1.6.0.ipf
-│   └── _tpjoyext_rd-💧-v1.0.0.ipf
+│   └── _tpjoyext_rd-💧-v1.1.0.ipf
 └── addons/
     └── tpjoyext_rd/
         └── stg_tpjoyext_rd.lua   (created on first launch)
@@ -106,7 +124,7 @@ Tree of Savior (Japanese Ver.)/
 
 If the 💧 in the filename appears garbled, extract the ZIP with 7-Zip or PowerShell’s `Expand-Archive`.
 
-Addon Manager downloads `tpjoyext_rd-v1.0.0.ipf` from Releases and renames it to the filename shown above.
+Addon Manager downloads `tpjoyext_rd-v1.1.0.ipf` from Releases and renames it to the filename shown above.
 
 ### Switching from tpJoyExt
 
@@ -131,6 +149,24 @@ Hold the shoulder button or combination for the group you want, then press the f
 | Slot numbers | 1–4 | 5–8 | 9–12 | 17–20 | 13–16 |
 
 R1+R2 may also trigger Rest, and L1+L2 may trigger companion actions. Check your in-game hotkey settings if these shortcuts overlap. RD leaves `hotkey_joystick.xml` unchanged.
+
+### Poses and chat macros
+
+1. Unlock the quickslots in gamepad mode and right-click an empty slot.
+2. Choose a pose icon or a chat macro number (1–10) from the F8 list. Select **Assign** to save the shortcut for this character. Assigning a shortcut never sends a message.
+3. Use the usual combination of shoulder and face buttons. Right-click the slot to change or clear the shortcut.
+
+**A macro marked Text sends a message when used.** The speech bubble shows the F8 row number. Editing that row changes the next use. Empty rows do nothing. Pose-only rows play the pose silently. You can also assign a pose directly without using a macro row.
+
+For example, assign macro 3 to slot 22, the bottom button of the top-left group. Press L1+L2 with A (× on PlayStation) to run it. If you hold L1+L2 until the Quick Action Board takes focus, the board takes priority.
+
+After a map change or login, wait for the icons to return before using shortcuts. Native skills and items take priority and suspend conflicting shortcuts. If you later empty the slot, right-click it, review the suspended shortcut and select **Assign** to enable it again.
+
+Bindings are saved in `addons/tpjoyext_rd/bindings_<CID>.txt`. The file contains no chat text. Disable hotkeyabilityforjoy before using these shortcuts. Its bindings are not imported automatically.
+
+### Ability icons
+
+Assign toggleable abilities through the standard game UI. When the game confirms a change, every matching gamepad icon brightens for ON or dims for OFF. The game's input delay between toggles stays in effect.
 
 ### Settings
 

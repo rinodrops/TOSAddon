@@ -131,7 +131,13 @@ local function test(tp, xml, base)
     GetClassString = noop,
     tolua = { cast = noop },
     MAX_QUICKSLOT_CNT = 40,
-    GET_CHILD_RECURSIVELY = frame.GetChild,
+    GET_CHILD_RECURSIVELY = function(f, key)
+      if key == "action_timer" then
+        return { EnableHideUpdate = noop, SetUpdateScript = noop, Start = noop }
+      end
+      return f:GetChild(key)
+    end,
+    imcTime = { GetAppTime = zero },
     ui = {
       GetFrame = function(n)
         if n == "joystickquickslot" then
@@ -205,7 +211,7 @@ local function test(tp, xml, base)
   }
   e.TPJOYEXT_RD_ON_INIT(addon, {})
   e.TPJOYEXT_RD_ON_INIT(addon, {})
-  e[registered.GAME_START]()
+  e[registered.GAME_START](nil, "GAME_START")
   e[registered.TPUTIL_START]()
   e.JOYSTICK_QUICKSLOT_SWAP()
   assert(switched == 1)

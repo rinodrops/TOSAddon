@@ -20,10 +20,10 @@ node tools/build.cjs tpjoyext_rd
 
 | 生成物 | 用途 |
 | --- | --- |
-| `_dist/tpjoyext_rd-v1.0.0.ipf` | Addon Manager が Releases から取得するファイル |
-| `_dist/tpjoyext_rd-v1.0.0.ipf.sha256` | IPF のチェックサム |
-| `_dist/tpjoyext_rd-v1.0.0-manual.zip` | 手動インストール用。IPF と空の設定フォルダーを収録 |
-| `_dist/manual/_tpjoyext_rd-💧-v1.0.0.ipf` | ゲーム内でのファイル名を使ったローカル確認用 |
+| `_dist/tpjoyext_rd-v1.1.0.ipf` | Addon Manager が Releases から取得するファイル |
+| `_dist/tpjoyext_rd-v1.1.0.ipf.sha256` | IPF のチェックサム |
+| `_dist/tpjoyext_rd-v1.1.0-manual.zip` | 手動インストール用。IPF と空の設定フォルダーを収録 |
+| `_dist/manual/_tpjoyext_rd-💧-v1.1.0.ipf` | ゲーム内でのファイル名を使ったローカル確認用 |
 
 ## テスト
 
@@ -41,7 +41,9 @@ node addons/tpjoyext_rd/tests/test.cjs "C:\Program Files (x86)\Steam\steamapps\c
 
 手元の `patch/417421_001001.ipf` の XML と `patch/417723_001001.ipf` の Lua を読み取り、非表示中に保留された更新がパッド表示時に一度だけ実行されることを確認します。このテストは対象パッチを保持する環境向けです。ゲームの操作やインストールは行いません。
 
-実機では再ログイン、キーボードからパッドへの切り替え、マップ移動の後に上下段のアイコンとキー名を確認し、両段のスキルを実際に使ってください。
+`actions.lua` は一時フォルダーでキャラクター別の保存と再読込を検証します。マクロ3番を22番枠に登録し、マップ移動を3回、HUD 再構築を6回再現します。追加で通知のない再生成、一時的なキャラクター情報の欠落、標準枠との競合、保存中断、ボード操作、特性の更新順を検証します。チャット送信は模擬関数に置き換えます。
+
+実機では F8 の本文を空にし、ポーズだけの行を22番枠に登録します。マップ移動、キーボードからパッドへの切り替え、再ログイン後に吹き出しと番号が戻ることを確認します。上下段のスキル、特性を切り替えたときの明暗、ボード操作中の誤発動の有無も確認してください。
 
 ## ObjectFinder のビルドとテスト
 
