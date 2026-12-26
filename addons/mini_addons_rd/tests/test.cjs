@@ -9,7 +9,7 @@ const { open } = require('../../../tools/ipf.cjs');
 
 const id = 'mini_addons_rd';
 const { addon, files, prefix, manual } = build(id);
-assert.equal(path.basename(manual), '_mini_addons_rd-💧-v1.0.1.ipf');
+assert.equal(path.basename(manual), '_mini_addons_rd-💧-v1.1.0.ipf');
 assert.equal(files.size, 2);
 const source = files.get(prefix + id + '.lua')().toString();
 assert(source.includes(`"Mini Addons RD   ${addon.fileVersion}"`));
@@ -133,6 +133,10 @@ function fixtures(base) {
     }
   }
   addons['release/lua/json_imc.lua'] = {src: fs.readFileSync(path.join(base, 'release/lua/json_imc.lua'), 'utf8')};
+  const optional = 'release/lua/acutil.lua';
+  if (fs.existsSync(path.join(base, optional))) {
+    addons[optional] = {src: fs.readFileSync(path.join(base, optional), 'utf8')};
+  }
   const files = fs.readdirSync(path.join(base, 'data')).filter(name => /^_(?:new_nexus_addons|minigaugetext)-.*\.ipf$/i.test(name));
   for (const file of files) {
     for (const [key, bytes] of open(path.join(base, 'data', file)).files) {
@@ -174,6 +178,16 @@ if (process.argv[2]) {
   assert.match(data['ui.ipf/uixml/controlset.xml'].src, /<checkbox name="toggle"[^>]*imagesize="44 26"[^>]*skin="skillability_trait_switch"/);
   const skin = data['ui.ipf/baseskinset/skillability_trait_controls.xml'].src;
   const assets = data['ui.ipf/baseskinset/baseskinset.xml'].src;
+  for (const name of ['market_shortcut_btn02', 'pvpmine_shop_btn_total', 'goddess6_shop_btn']) {
+    assert(menu.includes('{img ' + name + ' '), name);
+    for (const state of ['', '_cursoron', '_clicked']) {
+      assert.match(assets, new RegExp('<image name="' + name + state + '"[^>]*imgrect="\\d+ \\d+ 44 44"'));
+    }
+  }
+  for (const icon of ['btn_worldmap_zoomin', 'btn_worldmap_zoomout']) {
+    assert(assets.includes('name="' + icon + '"'), icon);
+  }
+  console.log('PASS client shop icons, hover and pressed images, and size controls');
   assert.match(assets, /<image name="option_icon"[^>]*imgrect="\d+ \d+ 21 21"/);
   assert.match(assets, /<image name="fullwhite"/);
   assert.match(data['ui.ipf/baseskinset/sacred_frame.xml'].src, /<skin name="tos_renewal_vscroll"/);
@@ -311,7 +325,14 @@ if (process.argv[2]) {
     /name="getRewardBtn"[^>]*LBtnUpScp="SOLODUNGEON_RANKINGPAGE_GET_REWARD"/);
   assert.match(solo, /function SOLODUNGEON_RANKINGPAGE_GET_REWARD\(\)\s*soloDungeonClient\.ReqSoloDungeonReward\(\)\s*end/);
   assert.match(data['addon.ipf/induninfo/induninfo_v3.lua'].src, /imcTime\.AddSec\(now, -passed\)/);
+  const acutil = addons['release/lua/acutil.lua']?.src;
   const helpers = [
+    ...(acutil ? [
+      'function TEST_ACUTIL(acutil)',
+      ...functions(acutil, 'acutil.tableLength', 'acutil.slashCommand', 'acutil.addSysIcon',
+        'ACUTIL_SYSMENU_ICON', 'SYSMENU_CHECK_HIDE_VAR_ICONS_HOOKED'),
+      'end'
+    ] : []),
     ...functions(solo, 'SOLODUNGEON_RANKINGPAGE_GET_REWARD'),
     'function TEST_HAIR_PRESETS()',
     select(hair, /^shared_enchant_special_option\.get_item_rank = function\([^]*?^end\b/m),
