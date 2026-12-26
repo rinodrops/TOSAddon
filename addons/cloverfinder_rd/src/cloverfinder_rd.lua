@@ -3,7 +3,8 @@
 -- Modified by rinodrops on 2026-12-16: new scan, marker lifecycle and settings migration.
 -- Modified by rinodrops on 2026-12-26: ObjectFinder RD trial, two maps and an Addons panel.
 -- Modified by rinodrops on 2026-12-26: optional general map markers and scan timing diagnostics.
-local NAME, VERSION = "ObjectFinder RD", "v1.9.1"
+-- Modified by rinodrops on 2026-12-26: filter followers, inspect nearby classes and handle opaque base objects.
+local NAME, VERSION = "ObjectFinder RD", "v1.9.2"
 local ID = "cloverfinder_rd"
 local SETTINGS, LEGACY = "../addons/cloverfinder_rd/setting.json", "../addons/cloverfinder/setting.json"
 local INTERVAL, RADIUS, MAP_RADIUS = 0.25, 200, 700
@@ -37,6 +38,7 @@ local styles = {
   player = {color="FF58C6FF", size=7, label={"Other players", "他プレイヤー", "다른 플레이어"}}
 }
 local general = {}
+local followers = {active = {}}
 
 local function general_enabled()
   for _, key in ipairs(categories) do
@@ -383,6 +385,7 @@ end
 local function clear_tracking()
   for _, entry in pairs(tracked) do remove_marker(entry) end
   tracked, general, next_wide = {}, {}, 0
+  followers = {active = {}}
   stats.source, stats.skipped = "off", 0
   for name in pairs(destinations) do
     clear_map(name)
@@ -445,6 +448,95 @@ local function yes(value)
   return value == 1 or value == true or value == "YES"
 end
 
+-- Match companion class names, never a translated NPC name or proximity to the player.
+local function class_key(value)
+  if type(value) ~= "string" or value == "" or value == "None" then return end
+  local key = string.lower(value)
+  key = key:gsub("^kupole_", "cupole_"):gsub("^premium_doll_", "doll_")
+  return key
+end
+
+local function read_doll()
+  local slot = ES_DOLL or (item and item.GetEquipSpotNum("DOLL"))
+  if not slot or slot < 0 or not session.GetEquipItemBySpot then return end
+  local equipped = session.GetEquipItemBySpot(slot)
+  if not equipped then return end
+  local ref = equipped:GetObject()
+  return ref and GetIES(ref)
+end
+
+local function add_follower(names, cls, kind)
+  for _, field in ipairs({"ClassName", "MonClassName", "MonsterClassName"}) do
+    local key = class_key(property(cls, field))
+    if key then names[key] = kind end
+  end
+end
+
+local function cupole_classes()
+  local list, count = GetClassList("cupole_list")
+  if not list or not count or count == 0 then return end
+  local names = {}
+  for i = 0, count - 1 do
+    add_follower(names, GetClassByIndexFromList(list, i), "kupole")
+  end
+  return names
+end
+
+local function equipped_doll(set)
+  local doll = read_doll()
+  if doll then
+    set.doll = property(doll, "ClassName")
+    add_follower(set.active, doll, "doll")
+    local model = property(doll, "StringArg")
+    if class_key(model) and GetClass and GetClass("Monster", model) then
+      set.active[class_key(model)] = "doll"
+    end
+  end
+end
+
+local function equipped_cupoles(set)
+  if not GET_EQUIP_CUPOLE_LIST then return end
+  local slots = GET_EQUIP_CUPOLE_LIST()
+  for i = 1, 3 do
+    local index = tonumber(slots[i])
+    if index and index >= 0 then
+      local cls = GET_CUPOLE_CLASS_BY_INDEX and GET_CUPOLE_CLASS_BY_INDEX(index)
+          or GetClassByType("cupole_list", index + 1)
+      local name = property(cls, "ClassName")
+      if class_key(name) then
+        set.cupoles[#set.cupoles+1] = name
+        add_follower(set.active, cls, "kupole")
+      end
+    end
+  end
+end
+
+local function refresh_followers(now)
+  if now and followers.due and now < followers.due then return end
+  if not followers.known and GetClassList and GetClassByIndexFromList then
+    local ok, names = pcall(cupole_classes)
+    if ok then followers.known = names end
+  end
+  followers.due = (now or imcTime.GetAppTime()) + 1
+  followers.doll, followers.active, followers.cupoles = nil, {}, {}
+  -- Unavailable equipment data must not interrupt other map classifications.
+  pcall(equipped_doll, followers)
+  pcall(equipped_cupoles, followers)
+end
+
+local function follower_kind(model)
+  local key = class_key(model)
+  if not key then return end
+  local kind = followers.active[key] or (followers.known and followers.known[key])
+  if kind then return kind end
+  if model:lower():find("^premium_doll_") then return "doll" end
+  -- Other players' dolls can have the same suffix as the corresponding equipment.
+  if key:find("^doll_") and GetClass then
+    local ok, doll = pcall(GetClass, "Item", "Premium_Doll_" .. model:sub(6))
+    if ok and doll then return "doll" end
+  end
+end
+
 local function visible_player(handle, actor, target)
   if not actor or not target or not (target.IsDummyPC == 0 or target.IsDummyPC == false) then return end
   if yes(target.isHidden) or yes(target.isCloaking) or yes(target.isInvisible) then return end
@@ -485,16 +577,22 @@ local function classify(obj, handle, actor)
   if class == "PC" then return end
   local model = string.lower(class)
   local faction = property(obj, "Faction")
-  if faction == "Pet" or faction == "Companion" or faction == "Summon" then return end
+  if faction == "Pet" or faction == "Companion" or faction == "Summon" then return nil, nil, "companion" end
   local title = property(obj, "Name")
-  if model:find("summon",1,true) or model:find("^pet_") then return end
+  if model:find("summon",1,true) or model:find("^pet_") then return nil, nil, "companion" end
   local target = info.GetTargetInfo and info.GetTargetInfo(handle)
-  if target and (yes(target.isSummoned) or yes(target.IsDummyPC) or yes(target.isPet)) then return end
+  if target and (yes(target.isSummoned) or yes(target.IsDummyPC) or yes(target.isPet)) then
+    return nil, nil, "summon"
+  end
   local owner = info.GetOwner and tonumber(info.GetOwner(handle))
-  if owner and owner > 0 and owner < 4294967295 and owner ~= handle then return end
+  if owner and owner > 0 and owner < 4294967295 and owner ~= handle then return nil, nil, "owned" end
   if model:find("rootcrystal",1,true) or faction == "RootCrystal" then return "crystal", title end
   if model:find("treasure",1,true) or model:find("treas_box",1,true) then return "chest", title end
-  if faction == "NPC" or faction == "Neutral" then return "npc", title end
+  if faction == "NPC" or faction == "Neutral" then
+    local kind = follower_kind(class)
+    if kind then return nil, nil, kind end
+    return "npc", title
+  end
   if faction ~= "Monster" then return end
   local cls = GetClassByType("Monster", actor:GetType())
   local rank = property(obj, "MonRank") or property(cls, "MonRank")
@@ -506,9 +604,8 @@ local function enumerate_object(raw, base, me, now, matches)
   local obj = raw
   if base then obj = GetBaseObjectIES(raw) end
   if not obj then return false end
-  local handle
-  if base and raw.GetHandleVal then handle = raw:GetHandleVal() end
-  if not handle or handle == 0 then handle = GetHandle(obj) end
+  -- Base entries are opaque userdata. Only the converted IES object exposes a handle.
+  local handle = GetHandle(obj)
   if not handle or handle <= 0 then return false end
   if handle == me then return end
   local actor = world.GetActor(handle)
@@ -547,6 +644,7 @@ end
 local function collect_general(pc, now)
   stats.wide = stats.wide + 1
   stats.lastObjectError = nil
+  if settings.map_npc then refresh_followers(now) end
   -- Use one shared result for both maps. Fall back when the item selector is unavailable.
   if settings.map_item and SelectBaseObject and GetBaseObjectIES and GetMyActor then
     local ok, list, count = pcall(base_objects)
@@ -1026,11 +1124,55 @@ function CLOVERFINDER_RD_ACTION(parent, ctrl, key)
   draw(f, false)
 end
 
+-- A single, local snapshot. Never emit character names, handles or player data.
+local function describe_object(obj, me)
+  local handle = GetHandle(obj)
+  if not handle or handle <= 0 or handle == me then return end
+  local pc = info.IsPC(handle)
+  if pc ~= 0 and pc ~= false then return end
+  local class = property(obj, "ClassName")
+  if not class or class == "PC" then return end
+  local actor = world.GetActor(handle)
+  local key, _, reason = classify(obj, handle, actor)
+  if key == "player" then return end
+  local faction = property(obj, "Faction") or "-"
+  local distance = info.GetDistance and tonumber(info.GetDistance(handle))
+  return {
+    distance = distance or 9999,
+    text = string.format("%s  %s [%s] %s", distance and string.format("%.0f", distance) or "-",
+      class, faction, reason and ("excluded " .. reason) or key or "unknown")
+  }
+end
+
+local function inspect_nearby()
+  if not settings.Enabled or not session.GetMapName() or not allowed() then
+    return say("Inspection unavailable while detection is paused.")
+  end
+  local pc, me = GetMyPCObject(), session.GetMyHandle()
+  if not pc or not me or me <= 0 then return say("Player unavailable.") end
+  refresh_followers()
+  local objects, count = SelectObject(pc, 120, "ALL")
+  local rows = {}
+  for i = 1, count do
+    local ok, row = pcall(describe_object, objects[i], me)
+    if ok and row then rows[#rows+1] = row end
+  end
+  table.sort(rows, function(a,b) return a.distance < b.distance end)
+  local equipped = #followers.cupoles > 0 and table.concat(followers.cupoles, ", ") or "-"
+  say(string.format("Doll %s | Kupole %s", followers.doll or "-", equipped))
+  say(string.format("Nearby classes %d of %d | distance, class, faction, result", math.min(#rows, 6), #rows))
+  for i = 1, math.min(#rows, 6) do say(rows[i].text) end
+end
+
 local function command(args, details)
   local cmd = string.lower(args[1] or "")
   local arg = string.lower(args[2] or "")
   if cmd == "" then return CLOVERFINDER_RD_OPEN() end
   if cmd == "status" then return status(details) end
+  if cmd == "inspect" then
+    if not pcall(inspect_nearby) then say("Unable to inspect nearby objects.") end
+    return
+  end
   if cmd == "test" then return test_marker(details) end
   if cmd == "reset" then change("reset")
   elseif cmd == "on" or cmd == "off" then change("Enabled", cmd == "on")
@@ -1038,7 +1180,7 @@ local function command(args, details)
   elseif cmd == "jp" or cmd == "ja" or cmd == "en" or cmd == "kr" then
     change("Lang", cmd == "ja" and "jp" or cmd)
   else
-    say("Addons > ObjectFinder RD | /finder | /clover on | off | party on/off | jp | ja | en | kr | status | test | reset")
+    say("Addons > ObjectFinder RD | /finder | /clover on | off | party on/off | jp | ja | en | kr | status | inspect | test | reset")
     return
   end
   status(details)

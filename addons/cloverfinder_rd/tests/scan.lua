@@ -609,24 +609,30 @@ return function(source, helpers, switches, codec)
   env.TryGetProp=function(obj,k,default) return obj[k] or default end
   env.SelectObject=function(player,dist,mask)
     if mask=="ENEMY" then return enemy_selector(player,dist,mask) end
-    assert(mask=="ALL" and dist==700 and player=="player")
+    assert(mask=="ALL" and (dist==700 or dist==120) and player=="player")
     broad=broad+1
     return group,#group
   end
   env.GetMyActor=function() return actors[777] end
+  local raw_objects = {}
   env.SelectBaseObject=function(actor,dist,mask)
     assert(mask=="ALL" and dist==700 and actor==actors[777])
     if base_error then error("unavailable") end
     local list={}
+    raw_objects={}
     for _,obj in ipairs(group) do
-      list[#list+1]={data=obj,GetHandleVal=function(self) return self.data.id end}
+      -- Base objects are opaque, even when testing for an optional method.
+      local raw=newproxy()
+      raw_objects[raw]=obj
+      list[#list+1]=raw
     end
     bases=bases+1
     return list,#list
   end
   env.GetBaseObjectIES=function(raw)
-    if raw.data.id==bad_obj then error("stale object") end
-    return raw.data
+    local obj=assert(raw_objects[raw])
+    if obj.id==bad_obj then error("stale object") end
+    return obj
   end
   env.info.IsPC=function(id) return pc[id] or 0 end
   env.info.GetTargetInfo=function(id) return targets[id] end
@@ -669,7 +675,8 @@ return function(source, helpers, switches, codec)
     assert(saved()["map_"..key] and not saved()["blink_"..key])
   end
   tick(4)
-  assert(bases==2 and broad==0)
+  if broad~=0 then finder({"status"}) end
+  assert(bases==2 and broad==0,logs[#logs])
   for i=301,307 do
     assert(pin(mini,i) and pin(area,i) and pin(area,i).hit==0,i)
   end
@@ -779,5 +786,93 @@ return function(source, helpers, switches, codec)
   tick(3)
   assert(not pin(area,301) and not pin(area,303) and not pin(mini,307))
   print("PASS hidden and unknown PCs, ownership, dead and stale objects, special priority, fallback and PvP")
+  -- Neither translated names nor sharing the player's location identifies a follower.
+  local doll={ClassName="Premium_Doll_Kitten",StringArg="FlyingKitten"}
+  local roster={{ClassName="Kupole_Sky"},{ClassName="Kupole_Moon"}}
+  local equips={"0","-1","-1"}
+  local original_class=env.GetClassByType
+  env.ES_DOLL=42
+  env.session.GetEquipItemBySpot=function(slot)
+    assert(slot==42)
+    if doll then return {GetObject=function() return doll end} end
+  end
+  env.GetIES=function(ref) return ref end
+  if helpers then
+    env.GetMyEtcObject=function() return {Cupole_Equip=table.concat(equips,";")} end
+    env.StringSplit=function(value,delim)
+      assert(delim==";")
+      local result={}
+      for token in value:gmatch("[^;]+") do result[#result+1]=token end
+      return result
+    end
+    -- Simulate the full list becoming available after equipped slots.
+    env.GetClassList=function() return roster,0 end
+    env.GetClassByIndexFromList=function(list,i) return list[i+1] end
+  else
+    env.GET_EQUIP_CUPOLE_LIST=function() return equips end
+  end
+  env.GetClassByType=function(kind,index)
+    if kind=="cupole_list" then assert(not helpers) return roster[index] end
+    return original_class(kind,index)
+  end
+  env.GetClass=function(kind,key)
+    if kind=="Monster" and key=="FlyingKitten" then return {ClassName=key} end
+    if kind=="Item" and key=="Premium_Doll_Rabbit" then return {ClassName=key} end
+  end
+  env.info.GetDistance=function(id) return id-400 end
+  local function inspect_report()
+    local old=#logs
+    finder({"inspect"})
+    return table.concat(logs,"\n",old+1)
+  end
+  entity(401,"Neutral","Doll_Kitten").Name="Kitten"
+  entity(402,"NPC","Cupole_Sky")
+  entity(403,"NPC","Doll_Shop").Name="Kitten"
+  entity(404,"Neutral","Kupole_QuestGiver")
+  entity(405,"NPC","FlyingKitten")
+  entity(406,"NPC","Doll_Rabbit")
+  entity(407,"Neutral","Premium_Doll_Lamb")
+  entity(408,"NPC","Kupole_Moon")
+  entity(409,"PC","PC")
+  pc[409]=1
+  targets[409].name="PrivatePlayer"
+  entity(410,"Unknown","Secret_Character")
+  pc[410]=1
+  entity(777,"PC","PC")
+  messages,start=#party,alerts
+  events.GAME_START()
+  tick(4)
+  for _,id in ipairs({401,402,405,406,407}) do
+    assert(not pin(mini,id) and not pin(area,id),id)
+  end
+  for _,id in ipairs({403,404,408}) do assert(pin(mini,id) and pin(area,id),id) end
+  local prior=files[target]
+  local report=inspect_report()
+  assert(report:find("Doll Premium_Doll_Kitten | Kupole Kupole_Sky",1,true),report)
+  assert(report:find("Doll_Kitten [Neutral] excluded doll",1,true),report)
+  assert(report:find("Cupole_Sky [NPC] excluded kupole",1,true),report)
+  assert(report:find("Doll_Shop [NPC] npc",1,true),report)
+  assert(report:find("6 of 8",1,true) and not report:find("PrivatePlayer") and not report:find("Secret_Character"))
+  assert(#party==messages and alerts==start and prior==files[target] and pin(mini,403))
+  doll=nil
+  equips={"1","-1","-1"}
+  tick(6)
+  assert(pin(area,401) and pin(area,402) and pin(mini,405) and not pin(mini,408))
+  env.GetClassList=function(key) assert(key=="cupole_list") return roster,#roster end
+  env.GetClassByIndexFromList=function(list,i) return list[i+1] end
+  env.GET_EQUIP_CUPOLE_LIST=function() error("equipment unavailable") end
+  env.session.GetEquipItemBySpot=function() error("slot unavailable") end
+  tick(6)
+  assert(not pin(mini,402) and not pin(area,408) and pin(area,403) and pin(mini,404))
+  local prior_broad=broad
+  restricted=true
+  assert(inspect_report():find("unavailable") and prior_broad==broad)
+  restricted=false
+  colony=true
+  assert(inspect_report():find("unavailable") and prior_broad==broad)
+  colony=false
+  slash({"off"})
+  assert(inspect_report():find("unavailable") and prior_broad==broad)
+  print("PASS opaque base userdata, doll and Kupole filtering, class inspection, privacy and restrictions")
   print("PASS ObjectFinder RD settings, preview, opt-in chat and recovery", helpers and "client" or "mock")
 end

@@ -2,7 +2,7 @@
 
 日本語 · [English](#english) · [한국어](#한국어)
 
-**v1.9.1 はローカル試用版です。** CloverFinder RD の設定を引き継ぎ、特殊モンスター6種をミニマップとエリアマップ（M）に表示します。近づくと頭上のマークと効果音で知らせます。「検出対象」タブで通常モンスターや NPC なども地図に追加できます。名前検索は今後の対応です。
+**v1.9.2 はローカル試用版です。** CloverFinder RD の設定を引き継ぎ、特殊モンスター6種をミニマップとエリアマップ（M）に表示します。近づくと頭上のマークと効果音で知らせます。「検出対象」タブで通常モンスターや NPC なども地図に追加できます。名前検索は今後の対応です。
 
 Toukibi さんの [Clover Finder v2.0.1](https://github.com/Toukibi/ToSAddon/tree/454bce3e221003410f1a11ca96e9776bc1e72419/Do-It-Yourself/With_ipf/CloverFinder) をもとにした非公式の派生版です。
 
@@ -20,13 +20,17 @@ Toukibi さんの [Clover Finder v2.0.1](https://github.com/Toukibi/ToSAddon/tre
 
 - 「特殊モンスター」では、種類ごとに「接近時の通知」と「地図への表示」を切り替えます。初期設定では6種すべてで両方が有効です。地図上で見つけても、接近するまで音や PT 通知は出ません。
 - 「検出対象」では、通常モンスター、ボス、NPC、ルーツクリスタル、宝箱、ドロップ品、他プレイヤーの地図表示と点滅を個別に切り替えます。初期設定はすべて OFF です。点滅だけを ON にしても表示は始まりません。特殊モンスターは「特殊モンスター」タブの指定を優先します。
-- 新しい7種はいずれも地図専用です。マークにカーソルを合わせると種類と取得できた名前が表示されます。自分、ペット、隠密中と判定したプレイヤーや判定できないプレイヤーは除外します。宝箱やドロップ品など、マップやクライアントの情報によっては表示できない対象があります。
+- 新しい7種はいずれも地図専用です。マークにカーソルを合わせると種類と取得できた名前が表示されます。自分、ペット、随伴する人形・クポルと識別できた NPC、隠密中と判定したプレイヤーや判定できないプレイヤーは除外します。宝箱やドロップ品など、マップやクライアントの情報によっては表示できない対象があります。
 - 「表示・通知」では、ミニマップとエリアマップの表示先、頭上マーク、効果音、PT 通知を個別に選べます。歯車から検出全体の開始・停止、表示サイズ、言語を変更できます。
 - 地図にはクライアントが取得できる範囲の対象だけを表示します。PvP・コロニー戦では検出を停止します。
 
 試用時はログイン直後とマップ移動後に、設定を開く前に `/finder status` を実行してください。正常なら `Addons OK` と通知マーク3件のずれ `0,0 / 0,0 / 0,0` が表示されます。次に `/finder test` を実行し、4秒以内に M を押すと、初期設定では自分の位置に金色のマークがあるか両地図で確認できます。テストで PT 発言は行いません。
 
 走査の確認には、ミニマップを表示して10秒ほど待ち、`/finder status` を実行します。接近判定は `near 4.0 Hz`、広域取得は `wide 2.0 Hz` が目安です。`Timer ticks` はタイマーの呼び出し回数、`FPS scans` は画面更新イベントから実行した走査回数です。地図の表示先や対象をすべて無効にすると広域取得は止まります。新しい分類を ON にすると、その分類で拾った対象数も表示されます。画面外の対象も件数に含まれます。
+
+自分についてくる点が残る場合は、周囲に NPC が少ない場所で `/finder inspect` を実行してください。装着中の人形・クポルの内部名と、周囲の対象の距離・内部名・陣営・判定を最大6件表示します。`excluded doll` と `excluded kupole` は除外済み、`npc` は NPC 判定です。結果は手元のチャット欄にだけ表示し、PT への送信やファイルへの保存は行いません。
+
+ドロップ品の確認時は「検出対象」でドロップ品を ON にして、地面に品がある間に `/finder status` を実行します。`Source base` はドロップ品を含む取得方法が使えたことを示します。実際に検出できたかは `item` の件数と地図上の白い点を確認してください。
 
 ## 導入と移行
 
@@ -46,6 +50,7 @@ CloverFinder RD v1 から更新するときは、IPF を1本だけ入れ替え�
 | --- | --- |
 | `/finder` ・ `/clover` | 設定を開きます |
 | `/finder status` | メニューの登録、通知のずれ、広域の取得回数、地図上のマーク数と処理時間を確認します |
+| `/finder inspect` | 周囲の内部クラス名と除外理由を手元に表示します |
 | `/finder test` | 自分の頭上と表示中の地図でマークを確認します |
 | `/clover on` ・ `/clover off` | 検出を開始・停止します。停止時にマークを消します |
 | `/clover party on` ・ `/clover party off` | 検出をパーティーチャットに通知するか切り替えます |
@@ -61,9 +66,11 @@ CloverFinder RD v1 から更新するときは、IPF を1本だけ入れ替え�
 
 ## English
 
-**Local trial v1.9.1.** ObjectFinder RD retains your CloverFinder RD settings. The trial covers six special monster types and seven optional map categories. Name search is planned.
+**Local trial v1.9.2.** ObjectFinder RD retains your CloverFinder RD settings. The trial covers six special monster types and seven optional map categories. Name search is planned.
 
 In **Objects**, enable map markers and blinking separately for monsters, bosses, NPCs, root crystals, chests, drops and other players. All start off. These categories never send alerts. Special monster settings take precedence. Hover over a marker for details. Some objects may be unavailable on certain maps. The addon excludes your character, pets and players identified as hidden or whose visibility cannot be determined.
+
+The NPC filter excludes recognized follower dolls and Kupoles. If a point follows you, run `/finder inspect` away from other NPCs. It lists equipment classes and up to six nearby non-player objects with their distance, internal class, faction and classification. Results stay in local chat. To test drops, check `Source base` and the `item` count in `/finder status` while an item is on the ground.
 
 With the minimap visible, wait about ten seconds and run `/finder status`. Expect about 4 Hz for nearby checks and 2 Hz for wide scans. The report also shows timer callbacks, scans initiated by the FPS event and counts for enabled categories.
 
@@ -100,14 +107,16 @@ New enemies are checked every 0.25 seconds, then every two seconds if detection 
 
 ## 한국어
 
-**v1.9.1은 로컬 테스트 버전입니다.** CloverFinder RD에서 업데이트할 때는 IPF 파일만 교체하고 `addons/cloverfinder_rd/setting.json`은 그대로 두세요. 기존 설정을 유지합니다.
+**v1.9.2은 로컬 테스트 버전입니다.** CloverFinder RD에서 업데이트할 때는 IPF 파일만 교체하고 `addons/cloverfinder_rd/setting.json`은 그대로 두세요. 기존 설정을 유지합니다.
 
 오른쪽 아래 문서 아이콘에서 **Addons → ObjectFinder RD**를 선택하거나 `/finder` 또는 `/clover`를 입력하세요. `/clover kr`로 한국어를 선택할 수 있습니다. 특수 몬스터 6종은 기본적으로 접근 시 알림과 지도 표시가 모두 켜져 있습니다. 멀리 있는 몬스터는 지도에만 표시됩니다. 미니맵과 지역 지도(M)를 각각 켜고 끌 수 있습니다. PvP와 콜로니전에서는 탐지를 중지합니다.
 
 **탐지 대상**에서 일반 몬스터, 보스, NPC, 나무뿌리 수정, 보물 상자, 드롭 아이템, 다른 플레이어의 지도 표시와 깜박임을 각각 선택할 수 있습니다. 기본값은 모두 꺼짐이며 지도에만 표시됩니다. 특수 몬스터 설정이 우선합니다. 지도나 클라이언트에 따라 일부 대상은 표시되지 않을 수 있습니다. 미니맵을 켜고 약 10초 후 `/finder status`를 입력하면 근거리 약 4 Hz, 광역 약 2 Hz를 확인할 수 있습니다.
 
+동행하는 인형과 큐폴로 식별된 NPC는 지도에서 제외합니다. 따라오는 점이 남아 있다면 다른 NPC가 적은 곳에서 `/finder inspect`를 입력하세요. 장착한 인형과 큐폴의 내부 이름, 주변 대상 최대 6개의 거리, 내부 이름, 진영 및 판정 결과를 내 채팅창에만 표시합니다. 바닥에 아이템이 있을 때 `/finder status`에서 `Source base`와 `item` 수를 확인할 수 있습니다.
+
 로그인 또는 지역 이동 직후 설정을 열기 전에 `/finder status`로 `Addons OK`와 `0,0 / 0,0 / 0,0`을 확인하세요. `/finder test`를 입력하고 4초 안에 M을 누르면 두 지도에서 내 위치의 금색 표시를 확인할 수 있습니다. 테스트 메시지는 파티 채팅으로 전송되지 않습니다.
 
 ## License
 
-Clover Finder v2.0.1 by Toukibi. Modified by rinodrops on 2026-12-16 to handle delayed buffs, disappearing actors, settings migration and marker cleanup. On 2026-12-26, rinodrops renamed CloverFinder RD to ObjectFinder RD and added independent map markers, nearby alerts and Addons menu settings. The same day, rinodrops added seven optional map categories and revised the scan timer. ObjectFinder RD is distributed under the [GNU General Public License v3](LICENSE), without warranty. The manual ZIP includes source and build tools. From its `source/` directory, run `node tools/build.cjs cloverfinder_rd` with Node.js 22.2 or later.
+Clover Finder v2.0.1 by Toukibi. Modified by rinodrops on 2026-12-16 to handle delayed buffs, disappearing actors, settings migration and marker cleanup. On 2026-12-26, rinodrops renamed CloverFinder RD to ObjectFinder RD and added independent map markers, nearby alerts and Addons menu settings. The same day, rinodrops added seven optional map categories and revised the scan timer. Version 1.9.2 filters known doll and Kupole followers, corrects drop scanning and adds local class inspection. ObjectFinder RD is distributed under the [GNU General Public License v3](LICENSE), without warranty. The manual ZIP includes source and build tools. From its `source/` directory, run `node tools/build.cjs cloverfinder_rd` with Node.js 22.2 or later.

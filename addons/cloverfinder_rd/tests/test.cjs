@@ -26,7 +26,7 @@ function quote(text) {
 const tests = ["local check = dofile('scan.lua')", 'local source = ' + quote(source), 'local switches = {' + switches.map(s => JSON.stringify(s)).join(',') + '}', 'check(source, nil, switches)'];
 const game = process.argv[2];
 if (game) {
-  // Read only the helper functions used by the marker. No game assets are distributed.
+  // Run selected client helpers locally. No game assets are distributed.
   const read = (revision, key) => {
     const file = path.join(game, 'patch', revision + '_001001.ipf');
     const entry = open(file).files.get(key);
@@ -45,7 +45,10 @@ if (game) {
     return match[0];
   };
   const mini = read(417723, 'addon.ipf/minimap/minimap.lua');
+  const kupole = read(417551, 'addon.ipf/cupole_item/cupole_item.lua');
+  const shared = read(409316, 'shared.ipf/script/shared_cupole.lua');
   const helpers = ['local inventoryEquipSlots = {}', extract(ui, 'GET_CHILD_RECURSIVELY'),
+    extract(kupole, 'GET_EQUIP_CUPOLE_LIST'), extract(shared, 'GET_CUPOLE_CLASS_BY_INDEX'),
     extract(mini, 'MINIMAP_CHAR_UDT'),
     extract(lib, '_FRAME_AUTOPOS'), extract(lib, 'FRAME_AUTO_POS_TO_OBJ')];
   const codec = require('node:fs').readFileSync(path.join(game, 'release/lua/json.lua'), 'utf8');
