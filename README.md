@@ -10,7 +10,7 @@
 
 | アドオン | 主な機能 | 必要なもの | 手動導入用 ZIP |
 | --- | --- | --- | --- |
-| [CloverFinder RD](addons/cloverfinder_rd/README.md) | 特別な敵をマークと音で通知 | `acutil.lua`、`json.lua` | `cloverfinder_rd-v1.0.0-manual.zip` |
+| [ObjectFinder](addons/cloverfinder_rd/README.md) | 特殊モンスターの接近通知、地図表示と名前検索（旧 CloverFinder RD） | `acutil.lua`、`json.lua` | `cloverfinder_rd-v2.0.0-manual.zip` |
 | [Mini Addons RD](addons/mini_addons_rd/README.md) · [English](addons/mini_addons_rd/README.en.md) · [한국어](addons/mini_addons_rd/README.ko.md) | キャラクターゲージ、PT バフの絞り込み、所持品の表示、報酬受領など 49 項目 | 単独で動作 | `mini_addons_rd-v1.0.1-manual.zip` |
 | [Popup Quest Warp RD](addons/popupquestwarp_rd/README.md) | クエストの行き先、街の帰還石・スクロール、お気に入りを一覧表示 | コマンドのみ `acutil.lua` | `popupquestwarp_rd-v1.0.1-manual.zip` |
 | [SkipSwitch](addons/skipswitch/README.md) | NPC の会話送りとカードブックの確認省略を個別に切り替え | なし | `skipswitch-v1.2.1-manual.zip` |
@@ -28,18 +28,22 @@
 
 **tpUtil は自動でインストールされません。** tpJoyExt RD の導入前に、Addon Manager で `tpUtil` を検索して別途インストールしてください。手動導入の場合も必要です。導入済みの場合はそのまま使えます。
 
-CloverFinder RD には、Addon Manager が導入する `release/lua/acutil.lua` と `release/lua/json.lua` が必要です。
+ObjectFinder には、Addon Manager が導入する `release/lua/acutil.lua` と `release/lua/json.lua` が必要です。
 
 ## リリースノート
 
-### CloverFinder RD
+### ObjectFinder
 
-**v1.0.0**　金・銀・青・赤・エリート・チャレンジの6種類を検出します。出現直後にバフが反映されない敵は再確認し、敵が消えたらマークも消します。
+**v2.0.0**　CloverFinder RD から改称しました。特殊モンスターの接近通知に加え、ミニマップとエリアマップで対象を探せます。右下の **Addons → ObjectFinder** または `/finder` で設定を開きます。通常モンスターは「検出対象」で地図表示を ON にすると、`/finder ポポ` で「ポポリオン」などを強調できます。
 
-- **旧版からの移行**　設定をバックアップし、旧 Clover Finder の IPF を `data/` の外に退避します。`addons/cloverfinder/setting.json` を残すと、RD 版の初回起動時に設定を引き継ぎます。パーティー通知は新規導入時には OFF、旧版で有効にしていた場合は ON のままです。
+Addon Manager では CloverFinder RD をそのまま更新してください。設定と `/clover` は引き続き使えます。旧 Clover Finder・Object Detector との併用は避けてください。[導入と移行](addons/cloverfinder_rd/README.md#導入と移行)
+
+**v1.0.0（CloverFinder RD）**　金・銀・青・赤・エリート・チャレンジの6種類を検出します。出現直後にバフが反映されない敵は再確認し、敵が消えたらマークも消します。
+
+- **旧版からの移行**　設定をバックアップし、旧 Clover Finder の IPF を `data/` の外に退避します。`addons/cloverfinder/setting.json` を残すと、ObjectFinder の設定がないときに旧設定を引き継ぎます。パーティー通知は新規導入時には OFF、旧版で有効にしていた場合は ON のままです。
 - **動作確認**　`/clover test` で自分の頭上に4秒間マークが出て、効果音が鳴ります。テストではパーティーチャットに送信しません。
 
-Toukibi さんの Clover Finder v2.0.1 をもとにしています。[コマンド一覧](addons/cloverfinder_rd/README.md#コマンド) ・ [原作とライセンス](NOTICE.md#cloverfinder-rd)
+Toukibi さんの Clover Finder v2.0.1 をもとにしています。[コマンド一覧](addons/cloverfinder_rd/README.md#コマンド) ・ [原作とライセンス](NOTICE.md#objectfinder)
 
 ### Mini Addons RD
 
@@ -115,7 +119,7 @@ Select an addon name to open its English guide.
 
 | Addon | What it does | Requires | Manual ZIP |
 | --- | --- | --- | --- |
-| [CloverFinder RD](addons/cloverfinder_rd/README.md#english) | Marks special enemies and plays a sound | `acutil.lua` and `json.lua` | `cloverfinder_rd-v1.0.0-manual.zip` |
+| [ObjectFinder](addons/cloverfinder_rd/README.md#english) | Nearby special monster alerts, map markers and name search (formerly CloverFinder RD) | `acutil.lua` and `json.lua` | `cloverfinder_rd-v2.0.0-manual.zip` |
 | [Mini Addons RD](addons/mini_addons_rd/README.en.md) · [日本語](addons/mini_addons_rd/README.md) · [한국어](addons/mini_addons_rd/README.ko.md) | 49 options including character gauges, party buff filters, bag decorations and reward claims | Standalone | `mini_addons_rd-v1.0.1-manual.zip` |
 | [Popup Quest Warp RD](addons/popupquestwarp_rd/README.md#english) | Lists quest destinations, town stones, scrolls and favorite maps | `acutil.lua` for commands only | `popupquestwarp_rd-v1.0.1-manual.zip` |
 | [SkipSwitch](addons/skipswitch/README.md#english) | Toggles NPC dialogue advancement and card book prompts independently | None | `skipswitch-v1.2.1-manual.zip` |
@@ -133,13 +137,17 @@ Close the game first. If you use an older addon, check its guide or the [release
 
 **[tpUtil](https://github.com/kuronekotei/ToSAddon/tree/master/tpUtil) is not installed automatically.** Before installing tpJoyExt RD, even from the manual ZIP, search for `tpUtil` in Addon Manager and install it separately. Skip this step if you already have tpUtil.
 
-CloverFinder RD requires `release/lua/acutil.lua` and `release/lua/json.lua`. Addon Manager supplies both files.
+ObjectFinder requires `release/lua/acutil.lua` and `release/lua/json.lua`. Addon Manager supplies both files.
 
 ### Release notes
 
-#### CloverFinder RD for special enemies
+#### ObjectFinder
 
-**v1.0.0** — Detects gold, silver, blue, red, elite and challenge targets. It checks again if a buff appears late and removes the marker when the enemy disappears.
+**v2.0.0** — CloverFinder RD is now ObjectFinder. Receive nearby alerts for special monsters and search both maps by name. Open **Addons → ObjectFinder** or type `/finder`. Enable **Monsters** under **Objects**, then type `/finder Kepa` to highlight matching monsters.
+
+Update the existing CloverFinder RD entry in Addon Manager. Your settings and `/clover` commands still work. Avoid running the original Clover Finder or Object Detector alongside ObjectFinder. [Installation and migration](addons/cloverfinder_rd/README.md#installation-and-migration)
+
+**v1.0.0 (CloverFinder RD)** — Detects gold, silver, blue, red, elite and challenge targets. It checks again if a buff appears late and removes the marker when the enemy disappears.
 
 - **Migration** — Back up your settings and move the original Clover Finder IPF out of `data/`. Keep `addons/cloverfinder/setting.json` in place for the first launch. Party notifications start OFF on a fresh install. If you enabled them in the original addon, the imported settings keep them ON.
 - **Preview** — Enter `/clover test` to see a four-second marker above your character and hear the sound. This sends no party message.
