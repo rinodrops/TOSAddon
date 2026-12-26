@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
+const os = require('node:os');
 const { build } = require('../../../tools/build.cjs');
 const { open } = require('../../../tools/ipf.cjs');
 const { assertHudLayer } = require('../../../tools/test_hud_layers.cjs');
@@ -16,7 +17,9 @@ assert.match(xml, /hittestframe="true" hittest="true"/);
 assert.equal(addon.name, 'Tweak UI');
 assert.doesNotMatch(lua, /HUD_EDITOR_(?:SAVE|CANCEL|PRESET|VISIBILITY|SIZE|NUDGE)|SETTINGS_FILE_(?:ATOMIC_SAVE|ENSURE)|function HUD_EDITOR_/);
 assert(lua.includes('"' + addon.fileVersion + '"'));
-assert.doesNotMatch(lua, /io\.open|io\.write|ui\.OpenFrame|ui\.CloseFrame|ui\.GetFrame\s*=/);
+assert.match(lua, /local directory="\.\.\/addons\/hudtuner"/);
+assert.deepEqual(lua.match(/io\.open\([^)]+\)/g), ['io.open(path,"rb")', 'io.open(tmp,"wb")']);
+assert.doesNotMatch(lua, /io\.write|ui\.OpenFrame|ui\.CloseFrame|ui\.GetFrame\s*=/);
 const hints = new Set(lua.match(/local hints = \[\[([^]*?)\]\]/)[1].trim().split(/\s+/));
 assert(hints.size > 700);
 for (const id of ['notice', 'castingbar', 'fps', 'joystickquickslot']) assert(hints.has(id));
@@ -63,13 +66,37 @@ if (game) {
   tests.push('nativeFixture = ' + quote(fixture));
   console.log('PASS client HUD editor, 14 module bindings and mouse-transparent UI definitions');
 }
-tests.push('test(source, client, true)', 'test(source, client, false)');
-const run = spawnSync(process.env.NVIM_EXE || 'nvim', [
-  '--headless', '-u', 'NONE', '-i', 'NONE', '-n', '--noplugin', '-l', '-',
-], { input: tests.join('\n'), cwd: __dirname, encoding: 'utf8', timeout: 15000 });
+// Exercise the packaged Lua unchanged. Only the working directory and game APIs are isolated.
+const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'tweak-ui-'));
+let run;
+try {
+  for (const lang of ['ja', 'en']) {
+    const cwd = path.join(temp, lang, 'release');
+    fs.mkdirSync(cwd, { recursive: true });
+    tests.push('assert(vim.uv.chdir(' + quote(cwd) + '))', 'test(source, client, ' + (lang === 'ja') + ')');
+  }
+  run = spawnSync(process.env.NVIM_EXE || 'nvim', [
+    '--headless', '-u', 'NONE', '-i', 'NONE', '-n', '--noplugin', '-l', '-',
+  ], { input: tests.join('\n'), cwd: __dirname, encoding: 'utf8', timeout: 20000 });
+} finally {
+  for (const lang of ['ja', 'en']) {
+    const base = path.join(temp, lang);
+    const folder = path.join(base, 'addons', 'hudtuner');
+    if (fs.existsSync(folder)) {
+      for (const name of fs.readdirSync(folder)) {
+        if (/^layout_\d+\.txt(?:\.tmp|\.bak)?$/.test(name)) fs.unlinkSync(path.join(folder, name));
+      }
+    }
+    for (const dir of [folder, path.join(base, 'addons'), path.join(base, 'release'), base]) {
+      if (fs.existsSync(dir)) fs.rmdirSync(dir);
+    }
+  }
+  fs.rmdirSync(temp);
+}
 if (run.error) throw run.error;
 console.log(run.stdout + run.stderr);
 assert.equal(run.status, 0);
 if (game) assert.equal(((run.stdout + run.stderr).match(/PASS native picker/g) || []).length, 2);
 assert.equal(((run.stdout + run.stderr).match(/PASS pending identity/g) || []).length, 2);
+assert.equal(((run.stdout + run.stderr).match(/PASS failed write/g) || []).length, 2);
 assert.equal(((run.stdout + run.stderr).match(/PASS editor session/g) || []).length, 2);

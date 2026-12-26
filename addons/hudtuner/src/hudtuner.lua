@@ -1,5 +1,5 @@
--- Tweak UI by rinodrops. Trial overrides live only in this Lua session.
-local ID, VERSION = "hudtuner", "v0.2.2"
+-- Tweak UI by rinodrops. Only confirmed changes to stable frames persist.
+local ID, VERSION = "hudtuner", "v0.3.0"
 local g, frame
 local floor, min, max = math.floor, math.min, math.max
 local function round(x) return floor(x + 0.5) end
@@ -232,6 +232,125 @@ local function permitted(id)
     return true
 end
 
+-- Only stable, named frames can be matched across launches. Unknown frames remain editable.
+local stable=names(hints.." "..quick)
+local directory="../addons/hudtuner"
+local function character()
+    local me=session.GetMySession()
+    local id=me and tostring(me:GetCID())
+    if id and #id<=32 and id:match("^%d+$") and not id:match("^0+$") then return id end
+end
+
+local function readLayout(path)
+    local f,_,code=io.open(path,"rb")
+    if not f then
+        if code==2 then return nil end
+        error("Cannot open the layout")
+    end
+    local data=f:read(32769)
+    local closed=f:close()
+    assert(data and closed and #data<=32768,"Cannot read the layout")
+    return data
+end
+
+-- A complete, data-only snapshot. Never execute a settings file or load partial rows.
+local function decodeLayout(data)
+    local cid,paused,body=data:match("^TUI1 (%d+) ([01])\n(.*)END\n$")
+    assert(cid==g.cid,"Invalid layout header")
+    local edits,n={},0
+    while body~="" do
+        local id,hide,scale,pos,tail=body:match("^([%w_]+) ([01]) (%d+)([^\n]*)\n(.*)$")
+        assert(permitted(id) and not edits[id] and n<128,"Invalid layout entry")
+        scale=tonumber(scale)
+        assert(scale and scale>=80 and scale<=120 and scale%5==0,"Invalid layout scale")
+        local e={}
+        if hide=="1" then e.hide=true end
+        if scale~=100 then e.scale=scale end
+        if pos~="" then
+            local right,x,bottom,y=pos:match("^ ([01]) (%-?%d+) ([01]) (%-?%d+)$")
+            x,y=tonumber(x),tonumber(y)
+            assert(x and y and math.abs(x)<=65535 and math.abs(y)<=65535,"Invalid layout position")
+            e.x,e.y,e.right,e.bottom=x,y,right=="1",bottom=="1"
+        end
+        assert(next(e),"Empty override")
+        edits[id],n,body=e,n+1,tail
+    end
+    return edits,paused=="1"
+end
+
+local function loadLayout()
+    local path=directory.."/layout_"..g.cid..".txt"
+    local data=readLayout(path)
+    if not data then
+        assert(not readLayout(path..".bak") and not readLayout(path..".tmp"),"Incomplete layout save")
+    else
+        local edits,paused=decodeLayout(data)
+        g.paused=paused
+        for id,e in pairs(edits) do
+            -- A saved frame may be missing, renamed or managed by the native editor now.
+            g.rows[id]={id=id,edit=e,last=-math.huge,retired=not stable[id]}
+            g.ever[id],g.count=true,g.count+1
+        end
+    end
+    g.path,g.disk=path,data
+end
+
+local function encodeLayout(target,replacement,paused)
+    local lines={}
+    for id,r in pairs(g.rows) do
+        local e=r.edit
+        if r==target then e=replacement end
+        if e and (stable[id] or r.retired) then
+            local line=string.format("%s %d %d",id,e.hide and 1 or 0,e.scale or 100)
+            if e.x then
+                line=line..string.format(" %d %d %d %d",e.right and 1 or 0,e.x,e.bottom and 1 or 0,e.y)
+            end
+            lines[#lines+1]=line.."\n"
+        end
+    end
+    assert(#lines<=128,"Layout limit reached")
+    table.sort(lines)
+    local data="TUI1 "..g.cid.." "..(paused and "1" or "0").."\n"..table.concat(lines).."END\n"
+    decodeLayout(data)
+    return data
+end
+
+-- Verify the temporary file before moving the previous version to a backup.
+local function writeLayout(target,replacement,paused)
+    assert(g.ready and g.path and character()==g.cid,"Character not ready")
+    local path=g.path
+    local data=encodeLayout(target,replacement,paused)
+    if data==g.disk and readLayout(path)==data then return end
+    if not g.disk then
+        assert(MakeDirectory("../addons")~=false and MakeDirectory(directory)~=false,"Cannot create settings folder")
+    end
+    local tmp,bak=path..".tmp",path..".bak"
+    assert(readLayout(path)==g.disk,"Layout changed outside Tweak UI")
+    local f=assert(io.open(tmp,"wb"))
+    local written=f:write(data)
+    local closed=f:close()
+    assert(written and closed and readLayout(tmp)==data,"Could not verify temporary layout")
+    if g.disk then
+        if readLayout(bak) then assert(os.remove(bak)) end
+        assert(os.rename(path,bak))
+    end
+    if not os.rename(tmp,path) then
+        if g.disk then os.rename(bak,path) end
+        error("Could not replace the layout")
+    end
+    g.disk=data
+end
+
+local function persist(target,replacement,paused)
+    if target and not stable[target.id] and not target.retired then return true end
+    local ok,err=pcall(writeLayout,target,replacement,paused)
+    g.saveError=not ok and tostring(err) or nil
+    if not ok then
+        say("Layout not saved. Check /tweakui status.")
+    end
+    return ok
+end
+
 local function viewport()
     local w, h = ui.GetSceneWidth(), ui.GetSceneHeight()
     local iw, ih = ui.GetClientInitialWidth(), ui.GetClientInitialHeight()
@@ -256,7 +375,7 @@ local function managed(id)
     if nativeModule[id] or linked[id] then return true end
     if HUD_EDITOR_IS_MANAGED then
         local ok, v = pcall(HUD_EDITOR_IS_MANAGED, id, false)
-        return ok and (v == true or v == 1)
+        return not ok or v == true or v == 1
     end
     return false
 end
@@ -291,7 +410,12 @@ end
 local function scaleOf(f, id)
     if not f.SetScale then return end
     local ok, x, y = pcall(function()
-        if f.GetScaleX and f.GetScaleY then return f:GetScaleX(), f:GetScaleY() end
+        if f.GetScaleX or f.GetScaleY then
+            if not f.GetScaleX or not f.GetScaleY then return end
+            local sx,sy=f:GetScaleX(),f:GetScaleY()
+            if sx==sy then return sx end
+            return
+        end
         if f.GetScale then return f:GetScale() end
         if unit[id] then return "unit" end
     end)
@@ -450,7 +574,7 @@ local function observe(id, time)
     end
     r.layer, r.live = layer, true
     local e = current(r)
-    if not g.paused and not g.native and next(e) and not r.conflict and not managed(id) then
+    if not g.paused and not g.native and next(e) and not r.conflict and not r.retired and not managed(id) then
         if e.scale and not r.base then r.conflict = "scale"; restore(r,f)
         else apply(r,f,e) end
     else
@@ -633,9 +757,11 @@ local function outline(r)
 end
 
 local function age(r,time)
+    if not r.box then return tr("未表示","Not seen") end
     if r.visible then return tr("表示中","Visible") end
     if r.visible == nil then return tr("不明","Unknown") end
-    if r.edit and r.edit.hide then return tr("隠した","Hidden") end
+    if r.applied and r.edit and r.edit.hide then return tr("隠した","Hidden") end
+    if r.last==-math.huge then return tr("未表示","Not seen") end
     local seconds = max(0,floor(time-r.last))
     if seconds<60 then return seconds..tr("秒前","s ago") end
     return floor(seconds/60)..tr("分前","m ago")
@@ -643,9 +769,10 @@ end
 local function changes(r)
     local e=r.edit
     if r.conflict then return tr("競合・停止","Conflict") end
+    if r.retired or (e and managed(r.id)) then return tr("適用対象外","Inactive") end
     if nativeModule[r.id] then return tr("標準 HUD","Native HUD") end
     if not e then return g.ever[r.id] and tr("復元済み","Reset") or tr("未編集","New") end
-    return (e.hide and "V  " or "")..(e.x and "P  " or "")..(e.scale and "S "..e.scale.."%" or "")
+    return (stable[r.id] and "" or "* ")..(e.hide and "V " or "")..(e.x and "P " or "")..(e.scale and "S "..e.scale.."%" or "")
 end
 
 local function segment(name,y,desc,choices,values,selected)
@@ -851,12 +978,15 @@ end
 local function drawList(time)
     local f = g.filter
     grip(202,41)
-    label("heading",30,8,171,"Tweak UI  "..VERSION,white,17)
+    label("heading",30,8,171,"Tweak UI  "..VERSION.." β",white,16)
     button("pause",204,8,103,g.paused and tr("再開","Resume") or tr("一時停止","Pause"),nil,g.paused,true)
     button("pick",315,8,154,tr("画面から選ぶ","Pick on screen"))
     button("close",478,8,32,"X")
     rule("headerLine",43,526)
-    label("session",17,47,492,tr("変更あり・復元・一時停止は Tweak UI の変更だけが対象です","Changes, reset and pause apply only to Tweak UI overrides."),muted,13)
+    local hint=g.loadError and tr("設定を読み込めません。停止中です。/tweakui status を確認してください","Could not load settings. Paused. See /tweakui status.")
+        or g.saveError and tr("保存できませんでした。/tweakui status を確認してください","Not saved. Check /tweakui status.")
+        or tr("変更あり・復元・一時停止は Tweak UI の変更だけが対象です","Changes, reset and pause apply only to Tweak UI overrides.")
+    label("session",17,47,492,hint,(g.loadError or g.saveError) and gold or muted,13)
     button("recent",14,80,288,tr("最近消えた未編集の UI","Recently hidden, never edited"),nil,isRecent(f),true)
     button("changed",308,80,202,tr("変更あり","All changes"),nil,
         f.history=="changed" and f.vis=="any" and f.seconds==0,true)
@@ -891,8 +1021,8 @@ local function drawList(time)
     if g.page>1 then button("prev",15,441,44,"<") end
     label("pages",61,441,78,g.page.." / "..pages,white,14,"center")
     if g.page<pages then button("next",140,441,44,">") end
-    label("scope",191,441,319,g.paused and tr("停止中","Paused") or tr("試用版 · ログイン中のみ","Trial · this session only"),gold,14,"right")
-    label("legend",16,468,494,tr("V 表示　P 位置　S 倍率","V Visibility    P Position    S Scale"),muted,13)
+    label("scope",191,441,319,g.paused and tr("停止中","Paused") or tr("キャラクター別に保存","Saved per character"),gold,14,"right")
+    label("legend",16,468,494,tr("V 表示　P 位置　S 倍率　 * 今回のみ","V Visibility    P Position    S Scale    * Session only"),muted,13)
     g.listDue=time+1
 end
 
@@ -903,7 +1033,7 @@ local function drawPicker()
     button("list",440,17,89,tr("一覧へ","List"))
 end
 local function canEdit(r)
-    return not g.paused and not r.conflict and not managed(r.id)
+    return not g.paused and not r.conflict and not r.retired and not managed(r.id)
 end
 local function drawEdit()
     local r,e=g.selected,g.draft
@@ -953,10 +1083,14 @@ local function drawEdit()
         else
             label("unscaled",110,225,261,tr("元の倍率を取得できません","Original scale unavailable"),muted,13)
         end
-        label("hint",14,264,361,tr("枠内をドラッグ  ·  非表示時は次回反映","Drag the outline. Absent frames update on return."),gold,13,"center")
-        button("save",271,309,104,tr("保存","Apply"))
+        local hint=g.saveError and tr("未保存です。再試行またはキャンセルしてください","Not saved. Retry or cancel.")
+            or not stable[r.id] and tr("一時的な枠のため、ログイン中のみ適用します","Temporary frame. Applies only this session.")
+            or tr("枠内をドラッグ  ·  非表示時は次回反映","Drag the outline. Absent frames update on return.")
+        label("hint",14,264,361,hint,gold,13,"center")
+        button("save",271,309,104,stable[r.id] and tr("保存","Save") or tr("今回のみ","Apply"))
     else
         local text = g.paused and tr("一時停止中です","Overrides paused")
+            or r.retired and tr("現在は対象外です","This frame is no longer supported.")
             or r.conflict=="scale" and tr("倍率が変わったか取得できないため停止しました","Scale changed or unavailable. Edit suspended.")
             or r.conflict and tr("位置の変更や競合のため停止しました","Frame changed or rejected the edit")
             or tr("標準 HUD 編集で管理されています","Managed by the native HUD editor")
@@ -1041,20 +1175,28 @@ local function show(mode)
 end
 
 local function reset(r)
+    if r.edit and not persist(r,nil,g.paused) then return false end
+    if g.selected==r then g.selected=nil end
     if r.applied then restore(r,ui.GetFrame(r.id)) end
-    r.edit,r.conflict=nil,nil
+    r.edit,r.conflict,r.retired=nil,nil,nil
     check(r.id,now())
+    if not r.box then g.rows[r.id],g.count=nil,g.count-1 end
+    return true
 end
 
 local function selectRow(list,i)
     local r=list[i]
     if not r then return end
+    if not r.box then return say("Frame not seen yet. Use Reset in All changes or wait for it to appear.") end
     discard()
     g.mode,g.overlap,g.choice,g.selected,g.draft="edit",list,i,r,copy(r.edit)
     draw()
 end
 
 local function pause(value)
+    if g.loadError then return say("Cannot resume with an unreadable layout. Check /tweakui status.") end
+    -- Even if the disk is full, off must immediately release every live override.
+    if not persist(nil,nil,value) and not value then return end
     g.paused=value
     local active=g.mode
     discard()
@@ -1184,16 +1326,17 @@ local function action(key)
     if not r then return end
     if key=="cycle" then return selectRow(g.overlap,g.choice%#g.overlap+1) end
     if key=="reset" then
-        g.selected=nil
-        reset(r)
+        if not reset(r) then return draw() end
         return show("list")
     end
     if not canEdit(r) then return end
     if key=="save" then
         check(r.id,time)
         if not canEdit(r) then return draw() end
-        if next(e) then r.edit,g.ever[r.id]=copy(e),true
-        else reset(r) end
+        if next(e) then
+            if not persist(r,e,g.paused) then return draw() end
+            r.edit,g.ever[r.id]=copy(e),true
+        elseif not reset(r) then return draw() end
         g.selected=nil
         if r.edit then
             g.filter={vis="any",history="changed",seconds=0}
@@ -1270,14 +1413,9 @@ end
 
 local function clearSession()
     g.cid,g.positions=nil,{}
+    g.path,g.disk,g.loadError,g.saveError=nil,nil,nil,nil
     g.rows,g.count,g.ever,g.page,g.filter={},0,{},1,recent()
     g.paused,g.warned,g.errors,g.lastError=false,false,0,nil
-end
-
-local function character()
-    local me=session.GetMySession()
-    local id=me and tostring(me:GetCID())
-    if id and id~="0" and id:match("^%d+$") then return id end
 end
 
 local function watch()
@@ -1318,7 +1456,15 @@ local function recover(time)
             clearSession()
             attach(ui.GetFrame(ID))
         end
-        g.cid,g.ready=cid,true
+        if not g.cid then
+            g.cid=cid
+            local ok,err=pcall(loadLayout)
+            if not ok then
+                g.paused,g.loadError=true,tostring(err)
+                say("Layout unreadable. Overrides paused and file untouched. Check /tweakui status.")
+            end
+        end
+        g.ready=true
     end
     local watching=try(watch)
     local registered=try(register)
@@ -1492,6 +1638,24 @@ local function status()
         g.paused and "paused" or "active",g.count,g.enumerate and "yes" or "no",g.errors))
     say(string.format("%s | frame %s %s | %s | timer %s | ticks %d | Addons %s",phase,state,shown,
         g.mode or (g.openUntil and "opening" or "closed"),g.watching and "bound" or "unbound",g.ticks or 0,try(menuReady) and "OK" or "missing"))
+    local saved,temporary,conflicts=0,0,0
+    for id,r in pairs(g.rows) do
+        if r.conflict then conflicts=conflicts+1 end
+        if r.edit then
+            if stable[id] or r.retired then saved=saved+1 else temporary=temporary+1 end
+        end
+    end
+    say(string.format("Saved %d | session only %d | conflicts %d | storage %s",saved,temporary,conflicts,
+        g.loadError and "unreadable" or g.saveError and "write failed" or g.path and "ready" or "waiting"))
+    if g.loadError then
+        say("Exit the game and back up addons/hudtuner. Move the affected layout files out before restarting.")
+    elseif g.saveError then
+        if g.saveError:find("Layout limit reached",1,true) then
+            say("Limit of 128 saved frames reached. Reset an unused frame first.")
+        else
+            say("Check write access to addons/hudtuner. If the file changed, back it up and restart.")
+        end
+    end
     if g.lastError then say(g.lastError) end
 end
 

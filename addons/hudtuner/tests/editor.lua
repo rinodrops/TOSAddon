@@ -66,6 +66,11 @@ end
 return function(source,client,jp)
     local time,x,y,pressed,focus,width=1,0,0,false,nil,1920
     local frames,events,errors,messages={},{},{},{}
+    MakeDirectory=function(path)
+        assert(path=="../addons" or path=="../addons/hudtuner")
+        if not vim.uv.fs_stat(path) then assert(vim.uv.fs_mkdir(path,448)) end
+        return true
+    end
     session={GetMySession=function() return {GetCID=function() return "123" end} end}
     local owner=object("hudtuner")
     local timer=owner:CreateOrGetControl("timer","watch",0,0,1,1)
@@ -282,6 +287,14 @@ return function(source,client,jp)
         assert(g.selected.conflict=="scale" and newer.scale==.99)
         press("reset")
         assert(not g.rows.future_ui.edit)
+        newer.GetScaleX=function() return .85 end
+        newer.GetScaleY=function() return .8 end
+        tick()
+        HUDTUNER_ACTION(nil,nil,"select:future_ui")
+        assert(not g.selected.base)
+        press("cancel")
+        newer.GetScaleX,newer.GetScaleY=nil,nil
+        assert(not g.rows.fps)
         print("PASS independent scale and position ownership, early reset, pause, map, native edit and lost readback")
     end
     newer.visible=0
@@ -293,7 +306,7 @@ return function(source,client,jp)
     press("right");press("save")
     assert(frames.fps.x==1681)
     width=2300;tick()
-    assert(frames.fps.x==1681)
+    assert(frames.fps.x==1681 and not g.rows.fps.base)
     cmd({});press("changed");press("row1");press("hide");press("save")
     assert(frames.fps.x+380>2300)
     press("undo1");assert(frames.fps.x==1680)
@@ -470,6 +483,11 @@ return function(source,client,jp)
     msg("BARRACK_GOSELECT")
     assert(frames.notice.x==440)
     assert(g.count==0 and not next(g.rows) and not next(g.ever))
+    msg("GAME_START");tick()
+    assert(frames.notice.x==439 and g.rows.notice.edit)
+    cmd({});press("changed");press("undo1")
+    msg("BARRACK_GOSELECT")
+    assert(frames.notice.x==440)
     print("PASS mouse-transparent layer 300, protected popups, respawn and barracks")
     assert(not g.mode and owner.visible==0 and g.errors==0 and #errors==0)
     -- Reinitialization and GAME_START need not arrive together or in a fixed order.
@@ -608,5 +626,165 @@ return function(source,client,jp)
     assert(owner.visible==0 and not g.started and not next(g.rows) and not g.mode)
     assert(g.errors==0 and staleCalls==0)
     print("PASS pending identity, character boundary and late events after logout")
+    -- Use the same relative paths as the installed IPF inside the test runner's temporary tree.
+    local function restart(id)
+        if g.started then msg("BARRACK_GOSELECT") end
+        cid=id
+        replaceOwner()
+        get,rows=assert(loadstring(source.."\nreturn function() return g end,rows"))()
+        HUDTUNER_ON_INIT(addon,owner)
+        g=get()
+        cmd=assert(acutil.slashCommands["/tweakui"])
+        msg("GAME_START")
+        tick()
+    end
+    local function read(path)
+        local file=assert(io.open(path,"rb"))
+        local text=file:read("*a")
+        assert(file:close())
+        return text
+    end
+    local function write(path,text)
+        local file=assert(io.open(path,"wb"))
+        assert(file:write(text))
+        assert(file:close())
+    end
+    local function selectRow(id)
+        if not g.mode then cmd({}) end
+        HUDTUNER_ACTION(nil,nil,"select:"..id)
+        assert(g.selected and g.selected.id==id,id)
+    end
+    local path="../addons/hudtuner/layout_123.txt"
+    assert(read(path)=="TUI1 123 0\ncastingbar 0 105 0 101 0 200\nEND\n")
+    restart("123")
+    assert(cast.x==101 and cast.scale==1.05 and g.rows.castingbar.edit)
+    selectRow("castingbar")
+    press("right");press("hide")
+    assert(cast.x>1920)
+    local before=read(path)
+    restart("123")
+    assert(cast.x==101 and cast.scale==1.05 and read(path)==before)
+    selectRow("castingbar");press("hide");press("save")
+    assert(read(path..".bak")==before)
+    restart("456")
+    assert(cast.x==100 and cast.scale==1 and not g.rows.castingbar.edit)
+    selectRow("castingbar");press("down");press("save")
+    assert(cast.y==201)
+    restart("123")
+    assert(cast.x>1920 and cast.scale==1.05)
+    cmd({"off"})
+    assert(cast.x==100 and cast.y==200 and cast.scale==1)
+    restart("123")
+    assert(g.paused and cast.x==100 and cast.scale==1)
+    cmd({"on"});assert(cast.x>1920)
+    restart("456")
+    assert(cast.x==100 and cast.y==201 and cast.scale==1)
+    msg("BARRACK_GOSELECT")
+    frames.castingbar=nil
+    restart("123")
+    cmd({});press("changed")
+    assert(#rows(time)==1 and not rows(time)[1].box)
+    press("row1");assert(g.mode=="list")
+    press("undo1")
+    assert(#rows(time)==0 and read(path)=="TUI1 123 0\nEND\n")
+    frames.castingbar=cast
+    restart("123")
+    assert(cast.x==100 and cast.scale==1)
+    print("PASS persistent changes, discarded previews, pause on restart, cross-character isolation and absent reset")
+
+    newer.visible=1
+    focus=newer;tick()
+    selectRow("future_ui");press("down");press("save")
+    assert(g.rows.future_ui.edit and not read(path):find("future_ui"))
+    focus=nil
+    selectRow("castingbar")
+    press("larger");press("save")
+    assert(not read(path):find("future_ui"))
+    local isManaged=HUD_EDITOR_IS_MANAGED
+    HUD_EDITOR_IS_MANAGED=function(id) return id=="castingbar" end
+    restart("123")
+    assert(cast.scale==1 and not g.rows.castingbar.applied)
+    cmd({});press("changed");press("undo1")
+    HUD_EDITOR_IS_MANAGED=isManaged
+    tick()
+    assert(cast.scale==1 and not g.rows.castingbar.edit)
+    write(path,"TUI1 123 0\nminimap 1 100\nfuture_ui 1 100\ncastingbar 0 110 0 4500 0 2900\nEND\n")
+    restart("123")
+    assert(not g.rows.minimap.applied and not g.rows.future_ui.applied)
+    assert(cast.x==width-264 and cast.y==1080-33 and cast.scale==1.1)
+    cmd({});press("changed")
+    for _,id in ipairs({"minimap","future_ui","castingbar"}) do
+        HUDTUNER_ACTION(nil,nil,"undo:"..id)
+    end
+    assert(cast.x==100 and cast.y==200 and cast.scale==1)
+    print("PASS session-only frame, retired name, native takeover, resolution clamping and reset")
+
+    selectRow("castingbar")
+    press("right");press("save")
+    before=read(path)
+    selectRow("castingbar")
+    press("down")
+    local rename=os.rename
+    os.rename=function(old,new)
+        if old==path..".tmp" then return nil,"Promotion failed" end
+        return rename(old,new)
+    end
+    press("save")
+    os.rename=rename
+    assert(g.mode=="edit" and g.saveError and read(path)==before)
+    press("cancel")
+    assert(cast.x==101 and cast.y==200)
+    local original=io.open
+    io.open=function(file,mode)
+        if mode=="wb" then return nil,"Write blocked",13 end
+        return original(file,mode)
+    end
+    cmd({"off"})
+    assert(g.paused and cast.x==100 and g.saveError and read(path)==before)
+    io.open=original
+    cmd({"off"})
+    assert(not g.saveError and g.paused)
+    restart("123")
+    assert(g.paused and cast.x==100)
+    cmd({"on"})
+    assert(cast.x==101)
+    selectRow("castingbar")
+    press("right")
+    cid="456";press("save")
+    assert(g.saveError and read(path)==before)
+    cid="123";press("cancel")
+    write(path,"Changed by another process")
+    cmd({"off"})
+    assert(g.paused and read(path)=="Changed by another process")
+    for _,bad in ipairs({"","TUI1 123 0\ncastingbar 0 105\n","TUI1 456 0\nEND\n",
+        "TUI1 123 0\ncastingbar 0 500\nEND\n","TUI1 123 0\ncastingbar 1 100\ncastingbar 0 105\nEND\n",
+        "TUI1 123 0\nhudtuner 1 100\nEND\n","TUI1 123 0\ncastingbar 1 100 1 888888 1 0\nEND\n",
+        string.rep("a",32769)}) do
+        write(path,bad)
+        restart("123")
+        assert(g.paused and g.loadError and not g.rows.castingbar.edit)
+        cmd({"on"});cmd({"status"})
+        assert(g.paused and read(path)==bad and cast.x==100)
+    end
+    assert(os.remove(path))
+    local backup=read(path..".bak")
+    restart("123")
+    assert(g.loadError and g.paused and read(path..".bak")==backup and not io.open(path,"rb"))
+    assert(rename(path..".bak",path))
+    restart("123")
+    assert(not g.loadError)
+    local large={"TUI1 123 0\n"}
+    for i=1,128 do large[#large+1]="retired_"..i.." 1 100\n" end
+    write(path,table.concat(large).."END\n")
+    restart("123")
+    selectRow("castingbar")
+    press("right");press("save")
+    assert(g.saveError and g.saveError:find("Layout limit reached") and not g.selected.edit)
+    press("cancel")
+    HUDTUNER_ACTION(nil,nil,"undo:retired_1")
+    selectRow("castingbar")
+    press("right");press("save")
+    assert(not g.saveError and g.rows.castingbar.edit and cast.x==101)
+    print("PASS failed write, rollback, character race, corrupt settings, orphan backup and recovery")
     print("PASS editor session",jp and "Japanese" or "English",client and "AC-Util" or "standalone")
 end
