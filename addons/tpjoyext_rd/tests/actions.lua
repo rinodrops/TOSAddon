@@ -10,8 +10,20 @@ return function(source, dir, client)
     function w:SetUserValue(k,v) self.values[k] = v end
     function w:SetText(t) self.text = t end
     w.SetTextByKey = function(self, _, t) self.text = t end
-    w.EnableHitTest, w.SetTextAlign, w.SetTextMaxWidth, w.SetTextTooltip = noop, noop, noop, noop
-    w.SetSkinName, w.EnableHideUpdate, w.Start, w.EnableHideProcess = noop, noop, noop, noop
+    function w:EnableHitTest(v) self.hit = v end
+    function w:EnableResizeByText(v) self.autoSize = v end
+    function w:SetTextAlign(v) self.align = v end
+    function w:SetTextMaxWidth(v) self.maxWidth = v end
+    function w:EnableTextOmitByWidth(v) self.omit = v end
+    function w:SetTextTooltip(v) self.tip = v end
+    function w:SetImage(v) self.image = v end
+    function w:SetEnableStretch(v) self.stretch = v end
+    function w:SetColorTone(v) self.color = v end
+    function w:SetOffset(x,y) self.x, self.y = x,y end
+    function w:GetWidth() return self.width end
+    function w:GetHeight() return self.height end
+    w.SetTextFixWidth, w.SetSkinName = noop, noop
+    w.EnableHideUpdate, w.Start, w.EnableHideProcess = noop, noop, noop
     function w:SetUpdateScript(s) self.update = s end
     function w:SetEnable(v) self.enabled = v end
     function w:GetIcon() return self.icon end
@@ -21,9 +33,12 @@ return function(source, dir, client)
     function w:SetEventScriptArgString(k,v) self.args[k] = v end
     function w:ShowWindow(v) self.shown = v end
     function w:IsVisible() return self.shown end
-    function w:CreateOrGetControl(_, k)
-      self.children[k] = self.children[k] or widget(k)
-      return self.children[k]
+    function w:CreateOrGetControl(kind, k, x, y, width, height)
+      local c = self.children[k] or widget(k)
+      assert(not c.kind or c.kind == kind)
+      c.kind, c.x, c.y, c.width, c.height = kind, x, y, width, height
+      self.children[k] = c
+      return c
     end
     return w
   end
@@ -42,14 +57,14 @@ return function(source, dir, client)
     pad:CreateOrGetControl("richtext", "padUiKey")
     stock = {}
     for i = 1, 40 do
-      pad:CreateOrGetControl("slot", "slot" .. i)
+      pad:CreateOrGetControl("slot", "slot" .. i, 0, 0, 40, 40)
       stock[i] = { type = 0, category = "None", GetIESID = zero }
     end
   end
   local function at(i) return pad:GetChild("slot" .. i) end
   local function marked(i)
     local tag = at(i):GetChild("tpjoyext_rd_mark")
-    if tag and tag.shown == 1 then return tag.text end
+    if tag and tag.shown == 1 then return tag.image end
   end
   local function assign(i, category, id)
     stock[i] = { type = id, category = category, GetIESID = zero }
@@ -61,7 +76,7 @@ return function(source, dir, client)
     }
   end
   local posesList = {}
-  for i = 1, 27 do
+  for i = 1, 60 do
     posesList[i] = { ClassID = i, Name = "Pose " .. i, ClassName = "P" .. i, Icon = "icon" .. i,
       PoseType = i == 1 and "Premium" or (i == 2 and "Reward" or "Basic") }
   end
@@ -124,7 +139,7 @@ return function(source, dir, client)
       GET_CHAT_MACRO = function(i) return macro[i] end,
       EXEC_CHATMACRO = function(i) sent[#sent+1] = {i, macro[i].macro} end,
       SOCIAL_POSE = function(_,_,arg,id) poses[#poses+1] = {arg,id} end,
-      IS_MACRO_UNVISIBLE_WEAPON_POSE = function(k) return k == "P27" end,
+      IS_MACRO_UNVISIBLE_WEAPON_POSE = function(k) return k == "P51" end,
       GetClass = function(_,name) return { ClassID = name == "SkillA" and 42 or 47 } end,
       GetMyPCObject = noop, GetAbilityIESObject = function() return props end,
       TryGetProp = function(o,k) return o[k] end,
@@ -185,17 +200,92 @@ return function(source, dir, client)
   right(22)
   assert(panel.shown == 0)
   lock = 0
+  local function plain(w) return (w.text:gsub("{[^}]+}", "")) end
+  local shoulders = {"L1", "L2", "L1+R1", "R1", "R2", "L1+L2", "L2+R1", "L2+R2", "R1+R2", "L1+R2"}
+  for group, shoulder in ipairs(shoulders) do
+    for button, key in ipairs({"X", "A", "Y", "B"}) do
+      local i = (group - 1) * 4 + button
+      right(i)
+      local expected = shoulder .. " " .. key .. "（枠" .. i .. "）"
+      assert(plain(panel:GetChild("header")):find(expected, 1, true), expected)
+      click("exit")
+    end
+  end
+  for locale, suffix in pairs({en = " (Slot 22)", kr = " (슬롯 22)"}) do
+    e.option.GetCurrentCountry = function() return locale end
+    right(22)
+    assert(plain(panel:GetChild("header")):find("L1+L2 A" .. suffix, 1, true))
+    click("exit")
+  end
+  e.option.GetCurrentCountry = function() return "Japanese" end
+  assert(writes == 0)
+  print("PASS shoulder and face button labels for all 40 native slot indices")
+
+  macro[1] = { macro = "/p → " .. string.rep("message ", 15) .. "{img icon 1 1}", poseID = 0 }
+  macro[2] = { macro = "", poseID = 3 }
+  macro[4] = { macro = "!! message", poseID = 4 }
+  macro[5] = { macro = "", poseID = 0 }
+  macro[10] = { macro = "", poseID = 5 }
+  right(22)
+  click("macros")
+  for i = 1, 10 do
+    local row = panel:GetChild("macro" .. i)
+    assert(row.x == 16 and row.y == 80 + (i-1)*30 and row.width == 400 and row.height == 29)
+    assert(row.hit == 1 and row.args.left == "pick" .. i)
+    assert(row:GetChild("key").image == "key" .. (i % 10))
+    local line = row:GetChild("body")
+    assert(line.align == "left" and line.omit == 1 and line.maxWidth == 326 and line.autoSize == 0)
+    assert(plain(line) == row.tip)
+    for _, child in pairs(row.children) do assert(child.hit == 0) end
+  end
+  assert(panel:GetChild("macro1").tip == "/p → " .. string.rep("message ", 15) .. "｛img icon 1 1｝")
+  assert(panel:GetChild("macro2").tip:find("ポーズのみ") and panel:GetChild("macro2"):GetChild("pose").image == "icon3")
+  assert(panel:GetChild("macro4").tip == "!! message" and panel:GetChild("macro4"):GetChild("pose").image == "icon4")
+  assert(panel:GetChild("macro5").tip == "空き" and panel:GetChild("macro6").tip == "空き")
+  click("macro3")
+  assert(plain(panel:GetChild("selection")):find("実行時に発言します"))
+  assert(panel:GetChild("macro3"):GetChild("background").color == "FF256267")
+  click("exit")
+  assert(writes == 0 and #sent == 0)
+  print("PASS ten F8 rows, long plain text, pose previews, empty rows and chat warning")
+
+  macro[4] = { macro = "Updated text", poseID = 0 }
   setMacro()
-  assert(marked(22):match("button_chat_normal.*3$"))
+  assert(panel:GetChild("macro4"):GetChild("pose").shown == 0)
+  assert(panel:GetChild("macro4").tip == "Updated text")
+  assert(marked(22) == "key3")
   right(1)
+  assert(panel:GetChild("macro1").shown == 0 and plain(panel:GetChild("page")) == "1 / 2")
+  for i = 1, 48 do
+    local cell = panel:GetChild("pose" .. i)
+    assert(cell.kind == "picture" and cell.width == 46 and cell.height == 46 and cell.hit == 1)
+    assert(cell.x == 18 + (i-1)%8*50 and cell.y == 82 + math.floor((i-1)/8)*50)
+    assert(cell.image == "icon" .. (i+2) and cell.tip == "Pose " .. (i+2))
+  end
   click("next")
+  assert(panel:GetChild("pose10").image == "icon60" and panel:GetChild("next").shown == 0)
+  for i = 11, 48 do assert(panel:GetChild("pose" .. i).shown == 0) end
   click("pose1")
+  assert(plain(panel:GetChild("selection")) == "Pose 51")
   click("save")
-  assert(marked(1):match("icon27 "))
+  assert(marked(1) == "icon51")
+  for i, key in pairs({[1]="X", [22]="A"}) do
+    local tag = at(i):GetChild("tpjoyext_rd_mark")
+    assert(tag.x == 0 and tag.y == 0 and tag.width == 40 and tag.height == 40)
+    assert(tag.stretch == 1 and tag.hit == 0 and tag:GetChild("face").hit == 0)
+    assert(plain(tag:GetChild("face")) == key and not at(i):GetIcon())
+  end
+  right(1)
+  local highlight = panel:GetChild("poseSelection")
+  assert(plain(panel:GetChild("page")) == "2 / 2" and highlight.shown == 1)
+  assert(highlight.x == 16 and highlight.y == 80 and highlight.hit == 0)
+  click("prev")
+  assert(highlight.shown == 0 and panel:GetChild("pose48").shown == 1)
+  click("exit")
   assert(#sent == 0 and #poses == 0)
   pressed.JOY_BTN_5 = 1
   e.JOYSTICK_QUICKSLOT_EXECUTE(0)
-  assert(poses[1][1] == "UnVisibleWeapon" and poses[1][2] == 27)
+  assert(poses[1][1] == "UnVisibleWeapon" and poses[1][2] == 51)
   press(true) press(true) tick() press()
   assert(#sent == 1 and sent[1][1] == 3)
   local before = writes
@@ -203,7 +293,7 @@ return function(source, dir, client)
   local f = assert(io.open(file,"rb"))
   local body = f:read("*a")
   f:close()
-  assert(body:match("22 macro 3") and not body:match("test%-message"))
+  assert(body:match("22 macro 3") and not body:match("message"))
   print("PASS slot 22 macro 3, pose paging and eligibility, no stored chat, one action per press")
 
   for n = 1, 3 do
@@ -234,7 +324,7 @@ return function(source, dir, client)
       fire("GAME_START_3SEC")
     end
     tick()
-    assert(marked(22) and marked(1))
+    assert(marked(22) == "key3" and marked(1) == "icon51")
     for pass = 1, 2 do
       rebuild()
       if client and pass == 1 then
@@ -401,6 +491,21 @@ return function(source, dir, client)
   assert(native == sentBefore + 1 and skins[2] == on)
   print("PASS confirmed ability tones on both rows, stale state, newer event, replaced slot and rejected input")
 
+  right(4)
+  click("macros")
+  click("macro10")
+  click("save")
+  assert(marked(4) == "key0" and #sent == 6)
+  e.JOYSTICK_QUICKSLOT_EXECUTE(3)
+  assert(#sent == 7 and sent[7][1] == 10)
+  print("PASS the 0 key executes F8 row 10")
+
+  posesList[51] = nil
+  login()
+  start()
+  assert(marked(1) == "m_question_mark")
+  print("PASS unavailable pose retains a visible shortcut marker")
+
   local malformed = assert(io.open(file,"wb"))
   malformed:write("TPJ1 " .. cid .. "\n22 macro 3\n")
   malformed:close()
@@ -408,6 +513,6 @@ return function(source, dir, client)
   login()
   start()
   press()
-  assert(errors == 2 and writes == before and #sent == 6)
+  assert(errors == 2 and writes == before and #sent == 7)
   print("PASS truncated settings stay untouched and inactive")
 end

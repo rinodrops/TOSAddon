@@ -25,6 +25,7 @@ const script = [
 const game = process.argv[2];
 const editor = files.get(prefix + 'tpjoyext_rd.xml')().toString('utf8');
 assertHudLayer(editor, game);
+assert.match(editor, /width="432" height="470"/);
 assert.match(editor, /<timer name="action_timer"/);
 assert.match(editor, /<option visible="false"/);
 let client = 'nil';

@@ -19,13 +19,13 @@ RD 版に関するお問い合わせは [rinodrops の連絡先](../../README.md
 
 手動で導入する場合は、[Releases](https://github.com/rinodrops/TOSAddon/releases) から `tpjoyext_rd-v…-manual.zip` をダウンロードして展開します。中の `data` と `addons` をゲームの同名フォルダーに**統合**し、既存のファイルは残してください。
 
-v1.1.0 の配置例です。
+v1.1.1 の配置例です。
 
 ```text
 Tree of Savior (Japanese Ver.)/
 ├── data/
 │   ├── __tputil-🐈-v1.6.0.ipf
-│   └── _tpjoyext_rd-💧-v1.1.0.ipf
+│   └── _tpjoyext_rd-💧-v1.1.1.ipf
 └── addons/
     └── tpjoyext_rd/
         └── stg_tpjoyext_rd.lua   （初回起動時に生成）
@@ -33,7 +33,7 @@ Tree of Savior (Japanese Ver.)/
 
 ZIP の展開時に 💧 を含むファイル名が読めない場合は、7-Zip または PowerShell の `Expand-Archive` をお使いください。
 
-Releases の `tpjoyext_rd-v1.1.0.ipf` は Addon Manager が取得し、上記の名前に変更して配置するためのファイルです。
+Releases の `tpjoyext_rd-v1.1.1.ipf` は Addon Manager が取得し、上記の名前に変更して配置するためのファイルです。
 
 ## 旧版からの移行
 
@@ -61,11 +61,13 @@ R1＋R2 は休憩、L1＋L2 はコンパニオン操作と重なることがあ�
 
 ## ポーズとチャットマクロ
 
-1. パッド表示でスロットのロックを解除し、空き枠を右クリックします。
-2. 「ポーズ」でアイコンを選ぶか、「チャットマクロ」で F8 のマクロ番号（1～10）を選びます。「登録」を押すと、このキャラクターに保存されます。登録操作では発言しません。
+1. パッド表示でスロットのロックを解除し、空き枠を右クリックします。見出しに `L1+L2 A（枠22）` のように操作ボタンと枠番号が表示されます。
+2. 「ポーズ」で正方形のアイコンを選ぶか、「チャットマクロ」で F8 の一覧から行を選びます。アイコンにカーソルを合わせるとポーズ名が、マクロの行に合わせると省略された本文の続きが読めます。「登録」でこのキャラクターに保存します。登録操作では発言しません。
 3. 通常のスキルと同じように、肩ボタンと正面ボタンを組み合わせて使います。変更や解除は登録した枠を右クリックします。
 
-**「本文あり」のマクロは実行時に発言します。** 吹き出しの数字は F8 の行番号です。F8 で本文やポーズを編集すると、次回の実行に反映されます。空の行は何もせず、ポーズだけの行は発言しません。ポーズ単独を登録するとマクロの行を使わずに済みます。
+登録した枠にはポーズの画像か、F8 と同じ数字キーが表示されます。**0 キーは10番のマクロです。**
+
+**本文のあるマクロは実行時に発言します。** F8 で本文やポーズを編集すると、次回の実行に反映されます。空の行は何もせず、ポーズだけの行は発言しません。ポーズ単独を登録するとマクロの行を使わずに済みます。
 
 たとえば、上段左端の下の枠（22番）にマクロ3番を登録すると、L1＋L2＋× / A で実行できます。標準のクイックアクションボードを使う場合、L1＋L2 の長押しでボードの操作に入ると、このマクロは実行されません。
 
@@ -110,13 +112,13 @@ For questions or bug reports about the RD version, [contact rinodrops](../../REA
 
 For manual installation, download `tpjoyext_rd-v…-manual.zip` from [Releases](https://github.com/rinodrops/TOSAddon/releases) and extract it. **Merge** the `data` and `addons` folders into the matching folders in your game directory. Keep the existing folders and their contents.
 
-After you launch the game with v1.1.0 for the first time, the files should look like this.
+After you launch the game with v1.1.1 for the first time, the files should look like this.
 
 ```text
 Tree of Savior (Japanese Ver.)/
 ├── data/
 │   ├── __tputil-🐈-v1.6.0.ipf
-│   └── _tpjoyext_rd-💧-v1.1.0.ipf
+│   └── _tpjoyext_rd-💧-v1.1.1.ipf
 └── addons/
     └── tpjoyext_rd/
         └── stg_tpjoyext_rd.lua   (created on first launch)
@@ -124,7 +126,7 @@ Tree of Savior (Japanese Ver.)/
 
 If the 💧 in the filename appears garbled, extract the ZIP with 7-Zip or PowerShell’s `Expand-Archive`.
 
-Addon Manager downloads `tpjoyext_rd-v1.1.0.ipf` from Releases and renames it to the filename shown above.
+Addon Manager downloads `tpjoyext_rd-v1.1.1.ipf` from Releases and renames it to the filename shown above.
 
 ### Switching from tpJoyExt
 
@@ -152,11 +154,13 @@ R1+R2 may also trigger Rest, and L1+L2 may trigger companion actions. Check your
 
 ### Poses and chat macros
 
-1. Unlock the quickslots in gamepad mode and right-click an empty slot.
-2. Choose a pose icon or a chat macro number (1–10) from the F8 list. Select **Assign** to save the shortcut for this character. Assigning a shortcut never sends a message.
+1. Unlock the quickslots in gamepad mode and right-click an empty slot. The title shows the buttons and slot number, such as `L1+L2 A (Slot 22)`.
+2. Choose a square pose icon or select a row from the F8 chat macro list. Hover over an icon to see the pose name or over a row to read the full message. Select **Assign** to save the shortcut for this character. Assigning a shortcut never sends a message.
 3. Use the usual combination of shoulder and face buttons. Right-click the slot to change or clear the shortcut.
 
-**A macro marked Text sends a message when used.** The speech bubble shows the F8 row number. Editing that row changes the next use. Empty rows do nothing. Pose-only rows play the pose silently. You can also assign a pose directly without using a macro row.
+The slot shows the pose icon or the same number key you see in F8. **The 0 key represents macro 10.**
+
+**A macro with text sends a message when used.** Editing that row in F8 changes the next use. Empty rows do nothing. Pose-only rows play the pose silently. You can also assign a pose directly without using a macro row.
 
 For example, assign macro 3 to slot 22, the bottom button of the top-left group. Press L1+L2 with A (× on PlayStation) to run it. If you hold L1+L2 until the Quick Action Board takes focus, the board takes priority.
 

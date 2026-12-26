@@ -67,6 +67,23 @@ for i, group in ipairs(groups) do
 end
 offsets[3] = 8
 
+-- Numbering follows the native slot indices, not the left-to-right HUD order.
+local faceKeys = { "X", "A", "Y", "B" }
+local function faceKey(i)
+  return faceKeys[(i - 1) % 4 + 1]
+end
+
+local function shortcut(i)
+  local group = groups[math.floor((i - 1) / 4) + 1]
+  local shoulder = group[3] or (group[1] == "L1R1" and "L1+R1" or group[1])
+  return shoulder .. " " .. faceKey(i)
+end
+
+local function macroKey(i)
+  -- The tenth F8 row uses the 0 key, but its execution index is still 10.
+  return "key" .. (i % 10)
+end
+
 local function setUpperLabel(frame, group)
   local box = GET_CHILD_RECURSIVELY(frame, group.box, "ui::CGroupBox")
   if not box then
@@ -219,8 +236,8 @@ end
 
 local function macroStatus(id)
   local row = GET_CHAT_MACRO(id)
-  if row and row.macro and row.macro ~= "" then return "text" end
-  if row and (tonumber(row.poseID) or 0) > 0 then return "pose" end
+  if row and row.macro and row.macro ~= "" then return "text", row end
+  if row and (tonumber(row.poseID) or 0) > 0 then return "pose", row end
   return "empty"
 end
 
@@ -251,25 +268,48 @@ local function closeEditor()
   end
 end
 
+local function picture(parent, name, x, y, w, h, image)
+  local c = parent:CreateOrGetControl("picture", name, x, y, w, h)
+  AUTO_CAST(c)
+  c:EnableHitTest(0)
+  c:SetEnableStretch(1)
+  c:SetImage(image)
+  c:ShowWindow(1)
+  return c
+end
+
+local function label(parent, name, x, y, w, h, text, align)
+  local c = parent:CreateOrGetControl("richtext", name, x, y, w, h)
+  AUTO_CAST(c)
+  c:EnableHitTest(0)
+  c:EnableResizeByText(0)
+  c:SetTextFixWidth(1)
+  c:SetTextMaxWidth(w)
+  c:EnableTextOmitByWidth(1)
+  c:SetTextAlign(align or "left", "center")
+  c:SetText(text)
+  return c
+end
+
+local function hide(parent, name)
+  local child = parent:GetChild(name)
+  if child then child:ShowWindow(0) end
+end
+
 local function mark(slot, b)
-  local child = slot:GetChild(MARK)
-  if not b or b.paused then
-    if child then child:ShowWindow(0) end
-    return
-  end
-  local text
+  if not b or b.paused then return hide(slot, MARK) end
+  local image
   if b.kind == "macro" then
-    text = "{img button_chat_normal 21 21}{ol}{s15}{b}{#FFE2A2}" .. b.id
+    image = macroKey(b.id)
   else
     local cls = GetClassByType("Pose", b.id)
-    text = cls and cls.Icon and ("{img " .. cls.Icon .. " 29 29}") or "{ol}?"
+    image = cls and cls.Icon
   end
-  child = child or slot:CreateOrGetControl("richtext", MARK, 1, 9, 38, 30)
-  AUTO_CAST(child)
-  child:EnableHitTest(0)
-  child:SetTextAlign("center", "center")
-  child:SetText(text)
-  child:ShowWindow(1)
+  -- A retired pose still needs a visible marker so HUD repair can finish.
+  if not image or image == "None" or image == "" then image = "m_question_mark" end
+  -- Keep the face key above the artwork without populating the native slot.
+  local tag = picture(slot, MARK, 0, 0, slot:GetWidth(), slot:GetHeight(), image)
+  label(tag, "face", 2, 1, 18, 17, "{s14}{#f0dcaa}{b}{ol}" .. faceKey(slot:GetSlotIndex() + 1))
 end
 
 -- Ignore an empty native list during teardown. Only a matching real icon and
@@ -342,78 +382,129 @@ local function editable(i)
 end
 
 local labels = {
-  Japanese = { "枠", "ポーズ", "チャットマクロ", "本文あり", "ポーズのみ", "空き", "解除", "登録",
-    "選択して登録", "実行時に発言します", "停止中", "F8 で編集" },
-  kr = { "슬롯", "포즈", "채팅 매크로", "메시지", "포즈만", "비어 있음", "해제", "등록",
-    "선택 후 등록", "실행 시 채팅 전송", "중지됨", "F8 편집" },
-  en = { "Slot", "Poses", "Chat macros", "Text", "Pose only", "Empty", "Clear", "Assign",
-    "Select a shortcut", "Sends chat when used", "Paused", "Edit with F8" }
+  Japanese = { slot = "（枠%d）", poses = "ポーズ", macros = "チャットマクロ", poseOnly = "ポーズのみ",
+    empty = "空き", clear = "解除", save = "登録", select = "選択して登録",
+    sends = "実行時に発言します", paused = "停止中", edit = "F8 で編集" },
+  kr = { slot = " (슬롯 %d)", poses = "포즈", macros = "채팅 매크로", poseOnly = "포즈만",
+    empty = "비어 있음", clear = "해제", save = "등록", select = "선택 후 등록",
+    sends = "실행 시 채팅 전송", paused = "중지됨", edit = "F8 편집" },
+  en = { slot = " (Slot %d)", poses = "Poses", macros = "Chat macros", poseOnly = "Pose only",
+    empty = "Empty", clear = "Clear", save = "Assign", select = "Select a shortcut",
+    sends = "Sends chat when used", paused = "Paused", edit = "Edit with F8" }
 }
+local POSE_COLS, PAGE_SIZE = 8, 48
+
+local function bindChoice(c, arg, tip)
+  c:EnableHitTest(1)
+  c:SetTextTooltip(tip or "")
+  c:SetEventScript(ui.LBUTTONUP, "TPJOYEXT_RD_CHOOSE")
+  c:SetEventScriptArgString(ui.LBUTTONUP, arg)
+  c:ShowWindow(1)
+end
+
+local function renderPoses(f, visible)
+  -- Create the highlight first so it stays behind the square artwork.
+  local highlight = picture(f, "poseSelection", 0, 0, 50, 50, "fullwhite")
+  highlight:SetColorTone("FFFFD675")
+  highlight:ShowWindow(0)
+  for i = 1, PAGE_SIZE do
+    local name = "pose" .. i
+    local id = visible and edit.poses[(edit.page - 1) * PAGE_SIZE + i]
+    local cls = id and GetClassByType("Pose", id)
+    if cls then
+      local x = 18 + (i - 1) % POSE_COLS * 50
+      local y = 82 + math.floor((i - 1) / POSE_COLS) * 50
+      local icon = picture(f, name, x, y, 46, 46, cls.Icon)
+      bindChoice(icon, "pick" .. id, poseName(cls))
+      if id == edit.id then
+        highlight:SetOffset(x - 2, y - 2)
+        highlight:ShowWindow(1)
+      end
+    else
+      hide(f, name)
+    end
+  end
+end
+
+local function macroPreview(i, t)
+  local status, row = macroStatus(i)
+  local id = row and tonumber(row.poseID)
+  local cls = id and id > 0 and GetClassByType("Pose", id)
+  local text = t.empty
+  if status == "text" then
+    -- Treat user text as plain display content, including literal UI tags.
+    text = row.macro:gsub("[%c]", " "):gsub("{", "｛"):gsub("}", "｝")
+  elseif status == "pose" then
+    text = t.poseOnly .. (cls and ("   " .. poseName(cls)) or "")
+  end
+  return text, cls, status
+end
+
+local function renderMacros(f, visible, t)
+  for i = 1, 10 do
+    local name = "macro" .. i
+    if not visible then
+      hide(f, name)
+    else
+      local text, cls, status = macroPreview(i, t)
+      local row = f:CreateOrGetControl("button", name, 16, 80 + (i - 1) * 30, 400, 29)
+      AUTO_CAST(row)
+      row:SetSkinName("None")
+      bindChoice(row, "pick" .. i, text)
+      local bg = picture(row, "background", 0, 0, 400, 29, "fullwhite")
+      bg:SetColorTone(edit.id == i and "FF256267" or (i % 2 == 1 and "FF202C33" or "FF162026"))
+      picture(row, "key", 4, 0, 29, 29, macroKey(i))
+      if cls and cls.Icon and cls.Icon ~= "None" then
+        picture(row, "pose", 36, 2, 25, 25, cls.Icon)
+      else
+        hide(row, "pose")
+      end
+      local color = status == "empty" and "ABB9BF" or "FFFFFF"
+      label(row, "body", 66, 0, 326, 29, "{ol}{s15}{#" .. color .. "}" .. text)
+    end
+  end
+end
+
 local function renderEditor()
   local t = labels[option.GetCurrentCountry()] or labels.en
   local f = ui.GetFrame(EDITOR)
-  local function button(name, x, y, w, h, text, arg, active, tip)
+  local function button(name, x, y, w, h, text, arg, active)
     local c = f:CreateOrGetControl("button", name, x, y, w, h)
     AUTO_CAST(c)
     c:SetSkinName(active and "test_pvp_btn" or "test_gray_button")
     c:SetText("{ol}{s14}{b}" .. text)
-    c:SetTextTooltip(tip or "")
-    c:SetEventScript(ui.LBUTTONUP, "TPJOYEXT_RD_CHOOSE")
-    c:SetEventScriptArgString(ui.LBUTTONUP, arg)
-    c:ShowWindow(1)
+    bindChoice(c, arg)
     return c
   end
-  local function caption(name, x, y, w, text)
-    local c = f:CreateOrGetControl("richtext", name, x, y, w, 24)
-    AUTO_CAST(c)
-    c:EnableHitTest(0)
-    c:SetTextMaxWidth(w)
-    c:SetText("{ol}{s15}{b}" .. text)
-  end
-  caption("header", 16, 12, 340, "tpJoyExt RD    " .. t[1] .. " " .. edit.slot)
-  button("exit", 366, 8, 28, 26, "×", "close")
+  label(f, "header", 16, 8, 360, 28, "{ol}{s16}{b}tpJoyExt RD    {#FFE198}" ..
+    shortcut(edit.slot) .. "{#CCD4DB}" .. string.format(t.slot, edit.slot))
+  button("exit", 388, 8, 28, 26, "×", "close")
   local pose = edit.kind == "pose"
-  button("poses", 14, 43, 184, 30, t[2], "pose", pose)
-  button("macros", 204, 43, 190, 30, t[3], "macro", not pose)
-  for i = 1, 24 do
-    local old = f:GetChild("pose" .. i)
-    if old then old:ShowWindow(0) end
-    local id = pose and edit.poses[(edit.page - 1) * 24 + i]
-    if id then
-      local cls = GetClassByType("Pose", id)
-      button("pose" .. i, 14 + (i - 1) % 6 * 64, 81 + math.floor((i - 1) / 6) * 44,
-        59, 41, "{img " .. cls.Icon .. " 31 31}", "pick" .. id, edit.id == id, poseName(cls))
-    end
-  end
-  for i = 1, 10 do
-    local old = f:GetChild("macro" .. i)
-    if old then old:ShowWindow(0) end
-    if not pose then
-      local status = macroStatus(i)
-      local label = status == "text" and t[4] or (status == "pose" and t[5] or t[6])
-      button("macro" .. i, i <= 5 and 14 or 206, 81 + (i - 1) % 5 * 35, 188, 32,
-        "{img button_chat_normal 20 20}  " .. i .. "   " .. label, "pick" .. i, edit.id == i)
-    end
-  end
-  local pages = math.max(1, math.ceil(#edit.poses / 24))
-  button("prev", 14, 261, 48, 25, "<", "prev"):ShowWindow(pose and edit.page > 1 and 1 or 0)
-  button("next", 346, 261, 48, 25, ">", "next"):ShowWindow(pose and edit.page < pages and 1 or 0)
-  caption("page", 148, 265, 190, pose and (edit.page .. " / " .. pages) or t[12])
-  local summary = t[9]
+  button("poses", 16, 43, 196, 30, t.poses, "pose", pose)
+  button("macros", 220, 43, 196, 30, t.macros, "macro", not pose)
+  renderPoses(f, pose)
+  renderMacros(f, not pose, t)
+  local pages = math.max(1, math.ceil(#edit.poses / PAGE_SIZE))
+  button("prev", 16, 383, 48, 25, "<", "prev"):ShowWindow(pose and edit.page > 1 and 1 or 0)
+  button("next", 368, 383, 48, 25, ">", "next"):ShowWindow(pose and edit.page < pages and 1 or 0)
+  label(f, "page", 68, 383, 296, 25, "{ol}{s14}{b}" ..
+    (pose and (edit.page .. " / " .. pages) or t.edit), "center")
+  local summary = t.select
   if edit.id then
     if pose then
       local cls = GetClassByType("Pose", edit.id)
       summary = cls and poseName(cls) or "?"
     else
       local status = macroStatus(edit.id)
-      summary = "#" .. edit.id .. "   " .. (status == "text" and ("{#FFCC83}" .. t[10])
-        or (status == "pose" and t[5] or t[6]))
+      summary = "#" .. edit.id .. "   " .. (status == "text" and ("{#FFCC83}" .. t.sends)
+        or (status == "pose" and t.poseOnly or t.empty))
     end
   end
   local old = game.bindings[edit.slot]
-  caption("selection", 16, 295, 380, (old and old.paused and (t[11] .. "   ") or "") .. summary)
-  button("clear", 14, 325, 120, 30, t[7], "clear"):SetEnable(old and 1 or 0)
-  button("save", 260, 325, 134, 30, t[8], "save", true):SetEnable(edit.id and 1 or 0)
+  label(f, "selection", 16, 409, 400, 22, "{ol}{s15}{b}" ..
+    (old and old.paused and (t.paused .. "   ") or "") .. summary)
+  button("clear", 16, 432, 120, 30, t.clear, "clear"):SetEnable(old and 1 or 0)
+  button("save", 282, 432, 134, 30, t.save, "save", true):SetEnable(edit.id and 1 or 0)
   f:ShowWindow(1)
 end
 
@@ -432,7 +523,7 @@ function TPJOYEXT_RD_EDIT(frame, slot)
     local cls = GetClassByIndexFromList(list, n)
     if available(cls) then
       table.insert(edit.poses, cls.ClassID)
-      if edit.kind == "pose" and edit.id == cls.ClassID then edit.page = math.ceil(#edit.poses / 24) end
+      if edit.kind == "pose" and edit.id == cls.ClassID then edit.page = math.ceil(#edit.poses / PAGE_SIZE) end
     end
   end
   renderEditor()
@@ -461,7 +552,7 @@ function TPJOYEXT_RD_CHOOSE(frame, ctrl, action)
     return
   elseif action == "pose" or action == "macro" then
     if edit.kind ~= action then edit.kind, edit.id = action, nil end
-  elseif action == "next" and edit.page * 24 < #edit.poses then
+  elseif action == "next" and edit.page * PAGE_SIZE < #edit.poses then
     edit.page = edit.page + 1
   elseif action == "prev" and edit.page > 1 then
     edit.page = edit.page - 1

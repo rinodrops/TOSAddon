@@ -13,8 +13,8 @@
     "name": "tpJoyExt RD",
     "file": "tpjoyext_rd",
     "extension": "ipf",
-    "fileVersion": "v1.1.0",
-    "releaseTag": "tpjoyext_rd-v1.1.0",
+    "fileVersion": "v1.1.1",
+    "releaseTag": "tpjoyext_rd-v1.1.1",
     "unicode": "💧",
     "description": "パッドの40枠を2段で表示。ポーズやチャットマクロをキャラクター別に登録でき、特性の切り替えをアイコンに反映します。TP＠黒猫亭さんの tpJoyExt をもとに rinodrops が開発した非公式の派生版です。<br>tpUtil は自動でインストールされません。先に Addon Manager で tpUtil を検索し、別途インストールしてください。<br>旧 tpJoyExt の IPF を外し、旧設定フォルダーは初回起動まで残してください。旧 hotkeyabilityforjoy は外してください。<br><br>Unofficial fork of tpJoyExt. Displays 40 gamepad slots in two rows, remembers poses and chat macros per character and updates ability icons on toggle.<br>tpUtil is not installed automatically. Search for tpUtil in Addon Manager and install it separately before installing tpJoyExt RD.<br>Remove the original tpJoyExt IPF. Keep the old settings folder until the first launch. Disable hotkeyabilityforjoy.",
     "tags": ["joystick", "controller", "gamepad", "quickslot", "pose", "macro", "tpjoyext", "rinodrops"]
