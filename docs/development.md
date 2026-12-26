@@ -43,7 +43,7 @@ node addons/tpjoyext_rd/tests/test.cjs "C:\Program Files (x86)\Steam\steamapps\c
 
 実機では再ログイン、キーボードからパッドへの切り替え、マップ移動の後に上下段のアイコンとキー名を確認し、両段のスキルを実際に使ってください。
 
-## CloverFinder RD のビルドとテスト
+## ObjectFinder のビルドとテスト
 
 ```powershell
 node addons/cloverfinder_rd/tests/test.cjs
@@ -51,9 +51,11 @@ node addons/cloverfinder_rd/tests/test.cjs "C:\Program Files (x86)\Steam\steamap
 ./tools/manual.ps1 cloverfinder_rd
 ```
 
-1行目は生成した IPF から Lua を取り出し、6種類の表示、敵の消滅、バフの遅延、通知の重複防止、設定移行を検証します。2行目では追加で手元のパッチ 380473、417421、417551 の表示部品と位置決め関数を使います。ゲームへの入力やチャット送信はありません。
+1行目は生成した IPF の Lua を使い、特殊モンスター6種、地図専用の7種、接近時の通知と地図の独立設定、検索、設定移行、Addons 登録を検証します。近距離取得が失敗しても広域取得を続け、隠密になったプレイヤーのマークと検索件数を残さないこと、復帰時の通知が重複しないことも確認します。2行目は手元のクライアントの表示部品・補助関数と JSON 処理を加えた模擬試験です。ゲームへの入力やチャット送信はありません。
 
-実機では旧版の IPF を外してから `/clover test` と `/clover status` を確認します。実際の検出は対象のいるフィールドで別途確認します。ZIP の `source/` 直下から `node tools/build.cjs cloverfinder_rd` で IPF を再作成できます。
+実機では旧版の IPF を外し、ログイン時とマップ移動後に `/finder status` で Addons 登録と通知位置を確認します。`/finder test` で頭上・地図のマークと効果音を確認できます。自然出現の検出と接近通知はプレビューと分けて記録します。通常モンスターの表示を有効にし、表示名の一部と引用符で囲んだ完全名で検索を試します。
+
+手動 ZIP の `source/` 直下で `node tools/build.cjs cloverfinder_rd` を実行すると IPF を再作成できます。配布用 IPF、ZIP 内の IPF、再生成物の SHA-256 を照合します。
 
 ## Popup Quest Warp RD のビルドとテスト
 
@@ -207,7 +209,7 @@ New Nexus があれば Indun Panel、Dungeon RP Charger、Quickslot Operate、Se
 
 ## アドオンを追加するとき
 
-1. 派生版は `CloverFinder RD` と `cloverfinder_rd` のように表示名と識別子の両方に接尾辞を付け、原作の配布条件を確認して出典を記載します。独自開発は `SkipSwitch` と `skipswitch` のように両方の接尾辞を省きます。識別子は英小文字で始め、英小文字・数字・アンダースコアだけを使います。`unicode` は共通で 💧 です。
+1. 原作をおおむねそのまま移植する場合は `Mini Addons RD` と `mini_addons_rd` のように、表示名と識別子に接尾辞を付けます。独自開発は `SkipSwitch` と `skipswitch` のように両方を省きます。ObjectFinder は旧 CloverFinder RD の更新経路を保つため、例外として識別子 `cloverfinder_rd` を維持します。改称後も原作の配布条件を確認し、出典を記載します。識別子は英小文字で始め、英小文字・数字・アンダースコアだけを使います。`unicode` は共通で 💧 です。
 2. `addons/<id>/src/<id>.lua` と `addons/<id>/src/<id>.xml` を配置します。フレーム名、初期化関数名、設定フォルダーは識別子に合わせます。
 3. [addons.json](../addons.json) に項目を追加します。バージョンはアドオンごとに管理し、タグを `<id>-vX.Y.Z` とします。
 4. [Addon Manager の実装](https://github.com/MizukiBelhi/Addon-Manager/blob/master/Source/AddonManager/DownloadManager.cs)は表示名を小文字にしたフォルダーの README を優先し、取得できない場合はルートの README を表示します。ルートから各アドオンの導入手順にたどれるようにします。

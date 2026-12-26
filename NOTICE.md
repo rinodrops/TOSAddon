@@ -13,10 +13,12 @@
 - RD 版の開発と保守を rinodrops が担当します。原作者やゲーム運営元による公式配布ではありません。
 - [tpUtil](https://github.com/kuronekotei/ToSAddon/tree/master/tpUtil) は別途入手してください。
 
-## CloverFinder RD
+## ObjectFinder
 
 - 原作は Toukibi さんの [Clover Finder v2.0.1](https://github.com/Toukibi/ToSAddon/tree/454bce3e221003410f1a11ca96e9776bc1e72419/Do-It-Yourself/With_ipf/CloverFinder) です。
 - 2026年12月16日、rinodrops が検出処理、表示の後始末、設定移行、動作確認コマンドを改修しました。CloverFinder RD には原作と同じ [GNU GPL v3](addons/cloverfinder_rd/LICENSE) を適用します。
+- 2026年12月26日、rinodrops が CloverFinder RD を ObjectFinder に改称し、地図への表示、種類別の接近時の通知、Addons メニューから開く設定画面を追加しました。同日、地図専用の7分類を追加し、走査タイマーを調整しました。さらに随伴する人形・クポルの除外、ドロップ品の取得修正、内部クラス名の診断、表示名の検索と地図上での強調表示を追加しました。部分一致と完全一致の両方を設定画面と `/finder` から利用できます。接近判定に失敗したときも地図を更新し、旧版との重複読み込みを知らせるようにしました。ライセンスは引き続き GNU GPL v3 です。
+- 地図表示の着想は weizlogy さんの [Object Detector](https://github.com/weizlogy/tos/tree/7d7779e7b1307dc6c1a28faa922829241076bf0f/objectdetector) から得ました。現行クライアントの機能を使って独自に実装し、Object Detector のコード、設定、素材は配布物に含めていません。旧 Clover Finder や Object Detector との併用は避けてください。
 - [対応ソース](addons/cloverfinder_rd/src/) とビルドツールを公開し、手動導入用 ZIP の `source/` にも収録します。
 
 ## Popup Quest Warp RD
