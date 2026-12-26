@@ -2,7 +2,7 @@
 
 日本語 · [English](#english) · [한국어](#한국어)
 
-**v1.9.4 はローカル試用版です。** CloverFinder RD の設定を引き継ぎ、特殊モンスター6種をミニマップとエリアマップ（M）に表示します。近づくと頭上のマークと効果音で知らせます。「検出対象」タブで通常モンスターや NPC なども地図に追加できます。「検索」タブでは、名前が一致する対象を水色の枠で強調します。
+**v1.9.5 はローカル試用版です。** CloverFinder RD の設定を引き継ぎ、特殊モンスター6種をミニマップとエリアマップ（M）に表示します。近づくと頭上のマークと効果音で知らせます。「検出対象」タブで通常モンスターや NPC なども地図に追加できます。「検索」タブまたは `/finder ポポ` のようなコマンドで、名前の一部が一致する対象を水色の枠で強調できます。
 
 Toukibi さんの [Clover Finder v2.0.1](https://github.com/Toukibi/ToSAddon/tree/454bce3e221003410f1a11ca96e9776bc1e72419/Do-It-Yourself/With_ipf/CloverFinder) をもとにした非公式の派生版です。
 
@@ -27,10 +27,13 @@ Toukibi さんの [Clover Finder v2.0.1](https://github.com/Toukibi/ToSAddon/tre
 ### 名前で探す
 
 1. 「検出対象」または「特殊モンスター」で、探す種類の「地図への表示」を ON にします。
-2. 「検索」で、地図のマークにカーソルを合わせると表示される名前を入力します。例えば「通常モンスター」が ON なら `ポポリオン` を入力して Enter を押すか「検索」を選びます。
-3. 表示名が完全に一致する対象だけに水色の枠が付きます。英字の大文字と小文字を区別します。ほかのマークはそのままです。「解除」または空欄での検索で枠を消します。
+2. 「検索」で、地図のマークにカーソルを合わせたときに表示される名前の一部を入力し、Enter を押すか「検索」を選びます。設定画面を開かずに `/finder ポポ` でも検索できます。
+3. `ポポ` なら「ポポリオン」と「赤いポポリオン」の両方が対象です。完全一致で探すときは `"ポポリオン"` のように半角の二重引用符で囲みます。英字の大文字と小文字を区別し、記号は文字どおりに扱います。
+4. 一致したマークには水色の枠が付き、ほかのマークはそのまま残ります。「解除」、空欄での検索、または `/finder clear` で枠を消します。
 
-「検索」からも各地図の表示を切り替えられます。「地図上の一致数」は表示中の両地図を合わせた件数です。同じ対象は1件として数えます。エリアマップを閉じている間はミニマップに映っている分だけを数えます。`/finder status` の `Matches` でも件数を確認できます。設定を閉じても検索は続きます。検索語はファイルに保存せず、チャットにも送信しません。
+「検索」からも各地図の表示を切り替えられます。「地図上の一致数」は表示中の両地図を合わせた件数です。同じ対象は1件として数えます。エリアマップを閉じている間はミニマップに映っている分だけを数えます。`/finder status` の `Matches` でも件数を確認できます。設定を閉じても検索は続きます。検索欄とコマンドの検索語は共通で、アドオンはファイルに保存しません。
+
+`/finder status` など既存のコマンドを優先します。同名の対象は `/finder "status"` で探せます。コマンド内の連続した半角空白は1つになります。チャット欄からのコマンドはゲームのチャット処理にも渡ります。履歴や他の人への表示を避けたい場合は「検索」タブを使ってください。
 
 ### 動作確認
 
@@ -59,6 +62,9 @@ CloverFinder RD v1 から更新するときは、IPF を1本だけ入れ替え�
 | 入力 | 動作 |
 | --- | --- |
 | `/finder` ・ `/clover` | 設定を開きます |
+| `/finder ポポ` | 表示名に「ポポ」を含む対象を強調します |
+| `/finder "ポポリオン"` | 表示名が「ポポリオン」と完全に一致する対象を強調します |
+| `/finder clear` | 検索を解除します |
 | `/finder status` | メニューの登録、通知のずれ、広域の取得回数、地図上のマーク数と処理時間を確認します |
 | `/finder inspect` | 周囲の内部クラス名と除外理由を手元に表示します |
 | `/finder test` | 自分の頭上と表示中の地図でマークを確認します |
@@ -76,15 +82,17 @@ CloverFinder RD v1 から更新するときは、IPF を1本だけ入れ替え�
 
 ## English
 
-**Local trial v1.9.4.** ObjectFinder RD retains your CloverFinder RD settings. The trial covers six special monster types and seven optional map categories. Use Search to highlight exact name matches on the map.
+**Local trial v1.9.5.** ObjectFinder RD retains your CloverFinder RD settings. The trial covers six special monster types and seven optional map categories. Search by part of a name or by a quoted full name to highlight matches on the map.
 
 In **Objects**, enable map markers and blinking separately for monsters, bosses, NPCs, root crystals, chests, drops and other players. All start off. These categories never send alerts. Special monster settings take precedence. Hover over a marker for details. Some objects may be unavailable on certain maps. The addon excludes your character, pets and players identified as hidden or whose visibility cannot be determined.
 
 The NPC filter excludes recognized follower dolls and Kupoles. If a point follows you, run `/finder inspect` away from other NPCs. It lists equipment classes and up to six nearby non-player objects with their distance, internal class, faction and classification. Results stay in local chat. To test drops, check `Source base` and the `item` count in `/finder status` while an item is on the ground.
 
-Under **Objects** or **Special monsters**, enable map markers for the categories you want to search. In **Search**, enter the name shown when you hover over a marker. Press Enter or select **Search**. An exact, case-sensitive match adds a turquoise outline. Other markers stay visible. Select **Clear** or submit an empty field to remove the outlines.
+Under **Objects** or **Special monsters**, enable map markers for the categories you want to search. In **Search**, enter part of the name shown when you hover over a marker. Press Enter or select **Search**. You can also type `/finder Kepa` without opening settings. For an exact match, enter `"Blue Kepa"` in the search field or type `/finder "Blue Kepa"` in chat. Both modes are case-sensitive and treat punctuation literally. Matches get a turquoise outline. Other markers stay visible. Select **Clear**, submit an empty field or type `/finder clear` to remove the outlines.
 
-You can switch either map on or off from **Search**. The total counts each matching object once across the visible maps. See `Matches` in `/finder status` for the same breakdown. Closing settings keeps the search active. The addon never saves your query to disk or sends it to chat.
+You can switch either map on or off from **Search**. The total counts each matching object once across the visible maps. See `Matches` in `/finder status` for the same breakdown. Closing settings keeps the search active. The search field and command share the same query. The addon does not save it to disk.
+
+Existing commands take priority. To search for a name such as `status`, use `/finder "status"`. Commands collapse repeated spaces into one. Commands also pass through the game's chat handler. Use the **Search** tab to keep your query out of chat and its history.
 
 With the minimap visible, wait about ten seconds and run `/finder status`. Expect about 4 Hz for nearby checks and 2 Hz for wide scans. The report also shows timer callbacks, scans initiated by the FPS event and counts for enabled categories.
 
@@ -121,15 +129,17 @@ New enemies are checked every 0.25 seconds, then every two seconds if detection 
 
 ## 한국어
 
-**v1.9.4는 로컬 테스트 버전입니다.** CloverFinder RD에서 업데이트할 때는 IPF 파일만 교체하고 `addons/cloverfinder_rd/setting.json`은 그대로 두세요. 기존 설정을 유지합니다.
+**v1.9.5는 로컬 테스트 버전입니다.** CloverFinder RD에서 업데이트할 때는 IPF 파일만 교체하고 `addons/cloverfinder_rd/setting.json`은 그대로 두세요. 기존 설정을 유지합니다.
 
 오른쪽 아래 문서 아이콘에서 **Addons → ObjectFinder RD**를 선택하거나 `/finder` 또는 `/clover`를 입력하세요. `/clover kr`로 한국어를 선택할 수 있습니다. 특수 몬스터 6종은 기본적으로 접근 시 알림과 지도 표시가 모두 켜져 있습니다. 멀리 있는 몬스터는 지도에만 표시됩니다. 미니맵과 지역 지도(M)를 각각 켜고 끌 수 있습니다. PvP와 콜로니전에서는 탐지를 중지합니다.
 
 **탐지 대상**에서 일반 몬스터, 보스, NPC, 나무뿌리 수정, 보물 상자, 드롭 아이템, 다른 플레이어의 지도 표시와 깜박임을 각각 선택할 수 있습니다. 기본값은 모두 꺼짐이며 지도에만 표시됩니다. 특수 몬스터 설정이 우선합니다. 지도나 클라이언트에 따라 일부 대상은 표시되지 않을 수 있습니다. 미니맵을 켜고 약 10초 후 `/finder status`를 입력하면 근거리 약 4 Hz, 광역 약 2 Hz를 확인할 수 있습니다.
 
-**표시**에서 지도와 머리 위 표시를, **알림**에서 효과음과 파티 알림을 설정합니다. **탐지 대상** 또는 **특수 몬스터**에서 찾을 종류의 지도 표시를 켜세요. **검색**에서 지도 표시 위에 마우스를 올렸을 때 보이는 이름을 입력하고 Enter 키를 누르거나 **검색**을 선택하세요. 대소문자까지 정확히 일치하는 대상에 청록색 테두리가 생기고 다른 표시도 그대로 남습니다. **해제**를 선택하거나 빈칸으로 검색하면 테두리가 사라집니다.
+**표시**에서 지도와 머리 위 표시를, **알림**에서 효과음과 파티 알림을 설정합니다. **탐지 대상** 또는 **특수 몬스터**에서 찾을 종류의 지도 표시를 켜세요. **검색**에서 지도 표시 위에 마우스를 올렸을 때 보이는 이름의 일부를 입력하고 Enter 키를 누르거나 **검색**을 선택하세요. 설정 창을 열지 않고 `/finder 케파`로 검색할 수도 있습니다. 이름 전체가 일치하는 대상만 찾으려면 검색창에 `"푸른 케파"`를 입력하거나 채팅창에 `/finder "푸른 케파"`를 입력하세요. 영문 대소문자를 구분하며 기호는 그대로 검색합니다. 일치하는 대상에 청록색 테두리가 생기고 다른 표시도 그대로 남습니다. **해제**를 선택하거나 빈칸으로 검색하거나 `/finder clear`를 입력하면 테두리가 사라집니다.
 
-검색 탭에서도 미니맵과 지역 지도를 각각 켜고 끌 수 있습니다. 현재 표시된 두 지도에 같은 대상이 있으면 한 번만 셉니다. `/finder status`의 `Matches`에서도 일치한 수를 확인할 수 있습니다. 설정 창을 닫아도 검색은 유지됩니다. 검색어는 파일에 저장하거나 채팅으로 보내지 않습니다.
+검색 탭에서도 미니맵과 지역 지도를 각각 켜고 끌 수 있습니다. 현재 표시된 두 지도에 같은 대상이 있으면 한 번만 셉니다. `/finder status`의 `Matches`에서도 일치한 수를 확인할 수 있습니다. 설정 창을 닫아도 검색은 유지됩니다. 검색창과 명령어는 검색어를 공유합니다. 애드온은 검색어를 파일에 저장하지 않습니다.
+
+기존 명령어가 우선하므로 이름이 `status`라면 `/finder "status"`로 검색하세요. 명령어에서 연속된 공백은 하나로 처리됩니다. 명령어는 게임의 채팅 처리 과정도 거칩니다. 채팅이나 채팅 기록에 검색어가 남는 것을 피하려면 **검색** 탭을 사용하세요.
 
 동행하는 인형과 큐폴로 식별된 NPC는 지도에서 제외합니다. 따라오는 점이 남아 있다면 다른 NPC가 적은 곳에서 `/finder inspect`를 입력하세요. 장착한 인형과 큐폴의 내부 이름, 주변 대상 최대 6개의 거리, 내부 이름, 진영 및 판정 결과를 내 채팅창에만 표시합니다. 바닥에 아이템이 있을 때 `/finder status`에서 `Source base`와 `item` 수를 확인할 수 있습니다.
 
@@ -137,4 +147,4 @@ New enemies are checked every 0.25 seconds, then every two seconds if detection 
 
 ## License
 
-Clover Finder v2.0.1 by Toukibi. Modified by rinodrops on 2026-12-16 to handle delayed buffs, disappearing actors, settings migration and marker cleanup. On 2026-12-26, rinodrops renamed CloverFinder RD to ObjectFinder RD and added independent map markers, nearby alerts and Addons menu settings. The same day, rinodrops added seven optional map categories and revised the scan timer. Version 1.9.2 filters known doll and Kupole followers, corrects drop scanning and adds local class inspection. Version 1.9.3 also matches numbered doll equipment to its unnumbered follower class. On 2026-12-26, rinodrops added exact display name search, map highlights and match counts in version 1.9.4. ObjectFinder RD is distributed under the [GNU General Public License v3](LICENSE), without warranty. The manual ZIP includes source and build tools. From its `source/` directory, run `node tools/build.cjs cloverfinder_rd` with Node.js 22.2 or later.
+Clover Finder v2.0.1 by Toukibi. Modified by rinodrops on 2026-12-16 to handle delayed buffs, disappearing actors, settings migration and marker cleanup. On 2026-12-26, rinodrops renamed CloverFinder RD to ObjectFinder RD and added independent map markers, nearby alerts and Addons menu settings. The same day, rinodrops added seven optional map categories and revised the scan timer. Version 1.9.2 filters known doll and Kupole followers, corrects drop scanning and adds local class inspection. Version 1.9.3 also matches numbered doll equipment to its unnumbered follower class. On 2026-12-26, rinodrops added exact display name search, map highlights and match counts in version 1.9.4. On the same day, version 1.9.5 added partial matches, quoted exact names and the /finder search command. ObjectFinder RD is distributed under the [GNU General Public License v3](LICENSE), without warranty. The manual ZIP includes source and build tools. From its `source/` directory, run `node tools/build.cjs cloverfinder_rd` with Node.js 22.2 or later.

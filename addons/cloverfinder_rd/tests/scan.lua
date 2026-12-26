@@ -309,9 +309,17 @@ return function(source, helpers, switches, codec)
   objects,far={},{}
   local old=files[target]
   init()
+  -- Command search can run before the panel or edit control has ever been shown.
+  panel:ShowWindow(0)
+  finder({"ポポ"})
+  assert(panel.visible==0 and not panel:GetChild("query"))
   finder({})
   assert(files[target]==old)
   for i=1,12 do assert(panel:GetChild("sw_115_"..i).checked==1) end
+  click("tab_search")
+  assert(panel:GetChild("query"):GetText()=="ポポ")
+  finder({"clear"})
+  assert(panel:GetChild("query"):GetText()=="" and files[target]==old)
   click("tab_targets")
   for i=1,14 do assert(panel:GetChild("sw_115_"..i).checked==0) end
   click("tab_alerts")
@@ -963,7 +971,7 @@ return function(source, helpers, switches, codec)
   end
   messages,start=#party,alerts
   local disk_before,wide_before,near_before,log_before=files[target],bases,visits,#logs
-  search("　 ポポリオン  ",true)
+  search('　 "ポポリオン"  ',true)
   results(2,2,2)
   for _,map in ipairs({mini,area}) do
     for _,id in ipairs({501,505}) do
@@ -992,7 +1000,7 @@ return function(source, helpers, switches, codec)
   tick()
   results(1,1,1)
   assert(ring(mini,503) and not ring(area,505) and not ring(mini,501))
-  for _,term in ipairs({"掲示板 A","ポポ","Onion","Popolion_Blue",".*","%","player_01"}) do
+  for _,term in ipairs({"掲示板 A",'"ポポ"',"Onion","Popolion_Blue",".*","%","player_01"}) do
     search(term)
     results(0,0,0)
   end
@@ -1012,7 +1020,74 @@ return function(source, helpers, switches, codec)
   assert(files[target]==disk_before and #logs==log_before and #party==messages and alerts==start)
   print("PASS translated exact names, Enter, clear, pending edits, special types, drops and private searches")
 
-  search("ポポリオン")
+  search("ポポ")
+  results(3,3,3)
+  assert(ring(mini,501) and ring(mini,502) and ring(area,505))
+  search("リオ",true)
+  results(3,3,3)
+  click("close")
+  finder({'"ポポリオン"'})
+  tick()
+  assert(panel.visible==0 and input:GetText()=='"ポポリオン"')
+  assert(ring(mini,501) and not ring(mini,502) and ring(area,505))
+  finder({"clear"})
+  tick()
+  assert(panel.visible==0 and not ring(mini,501) and input:GetText()=="")
+  finder({"ポポ"})
+  tick()
+  assert(panel.visible==0 and ring(mini,502))
+  finder({})
+  results(3,3,3)
+  assert(input:GetText()=="ポポ")
+  click("tab_targets")
+  finder({"コイン"})
+  tick()
+  assert(input.visible==0 and input:GetText()=="コイン" and ring(mini,504))
+  click("tab_search")
+  results(1,1,1)
+  entity(509,"NPC","Merchant").Name="Blue Kepa Vendor"
+  entity(510,"NPC","Board2").Name="특별 게시판"
+  entity(511,"NPC","Special").Name="100% [A].*"
+  entity(512,"NPC","Guard").Name="status"
+  tick(2)
+  for _,case in ipairs({
+    {{"Blue","Kepa"},509},{{'"Blue','Kepa','Vendor"'},509},{{"게시"},510},
+    {{"%"},511},{{"["},511},{{".*"},511},{{'"status"'},512}
+  }) do
+    finder(case[1])
+    tick()
+    results(1,1,1)
+    assert(input:GetText()==table.concat(case[1]," ") and ring(area,case[2]))
+  end
+  for _,args in ipairs({{"blue","Kepa"},{'"Blue','Kepa"'},{"reset","statue"},{"off","guard"},
+      {"party","off","vendor"},{"party"},{"status","board"},{"clear","sky"},{"en","route"}}) do
+    finder(args)
+    tick()
+    assert(input:GetText()==table.concat(args," "))
+    results(0,0,0)
+  end
+  finder({'""'})
+  tick()
+  assert(input:GetText()=="" and panel:GetChild("summary").caption:find("Enter a name"))
+  assert(files[target]==disk_before and #logs==log_before and #party==messages and alerts==start)
+  finder({"ポポ"})
+  tick()
+  finder({"status"})
+  assert(logs[#logs-1]:find("Matches 3 | mini 3 / area 3",1,true))
+  assert(not table.concat(logs,"\n",log_before+1):find("ポポ",1,true))
+  finder({"inspect"})
+  slash({"clear"})
+  slash({"コイン"})
+  finder({"?"})
+  assert(input:GetText()=="ポポ" and files[target]==disk_before)
+  results(3,3,3)
+  finder({"party","off"})
+  assert(not saved().UsePartyChat and input:GetText()=="ポポ")
+  finder({"party","on"})
+  assert(saved().UsePartyChat)
+  print("PASS partial and quoted names, literal punctuation, slash syntax, closed panel and legacy commands")
+
+  search('"ポポリオン"')
   local get_pos=env.info.GetPositionInMap
   env.info.GetPositionInMap=function(id,w,h)
     if id==501 then return {x=0,y=0} end
@@ -1084,7 +1159,7 @@ return function(source, helpers, switches, codec)
   assert(input:GetText()=="" and not ring(area,505))
   for _,key in ipairs(keys) do action("map_"..key) end
   wide_before=wide_calls
-  search("ポポリオン")
+  search('"ポポリオン"')
   tick(3)
   assert(wide_calls==wide_before and panel:GetChild("summary").caption:find("Enable a map category"))
   action("map_gold")

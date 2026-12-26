@@ -6,7 +6,8 @@
 -- Modified by rinodrops on 2026-12-26: filter followers, inspect nearby classes and handle opaque base objects.
 -- Modified by rinodrops on 2026-12-26: recognize numbered doll variants on both maps.
 -- Modified by rinodrops on 2026-12-26: exact display name search and map highlights.
-local NAME, VERSION = "ObjectFinder RD", "v1.9.4"
+-- Modified by rinodrops on 2026-12-26: literal substring and quoted searches from the panel or /finder.
+local NAME, VERSION = "ObjectFinder RD", "v1.9.5"
 local ID = "cloverfinder_rd"
 local SETTINGS, LEGACY = "../addons/cloverfinder_rd/setting.json", "../addons/cloverfinder/setting.json"
 local INTERVAL, RADIUS, MAP_RADIUS = 0.25, 200, 700
@@ -321,7 +322,10 @@ local function draw_pin(view, pins, handle, entry)
   local matched = false
   if query and not entry.demo then
     local ok, name = pcall(display_name, entry)
-    matched = ok and name == query
+    if ok and name then
+      if query.exact then matched = name == query.term
+      else matched = name:find(query.term, 1, true) ~= nil end
+    end
   end
   local pulse = key and settings["blink_" .. key] and view.dim
   local color = pulse and "FF464F5A" or kind.color or kind[7]
@@ -971,7 +975,7 @@ local words = {
   alerts = {"Alerts", "通知", "알림"},
   search = {"Search", "検索", "검색"},
   clear = {"Clear", "解除", "해제"},
-  search_title = {"Display name (exact match)", "表示名で検索（完全一致）", "표시 이름 검색 (정확히 일치)"},
+  search_title = {'Part of a name or "exact name"', '表示名で検索（部分一致）　"名前" で完全一致', '이름 일부 검색 · "이름"으로 정확히 검색'},
   search_note = {"Searches enabled map categories only.", "地図表示が ON の種類だけを検索します", "지도 표시가 켜진 종류만 검색합니다"},
   idle = {"Enter a name to highlight matches", "名前を入力して検索してください", "이름을 입력하고 검색하세요"},
   pending = {"Press Enter to apply changes", "Enter で検索を更新します", "Enter 키로 검색을 갱신하세요"},
@@ -1103,6 +1107,10 @@ local function trim(text)
   return value
 end
 
+local function query_text()
+  return query and query.text or ""
+end
+
 local function search_status(f)
   local results = stats.matches
   local state
@@ -1110,7 +1118,7 @@ local function search_status(f)
   elseif paused then state = "paused"
   elseif not settings.Minimap and not settings.AreaMap then state = "both_off"
   elseif not has_categories() then state = "no_types"
-  elseif trim(search_input(f):GetText()) ~= (query or "") then state = "pending"
+  elseif trim(search_input(f):GetText()) ~= query_text() then state = "pending"
   elseif not query then state = "idle"
   elseif not results then state = "waiting"
   elseif not results.minimap and not results.map then state = "no_view" end
@@ -1147,7 +1155,7 @@ local function search_page(f)
   edit:SetTextAlign("left", "center")
   edit:SetMaxLen(128)
   edit:SetEventScript(ui.ENTERKEY, "CLOVERFINDER_RD_SEARCH")
-  if fresh then edit:SetText(query or "") end
+  if fresh then edit:SetText(query_text()) end
   action(f, "submit", "submit", 242, 105, 70, font(13, gold) .. tr("search"), "test_gray_button")
   action(f, "clear", "clear", 318, 105, 66, font(13) .. tr("clear"), "test_gray_button")
   label(f, "summary", 16, 142, 368, 26, "")
@@ -1161,15 +1169,27 @@ local function search_page(f)
   search_status(f)
 end
 
+-- Parse once per submission. Keep the quotes in the edit control when an exact match is active.
+local function apply_search(text)
+  text = trim(text)
+  local quoted = text:match('^"(.*)"$')
+  local term = quoted or text
+  query = trim(term) ~= "" and {text=text, term=term, exact=quoted~=nil} or nil
+  stats.matches = nil
+  local f = ui.GetFrame(ID)
+  local edit = f and search_input(f)
+  if edit then
+    edit:SetText(query_text())
+    if page == "search" and f:IsVisible() == 1 then search_status(f) end
+  end
+end
+
 function CLOVERFINDER_RD_SEARCH()
   local f = ui.GetFrame(ID)
   if not f or page ~= "search" or f:IsVisible() ~= 1 then return end
   local edit = search_input(f)
-  local text = trim(edit:GetText())
-  query, stats.matches = text ~= "" and text or nil, nil
-  edit:SetText(text)
+  apply_search(edit:GetText())
   edit:ReleaseFocus()
-  search_status(f)
 end
 
 local function common_page(f)
@@ -1252,12 +1272,7 @@ local function change(key, value)
   end
   local was_enabled = settings.Enabled
   if save(candidate) then
-    if key == "reset" then
-      query = nil
-      local f = ui.GetFrame(ID)
-      local edit = f and search_input(f)
-      if edit then edit:SetText("") end
-    end
+    if key == "reset" then apply_search("") end
     if key == "reset" or was_enabled ~= settings.Enabled then
       CLOVERFINDER_RD_RESET()
       quiet = settings.Enabled
@@ -1341,26 +1356,32 @@ local function inspect_nearby()
   for i = 1, math.min(#rows, 6) do say(rows[i].text) end
 end
 
-local function command(args, details)
+local function command(args, finder)
   local cmd = string.lower(args[1] or "")
   local arg = string.lower(args[2] or "")
   if cmd == "" then return CLOVERFINDER_RD_OPEN() end
-  if cmd == "status" then return status(details) end
-  if cmd == "inspect" then
+  -- Only complete /finder commands take precedence over names such as "Reset Statue".
+  -- AC-Util splits on whitespace. Rejoin the original tokens without changing their case.
+  if cmd == "party" and (arg == "on" or arg == "off") and (not finder or #args == 2) then
+    change("UsePartyChat", arg == "on")
+  elseif finder and #args > 1 then return apply_search(table.concat(args, " "))
+  elseif cmd == "status" then return status(finder)
+  elseif cmd == "inspect" then
     if not pcall(inspect_nearby) then say("Unable to inspect nearby objects.") end
     return
-  end
-  if cmd == "test" then return test_marker(details) end
-  if cmd == "reset" then change("reset")
+  elseif cmd == "test" then return test_marker(finder)
+  elseif cmd == "reset" then change("reset")
   elseif cmd == "on" or cmd == "off" then change("Enabled", cmd == "on")
-  elseif cmd == "party" and (arg == "on" or arg == "off") then change("UsePartyChat", arg == "on")
   elseif cmd == "jp" or cmd == "ja" or cmd == "en" or cmd == "kr" then
     change("Lang", cmd == "ja" and "jp" or cmd)
+  elseif finder and cmd == "clear" then return apply_search("")
+  elseif finder and cmd ~= "?" and cmd ~= "help" then return apply_search(args[1])
   else
-    say("Addons > ObjectFinder RD | /finder | /clover on | off | party on/off | jp | ja | en | kr | status | inspect | test | reset")
+    say('Addons > ObjectFinder RD | /finder | /finder name | /finder "exact name" | /finder clear')
+    say("/clover on | off | party on/off | jp | ja | en | kr | status | inspect | test | reset")
     return
   end
-  status(details)
+  status(finder)
 end
 
 function CLOVERFINDER_RD_ON_INIT(addon, frame)
