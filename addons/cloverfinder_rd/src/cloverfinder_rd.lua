@@ -1,19 +1,22 @@
 -- SPDX-License-Identifier: GPL-3.0-only
 -- Based on Clover Finder v2.0.1 by Toukibi. See LICENSE and README.md.
 -- Modified by rinodrops on 2026-12-16: new scan, marker lifecycle and settings migration.
--- Modified by rinodrops on 2026-12-26: ObjectFinder RD trial, two maps and an Addons panel.
+-- Modified by rinodrops on 2026-12-26: two maps and an Addons panel.
 -- Modified by rinodrops on 2026-12-26: optional general map markers and scan timing diagnostics.
 -- Modified by rinodrops on 2026-12-26: filter followers, inspect nearby classes and handle opaque base objects.
 -- Modified by rinodrops on 2026-12-26: recognize numbered doll variants on both maps.
 -- Modified by rinodrops on 2026-12-26: exact display name search and map highlights.
 -- Modified by rinodrops on 2026-12-26: literal substring and quoted searches from the panel or /finder.
-local NAME, VERSION = "ObjectFinder RD", "v1.9.5"
+-- Modified by rinodrops on 2026-12-26: rename to ObjectFinder, isolate scan failures and flag legacy addons.
+local NAME, VERSION = "ObjectFinder", "v2.0.0"
 local ID = "cloverfinder_rd"
 local SETTINGS, LEGACY = "../addons/cloverfinder_rd/setting.json", "../addons/cloverfinder/setting.json"
 local INTERVAL, RADIUS, MAP_RADIUS = 0.25, 200, 700
 local acutil, json, settings, read_only
 local tracked, preview, next_scan, next_wide, zone = {}, nil, 0, 0, nil
 local stats, quiet, paused = {}, false, nil
+-- A failed nearby scan cannot establish that an already announced enemy left.
+local notified = {}
 local order = {"gold", "silver", "blue", "red", "elite", "challenge"}
 -- Priority, overhead icon, background, English/Japanese/Korean label and map border.
 local types = {
@@ -426,7 +429,7 @@ end
 
 local function clear_tracking()
   for _, entry in pairs(tracked) do remove_marker(entry) end
-  tracked, general, next_wide = {}, {}, 0
+  tracked, general, notified, next_wide = {}, {}, {}, 0
   followers = {active = {}}
   stats.source, stats.skipped = "off", 0
   for name in pairs(destinations) do
@@ -452,7 +455,7 @@ local function inspect(object, now, near, handle, actor)
   if not actor then return end
   if actor.IsDead and actor:IsDead() == 1 then
     remove_marker(tracked[handle])
-    tracked[handle] = nil
+    tracked[handle], notified[handle] = nil, nil
     return
   end
   local class_id = actor:GetType()
@@ -704,7 +707,7 @@ end
 
 local function collect(pc, now, near)
   local list, count = SelectObject(pc, near and RADIUS or MAP_RADIUS, "ENEMY")
-  assert(type(count) == "number" and (count == 0 or list), "Invalid enemy list")
+  assert(type(count) == "number" and count >= 0 and count % 1 == 0 and (count == 0 or list), "Invalid enemy list")
   if near then
     stats.first, stats.last = stats.first or now, now
     stats.scans, stats.nearby = stats.scans + 1, count
@@ -731,8 +734,8 @@ local function visit(handle, entry)
       return
     end
   end
-  if not entry.notified then
-    entry.notified = true
+  if notified[handle] ~= entry.class_id then
+    notified[handle] = entry.class_id
     if enabled then
       stats.hits = stats.hits + 1
       notify(kind, entry.class_id)
@@ -787,7 +790,11 @@ local function scan(now, scheduled)
     return
   end
   paused = nil
-  collect(pc, now, true)
+  local near_ok, near_error = pcall(collect, pc, now, true)
+  if not near_ok then
+    stats.nearby = 0
+    report_error(near_error)
+  end
   local ready, mini, area = pcall(get_views)
   if not ready then report_error(mini) mini, area = nil, nil end
   local wide = mini or area
@@ -807,9 +814,9 @@ local function scan(now, scheduled)
     end
   end
   for handle, entry in pairs(tracked) do
-    if entry.near ~= stats.scans then
+    if not near_ok or entry.near ~= stats.scans then
       remove_marker(entry)
-      entry.near, entry.notified = nil, nil
+      entry.near = nil
     end
     if not wide or entry.wide ~= stats.wide then entry.wide = nil end
     if not entry.near and not entry.wide then
@@ -819,7 +826,13 @@ local function scan(now, scheduled)
       if not success then report_error(err) end
     end
   end
-  quiet = false
+  if near_ok then
+    for handle, class_id in pairs(notified) do
+      local entry = tracked[handle]
+      if not entry or not entry.near or entry.class_id ~= class_id then notified[handle] = nil end
+    end
+    quiet = false
+  end
   update_views(mini, area)
 end
 
@@ -905,8 +918,19 @@ local function register()
   check_badges(bar, true)
 end
 
+-- Detect the original addons by their loaded entry points. Never call or disable them.
+local warned = {}
+local function warn_if_loaded(name, init)
+  if not warned[name] and type(init) == "function" then
+    warned[name] = true
+    say(name .. " is also loaded. Disable it to avoid duplicate alerts or map markers.")
+  end
+end
+
 function CLOVERFINDER_RD_REGISTER()
   pcall(register)
+  warn_if_loaded("Clover Finder", CLOVERFINDER_ON_INIT)
+  warn_if_loaded("Object Detector", OBJECTDETECTOR_ON_INIT)
 end
 
 function CLOVERFINDER_RD_START()
@@ -1377,7 +1401,7 @@ local function command(args, finder)
   elseif finder and cmd == "clear" then return apply_search("")
   elseif finder and cmd ~= "?" and cmd ~= "help" then return apply_search(args[1])
   else
-    say('Addons > ObjectFinder RD | /finder | /finder name | /finder "exact name" | /finder clear')
+    say("Addons > " .. NAME .. ' | /finder | /finder name | /finder "exact name" | /finder clear')
     say("/clover on | off | party on/off | jp | ja | en | kr | status | inspect | test | reset")
     return
   end

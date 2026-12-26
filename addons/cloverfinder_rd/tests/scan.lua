@@ -88,6 +88,7 @@ return function(source, helpers, switches, codec)
       end
       visits = visits + 1
       assert(pc == "player" and distance == 200 and filter == "ENEMY")
+      if failSelect == "invalid" then return nil, 1 end
       if failSelect then error("simulated zone load") end
       return objects, #objects
     end,
@@ -304,6 +305,23 @@ return function(source, helpers, switches, codec)
       end
     end
   end
+  for _,enabled in ipairs({true,false}) do
+    for _,language in ipairs({"en","jp","ja"}) do
+      for _,pt in ipairs({true,false}) do
+        local seed=json.encode({Enabled=enabled,Lang=language,UsePartyChat=pt})
+        files[target],files[target..".v1.bak"]=seed,nil
+        init()
+        assert(files[target]==seed and not files[target..".v1.bak"])
+        action("Sound")
+        local updated=saved()
+        assert(updated.Enabled==enabled and updated.UsePartyChat==pt)
+        assert(updated.Lang==(language=="ja" and "jp" or language))
+        assert(files[target..".v1.bak"]==seed and updated.AreaMap and updated.Minimap)
+        assert(updated.map_player==false and updated.map_gold and updated.alert_gold)
+      end
+    end
+  end
+  print("PASS all 12 v1 detection, language and party chat combinations with deferred backup")
   files[target]=json.encode({Enabled=true,Lang="jp",UsePartyChat=false,Unknown="preserved"})
   files[target..".v1.bak"]=nil
   objects,far={},{}
@@ -392,7 +410,7 @@ return function(source, helpers, switches, codec)
   local registrations=0
   lib.addSysIcon=function(name,icon,title,callback)
     registrations=registrations+1
-    assert(title=="ObjectFinder RD" and name=="cloverfinder_rd")
+    assert(title=="ObjectFinder" and name=="cloverfinder_rd")
     registry[name]={functionString=callback}
     bar:CreateOrGetControl("button","acutiladdon",5,1,46,53)
   end
@@ -419,6 +437,22 @@ return function(source, helpers, switches, codec)
   finder({})
   assert(panel.visible==1)
   print("PASS Addons registration, delayed alignment, visibility, fallback and read-only status")
+  do
+    local before, original = #logs, files[target]
+    local function legacy_init() error("Unexpected call to an old addon") end
+    events.GAME_START_3SEC()
+    assert(#logs==before)
+    env.CLOVERFINDER_ON_INIT=legacy_init
+    events.GAME_START()
+    assert(#logs==before+1 and logs[#logs]:find("Clover Finder is also loaded",1,true))
+    env.OBJECTDETECTOR_ON_INIT=legacy_init
+    events.GAME_START_3SEC()
+    events.GAME_START()
+    assert(#logs==before+2 and logs[#logs]:find("Object Detector is also loaded",1,true))
+    assert(files[target]==original and env.CLOVERFINDER_ON_INIT==legacy_init and env.OBJECTDETECTOR_ON_INIT==legacy_init)
+    env.CLOVERFINDER_ON_INIT,env.OBJECTDETECTOR_ON_INIT=nil,nil
+    print("PASS one local warning per loaded legacy addon without changing its code or settings")
+  end
 
   local mini=widget("minimap",0,0,310,230)
   local area=widget("map",0,0,1920,1080)
@@ -1139,6 +1173,43 @@ return function(source, helpers, switches, codec)
   results(1,1,1)
   assert(#party==messages and alerts==start)
   for k,v in pairs(saved()) do assert(not tostring(v):find("ポポリオン",1,true) and k~="query") end
+  -- A broken nearby selector must not freeze the other player's last known location.
+  targets[506].isHidden=0
+  tick(2)
+  search("Player_01")
+  results(1,1,1)
+  assert(ring(mini,506) and ring(area,506) and marker(505))
+  targets[506].isHidden=1
+  wide_before=bases
+  failSelect=true
+  tick(12)
+  assert(bases==wide_before+6, "Nearby failures blocked the map scans")
+  results(0,0,0)
+  for _,map in ipairs({mini,area}) do
+    assert(not pin(map,506) and not ring(map,506) and pin(map,505))
+  end
+  assert(not marker(505))
+  finder({"status"})
+  assert(logs[#logs]:find("simulated zone load"))
+  search('"ポポリオン"')
+  results(1,1,1)
+  -- No map can vouch for the monster now. Retain only its notification history.
+  failSelect="invalid"
+  mini.visible,area.visible=0,0
+  wide_before=bases
+  tick(3)
+  assert(not pin(mini,505) and not pin(area,505) and bases==wide_before)
+  mini.visible,area.visible=1,1
+  failSelect=false
+  tick(2)
+  results(1,1,1)
+  assert(marker(505) and #party==messages and alerts==start)
+  objects={}
+  tick()
+  objects={505}
+  tick(2)
+  assert(marker(505) and #party==messages+1 and alerts==start+1)
+  print("PASS map refresh and hidden player cleanup during nearby errors, recovery and true reentry")
   restricted=true
   tick()
   assert(not ring(mini,505) and not ring(area,505) and panel:GetChild("summary").caption:find("paused"))
@@ -1172,5 +1243,5 @@ return function(source, helpers, switches, codec)
   results(0,0,0)
   assert(pin(area,"test") and not ring(area,"test"))
   print("PASS unique counts, clipped markers, map selection, category changes, no new notifications and cleanup")
-  print("PASS ObjectFinder RD settings, preview, opt-in chat and recovery", helpers and "client" or "mock")
+  print("PASS ObjectFinder settings, preview, opt-in chat and recovery", helpers and "client" or "mock")
 end

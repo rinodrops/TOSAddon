@@ -20,13 +20,13 @@
     "tags": ["joystick", "controller", "gamepad", "quickslot", "tpjoyext", "rinodrops"]
   },
   {
-    "name": "ObjectFinder RD",
+    "name": "ObjectFinder",
     "file": "cloverfinder_rd",
     "extension": "ipf",
-    "fileVersion": "v1.9.5",
-    "releaseTag": "cloverfinder_rd-v1.9.5",
+    "fileVersion": "v2.0.0",
+    "releaseTag": "cloverfinder_rd-v2.0.0",
     "unicode": "💧",
-    "description": "CloverFinder RD の後継版。特殊モンスター6種をミニマップとエリアマップに表示し、接近時に通知します。通常モンスターや NPC など7種も表示でき、/finder と名前の一部を入力すると該当する対象を地図上で強調します。右下の Addons または /finder で設定を開きます。<br><br>Formerly CloverFinder RD. Shows six special monster types on both maps and alerts you when they are nearby. Optionally mark seven more types, including NPCs and regular monsters. Use /finder with part of a name or a quoted full name to highlight matches on both maps. Open settings from Addons or /finder. Based on Toukibi's Clover Finder v2.0.1.",
+    "description": "CloverFinder RD から設定を引き継いで更新できます。特殊モンスター6種を地図に表示し、接近時に通知します。通常モンスターや NPC など7種も選択できます。/finder で設定、/finder ポポ で名前を部分一致検索。旧 Clover Finder と Object Detector は併用しないでください。<br><br>Formerly CloverFinder RD. Update in place to keep your settings. Mark six special monster types on both maps and get nearby alerts. Add seven optional categories, including NPCs and regular monsters. Open settings from Addons or /finder. Use /finder Kepa to highlight names containing Kepa. Avoid running the original Clover Finder or Object Detector alongside it. Based on Toukibi's Clover Finder v2.0.1.<br><br>CloverFinder RD의 설정을 유지한 채 업데이트할 수 있습니다. 특수 몬스터 6종을 지도에 표시하고 접근 시 알려 줍니다. 일반 몬스터와 NPC 등 7종도 선택할 수 있습니다. /finder로 설정을 열고 /finder 케파로 이름을 검색하세요. 기존 Clover Finder 및 Object Detector와 함께 사용하지 마세요.",
     "tags": ["objectfinder", "map", "cloverfinder", "clover", "monster", "buff", "rinodrops"]
   },
   {

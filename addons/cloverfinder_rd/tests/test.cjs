@@ -5,7 +5,7 @@ const { build } = require('../../../tools/build.cjs');
 const { open } = require('../../../tools/ipf.cjs');
 
 const { addon, files, prefix } = build('cloverfinder_rd');
-assert.equal(addon.name, 'ObjectFinder RD');
+assert.equal(addon.name, 'ObjectFinder');
 const xml = files.get(prefix + 'cloverfinder_rd.xml')().toString();
 assert.match(xml, /<timer name="scan_timer"/);
 const source = files.get(prefix + 'cloverfinder_rd.lua')().toString();
@@ -61,4 +61,4 @@ if (result.error) throw result.error;
 const report = result.stdout + result.stderr;
 console.log(report);
 assert.equal(result.status, 0);
-assert.equal((report.match(/PASS ObjectFinder RD/g) || []).length, game ? 2 : 1);
+assert.equal((report.match(/PASS ObjectFinder settings/g) || []).length, game ? 2 : 1);
