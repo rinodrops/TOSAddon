@@ -16,7 +16,7 @@
     "fileVersion": "v1.1.1",
     "releaseTag": "tpjoyext_rd-v1.1.1",
     "unicode": "💧",
-    "description": "パッドの40枠を2段で表示。ポーズやチャットマクロをキャラクター別に登録でき、特性の切り替えをアイコンに反映します。TP＠黒猫亭さんの tpJoyExt をもとに rinodrops が開発した非公式の派生版です。<br>tpUtil は自動でインストールされません。先に Addon Manager で tpUtil を検索し、別途インストールしてください。<br>旧 tpJoyExt の IPF を外し、旧設定フォルダーは初回起動まで残してください。旧 hotkeyabilityforjoy は外してください。<br><br>Unofficial fork of tpJoyExt. Displays 40 gamepad slots in two rows, remembers poses and chat macros per character and updates ability icons on toggle.<br>tpUtil is not installed automatically. Search for tpUtil in Addon Manager and install it separately before installing tpJoyExt RD.<br>Remove the original tpJoyExt IPF. Keep the old settings folder until the first launch. Disable hotkeyabilityforjoy.",
+    "description": "ゲームパッドの40枠でスキル、ポーズ、F8チャットマクロを使えます。<br>v1.1.1　ポーズとマクロの登録に対応。登録はキャラクター別に保存され、マップ移動後も残ります。特性のON/OFFをすぐにアイコンの明暗に反映。<br>v1.0.0　40枠を上下2段に同時表示。<br>tpUtil は別途必要です。TP＠黒猫亭さんの原作 tpJoyExt と hotkeyabilityforjoy は無効にしてください。<br><br>Use skills, poses and F8 chat macros across 40 gamepad quickslots.<br>v1.1.1 — Pose and macro shortcuts persist per character across map changes. Ability icons brighten or dim as soon as a toggle is confirmed.<br>v1.0.0 — Shows all 40 slots in two rows.<br>Install tpUtil separately. Disable TP＠黒猫亭’s original tpJoyExt and hotkeyabilityforjoy.",
     "tags": ["joystick", "controller", "gamepad", "quickslot", "pose", "macro", "tpjoyext", "rinodrops"]
   },
   {

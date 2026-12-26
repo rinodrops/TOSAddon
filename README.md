@@ -79,16 +79,16 @@ Toukibi さんの Clover Finder v2.0.1 をもとにしています。[コマン�
 
 ### tpJoyExt RD
 
-**v1.1.1**　ゲームパッドのクイックスロットを上下2段に並べ、合計40枠を同時に使えます。肩ボタンの組み合わせで枠を選びます。L2＋R2 は上段中央です。
+**v1.1.1**　空き枠を右クリックして、ポーズや F8 のチャットマクロを登録できます。登録はキャラクター別に保存し、マップ移動後に復元します。特性の ON/OFF が確定すると、アイコンの明暗もすぐに切り替わります。
+
+**v1.0.0**　初回公開。ゲームパッドのクイックスロットを上下2段に並べ、合計40枠を同時に使えます。肩ボタンの組み合わせで枠を選びます。L2＋R2 は上段中央です。
 
 | 画面上の位置 | 左端 | 左から2番目 | 中央 | 右から2番目 | 右端 |
 | --- | --- | --- | --- | --- | --- |
 | 上段 | L1＋L2 | L2＋R1 | L2＋R2 | L1＋R2 | R1＋R2 |
 | 下段 | L1 | L2 | L1＋R1 | R2 | R1 |
 
-空き枠を右クリックすると、ポーズやチャットマクロをキャラクター別に登録できます。マップ移動後も登録が残ります。特性の切り替えは通知を受けるとアイコンの明暗に反映します。
-
-旧 tpJoyExt の設定をバックアップしたら、旧版の IPF だけを `data/` の外に退避し、初回起動まで設定フォルダーを残します。旧版との同時使用はできません。
+[RD 版を更新する](addons/tpjoyext_rd/README.md#rd-版の更新)際は tpUtil と設定フォルダーを残してください。旧 tpJoyExt と hotkeyabilityforjoy は無効にします。**本文のあるマクロは実行時に発言します。**
 
 原作は TP＠黒猫亭さんの [tpJoyExt v0.2.5](https://github.com/kuronekotei/ToSAddon/tree/9b8abc939df81cd533926727d7a2ac408087559d/tpJoyExt) です。[設定の引き継ぎ](addons/tpjoyext_rd/README.md#旧版からの移行) ・ [変更履歴](addons/tpjoyext_rd/CHANGELOG.md) ・ [原作と参考資料](NOTICE.md)
 
@@ -192,16 +192,16 @@ I built SkipSwitch independently. The card book feature takes inspiration from [
 
 #### tpJoyExt RD for gamepads
 
-**v1.1.1** — Displays all 40 quickslots in two rows. Hold the shoulder buttons shown below and press a face button to use a slot. L2+R2 selects the middle group in the top row.
+**v1.1.1** — Right-click an empty slot to assign a pose or an F8 chat macro. Shortcuts persist per character across map changes. Ability icons brighten or dim as soon as the game confirms a toggle.
 
-Right-click an empty slot to assign a pose or chat macro. Shortcuts persist per character across map changes. Gamepad ability icons update when the game confirms a toggle.
+**v1.0.0** — The first release displays all 40 quickslots in two rows. Hold the shoulder buttons shown below and press a face button to use a slot. L2+R2 selects the middle group in the top row.
 
 | Row | Far left | Left | Center | Right | Far right |
 | --- | --- | --- | --- | --- | --- |
 | Top | L1+L2 | L2+R1 | L2+R2 | L1+R2 | R1+R2 |
 | Bottom | L1 | L2 | L1+R1 | R2 | R1 |
 
-Back up your settings, move the original tpJoyExt IPF out of `data/` and leave the settings folder in place until the first launch. The two versions cannot run together.
+When [updating RD](addons/tpjoyext_rd/README.md#updating-rd), keep tpUtil and your settings folder. Disable the original tpJoyExt and hotkeyabilityforjoy. **A macro with text sends a message when used.**
 
 Based on [tpJoyExt v0.2.5](https://github.com/kuronekotei/ToSAddon/tree/9b8abc939df81cd533926727d7a2ac408087559d/tpJoyExt) by TP＠黒猫亭. [Settings migration](addons/tpjoyext_rd/README.md#switching-from-tpjoyext) · [Changelog (Japanese)](addons/tpjoyext_rd/CHANGELOG.md) · [Credits and references (Japanese)](NOTICE.md)
 
