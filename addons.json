@@ -60,13 +60,13 @@
     "tags": ["vakarineswitch", "vakarine", "revenge", "animus", "rinodrops"]
   },
   {
-    "name": "HUD Tuner",
+    "name": "Tweak UI",
     "file": "hudtuner",
     "extension": "ipf",
-    "fileVersion": "v0.1.0",
-    "releaseTag": "hudtuner-v0.1.0",
+    "fileVersion": "v0.2.0",
+    "releaseTag": "hudtuner-v0.2.0",
     "unicode": "💧",
-    "description": "HUD の表示・位置・倍率を画面や最近の表示履歴から編集します。試用版の変更はセッション中のみ。<br>Adjust HUD visibility, position and scale on screen or from recently seen frames. Session-only preview. Requires AC-Util.",
-    "tags": ["hudtuner", "hud", "layout", "rinodrops"]
+    "description": "画面や直近の履歴から HUD を選んで表示・位置・倍率を調整します。標準 HUD 編集の前後を比較できます。<br>Pick HUD elements on screen or from recent history. Adjust visibility, position and scale, or compare settings before and after native HUD edits. Requires AC-Util.",
+    "tags": ["hudtuner", "tweakui", "hud", "layout", "rinodrops"]
   }
 ]

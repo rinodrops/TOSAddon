@@ -41,6 +41,18 @@ function control:CreateOrGetControl(kind,id,x,y,w,h)
     self.order[#self.order+1],self.children[id]=c,c
     return c
 end
+function control:GetOriginalWidth() return self.name=="minimap" and 240 or self.w end
+function control:GetText() return self.name end
+function control:SetTextByKey(key,v) self[key]=tostring(v) end
+function control:GetTextByKey(key) return self[key] end
+function control:SetSkinName(s) self.skin=s end
+function control:GetSkinName() return self.skin end
+function control:SetCheck(n) self.checked=n end
+function control:IsChecked() return self.checked end
+function control:SelectItem(n) self.item=n end
+function control:GetSelItemIndex() return self.item end
+for id in ("SetEnable SetAlpha SetGravity ClearItems AddItem SetFontName SetLevel"):gmatch("%S+") do control[id]=noop end
+
 local function click(c,event)
     assert(c and c.visible==1 and c.hit~=0, c and c.name or "Missing control")
     event=event or ui.LBUTTONUP
@@ -99,7 +111,21 @@ return function(source,client,jp)
     end
     HUDTUNER_ON_INIT(addon,owner)
     local g=get()
-    local cmd=assert(acutil.slashCommands["/hudtune"])
+    local cmd=assert(acutil.slashCommands["/tweakui"])
+    assert(cmd==acutil.slashCommands["/hudtune"])
+    local function moveHandle(c,dx,dy)
+        local ox,oy=c.x,c.y
+        local bx,by=x,y
+        x,y,pressed=ox+24,oy+13,true
+        click(g.panel.children.grip,1)
+        x,y=x+dx,y+dy
+        tick(1.1)
+        assert(c.x==math.min(width-c.w,math.max(0,ox+dx)) and c.y==math.min(1080-c.h,math.max(0,oy+dy)))
+        pressed=false
+        click(g.panel.children.grip)
+        x,y=bx,by
+        assert(not g.grip and not g.drag)
+    end
     msg("GAME_START")
     frames.sysmenu=object("sysmenu")
     local dock=object("dock")
@@ -124,12 +150,18 @@ return function(source,client,jp)
     assert(#rows(last+300)==1 and #rows(last+300.001)==0)
     cmd({})
     assert(g.mode=="list" and owner.layer==92 and #rows(time)==1)
+    assert(not g.panel.children.list and g.panel.children.heading.text:find("Tweak UI"))
+    moveHandle(owner,-3000,3000)
+    moveHandle(owner,68,-95)
+    local listX,listY=owner.x,owner.y
     press("row1")
     assert(g.mode=="edit" and owner.layer==110)
+    moveHandle(g.panel,-92,-36)
+    assert(owner.x==0 and owner.y==0 and cast.x==140 and not next(g.draft))
     press("larger"); press("right")
     assert(cast.visible==0 and cast.scale==1 and cast.x==140)
     press("cancel")
-    assert(#rows(time)==1 and not g.ever.castingbar)
+    assert(#rows(time)==1 and not g.ever.castingbar and owner.x==listX and owner.y==listY)
     press("row1"); press("right"); press("larger"); press("save")
     assert(g.ever.castingbar and #rows(time+1000)==1)
     cast.visible=1; tick()
@@ -159,6 +191,12 @@ return function(source,client,jp)
     cast.visible=1;tick()
     assert(g.rows.future_ui and g.count==2)
     press("pick")
+    moveHandle(g.panel,-88,40)
+    local pickerX,pickerY=g.panel.x,g.panel.y
+    press("list")
+    assert(owner.x==listX and owner.y==listY)
+    press("pick")
+    assert(g.panel.x==pickerX and g.panel.y==pickerY and owner.x==0 and owner.y==0)
     local shield=owner.children.shield
     assert(shield.hit==1 and shield.visible==1 and owner.order[2]==shield)
     x,y=187,320;tick()
@@ -209,6 +247,151 @@ return function(source,client,jp)
     press("pick");x,y=680,60;click(shield,1);click(shield)
     assert(g.selected.id=="minimap" and g.panel.children.save.visible==0)
     press("cancel")
+    if nativeFixture then
+        local native=assert(loadstring(nativeFixture))()
+        local editor=frames.hud_editor
+        editor:Resize(width,1080)
+        for i,m in ipairs(native.modules) do
+            local box=editor:CreateOrGetControl("groupbox","module_"..i,0,0,1,1)
+            local caption=box:CreateOrGetControl("richtext","text_"..m.id,0,0,1,1)
+            caption:SetTextByKey("value",m.id)
+            editor.children[caption.name]=caption
+        end
+        for name in ([[
+            picker panel coordX coordY positionTitle nudge1 nudge2 nudge3 nudge4 visibility required policyTitle
+            selection showLootInTown avoidPartyBuffOverlap chatSize hudScale scale sizeTitle smaller larger undo redo
+            hunt boss town peace combat guide error combatText text_always text_combat text_peace text_hidden
+        ]]):gmatch("%S+") do editor:CreateOrGetControl("button",name,0,0,20,20) end
+        ui.CloseFrame=function(id) if id=="hud_editor" then editor:ShowWindow(0) end end
+        session={GetMySession=function() return {GetCID=function() return 123 end} end}
+        GetMyPCObject=function() return {} end
+        local combat=false
+        IsBattleState=function() return combat and 1 or 0 end
+        SETTINGS_FILE_ACCOUNT_DIR=function(dir)
+            assert(dir=="..\\release\\addon_setting\\hud_editor")
+            return "mock"
+        end
+        local reads=0
+        SETTINGS_FILE_TRY_LOAD_JSON=function(path,limit)
+            assert(path=="mock\\layout_123.json" and limit==65536)
+            reads=reads+1
+            if not native.persisted then return nil,"NOT_FOUND" end
+            return native.persisted
+        end
+        local function selectFrame(id)
+            assert(g.mode=="list")
+            focus=frames[id]
+            tick()
+            HUDTUNER_ACTION(nil,nil,"select:"..id)
+            assert(g.selected and g.selected.id==id,id)
+            assert(g.panel.children.native.visible==1 and g.panel.children.save.visible==0,id)
+        end
+        local function start(id,i)
+            selectFrame(id)
+            press("native")
+            assert(g.mode=="native" and native.selected==i and g.native,id)
+            assert(owner.w==396 and owner.layer==106 and shield.visible==0)
+            assert(g.panel.children.old_position.visible==1 and g.panel.children.native.visible==0)
+            assert(not g.rows[id].edit and not g.ever[id])
+        end
+        local function finish()
+            tick()
+            assert(g.mode=="result" and not g.native and shield.visible==0 and owner.layer==92)
+            assert(g.panel.children.new_position.visible==1)
+            press("list")
+            assert(owner.x==listX and owner.y==listY and g.filter.history=="changed")
+        end
+        frames.minimap.y=60
+        frames.channel=object("channel",645,65,120,36)
+        combat=true
+        selectFrame("minimap");press("native")
+        assert(not g.native and g.mode=="list" and not native.draft)
+        combat=false
+        local box=editor.children.module_4
+        local caption=box.children.text_map
+        box.children.text_map=nil
+        selectFrame("minimap");press("native")
+        assert(not native.draft and not g.native and g.mode=="edit")
+        box.children.text_map=caption
+        press("cancel")
+        start("channel",4)
+        assert(g.compare.module.frame=="minimap" and g.compare.before.x==630)
+        assert(g.compare.before.policy==1 and g.compare.before.scale==100 and g.compare.before.preset=="hunt")
+        moveHandle(owner,36,24)
+        local compareX,compareY=owner.x,owner.y
+        HUD_EDITOR_NUDGE(nil,nil,nil,2)
+        HUD_EDITOR_SIZE(nil,nil,nil,1)
+        editor.children.visibility:SelectItem(2)
+        HUD_EDITOR_VISIBILITY(nil,editor.children.visibility)
+        tick()
+        assert(g.compare.before.x==630 and g.compare.before.scale==100 and g.compare.before.policy==1)
+        HUD_EDITOR_PICK(nil,nil,nil,1)
+        native.fail=true
+        HUD_EDITOR_SAVE();tick()
+        assert(g.mode=="native" and not g.compare.after and not native.persisted and reads==1)
+        native.fail=false
+        HUD_EDITOR_SAVE();tick()
+        assert(reads==2 and g.compare.after.x==631 and g.compare.after.policy==3 and g.compare.after.scale==110)
+        assert(native.saved.profiles.boss.map.scale==nil and native.saved.profiles.town.map.visibility==1)
+        assert(g.panel.children.new_scale.text:find("110%%") and owner.x==compareX and owner.y==compareY)
+        finish()
+        start("minimap",4)
+        HUD_EDITOR_NUDGE(nil,nil,nil,1)
+        HUD_EDITOR_SIZE(nil,nil,nil,1)
+        msg("ESCAPE_PRESSED")
+        assert(g.mode=="native")
+        HUD_EDITOR_CANCEL();tick()
+        assert(g.compare.after.x==631 and g.compare.after.scale==110 and g.compare.after.policy==3)
+        finish()
+        start("minimap",4)
+        HUD_EDITOR_NUDGE(nil,nil,nil,2)
+        native.synced,native.cid,native.screenWidth,native.screenHeight=true,"123",width,1080
+        quickslot={GetActiveSlotCnt=function() return native.slotCount end}
+        combat=true
+        HUD_EDITOR_POLL();tick()
+        assert(not native.draft and g.compare.after.x==631 and not g.rows.minimap.edit)
+        combat=false
+        finish()
+        start("minimap",4)
+        HUD_EDITOR_PRESET(nil,nil,nil,2)
+        HUD_EDITOR_SAVE();tick()
+        assert(g.compare.before.preset=="hunt" and g.compare.after.preset=="boss" and g.compare.after.scale==100)
+        finish()
+        frames.chatframe=object("chatframe",2,837,500,230)
+        start("chatframe",6)
+        HUD_EDITOR_SIZE(nil,nil,nil,1)
+        HUD_EDITOR_SAVE();tick()
+        assert(g.compare.before.w==500 and g.compare.after.w==530 and g.compare.after.h==250)
+        finish()
+        for i,m in ipairs(native.modules) do
+            if not frames[m.frame] then frames[m.frame]=object(m.frame,210,240,100,80) end
+            start(m.frame,i)
+            assert(g.compare.module.key==m.id and not not g.compare.module.fixed==not not m.required)
+            assert(not not g.compare.module.scalable==not not m.scalable)
+            HUD_EDITOR_CANCEL()
+            finish()
+        end
+        start("minimap",4)
+        local read=SETTINGS_FILE_TRY_LOAD_JSON
+        SETTINGS_FILE_TRY_LOAD_JSON=function() return nil,"INVALID_JSON" end
+        HUD_EDITOR_CANCEL();tick()
+        assert(not g.compare.after.policy and g.compare.after.x)
+        SETTINGS_FILE_TRY_LOAD_JSON=read
+        finish()
+        selectFrame("minimap")
+        HUD_EDITOR_OPEN();HUD_EDITOR_PICK(nil,nil,nil,3)
+        press("native");tick()
+        assert(not g.mode and native.selected==3 and native.draft)
+        HUD_EDITOR_CANCEL();tick()
+        cmd({})
+        start("minimap",4)
+        HUD_EDITOR_CANCEL()
+        msg("GAME_START");tick()
+        assert(not g.compare and not g.mode)
+        cmd({})
+        HUD_EDITOR_OPEN,HUD_EDITOR_PICK=nil,nil
+        print("PASS native picker, grouped selection, combat refusal and interruption, snapshots, failed save, save, cancel, presets and map change")
+    end
     frames.notice=object("notice",440,123,800,150)
     frames.notice.layer=300
     frames.unknown_popup=object("unknown_popup",440,123)

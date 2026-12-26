@@ -1,17 +1,27 @@
-# HUD Tuner v0.1.0
+# Tweak UI v0.2.0
 
-画面上の HUD を選び、表示・位置・倍率を調整する試用版です。**変更と表示履歴はメモリにだけ保持します。** バラックに戻ると消去します。ゲームの再起動や Lua の再読み込みでも失われます。
+画面や最近の表示履歴から HUD を選び、表示・位置・倍率を調整する試用版です。標準 HUD の対象はゲームの編集画面で変更でき、Tweak UI で編集前後の値を比較できます。
 
 ## 開く
 
-AC-Util（`acutil.lua`）が必要です。ゲームを終了してから `_hudtuner-💧-v0.1.0.ipf` をゲームの `data/` に置きます。右下の書類アイコン **Addons → HUD Tuner** または `/hudtune` で開きます。日本語クライアントでは日本語、その他は英語です。
+AC-Util（`acutil.lua`）が必要です。ゲームを終了し、旧版の IPF を退避してから `_hudtuner-💧-v0.2.0.ipf` をゲームの `data/` に置きます。
+
+右下の書類アイコン **Addons → Tweak UI** または `/tweakui` で一覧を開きます。従来の `/hudtune` も使えます。日本語クライアントでは日本語、その他は英語です。左上の二本線や見出しをドラッグすると、一覧・選択案内・編集パネル・比較窓を個別に移動できます。位置はセッション中に保持します。
 
 ### 画面から選ぶ
 
-1. **画面から選ぶ** を押すと、編集対象を選ぶ間だけ画面に薄い色が付きます。カーソルを合わせ、枠で囲まれた範囲と名前を確認してクリックします。上の案内が重なるときは **下へ** で移動できます。
-2. UI が重なる場合は **重なり** で候補を順番に切り替えます。独立したウィンドウが編集単位です。スキルを指してもスロットの帯全体が選ばれることがあります。編集パネルが邪魔なら **左右** を押します。
+1. **画面から選ぶ** を押すと、編集対象を選ぶ間だけ画面に薄い色が付きます。カーソルを合わせ、枠で囲まれた範囲と名前を確認してクリックします。**一覧へ** で元の一覧に戻れます。
+2. UI が重なる場合は **重なり** で候補を順番に切り替えます。独立したウィンドウが編集単位です。スキルを指してもスロットの帯全体が選ばれることがあります。**標準 HUD で編集** が出た場合は、次の「標準 HUD の編集」に進みます。
 3. **表示** は「ゲームに従う」と「隠す」を切り替えます。枠内のドラッグで位置を変更し、X・Y のボタンで 1 px ずつ調整します。倍率は変更前を 100% として 80～120% の範囲で 5% ずつ変更できます。
 4. **保存** でこのセッションに適用します。**キャンセル** で編集中の変更を取り消し、**Esc** で保存せずに閉じます。別の候補に切り替えると、確定前の変更は取り消されます。
+
+### 標準 HUD の編集
+
+1. 例えばミニマップを選び、**標準 HUD で編集** を押します。連動する枠を選んだ場合は親の項目名を確認してください。標準画面が開き、対象が選択されます。
+2. Tweak UI は移動できる比較窓に切り替わります。**標準 HUD で編集中** の間は開始時のプリセット・表示条件・位置・倍率を確認できます。チャットでは幅と高さを表示します。
+3. 標準画面で **保存** または **キャンセル** を選びます。画面が閉じると最初の対象の開始時と終了後の値が並び、変わった値が水色になります。読み取れない値は「不明」、倍率を変更できない項目は「—」です。**一覧へ** で元の絞り込みに戻れます。
+
+**標準画面で保存した設定は次回ログイン後も有効です。** 元に戻す場合も標準画面で変更します。標準画面の編集中は Tweak UI 独自の変更を一時解除します。戦闘中は標準編集を開始できず、編集中に戦闘が始まるとゲーム側でキャンセルされます。
 
 ### 消えた UI を探す
 
@@ -19,21 +29,26 @@ AC-Util（`acutil.lua`）が必要です。ゲームを終了してから `_hudt
 
 同じ一覧で現在の表示状態、編集状態、最終表示からの時間を個別に変更できます。**変更あり** を押すと時間・表示状態の絞り込みが解除され、隠したものを含めて変更が残っている UI が並びます。変更を取り消したものは「未編集」、一度保存してから復元したものは「復元済み」です。
 
-## 元に戻す
+## Tweak UI の変更を元に戻す
+
+**変更あり・復元・一時停止** は Tweak UI 独自の変更だけが対象です。これらの変更と表示履歴はバラックに戻ったとき、ゲームの再起動時、Lua の再読み込み時に失われます。
 
 - 個別の **戻す** で表示・位置・倍率の変更をそれぞれ解除し、**保存** します。**元に戻す** または一覧の **復元** はその対象の全変更をすぐに解除します。
-- `/hudtune off` で全変更を一時解除します。`/hudtune on` で再開します。公式 HUD 編集が開いている間も適用を停止します。
-- `/hudtune status` で検出件数、実行時の列挙の有無、エラー数を確認できます。ファイルへのログ出力はありません。
-- 取り外す場合は全変更を一時解除してからゲームを終了し、HUD Tuner の IPF を `data/` の外へ移します。
+- `/tweakui off` で全変更を一時解除します。`/tweakui on` で再開します。公式 HUD 編集が開いている間も適用を停止します。
+- `/tweakui status` で検出件数、実行時の列挙の有無、エラー数を確認できます。ファイルへのログ出力はありません。
+- 取り外す場合は全変更を一時解除してからゲームを終了し、Tweak UI の IPF を `data/` の外へ移します。
 
 ## 試用版の範囲
 
 - 検出に使うフレーム名は一覧に直接表示しません。表示を確認したものと、変更が残っているものだけを扱います。上限は256件で、変更のない非表示の古い履歴から整理します。
 - 標準 UI の定義名、マウス下の親フレーム、利用できる場合は実行中のフレーム列挙を使います。短い表示や、新規・他アドオンの UI を取りこぼす場合があります。見つからない場合は編集を閉じて対象に一度カーソルを合わせ、再度開いてください。
-- 標準 HUD で管理されている枠は位置の取り合いを避けるため参照のみです。復旧に必要なメニュー、確認ダイアログ、全画面の演出などは対象から外しています。元の倍率を判断できない枠では倍率操作が出ません。
+- 標準 HUD に独立した編集項目がない自動配置のボタンは参照のみです。確認ダイアログ、全画面の演出などは対象から外しています。元の倍率を判断できない枠では倍率操作が出ません。
 - 「隠す」は対象を一時的に画面外へ移します。解除してもゲームが閉じたウィンドウを強制的に開きません。画面外に動かせない枠やほかの処理が再配置する枠では適用が止まることがあります。
 - 模擬試験と日本語クライアントの定義・AC-Util を使った検査を行いました。実機での選択範囲、操作の遮断、拡縮後の当たり判定、表示の取りこぼしは確認が必要です。最初は詠唱バーや FPS などの表示だけの枠でお試しください。
 
 ## English
 
-Open **Addons → HUD Tuner** at the bottom right or type `/hudtune`. Requires AC-Util. Pick a frame on screen or use the list to find recently visible frames. The initial filter shows absent, never-edited frames seen in the last five minutes. Drag the outline, adjust visibility or scale, then select **Apply**. Choose **All changes** to restore hidden or absent frames. Press Esc to cancel an edit. Use `/hudtune off` to suspend overrides and `/hudtune on` to resume. Changes last only for this session.
+Open **Addons → Tweak UI** at the bottom right or type `/tweakui` or `/hudtune`. Requires AC-Util. Drag a panel by its heading. Choose **Pick on screen** or use the list. By default it shows absent, never-edited frames seen in the last five minutes.
+
+- **Edit in native HUD** opens the game editor. The movable comparison window keeps the original settings for the selected item. Save or cancel in the game editor to see the final values alongside them. Native saves persist across logins.
+- For other frames, drag the outline, adjust visibility or scale, then choose **Apply**. Press Esc to cancel. Use **All changes** to restore individual frames, `/tweakui off` to pause, or `/tweakui on` to resume. These controls affect only Tweak UI's session overrides.

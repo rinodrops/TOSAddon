@@ -1,12 +1,12 @@
--- HUD Tuner by rinodrops. Trial overrides live only in this Lua session.
-local ID, VERSION = "hudtuner", "v0.1.0"
+-- Tweak UI by rinodrops. Trial overrides live only in this Lua session.
+local ID, VERSION = "hudtuner", "v0.2.0"
 local g, acutil, frame
 local floor, min, max = math.floor, math.min, math.max
 local function round(x) return floor(x + 0.5) end
 local function clamp(x, lo, hi) return max(lo, min(x, hi)) end
 local function now() return imcTime.GetAppTime() end
 local function tr(jp, en) return g.jp and jp or en end
-local function say(text) ui.SysMsg("[HUD Tuner] " .. text) end
+local function say(text) ui.SysMsg("[Tweak UI] " .. text) end
 local function copy(t)
     local result = {}
     for k, v in pairs(t or {}) do result[k] = v end
@@ -19,9 +19,10 @@ local function names(text)
     return set
 end
 
--- Automatically extracted frame identifiers from the Japanese client, build 418936.
+-- Frame and linked party tile identifiers from the Japanese client, build 418936.
 -- These are discovery hints only. Never populate the history from this table.
 local hints = [[
+partyinfo summonsinfo ancient_summonsinfo
 ability_point_buy ability_point_extractor abilitylist abilityshop accountprop_inventory accountwarehouse
 achieve achieveinfoset activation_emphasize active_pharmacy_recipe adventure_book adventure_book_quest
 adventure_book_reward aether_gem_reinforce aether_transfer ancient_card_gacha ancient_card_list
@@ -161,19 +162,39 @@ restquickslot buff_separatedlist durnotify fieldloot localareaname targetinfo ta
 minimized_tp_button minimized_winter_event mini_addons_rd_shops mini_addons_rd
 cloverfinder_rd skipswitch vakarineswitch quicktravel tpjoyext_rd]]
 local blocked = names([[
-hudtuner hud_editor sysmenu chat chatframe chatpopup_main apps menu systemmenu
+hudtuner hud_editor chat chatpopup_main apps menu systemmenu
 login barrack character_select loading loadingscreen opening quit exit gameexit
 dialog dialogselect dialogselect_etc restart restart_contents death resurrection
 trade trade_request market_buy buywithcoll confirm popup fade screenfade blackscreen
-map worldmap minimap_region_info_detail startgame inputstring inputnum keyconfig
+map worldmap startgame inputstring inputnum keyconfig
 systemoption messagebox notice_on_pc balloon_gauge skilltooltip itemtooltip
 ]])
+-- Only the native editor may modify these frames. Followers share their parent's entry.
+local modules = {
+    {key="hp", frame="headsupdisplay", fixed=true},
+    {key="buff", frame="buff", scalable=true},
+    {key="target", frame="targetinfo"},
+    {key="map", frame="minimap", scalable=true,
+        followers="channel time mapareatext minimapname minimap_outsidebutton minimap_region_info minimap_region_info_detail"},
+    {key="quest", frame="questinfoset_2", followers="chaseinfo achieveinfoset"},
+    {key="chat", frame="chatframe"},
+    {key="quickslot", frame="quickslotnexpbar", fixed=true},
+    {key="loot", frame="fieldloot"},
+    {key="party", frame="partyinfo", followers="summonsinfo ancient_summonsinfo"},
+    {key="menu", frame="sysmenu", fixed=true},
+    {key="targetEffects", frame="targetbuff", fixed=true},
+    {key="repair", frame="durnotify", fixed=true},
+    {key="cupolePotion", frame="cupole_external_addon", fixed=true},
+    {key="eventButtons", frame="minimized_winter_event", followers="minimized_popoboost_2023"}
+}
+local nativeModule = {}
+for index, module in ipairs(modules) do
+    module.index = index
+    nativeModule[module.frame] = module
+    for id in (module.followers or ""):gmatch("%S+") do nativeModule[id] = module end
+end
 local linked = names([[
-headsupdisplay sysmenu minimap channel time mapareatext minimapname minimap_outsidebutton
-minimap_region_info buff targetinfo targetbuff quickslotnexpbar partyinfo summonsinfo
-ancient_summonsinfo questinfoset_2 chaseinfo achieveinfoset durnotify cupole_external_addon
-fieldloot minimized_tp_button openingameshopbtn minimized_winter_event minimized_popoboost_2023
-minimized_godprotection_button minimizedalarm minimized_guild_colony_info
+minimized_tp_button openingameshopbtn minimized_godprotection_button minimizedalarm minimized_guild_colony_info
 ]])
 -- These high-layer frames ignore mouse input. Interactive popups stay protected.
 local transparent = names("notice monsterskilluse monsterskilluse_normalmon sequentialpickitem sequentialpickitem2")
@@ -191,6 +212,9 @@ local labels = {
     buff_separatedlist={"分離バフ","Separate buffs"}, charbaseinfo={"経験値バー","XP bar"},
     partyinfo={"パーティー","Party"}, questinfoset_2={"クエスト","Quests"},
     buff={"バフ","Buffs"}, targetinfo={"ターゲット","Target"}, minimap={"ミニマップ","Minimap"},
+    chatframe={"チャット","Chat"}, sysmenu={"システムメニュー","System menu"},
+    targetbuff={"ターゲットの効果","Target effects"}, durnotify={"耐久度","Durability"},
+    cupole_external_addon={"クポルポーション","Kupole potion"}, minimized_winter_event={"イベントボタン","Event buttons"},
     headsupdisplay={"HP・SP","HP / SP"}, fieldloot={"獲得リスト","Loot tracker"},
     inventory={"インベントリ","Inventory"}, status={"キャラクター情報","Character info"},
     localareaname={"地域名","Area name"}, mini_addons_rd_shops={"Mini RD 商店","Mini RD shops"}
@@ -232,12 +256,39 @@ local function origin(f)
 end
 
 local function managed(id)
-    if linked[id] then return true end
+    if nativeModule[id] or linked[id] then return true end
     if HUD_EDITOR_IS_MANAGED then
         local ok, v = pcall(HUD_EDITOR_IS_MANAGED, id, false)
         return ok and (v == true or v == 1)
     end
     return false
+end
+
+-- Use the visible dock or slot bounds, not the full-width transparent parent.
+local function nativeBounds(f,id)
+    local ox,oy = origin(f)
+    local x,y,w,h = f:GetX()+ox,f:GetY()+oy,f:GetWidth(),f:GetHeight()
+    if id=="sysmenu" then
+        local dock=f:GetChild("hudMenuDock")
+        if dock then return x+dock:GetX(),y+dock:GetY(),dock:GetWidth(),dock:GetHeight() end
+        return x+w-540,y+h-58,540,58
+    elseif id=="quickslotnexpbar" then
+        local l,t,r,b
+        for i=0,f:GetChildCount()-1 do
+            local c=f:GetChildByIndex(i)
+            local name=c:GetName()
+            if c:IsVisible()==1 and (name:match("^slot%d+$") or name:match("^slot_") or name=="quickactionboardToggle") then
+                local a,d=c:GetX(),c:GetY()
+                l,t=min(l or a,a),min(t or d,d)
+                r,b=max(r or a,a+c:GetWidth()),max(b or d,d+c:GetHeight())
+            end
+        end
+        if l then return x+l,y+t,r-l,b-t end
+        return x+(w-560)/2,y+h-154,560,154
+    elseif id=="minimized_winter_event" and w<168 then
+        return x+w-168,y,168,h
+    end
+    return x,y,w,h
 end
 
 local function scaleOf(f, id)
@@ -341,9 +392,7 @@ local function observe(id, time)
         return
     end
     AUTO_CAST(f)
-    local width, height = f:GetWidth(), f:GetHeight()
-    local dx, dy = origin(f)
-    local x, y = f:GetX()+dx, f:GetY()+dy
+    local x,y,width,height = nativeBounds(f,id)
     local layer = f:GetLayerLevel()
     local a = r and r.applied
     if a and a.frame ~= f then r.applied, a = nil, nil end
@@ -564,6 +613,7 @@ local function age(r,time)
 end
 local function changes(r)
     local e=r.edit
+    if nativeModule[r.id] then return tr("標準 HUD","Native HUD") end
     if not e then return g.ever[r.id] and tr("復元済み","Reset") or tr("未編集","New") end
     return (e.hide and "V  " or "")..(e.x and "P  " or "")..(e.scale and "S "..e.scale.."%" or "")
 end
@@ -584,13 +634,199 @@ local function isRecent(f)
     return f.vis=="gone" and f.history=="new" and f.seconds==300
 end
 
+-- The native draft is private. Read the selected controls once, and consult the
+-- client's read-only profile loader only at the boundaries of an edit.
+local function readProfile()
+    local me=session.GetMySession()
+    local cid=me and tostring(me:GetCID())
+    if not cid or not cid:match("^%d+$") or cid=="0" then return end
+    local dir=SETTINGS_FILE_ACCOUNT_DIR("..\\release\\addon_setting\\hud_editor")
+    local data,err=SETTINGS_FILE_TRY_LOAD_JSON(dir.."\\layout_"..cid..".json",65536)
+    if err=="NOT_FOUND" then return {missing=true} end
+    if type(data)~="table" or type(data.version)~="number" or data.version<1 or data.version>7
+        or type(data.sequence)~="number" or type(data.profiles)~="table"
+        or type(data.profiles[data.active])~="table" then return end
+    return data
+end
+
+local function try(fn,...)
+    local ok,v=pcall(fn,...)
+    if ok then return v end
+end
+
+local function positionOf(m)
+    local f=ui.GetFrame(m.frame)
+    if not f then return {} end
+    AUTO_CAST(f)
+    local x,y,w,h=nativeBounds(f,m.frame)
+    if m.key=="party" and PARTYINFO_GET_HOME_Y then
+        local home=try(PARTYINFO_GET_HOME_Y,f)
+        if home then y=y-f:GetY()+home end
+    end
+    local values={x=round(x),y=round(y)}
+    if m.key=="chat" then values.w,values.h=w,h end
+    if m.scalable and f.GetOriginalWidth then
+        local base=f:GetOriginalWidth()
+        if base>0 then values.scale=clamp(round(10*w/base)*10,80,120) end
+    end
+    return values
+end
+
+local function nativeControl(editor,key)
+    local c=GET_CHILD_RECURSIVELY(editor,key)
+    if c then AUTO_CAST(c) end
+    return c
+end
+
+local function matchingModule(editor,m)
+    local box=editor and editor:GetChild("module_"..m.index)
+    return box and box:GetChild("text_"..m.key) and ui.GetFrame(m.frame)~=nil
+end
+
+local function selectedModule(editor,m)
+    local name=nativeControl(editor,"text_"..m.key):GetTextByKey("value")
+    return name and name~="" and nativeControl(editor,"selection"):GetTextByKey("name")==name
+end
+
+local function initialValues(editor,m,profile)
+    local v=positionOf(m)
+    local function number(id,key)
+        return tonumber(nativeControl(editor,id):GetTextByKey(key))
+    end
+    v.x=try(number,"coordX","value") or v.x
+    v.y=try(number,"coordY","value") or v.y
+    if not m.fixed then
+        v.policy=try(function()
+            local c=nativeControl(editor,"visibility")
+            if c:IsVisible()==1 then return c:GetSelItemIndex()+1 end
+        end)
+    end
+    if m.scalable then v.scale=try(number,"hudScale","percent") or v.scale end
+    if m.key=="chat" then
+        v.w=try(number,"chatSize","width") or v.w
+        v.h=try(number,"chatSize","height") or v.h
+    elseif m.key=="party" or m.key=="loot" then
+        local name=m.key=="party" and "avoidPartyBuffOverlap" or "showLootInTown"
+        v.extra=try(function() return nativeControl(editor,name):IsChecked()==1 end)
+    end
+    v.preset=try(function()
+        for _,key in ipairs({"hunt","boss","town"}) do
+            if nativeControl(editor,key):GetSkinName()=="bgld9_primary_clay_tab_selected" then return key end
+        end
+    end) or (profile and profile.active)
+    return v
+end
+
+local function finalValues(comparison)
+    local m,before=comparison.module,comparison.before
+    local v=positionOf(m)
+    local profile=try(readProfile)
+    if not profile then return v end
+    if (profile.missing and comparison.missing) or
+        (profile.sequence and profile.sequence==comparison.sequence and profile.active==before.preset) then
+        -- A canceled draft can still be in the hidden native controls.
+        v.policy,v.preset,v.extra=before.policy,before.preset,before.extra
+        if m.scalable then v.scale=before.scale end
+        return v
+    end
+    if profile.missing then return v end
+    v.preset=profile.active
+    local entry=profile.profiles[profile.active][m.key]
+    if type(entry)=="table" then
+        v.policy=entry.visibility or 1
+        if m.scalable then v.scale=clamp(round((tonumber(entry.scale) or 100)/10)*10,80,120) end
+        if m.key=="chat" then v.w,v.h=tonumber(entry.width) or v.w,tonumber(entry.height) or v.h end
+        if m.key=="party" then v.extra=entry.avoidBuffOverlap==true end
+    end
+    if m.key=="loot" then v.extra=profile.showLootInTown==true end
+    return v
+end
+
+-- The capture surface stays at (0,0). Only its child panel moves in pick/edit.
+local function floating()
+    return g.mode=="pick" or g.mode=="edit"
+end
+local function positionKey()
+    return g.mode=="result" and "native" or g.mode
+end
+local function moveGrip()
+    local grip=g.grip
+    if not grip then return end
+    local c=grip.control
+    local mx,my=cursor()
+    local x=clamp(mx-grip.dx,0,max(0,g.w-c:GetWidth()))
+    local y=clamp(my-grip.dy,0,max(0,g.h-c:GetHeight()))
+    c:SetOffset(x,y)
+    g.positions[positionKey()]={x=x,y=y}
+end
+local function grip(width,height)
+    local c=paint(g.panel,"grip",6,5,width-6,height-5,"01000000")
+    c:EnableHitTest(1)
+    bind(c,ui.LBUTTONDOWN,"grip")
+    bind(c,ui.LBUTTONUP,"dropGrip")
+    for i=0,1 do paint(g.panel,"handle"..i,14+i*4,floor((height-15)/2)+2,2,15,"FF93ADBD") end
+end
+
+local function drawComparison()
+    local info=g.compare
+    local m,b,a=info.module,info.before,info.after
+    local unknown=tr("不明","Unknown")
+    local policies={tr("常時","Always"),tr("戦闘中","In combat"),tr("非戦闘中","Out of combat"),tr("非表示","Hidden")}
+    local presets={hunt=tr("狩り","Hunt"),boss=tr("ボス","Boss"),town=tr("街","Town")}
+    grip(a and 260 or 388,40)
+    label("compareHeading",30,8,232,"Tweak UI   ·   "..title(m.frame),white,16)
+    if a then
+        button("list",264,7,78,tr("一覧へ","List"))
+        button("close",350,7,32,"X")
+    end
+    label("nativeState",16,40,362,a and tr("標準 HUD の編集終了","Native HUD editor closed")
+        or tr("標準 HUD で編集中","Editing in the native HUD editor"),teal,15)
+    rule("split",70,396)
+    label("before",124,74,124,tr("開始時","Before"),gold,14,"center")
+    if a then label("after",254,74,124,tr("終了後","After"),gold,14,"center") end
+    local y=101
+    local function row(key,name,value)
+        local old=value(b) or unknown
+        label("field_"..key,16,y,108,name,muted,14)
+        label("old_"..key,124,y,124,old,white,14,"center")
+        if a then
+            local new=value(a) or unknown
+            label("new_"..key,254,y,124,new,new~=old and new~=unknown and teal or white,14,"center")
+        end
+        y=y+25
+    end
+    row("preset",tr("プリセット","Preset"),function(v) return presets[v.preset] end)
+    row("policy",tr("表示","Visibility"),function(v)
+        return m.fixed and tr("固定","Required") or policies[v.policy]
+    end)
+    row("position",tr("位置 X / Y","Position X / Y"),function(v)
+        if v.x and v.y then return v.x.." / "..v.y end
+    end)
+    if m.key=="chat" then
+        row("size",tr("幅 × 高さ","W × H"),function(v) if v.w and v.h then return v.w.." × "..v.h end end)
+    else
+        row("scale",tr("倍率","Scale"),function(v)
+            if not m.scalable then return "—" end
+            if v.scale then return v.scale.."%" end
+        end)
+    end
+    if m.key=="party" or m.key=="loot" then
+        row("extra",m.key=="party" and tr("バフを避ける","Avoid buffs") or tr("街でも表示","In town"),function(v)
+            if v.extra~=nil then return v.extra and "ON" or "OFF" end
+        end)
+    end
+    if not a then label("nativeHint",14,y+2,368,tr("標準 HUD 側で保存またはキャンセルしてください","Save or cancel in the native HUD editor."),gold,13,"center") end
+end
+
 local function drawList(time)
     local f = g.filter
-    label("heading",16,8,222,"HUD Tuner  "..VERSION,white,17)
-    button("pause",274,8,102,g.paused and tr("再開","Resume") or tr("一時停止","Pause"),nil,g.paused,true)
+    grip(202,41)
+    label("heading",30,8,171,"Tweak UI  "..VERSION,white,17)
+    button("pause",204,8,103,g.paused and tr("再開","Resume") or tr("一時停止","Pause"),nil,g.paused,true)
+    button("pick",315,8,154,tr("画面から選ぶ","Pick on screen"))
     button("close",478,8,32,"X")
-    button("pick",14,42,242,tr("画面から選ぶ","Pick on screen"),nil,false,false)
-    button("list",264,42,246,tr("一覧から選ぶ","Select from list"),nil,true,true)
+    rule("headerLine",43,526)
+    label("session",17,47,492,tr("変更あり・復元・一時停止は Tweak UI の変更だけが対象です","Changes, reset and pause apply only to Tweak UI overrides."),muted,13)
     button("recent",14,80,288,tr("最近消えた未編集の UI","Recently hidden, never edited"),nil,isRecent(f),true)
     button("changed",308,80,202,tr("変更あり","All changes"),nil,
         f.history=="changed" and f.vis=="any" and f.seconds==0,true)
@@ -631,10 +867,10 @@ local function drawList(time)
 end
 
 local function drawPicker()
-    button("list",10,9,84,tr("一覧","List"))
-    label("hover",104,6,348,g.hover and short(title(g.hover.id),32) or tr("編集する UI をクリック","Click a frame"),teal,16)
-    label("tip",104,30,360,tr("重なる場合は選択後に切替  ·  Esc 取消","Cycle overlaps after selection  ·  Esc cancels"),muted,13)
-    button("flip",456,15,78,g.flip and tr("上へ","Top") or tr("下へ","Bottom"))
+    grip(432,57)
+    label("hover",32,6,396,g.hover and short(title(g.hover.id),32) or tr("編集する UI をクリック","Click a frame"),teal,16)
+    label("tip",32,30,396,tr("重なる場合は選択後に切替  ·  Esc 取消","Cycle overlaps after selection  ·  Esc cancels"),muted,13)
+    button("list",440,17,89,tr("一覧へ","List"))
 end
 local function canEdit(r)
     return not g.paused and not r.conflict and not managed(r.id)
@@ -643,9 +879,9 @@ local function drawEdit()
     local r,e=g.selected,g.draft
     local x,y,w,h=bounds(r,e)
     local allow=canEdit(r)
-    label("target",15,9,287,short(title(r.id),28),white,17)
-    button("flip",304,8,72,tr("左右","Side"))
-    label("identifier",15,35,359,short(r.id,40),muted,13)
+    grip(382,58)
+    label("target",30,7,344,short(title(r.id),28),white,17)
+    label("identifier",30,32,344,short(r.id,40),muted,13)
     if #g.overlap>1 then
         button("cycle",15,65,150,tr("重なり  ","Overlap  ")..g.choice.." / "..#g.overlap.."  ›")
     else
@@ -653,10 +889,22 @@ local function drawEdit()
     end
     label("presence",169,65,204,age(r,now()),teal,14,"right")
     rule("split",100,391)
-    label("visibility",17,112,98,tr("表示","Visibility"),muted)
-    label("pos",17,151,98,tr("位置","Position"),muted)
-    label("size",17,226,98,tr("倍率","Scale"),muted)
-    if allow then
+    local module=nativeModule[r.id]
+    if module then
+        label("managed",16,112,359,tr("標準 HUD の対象　","Native HUD  ·  ")..title(module.frame),gold,16)
+        label("group",16,145,359,r.id~=module.frame and tr("親の枠とまとめて位置を変更します","Moves as part of the parent group.")
+            or module.followers and tr("連動する枠も一緒に移動します","Linked frames move with this group.")
+            or tr("表示や倍率は標準 HUD の対応範囲に従います","Available options depend on the native HUD."),muted,14)
+        label("persist",16,179,359,tr("標準 HUD で保存すると次回ログイン後も残ります","Native HUD saves persist across logins."),white,14)
+        if HUD_EDITOR_OPEN and HUD_EDITOR_PICK then
+            button("native",64,230,263,tr("標準 HUD で編集","Edit in native HUD"))
+        else
+            label("unavailable",16,230,359,tr("標準 HUD を利用できません","Native editor unavailable"),muted,14)
+        end
+    elseif allow then
+        label("visibility",17,112,98,tr("表示","Visibility"),muted)
+        label("pos",17,151,98,tr("位置","Position"),muted)
+        label("size",17,226,98,tr("倍率","Scale"),muted)
         button("hide",110,111,176,e.hide and tr("隠す","Hidden") or tr("ゲームに従う","Follow game"),nil,e.hide)
         if e.hide then button("show",302,111,74,tr("戻す","Reset")) end
         button("left",110,149,36,"<")
@@ -681,47 +929,51 @@ local function drawEdit()
         local text = g.paused and tr("一時停止中です","Overrides paused")
             or r.conflict and tr("他の処理が位置を変更しました","Frame changed or rejected the edit")
             or tr("標準 HUD 編集で管理されています","Managed by the native HUD editor")
-        label("locked",104,153,274,text,gold,13)
+        label("locked",14,153,363,text,gold,14,"center")
     end
     rule("endline",297,391)
     if r.edit or next(e) then button("reset",14,309,125,tr("元に戻す","Reset frame")) end
-    button("cancel",148,309,112,tr("キャンセル","Cancel"))
+    button("cancel",148,309,112,module and tr("一覧へ","List") or tr("キャンセル","Cancel"))
 end
 
 local function draw()
     if not g.mode then frame:ShowWindow(0); return end
-    local list = g.mode=="list"
-    local w,h = list and 526 or g.w,list and 496 or g.h
-    frame:SetLayerLevel(list and 92 or 110)
-    frame:EnableMove(list and 1 or 0)
-    frame:Resize(w,h)
-    if list then
-        if g.previous ~= "list" then frame:SetOffset(clamp(g.px or round((g.w-w)/2),0,g.w-w),
-            clamp(g.py or round((g.h-h)/2),0,g.h-h)) end
-    else
-        frame:SetOffset(0,0)
+    local list,full=g.mode=="list",floating()
+    local pw,ph=526,496
+    local x,y=round((g.w-pw)/2),round((g.h-ph)/2)
+    if g.mode=="pick" then
+        pw,ph=544,62
+        x,y=round((g.w-pw)/2),24
+    elseif g.mode=="edit" then
+        pw,ph=391,350
+        local bx,_,bw=bounds(g.selected,g.draft)
+        x,y=bx+bw/2>g.w/2 and 18 or g.w-pw-18,round((g.h-ph)/2)
+    elseif g.compare then
+        local m=g.compare.module
+        pw,ph=396,211
+        if m.key=="party" or m.key=="loot" then ph=ph+25 end
+        if not g.compare.after then ph=ph+27 end
+        x,y=(g.compare.before.x or 0)<g.w/2 and g.w-pw-18 or 18,24
     end
-    g.previous=g.mode
+    local pos=g.positions[positionKey()]
+    x=clamp(pos and pos.x or x,0,max(0,g.w-pw))
+    y=clamp(pos and pos.y or y,0,max(0,g.h-ph))
+    frame:SetLayerLevel(full and 110 or list and 92 or g.native and 106 or 92)
+    frame:EnableMove(0)
+    frame:Resize(full and g.w or pw,full and g.h or ph)
+    frame:SetOffset(full and 0 or x,full and 0 or y)
     -- Keep the capture surface behind the panel even when the list was opened first.
     if not frame:GetChild("shield") then ctl(frame,"picture","shield",0,0,1,1) end
     hideChildren(frame)
     -- The shield owns both halves of the click. Never forward an event to a selected frame.
-    if not list then
-        local shield=paint(frame,"shield",0,0,w,h,"1808131E")
+    if full then
+        local shield=paint(frame,"shield",0,0,g.w,g.h,"1808131E")
         shield:EnableHitTest(1)
         bind(shield,ui.LBUTTONDOWN,"press")
         bind(shield,ui.LBUTTONUP,"release")
         outline(g.selected or g.hover)
     end
-    local x,y,pw,ph=0,0,w,h
-    if g.mode=="pick" then
-        pw,ph=544,62
-        x,y=round((w-pw)/2),g.flip and h-ph-24 or 24
-    elseif g.mode=="edit" then
-        pw,ph=391,350
-        x,y=g.flip and 18 or w-pw-18,round((h-ph)/2)
-    end
-    local panel=ctl(frame,"groupbox","panel",x,y,pw,ph)
+    local panel=ctl(frame,"groupbox","panel",full and x or 0,full and y or 0,pw,ph)
     panel:SetSkinName("blackbox_op_80")
     panel:EnableScrollBar(0)
     panel:EnableHitTest(1)
@@ -731,19 +983,20 @@ local function draw()
     hideChildren(panel)
     if list then drawList(now())
     elseif g.mode=="pick" then drawPicker()
-    else drawEdit() end
+    elseif g.mode=="edit" then drawEdit()
+    else drawComparison() end
     frame:ShowWindow(1)
 end
 
 local function discard()
     local r=g.selected
+    g.grip,g.compare=nil,nil
     g.selected,g.draft,g.drag,g.armed,g.hover=nil,nil,nil,nil,nil
     g.overlap,g.choice={},1
     if r then check(r.id,now()) end
 end
 
 local function show(mode)
-    if g.mode=="list" then g.px,g.py=frame:GetX(),frame:GetY() end
     discard()
     g.mode=mode
     if mode then
@@ -752,7 +1005,6 @@ local function show(mode)
             -- A new panel may have opened since the last incremental scan.
             for id in pairs(g.known) do check(id,t) end
         else refresh(t) end
-        g.flip=false
     end
     draw()
 end
@@ -766,11 +1018,8 @@ end
 local function selectRow(list,i)
     local r=list[i]
     if not r then return end
-    if g.mode=="list" then g.px,g.py=frame:GetX(),frame:GetY() end
     discard()
     g.mode,g.overlap,g.choice,g.selected,g.draft="edit",list,i,r,copy(r.edit)
-    local x,_,w = bounds(r,g.draft)
-    g.flip = x+w/2 > g.w/2
     draw()
 end
 
@@ -799,8 +1048,54 @@ local function drag()
     label("y",149,184,96,"Y  "..ny,white,15,"center")
 end
 
+local function openNative(m)
+    if not m or not HUD_EDITOR_OPEN or not HUD_EDITOR_PICK then return end
+    if ui.IsFrameVisible("hud_editor")==1 then
+        g.native=true
+        release()
+        return show(nil)
+    end
+    local editor=ui.GetFrame("hud_editor")
+    if editor and not try(matchingModule,editor,m) then
+        return say("Cannot verify the native HUD entry. Select it in the game editor.")
+    end
+    -- Release all previews and the full-screen mouse capture before opening the editor.
+    g.native=true
+    show(nil)
+    release()
+    local opened=pcall(HUD_EDITOR_OPEN)
+    if ui.IsFrameVisible("hud_editor")~=1 then
+        g.native=false
+        show("list")
+        if not opened then say("Could not open the native HUD editor.") end
+        return
+    end
+    editor=ui.GetFrame("hud_editor")
+    if not opened or not try(matchingModule,editor,m)
+        or not pcall(HUD_EDITOR_PICK,nil,nil,nil,m.index) or not try(selectedModule,editor,m) then
+        return say("Could not verify selection. Continue in the native HUD editor.")
+    end
+    local profile=try(readProfile)
+    g.compare={module=m,before=initialValues(editor,m,profile),
+        sequence=profile and profile.sequence,missing=profile and profile.missing}
+    g.mode="native"
+    draw()
+end
+
 local function action(key)
-    if not g.mode or g.native then return end
+    if not g.mode then return end
+    if key=="grip" then
+        local c=floating() and g.panel or frame
+        local mx,my=cursor()
+        g.drag,g.armed=nil,nil
+        g.grip={control=c,dx=mx-c:GetX(),dy=my-c:GetY()}
+        return
+    elseif key=="dropGrip" then
+        moveGrip()
+        g.grip=nil
+        return
+    end
+    if g.native or g.grip then return end
     local time=now()
     local r,e=g.selected,g.draft
     if key=="close" then return show(nil)
@@ -808,7 +1103,7 @@ local function action(key)
     elseif key=="pick" then
         if g.paused then return say("Resume overrides before picking a frame.") end
         return show("pick")
-    elseif key=="flip" then g.flip=not g.flip; return draw()
+    elseif key=="native" and r then return openNative(nativeModule[r.id])
     elseif key=="pause" then return pause(not g.paused)
     elseif key=="press" then
         local x,y=cursor()
@@ -826,7 +1121,7 @@ local function action(key)
             local options=g.armed
             g.armed=nil
             if #options>0 then selectRow(options,1)
-            else say("No frame found here. Try the list or hover over the frame before opening HUD Tuner.") end
+            else say("No frame found here. Try the list or hover over the frame before opening Tweak UI.") end
         end
         return
     end
@@ -896,7 +1191,7 @@ local function register()
     if not bar then return end
     local item=ACUTIL_sysmenuAddons and ACUTIL_sysmenuAddons[ID]
     if not item or item.functionString~="HUDTUNER_OPEN" or not bar:GetChild("acutiladdon") then
-        acutil.addSysIcon(ID,"option_icon","HUD Tuner","HUDTUNER_OPEN")
+        acutil.addSysIcon(ID,"option_icon","Tweak UI","HUDTUNER_OPEN")
     end
     if not bar:GetChild("acutiladdon") then return end
     for _,key in ipairs({"character","content","community"}) do
@@ -921,15 +1216,27 @@ local function update()
     local native=ui.IsFrameVisible("hud_editor")==1
     if resized or native~=g.native then
         g.native=native
+        g.grip=nil
         release()
         g.w,g.h,g.ratio,g.iw,g.ih=w,h,ratio,iw,ih
-        if g.mode then
-            g.selected,g.draft,g.mode,g.drag,g.armed=nil,nil,nil,nil,nil
-            draw()
-        end
         g.nextScan=0
+        if g.mode=="native" then
+            if not native then
+                g.compare.after=finalValues(g.compare)
+                g.mode="result"
+                refresh(time)
+            end
+            draw()
+        elseif g.mode and native then
+            show(nil)
+        elseif g.mode and resized then
+            if floating() then show("list") else draw() end
+        end
     end
     g.ratio=ratio
+    if g.grip then
+        if mouse.IsLBtnPressed()==1 then moveGrip() else g.grip=nil end
+    end
     if native then return end
     if time>=g.nextScan then
         scan(time)
@@ -943,7 +1250,7 @@ local function update()
             local first=candidates(cursor())[1]
             if first~=g.hover then
                 g.hover=first
-                label("hover",104,6,348,first and short(title(first.id),32) or tr("編集する UI をクリック","Click a frame"),teal,16)
+                label("hover",32,6,396,first and short(title(first.id),32) or tr("編集する UI をクリック","Click a frame"),teal,16)
             end
             outline(first)
         end
@@ -956,7 +1263,7 @@ local function update()
                 if not pressed then g.wasVisible,g.wasConflict=r.visible,r.conflict; draw() end
             else outline(r) end
         end
-    elseif time>=g.listDue and not pressed then
+    elseif g.mode=="list" and time>=g.listDue and not pressed and not g.grip then
         refresh(time)
         hideChildren(g.panel)
         drawList(time)
@@ -967,6 +1274,7 @@ local function guard(fn,...)
     local ok,err=pcall(fn,...)
     if not ok then
         g.mode,g.selected,g.draft,g.drag,g.armed=nil,nil,nil,nil,nil
+        g.grip,g.compare=nil,nil
         g.paused=true
         release()
         frame:ShowWindow(0)
@@ -985,7 +1293,7 @@ function HUDTUNER_OPEN()
     if not g.mode then guard(show,"list") end
 end
 function HUDTUNER_ESCAPE()
-    if g.mode then guard(show,nil) end
+    if g.mode and g.mode~="native" then guard(show,nil) end
 end
 function HUDTUNER_TICK()
     guard(update)
@@ -996,6 +1304,7 @@ function HUDTUNER_REGISTER()
 end
 function HUDTUNER_LEAVE()
     g.started=false
+    g.grip,g.compare=nil,nil
     g.mode,g.selected,g.draft,g.hover,g.armed,g.drag=nil,nil,nil,nil,nil,nil
     release()
     frame:ShowWindow(0)
@@ -1009,6 +1318,7 @@ function HUDTUNER_START()
 end
 function HUDTUNER_LOGOUT()
     HUDTUNER_LEAVE()
+    g.positions={}
     g.rows,g.count,g.ever,g.page,g.filter={},0,{},1,recent()
     g.paused,g.warned,g.errors,g.lastError=false,false,0,nil
 end
@@ -1019,6 +1329,7 @@ end
 local function command(args)
     local key=string.lower(args[1] or "")
     if key=="off" or key=="on" then
+        if g.native or ui.IsFrameVisible("hud_editor")==1 then return say("Close the game HUD editor first.") end
         guard(pause,key=="off")
         say(g.paused and "Overrides paused." or "Overrides active.")
     elseif key=="status" then
@@ -1032,7 +1343,7 @@ function HUDTUNER_ON_INIT(addon, owner)
     if g then HUDTUNER_LEAVE() end
     frame=owner
     frame:ShowWindow(0)
-    g={rows={},ever={},count=0,errors=0,quick={},pool={},known={},cursor=0,index=-1,
+    g={positions={},rows={},ever={},count=0,errors=0,quick={},pool={},known={},cursor=0,index=-1,
        filter=recent(),page=1,fast=names(quick),jp=option.GetCurrentCountry()=="Japanese",
        enumerate=type(ui.GetFrameCount)=="function" and type(ui.GetFrameByIndex)=="function"}
     for id in (quick.." "..hints):gmatch("%S+") do
@@ -1043,8 +1354,9 @@ function HUDTUNER_ON_INIT(addon, owner)
         end
     end
     local ok,lib=pcall(require,"acutil")
-    if not ok or type(lib)~="table" then say("Install AC-Util to use HUD Tuner."); return end
+    if not ok or type(lib)~="table" then say("Install AC-Util to use Tweak UI."); return end
     acutil=lib
+    acutil.slashCommand("/tweakui",command)
     acutil.slashCommand("/hudtune",command)
     addon:RegisterMsg("GAME_START","HUDTUNER_START")
     addon:RegisterMsg("GAME_START_3SEC","HUDTUNER_REGISTER")

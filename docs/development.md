@@ -213,14 +213,14 @@ New Nexus があれば Indun Panel、Dungeon RP Charger、Quickslot Operate、Se
 
 実機では、各サイズのスイッチの状態、文字の見切れとクリック範囲、クエスト開始・完了、PT メンバーの移動・離脱、レリックの有無、分離バフの背景復元、ズーム変更後のマップ移動、キャラクターごとのオートキャスト、街への再入場時の商店ボタン、パッド時の復活窓と Indun Panel の設定維持を確認します。模擬試験で照合する座標と、実際のスキンの描画やマウス操作は区別して記録します。
 
-## HUD Tuner
+## Tweak UI
 
 ```powershell
 node addons/hudtuner/tests/test.cjs
 node addons/hudtuner/tests/test.cjs "C:\Program Files (x86)\Steam\steamapps\common\Tree of Savior (Japanese Ver.)"
 ```
 
-[試用版の操作](../addons/hudtuner/README.md)。配布 IPF から Lua を読み、選択、重なり、直近300秒の境界、非表示中の編集、再生成、表示条件、復元、公式 HUD 編集中の停止を日本語と英語の模擬画面で確認します。第1引数を指定すると、標準 HUD、詠唱バー、画面通知の定義と AC-Util の登録処理も確認します。
+[試用版の操作](../addons/hudtuner/README.md)。配布 IPF から Lua を読み、選択、重なり、直近300秒の境界、非表示中の編集、再生成、表示条件、復元、公式 HUD 編集中の停止を日本語と英語の模擬画面で確認します。第1引数を指定すると、標準 HUD の14項目と XML の対応、詠唱バー、画面通知、AC-Util の登録も確認します。パッチ 418851 の標準 HUD の Lua から選択・表示・保存・キャンセル・戦闘時の処理を読み、描画とファイル入出力を模擬して開始時と終了後の値を検査します。実際の設定は変更しません。
 
 検出補助の名前は、418936 までの日本語版クライアントの addon.ipf にある XML からコメントを除き、uiframe の name を重複なく抽出したものです。フレーム定義を追加する際も、新しい対象を選択する条件にこの表への登録を要求しないでください。ゲームデータ本体は同梱しません。
 
