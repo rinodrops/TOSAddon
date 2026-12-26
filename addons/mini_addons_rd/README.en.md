@@ -11,8 +11,8 @@ Customize the Tree of Savior interface and common actions with 49 options across
 ## Installation and updates
 
 1. Exit the game. Move the IPFs for **the original Mini Addons** and **Nexus Addons P** out of `data/`. Keep their settings. You can leave New Nexus Addons in place.
-2. In **Addon Manager**, search for **Mini Addons RD** and install or update it. For a manual installation, move any older RD IPF out of `data/`, then download `mini_addons_rd-v1.0.1-manual.zip` from [Releases](https://github.com/rinodrops/TOSAddon/releases). Merge `data/` and `addons/` into the matching game folders. Leave `source/` in the archive.
-3. After logging in, click **Mini RD** on the left. Drag the two lines on its left edge to move it. If RD finds old settings, follow the steps below or choose **Start fresh**.
+2. In **Addon Manager**, search for **Mini Addons RD** and install or update it. For a manual installation, move any older RD IPF out of `data/`, then download `mini_addons_rd-v1.1.0-manual.zip` from [Releases](https://github.com/rinodrops/TOSAddon/releases). Merge `data/` and `addons/` into the matching game folders. Leave `source/` in the archive.
+3. After logging in, choose **Addons → Mini Addons RD** from the document icon at the bottom right or type `/minird`. If RD finds old settings, follow the steps below or choose **Start fresh**.
 
 Choose **Start fresh** to begin with every feature off. RD updates keep your settings, so you can skip the import. RD uses the game’s `json_imc.lua` to save settings. If you install only the IPF, also create `addons/mini_addons_rd/`.
 
@@ -24,7 +24,7 @@ If **Mini !** appears, RD detected the original or P and paused. Exit the game a
 
 ## Import settings
 
-Use the first-run prompt or open **Mini RD → gear → Import settings**. RD leaves the source files untouched.
+Use the first-run prompt or open **Addons → Mini Addons RD → gear → Import settings**. RD leaves the source files untouched.
 
 1. Choose **Original** or **Nexus P** if RD finds both. With one source, RD goes straight to the preview.
 2. Choose **All settings** when offered. Scroll through **Current → New** for all six tabs, including switches that will turn off.
@@ -40,7 +40,9 @@ To transfer only your party buff settings, select the source and choose **Party 
 
 ## General settings
 
-The inventory and character window cover the **Mini RD** button and settings panel where they overlap, just as they do the channel window.
+The **Addons** menu and `/minird` use AC-Util. If menu registration fails, open settings with the **Mini RD** button. All features work without AC-Util. While paused, click **Mini II** and choose **Resume**.
+
+Drag the two lines on the left to move settings. Click **×** at the top right to close. Choosing the menu entry or command again keeps the current view and edits. The inventory and character windows cover the settings panel, shop bar and channel switcher where they overlap.
 
 The active tab is underlined. Use the switch on the right to turn an option on or off. Click any option marked **›** to see its settings. Hover over an amber **ON** to see why an option is waiting or suspended. For **Unavailable**, switch the option off and back on to retry.
 
@@ -48,7 +50,7 @@ Open the gear at the top right of **Mini RD**. Click **Back** to return to the p
 
 - **Language** offers **Auto**, **日本語**, **English** and **한국어**. Auto uses Japanese on the Japanese client, Korean on the Korean client and English elsewhere. Game windows and item and skill names follow the client language.
 - **UI size** offers **Small**, **Standard** (default) and **Large**. It resizes the panel, launcher, shop buttons and daily quest window together. The [channel switcher](#channel-switcher) has a separate size. Language and size changes take effect immediately and are saved per account.
-- **Reset position** restores the launcher, daily quest window, raid record and channel switcher to their initial positions after confirmation.
+- **Reset position** restores the settings panel, shop bar, daily quest window, raid record and channel switcher to their initial positions after confirmation.
 - **Pause all** stops RD without clearing your switches. Click **Resume** above the tabs to continue. Pausing leaves the cursor and camera where they are and keeps closed menus closed.
 
 ## View
@@ -127,7 +129,7 @@ Use the game’s stop button, close the event window, change the offer settings,
 | Option | What it does |
 | --- | --- |
 | Hide instance buttons | Hides up to eight small buttons inside instances. The new bottom-right menu stays visible. |
-| Shop buttons in town | Close the panel in a supported town to see the market and two shop shortcuts below Mini RD. Turn the option off to keep them hidden across logins. |
+| Shop buttons in town | In supported towns, the market and two shop shortcuts appear on a separate bar. Drag the two lines on its left to move it. The shortcuts work even while settings are open. Turn the option off to keep them hidden across logins. |
 | Hide Kupole potions | Hides the potion bar. RD does not save its position. |
 | Hide pet menu | Closes the companion’s radial menu. |
 | Play town BGM | Play a track in town with the game’s BGM player. RD replays it once on your next town visit if the title and row still match. Stopping playback or changing the playlist can prevent replay. |
@@ -297,7 +299,7 @@ Simulations cover 49 options using the Lua extracted from the packaged IPF. We c
 | --- | --- |
 | Checked in the Japanese client | Gauge alignment for your character and other players, raid record layout, size labels, party buff picker layout, chat link placement, tab captions, hiding and restoring Ragana without leaving a click target, and the Goddess' Grace settings screen. |
 | Partially checked | Party buff filtering in combat, bag decorations and search, and equipment alerts still need individual checks. |
-| Simulations only | HP color and marker changes at the thresholds, gear and effect detection, language switching, current party buff eligibility, weekly boss and Velnice claims, automatic offers during an event, storage focus, the short-party shortcut, coin use, RP refills, repeat stat upgrades and hair enchant presets. |
+| Simulations only | Addons menu, `/minird`, independent shop bar, HP color and marker changes at the thresholds, gear and effect detection, language switching, current party buff eligibility, weekly boss and Velnice claims, automatic offers during an event, storage focus, the short-party shortcut, coin use, RP refills, repeat stat upgrades and hair enchant presets. |
 
 Windows may overlap with some display settings or add-on combinations. Some Japanese boss and system messages may use unrecognized formats.
 

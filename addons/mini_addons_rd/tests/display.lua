@@ -271,6 +271,7 @@ return function(source, helpers, codec, integration, nexus_first)
         toggle.skin = "skillability_trait_switch"
     end
     local timer, open = ui:add("refresh"), ui:add("open")
+    open.visible, ui.children.grip.visible = 0, 0
     local function init()
         env.MINI_ADDONS_RD_ON_INIT(addon, ui)
         assert(timer.timer == 0.5)
@@ -1111,35 +1112,46 @@ return function(source, helpers, codec, integration, nexus_first)
     press("switch_market_display")
     panel()
     tick()
-    assert(not ui.children.shop_1 and #calls == 0)
+    assert(not frames.mini_addons_rd_shops and #calls == 0)
     labels:add("hudLabel_certificateShop", "{img goddess6_shop_btn 24 28} Certificate")
     tick()
+    local strip = assert(frames.mini_addons_rd_shops)
     local function check_shops(visible, count)
-        assert(not ui.children.shop_close, "Shop shortcuts should have no temporary close button")
-        for i = 1, 3 do assert(ui.children["shop_" .. i].visible == visible) end
+        assert(strip.visible == visible and strip.layer == hud_layer)
+        assert(not strip.children.shop_close and not ui.children.shop_1)
+        for i = 1, 3 do assert(strip.children["shop_" .. i].visible == 1) end
         assert(#calls == count and shop_calls == 1)
     end
     check_shops(1, 0)
     for _, pct in ipairs({130, 115, 100}) do
         panel()
-        check_shops(0, 0)
+        check_shops(1, 0)
         scale(pct)
         panel()
         check_shops(1, 0)
         local function px(n) return math.floor((n * pct + 50) / 100) end
-        assert(ui.width == px(122) and ui.height == px(59))
+        assert(strip.width == px(136) and strip.height == px(30))
         for i = 1, 3 do
-            local shortcut = ui.children["shop_" .. i]
+            local shortcut = strip.children["shop_" .. i]
             assert(shortcut.text:find(px(21) .. " " .. px(24) .. "}", 1, true))
             assert(shortcut.width == px(39))
         end
-        check_layout(ui)
+        check_layout(strip)
     end
     local function shortcut(key)
-        local c = ui.children["shop_" .. key]
-        env[c.events[1]](ui, c, c.args[1])
+        local c = strip.children["shop_" .. key]
+        env[c.events[1]](strip, c, c.args[1])
     end
-    for i = 1, 3 do shortcut(i) assert(#calls == i and calls[i] == i) end
+    panel()
+    shortcut(1)
+    panel()
+    for i = 2, 3 do shortcut(i) assert(#calls == i and calls[i] == i) end
+    assert(calls[1] == 1)
+    local previous = vim.json.decode(disk[saved])
+    strip:SetPos(301, 202)
+    env[strip.events[1]](strip)
+    local moved = vim.json.decode(disk[saved])
+    assert(moved.shop_x == 301 and moved.shop_y == 202 and moved.x == previous.x and moved.y == previous.y)
     integrated = true
     shortcut(1)
     tick()
@@ -1165,7 +1177,7 @@ return function(source, helpers, codec, integration, nexus_first)
         press("switch_market_display")
         panel()
         assert(vim.json.decode(disk[saved]).market_display == enabled)
-        assert(ui.width == (enabled and 122 or 94))
+        assert(ui.width == 94 and open.visible == 1)
         check_shops(visible, 3)
         init()
         wait_map()
@@ -1177,6 +1189,147 @@ return function(source, helpers, codec, integration, nexus_first)
         env[events.GAME_START]()
         wait_map()
         check_shops(visible, 3)
+        if enabled then assert(strip.x == 301 and strip.y == 202) end
+    end
+
+    -- The optional AC-Util entry must work alongside another registered addon.
+    do
+        local original = env.require
+        local lib, registry, calls = {slashCommands = {}}, {cloverfinder_rd = {}}, 0
+        env.require = function(name)
+            if name == "acutil" then return lib end
+            return original(name)
+        end
+        env.ACUTIL_sysmenuAddons = registry
+        function lib.slashCommand(key, fn) lib.slashCommands[key] = fn end
+        local dock = menu.children.hudMenuDock
+        local function add(key, x, y, ox)
+            local c = dock:add(key)
+            c:SetPos(x, y)
+            function c:GetClassName() return key:match("^hudGroup_") and "button" or "groupbox" end
+            function c:GetOriginalMargin() return {left=ox, top=y, right=0, bottom=0} end
+            return c
+        end
+        add("hudGroup_character", 50, 1, 0)
+        local badge = add("hudNotice_character", 33, 3, 33)
+        add("hudGroup_content", 100, 1, 50)
+        local aligned = add("hudNotice_content", 133, 3, 83)
+        add("hudGroup_community", 150, 1, 100)
+        local custom = add("hudNotice_community", 133, 4, 133)
+        custom.visible = 0
+        if env.TEST_ACUTIL then
+            env.TEST_ACUTIL(lib)
+            dock.Invalidate = noop
+            function dock:GetOriginalWidth() return 306 end
+            function dock:GetOriginalHeight() return 55 end
+            local create = dock.CreateOrGetControl
+            function dock:CreateOrGetControl(...)
+                local c = create(self, ...)
+                c.CloneFrom = noop
+                return c
+            end
+        end
+        local register = lib.addSysIcon
+        function lib.addSysIcon(key, icon, name, callback)
+            calls = calls + 1
+            assert(key == "mini_addons_rd" and name == "Mini Addons RD" and icon == "option_icon")
+            if register then return register(key, icon, name, callback) end
+            registry[key] = {functionString=callback}
+            dock:add("acutiladdon")
+        end
+        menu.children.hudMenuDock = nil
+        init()
+        local command = assert(lib.slashCommands["/minird"])
+        assert(calls == 0 and open.visible == 1 and open.text:find("Mini RD"))
+        menu.children.hudMenuDock = dock
+        local late = env[events.GAME_START_3SEC]
+        late()
+        local menu_open = env[registry.mini_addons_rd.functionString]
+        assert(registry.cloverfinder_rd and calls == 1 and open.visible == 0 and ui.hit == 0)
+        for key, c in pairs(ui.children) do assert(key == "refresh" or c.visible == 0, key) end
+        if register then
+            assert(dock.width == 356 and dock.children.acutiladdon.events[1] == "ACUTIL_OPEN_ADDON_SYSMENU")
+            print("PASS installed AC-Util command and menu registration")
+        end
+        assert(badge.x == 83 and aligned.x == 133 and custom.x == 133 and custom.visible == 0)
+        late()
+        assert(calls == 1 and badge.x == 83)
+        wait_map()
+        check_shops(1, 3)
+        local before = disk[saved]
+        env.MINI_ADDONS_RD_MOVED(ui)
+        assert(before == disk[saved])
+        badge.x = 33
+        menu_open()
+        assert(options.visible == 1 and open.text:find("×") and ui.hit == 1)
+        assert(badge.x == 83 and badge.margin_writes == 2 and not aligned.margin_writes)
+        local x, y = ui.x, ui.y
+        press("gear")
+        command({})
+        late()
+        assert(ui.x == x and ui.y == y and calls == 1)
+        assert(ui.children.settings.visible == 1 and before == disk[saved])
+        press("back")
+        press("buff_details")
+        command({})
+        assert(frames.mini_addons_rd_buff_picker.visible == 1)
+        env[events.ESCAPE_PRESSED]()
+        panel()
+        assert(open.visible == 0 and ui.hit == 0)
+        command({})
+        pause()
+        panel()
+        assert(open.visible == 1 and open.text:find("Mini II") and strip.visible == 0)
+        menu_open()
+        press("resume")
+        panel()
+        assert(open.visible == 0 and strip.visible == 1)
+        env.MINI_ADDONS_ON_INIT = noop
+        tick()
+        assert(open.visible == 1 and open.text:find("Mini !") and strip.visible == 0)
+        menu_open()
+        assert(ui.children.headline.visible == 1 and ui.children.gear.visible == 0)
+        panel()
+        env.MINI_ADDONS_ON_INIT = nil
+        dock.children.acutiladdon = nil
+        env[events.GAME_START]()
+        assert(calls == 2 and dock.children.acutiladdon and open.visible == 0)
+        registry.mini_addons_rd = nil
+        late()
+        assert(calls == 3 and registry.cloverfinder_rd and badge.x == 83 and open.visible == 0)
+        if register then assert(dock.width == 356) end
+        local old = vim.json.decode(disk[saved])
+        old.x, old.y, old.shop_x, old.shop_y = 411, 42, nil, nil
+        disk[saved] = vim.json.encode(old)
+        local snapshot = disk[saved]
+        init()
+        wait_map()
+        assert(strip.x == 411 and strip.y == 72 and disk[saved] == snapshot)
+        command({})
+        ui:SetPos(706, 500)
+        env.MINI_ADDONS_RD_MOVED(ui)
+        init()
+        wait_map()
+        assert(strip.x == 411 and strip.y == 72)
+        command({})
+        assert(ui.x == 706 and ui.y == 500)
+        press("gear")
+        press("reset")
+        press("second")
+        assert(strip.x == 16 and strip.y == 520)
+        local top = ui.y
+        press("page_4")
+        assert(ui.y == top)
+        panel()
+        registry.mini_addons_rd = nil
+        lib.addSysIcon = function() error("Menu unavailable") end
+        late()
+        assert(open.visible == 1 and open.text:find("Mini RD"))
+        command({})
+        assert(options.visible == 1)
+        panel()
+        env.require, env.ACUTIL_sysmenuAddons = original, nil
+        print("PASS Addons, /minird, badge alignment, independent shops, status and fallback")
     end
 
     disk[legacy] = originals

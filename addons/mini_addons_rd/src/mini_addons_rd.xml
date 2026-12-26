@@ -7,8 +7,8 @@
     <skin frameskin="chat_window"/>
     <option visible="true" alwaysVisible="true" closebutton="false" hideable="false"/>
     <controls>
-        <richtext name="grip" rect="0 0 14 28" hittest="false" resizebytext="false" textalign="center center" caption="{ol}{s13}{#9adffd}||"/>
-        <button name="open" rect="14 1 78 26" skin="test_gray_button" caption="Mini RD" LBtnUpScp="MINI_ADDONS_RD_PANEL"/>
+        <richtext name="grip" rect="0 0 14 28" visible="false" hittest="false" resizebytext="false" textalign="center center" caption="{ol}{s13}{#9adffd}||"/>
+        <button name="open" rect="14 1 78 26" visible="false" skin="test_gray_button" caption="Mini RD" LBtnUpScp="MINI_ADDONS_RD_PANEL"/>
         <groupbox name="options" rect="0 29 318 142" skin="blackbox_op_80" scrollbar="false" visible="false"/>
         <!-- Checkbox image dimensions are set by XML. Each scale reuses up to six rows across tabs. -->
         <checkbox name="toggle_100_1" parent="options" rect="0 0 74 23" imagesize="38 22" resizebytext="false" skin="skillability_trait_switch" visible="false" clicksound="button_click" oversound="button_over"/>

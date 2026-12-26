@@ -3,10 +3,10 @@
     "name": "Mini Addons RD",
     "file": "mini_addons_rd",
     "extension": "ipf",
-    "fileVersion": "v1.0.1",
-    "releaseTag": "mini_addons_rd-v1.0.1",
+    "fileVersion": "v1.1.0",
+    "releaseTag": "mini_addons_rd-v1.1.0",
     "unicode": "💧",
-    "description": "キャラクターゲージ、PT バフの絞り込み、所持品の表示、女神の加護の二段階自動奉納など 49 項目。単独で動作し、New Nexus Addons とも併用できます。日本語・英語・韓国語に対応。旧 Mini Addons と Nexus Addons P は外してください。<br>49 options including character gauges, party buff filters, bag decorations and two-stage Goddess' Grace offers. Works on its own or with New Nexus Addons. Supports Japanese, English and Korean. Remove the original Mini Addons and Nexus Addons P before use.",
+    "description": "キャラクターゲージ、PT バフの絞り込み、所持品の表示、自動奉納など 49 項目。日本語・英語・韓国語対応。旧 Mini Addons と Nexus Addons P は外してください。<br>v1.1.0 で設定を右下の Addons と /minird に移し、商店ボタンを独立化。v1.0.1 で標準画面との重なりを修正。<br><br>49 options for character gauges, party buff filters, inventory, automatic offerings and more. Supports Japanese, English and Korean. Remove the original Mini Addons and Nexus Addons P.<br>v1.1.0 moves settings to Addons and /minird and gives town shops their own bar. v1.0.1 fixed overlap with game windows.",
     "tags": ["mini_addons", "mini", "quests", "party", "relic", "buff", "rinodrops"]
   },
   {
