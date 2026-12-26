@@ -71,4 +71,5 @@ if (run.error) throw run.error;
 console.log(run.stdout + run.stderr);
 assert.equal(run.status, 0);
 if (game) assert.equal(((run.stdout + run.stderr).match(/PASS native picker/g) || []).length, 2);
+assert.equal(((run.stdout + run.stderr).match(/PASS pending identity/g) || []).length, 2);
 assert.equal(((run.stdout + run.stderr).match(/PASS editor session/g) || []).length, 2);

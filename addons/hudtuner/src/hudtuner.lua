@@ -1,6 +1,6 @@
 -- Tweak UI by rinodrops. Trial overrides live only in this Lua session.
-local ID, VERSION = "hudtuner", "v0.2.0"
-local g, acutil, frame
+local ID, VERSION = "hudtuner", "v0.2.1"
+local g, frame
 local floor, min, max = math.floor, math.min, math.max
 local function round(x) return floor(x + 0.5) end
 local function clamp(x, lo, hi) return max(lo, min(x, hi)) end
@@ -1184,16 +1184,31 @@ local function action(key)
     draw()
 end
 
-local function register()
-    if not acutil then return end
+local command
+
+local function menuReady()
     local sys=ui.GetFrame("sysmenu")
     local bar=sys and sys:GetChild("hudMenuDock")
-    if not bar then return end
     local item=ACUTIL_sysmenuAddons and ACUTIL_sysmenuAddons[ID]
-    if not item or item.functionString~="HUDTUNER_OPEN" or not bar:GetChild("acutiladdon") then
-        acutil.addSysIcon(ID,"option_icon","Tweak UI","HUDTUNER_OPEN")
+    return bar and bar:GetChild("acutiladdon") and item and item.functionString=="HUDTUNER_OPEN"
+end
+
+local function registerCommands(acutil)
+    for _,key in ipairs({"/tweakui","/hudtune"}) do
+        if not acutil.slashCommands or acutil.slashCommands[key]~=command then
+            acutil.slashCommand(key,command)
+        end
     end
-    if not bar:GetChild("acutiladdon") then return end
+end
+
+local function register()
+    local acutil=require("acutil")
+    registerCommands(acutil)
+    local sys=ui.GetFrame("sysmenu")
+    local bar=sys and sys:GetChild("hudMenuDock")
+    if not bar then return false end
+    if not menuReady() then acutil.addSysIcon(ID,"option_icon","Tweak UI","HUDTUNER_OPEN") end
+    if not menuReady() then return false end
     for _,key in ipairs({"character","content","community"}) do
         local b,n=bar:GetChild("hudGroup_"..key),bar:GetChild("hudNotice_"..key)
         if b and n then
@@ -1203,13 +1218,100 @@ local function register()
                 and n:GetX()==m.left and n:GetY()==m.top then n:SetMargin(x,y,m.right,m.bottom) end
         end
     end
+    return true
+end
+
+-- Map transitions may destroy the owner before GAME_START. Detach without
+-- calling methods on the retired frame, its timer, or its children.
+local function detach()
+    frame,g.panel,g.watching=nil,nil,false
+    g.mode,g.selected,g.draft,g.hover,g.armed,g.drag=nil,nil,nil,nil,nil,nil
+    g.overlap,g.choice,g.grip,g.compare={},1,nil,nil
+    g.wasVisible,g.wasConflict=nil,nil
+    release()
+    for _,r in pairs(g.rows) do
+        r.visible,r.live,r.applied=false,false,nil
+    end
+    g.nextScan=0
+end
+
+local function clearSession()
+    g.cid,g.positions=nil,{}
+    g.rows,g.count,g.ever,g.page,g.filter={},0,{},1,recent()
+    g.paused,g.warned,g.errors,g.lastError=false,false,0,nil
+end
+
+local function character()
+    local me=session.GetMySession()
+    local id=me and tostring(me:GetCID())
+    if id and id~="0" and id:match("^%d+$") then return id end
+end
+
+local function watch()
+    if not frame then return false end
+    if g.watching then return true end
+    local timer=GET_CHILD_RECURSIVELY(frame,"watch")
+    if not timer then return false end
+    if frame.EnableHideProcess then frame:EnableHideProcess(1) end
+    if timer.Stop then timer:Stop() end
+    timer:EnableHideUpdate(1)
+    timer:SetUpdateScript("HUDTUNER_TICK")
+    timer:Start(0.04)
+    g.watching=true
+    return true
+end
+
+local function attach(owner)
+    if frame==owner then return end
+    if frame then detach() end
+    g.ready=false
+    if not owner then return end
+    owner:ShowWindow(0)
+    hideChildren(owner)
+    frame=owner
+end
+
+local function retry()
+    g.tries,g.nextRetry=12,0
+end
+
+local function recover(time)
+    if g.tries<=0 or time<g.nextRetry then return end
+    g.tries,g.nextRetry=g.tries-1,time+0.5
+    local cid=try(character)
+    if cid then
+        if g.cid and cid~=g.cid then
+            detach()
+            clearSession()
+            attach(ui.GetFrame(ID))
+        end
+        g.cid,g.ready=cid,true
+    end
+    local watching=try(watch)
+    local registered=try(register)
+    if g.ready and watching and registered and viewport() then
+        -- The dock can be rebuilt again after the first registration succeeds.
+        if g.tries==11 then g.nextRetry=time+1 else g.tries=0 end
+    end
 end
 
 local function update()
     if not g.started then return end
     local time=now()
-    if time<g.nextTick then return end
+    if time<g.nextTick and time>=g.nextTick-0.04 then return end
     g.nextTick=time+0.03
+    g.ticks=g.ticks+1
+    local owner=ui.GetFrame(ID)
+    if frame~=owner then
+        attach(owner)
+        retry()
+    end
+    recover(time)
+    if g.openUntil and time>g.openUntil then
+        g.openUntil=nil
+        say("The editor is still unavailable. Check /tweakui status.")
+    end
+    if not frame or not g.ready then return end
     local w,h,ratio,iw,ih=viewport()
     if not w then return end
     local resized=w~=g.w or h~=g.h
@@ -1237,10 +1339,14 @@ local function update()
     if g.grip then
         if mouse.IsLBtnPressed()==1 then moveGrip() else g.grip=nil end
     end
-    if native then return end
+    if native then g.openUntil=nil; return end
     if time>=g.nextScan then
         scan(time)
         g.nextScan=time+0.065
+    end
+    if g.openUntil then
+        g.openUntil=nil
+        if not g.mode or frame:IsVisible()==0 then return show("list") end
     end
     if not g.mode then return end
     if frame:IsVisible()==0 then return show(nil) end
@@ -1273,91 +1379,123 @@ end
 local function guard(fn,...)
     local ok,err=pcall(fn,...)
     if not ok then
-        g.mode,g.selected,g.draft,g.drag,g.armed=nil,nil,nil,nil,nil
-        g.grip,g.compare=nil,nil
-        g.paused=true
-        release()
-        frame:ShowWindow(0)
+        g.paused,g.openUntil=true,nil
+        detach()
+        pcall(function()
+            local owner=ui.GetFrame(ID)
+            if owner then owner:ShowWindow(0) end
+        end)
         g.lastError=tostring(err)
         g.errors=g.errors+1
         if not g.warned then say("Paused: "..g.lastError); g.warned=true end
     end
 end
 
+local function start()
+    HUDTUNER_LEAVE()
+    g.barracks,g.started=false,true
+    g.nextTick,g.ticks=0,0
+    retry()
+    update()
+end
+
+local function open()
+    if ui.IsFrameVisible("hud_editor")==1 then return say("Close the game HUD editor first.") end
+    if g.barracks then return end
+    if not g.started then start() end
+    -- A click can arrive before the scene dimensions or the replacement owner.
+    g.openUntil=now()+6
+    retry()
+    g.nextTick=0
+    update()
+end
+
 function HUDTUNER_ACTION(_,_,key)
-    guard(action,key)
+    if frame and frame==ui.GetFrame(ID) then guard(action,key) end
 end
 function HUDTUNER_OPEN()
-    if ui.IsFrameVisible("hud_editor")==1 then return say("Close the game HUD editor first.") end
-    if not g.w then return end
-    if not g.mode then guard(show,"list") end
+    guard(open)
 end
 function HUDTUNER_ESCAPE()
-    if g.mode and g.mode~="native" then guard(show,nil) end
+    g.openUntil=nil
+    if g.mode and g.mode~="native" and frame==ui.GetFrame(ID) then guard(show,nil) end
 end
 function HUDTUNER_TICK()
     guard(update)
     return 1
 end
 function HUDTUNER_REGISTER()
-    pcall(register)
+    if g.barracks then return end
+    if not g.started then return guard(start) end
+    retry()
+    g.nextTick=0
+    guard(update)
 end
 function HUDTUNER_LEAVE()
-    g.started=false
-    g.grip,g.compare=nil,nil
-    g.mode,g.selected,g.draft,g.hover,g.armed,g.drag=nil,nil,nil,nil,nil,nil
-    release()
-    frame:ShowWindow(0)
-    for _,r in pairs(g.rows) do r.visible,r.live=false,false end
+    g.started,g.ready,g.native,g.tries,g.openUntil=false,false,false,0,nil
+    g.w,g.h,g.iw,g.ih,g.ratio=nil,nil,nil,nil,nil
+    detach()
+    for _,r in pairs(g.rows) do r.conflict=nil end
 end
 function HUDTUNER_START()
-    HUDTUNER_LEAVE()
-    g.started,g.nextTick,g.nextScan=true,0,0
-    HUDTUNER_REGISTER()
-    HUDTUNER_TICK()
+    guard(start)
 end
 function HUDTUNER_LOGOUT()
+    g.barracks=true
     HUDTUNER_LEAVE()
-    g.positions={}
-    g.rows,g.count,g.ever,g.page,g.filter={},0,{},1,recent()
-    g.paused,g.warned,g.errors,g.lastError=false,false,0,nil
+    clearSession()
+    local owner=try(ui.GetFrame,ID)
+    if owner then pcall(function() owner:ShowWindow(0) end) end
 end
 function HUDTUNER_CAST()
-    if g.started and not g.native then check("castingbar",now()); g.nextScan=0 end
+    if g.started and g.ready and g.w and not g.native then check("castingbar",now()); g.nextScan=0 end
 end
 
-local function command(args)
+local function status()
+    local owner=try(ui.GetFrame,ID)
+    local state=not owner and "missing" or owner==frame and "current" or "replaced"
+    local shown=try(ui.IsFrameVisible,ID)==1 and "shown" or "hidden"
+    local phase=g.ready and g.w and state=="current" and "ready" or g.started and "waiting" or "stopped"
+    say(string.format("%s | %s | observed %d | indexed %s | errors %d",VERSION,
+        g.paused and "paused" or "active",g.count,g.enumerate and "yes" or "no",g.errors))
+    say(string.format("%s | frame %s %s | %s | timer %s | ticks %d | Addons %s",phase,state,shown,
+        g.mode or (g.openUntil and "opening" or "closed"),g.watching and "bound" or "unbound",g.ticks or 0,try(menuReady) and "OK" or "missing"))
+    if g.lastError then say(g.lastError) end
+end
+
+command=function(args)
     local key=string.lower(args[1] or "")
     if key=="off" or key=="on" then
         if g.native or ui.IsFrameVisible("hud_editor")==1 then return say("Close the game HUD editor first.") end
+        if not g.ready or not g.w or not frame or frame~=ui.GetFrame(ID) then
+            return say("Waiting for the game UI. Try again after loading.")
+        end
         guard(pause,key=="off")
         say(g.paused and "Overrides paused." or "Overrides active.")
-    elseif key=="status" then
-        say(string.format("%s | %s | observed %d | indexed %s | errors %d",VERSION,
-            g.paused and "paused" or "active",g.count,g.enumerate and "yes" or "no",g.errors))
-        if g.lastError then say(g.lastError) end
+    elseif key=="status" then status()
     else HUDTUNER_OPEN() end
 end
 
 function HUDTUNER_ON_INIT(addon, owner)
-    if g then HUDTUNER_LEAVE() end
-    frame=owner
-    frame:ShowWindow(0)
-    g={positions={},rows={},ever={},count=0,errors=0,quick={},pool={},known={},cursor=0,index=-1,
-       filter=recent(),page=1,fast=names(quick),jp=option.GetCurrentCountry()=="Japanese",
-       enumerate=type(ui.GetFrameCount)=="function" and type(ui.GetFrameByIndex)=="function"}
-    for id in (quick.." "..hints):gmatch("%S+") do
-        if permitted(id) and not g.known[id] then
-            g.known[id]=true
-            local ids=g.fast[id] and g.quick or g.pool
-            ids[#ids+1]=id
+    if g then
+        HUDTUNER_LEAVE()
+    else
+        g={positions={},rows={},ever={},count=0,errors=0,quick={},pool={},known={},cursor=0,index=-1,
+           filter=recent(),page=1,fast=names(quick),jp=option.GetCurrentCountry()=="Japanese",
+           enumerate=type(ui.GetFrameCount)=="function" and type(ui.GetFrameByIndex)=="function"}
+        for id in (quick.." "..hints):gmatch("%S+") do
+            if permitted(id) and not g.known[id] then
+                g.known[id]=true
+                local ids=g.fast[id] and g.quick or g.pool
+                ids[#ids+1]=id
+            end
         end
     end
+    g.barracks=false
+    attach(owner)
     local ok,lib=pcall(require,"acutil")
     if not ok or type(lib)~="table" then say("Install AC-Util to use Tweak UI."); return end
-    acutil=lib
-    acutil.slashCommand("/tweakui",command)
-    acutil.slashCommand("/hudtune",command)
+    registerCommands(lib)
     addon:RegisterMsg("GAME_START","HUDTUNER_START")
     addon:RegisterMsg("GAME_START_3SEC","HUDTUNER_REGISTER")
     addon:RegisterMsg("BARRACK_GOSELECT","HUDTUNER_LOGOUT")
@@ -1366,11 +1504,5 @@ function HUDTUNER_ON_INIT(addon, owner)
     for _,event in ipairs({"CAST_BEGIN","CAST_END","DYNAMIC_CAST_BEGIN","DYNAMIC_CAST_END"}) do
         addon:RegisterMsg(event,"HUDTUNER_CAST")
     end
-    local timer=GET_CHILD_RECURSIVELY(frame,"watch")
-    if timer then
-        if frame.EnableHideProcess then frame:EnableHideProcess(1) end
-        timer:EnableHideUpdate(1)
-        timer:SetUpdateScript("HUDTUNER_TICK")
-        timer:Start(0.04)
-    end
+    try(watch)
 end

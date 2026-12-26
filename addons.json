@@ -63,8 +63,8 @@
     "name": "Tweak UI",
     "file": "hudtuner",
     "extension": "ipf",
-    "fileVersion": "v0.2.0",
-    "releaseTag": "hudtuner-v0.2.0",
+    "fileVersion": "v0.2.1",
+    "releaseTag": "hudtuner-v0.2.1",
     "unicode": "💧",
     "description": "画面や直近の履歴から HUD を選んで表示・位置・倍率を調整します。標準 HUD 編集の前後を比較できます。<br>Pick HUD elements on screen or from recent history. Adjust visibility, position and scale, or compare settings before and after native HUD edits. Requires AC-Util.",
     "tags": ["hudtuner", "tweakui", "hud", "layout", "rinodrops"]

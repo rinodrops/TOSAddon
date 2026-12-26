@@ -1,10 +1,10 @@
-# Tweak UI v0.2.0
+# Tweak UI v0.2.1
 
 画面や最近の表示履歴から HUD を選び、表示・位置・倍率を調整する試用版です。標準 HUD の対象はゲームの編集画面で変更でき、Tweak UI で編集前後の値を比較できます。
 
 ## 開く
 
-AC-Util（`acutil.lua`）が必要です。ゲームを終了し、旧版の IPF を退避してから `_hudtuner-💧-v0.2.0.ipf` をゲームの `data/` に置きます。
+AC-Util（`acutil.lua`）が必要です。ゲームを終了し、旧版の IPF を退避してから `_hudtuner-💧-v0.2.1.ipf` をゲームの `data/` に置きます。
 
 右下の書類アイコン **Addons → Tweak UI** または `/tweakui` で一覧を開きます。従来の `/hudtune` も使えます。日本語クライアントでは日本語、その他は英語です。左上の二本線や見出しをドラッグすると、一覧・選択案内・編集パネル・比較窓を個別に移動できます。位置はセッション中に保持します。
 
@@ -29,13 +29,19 @@ AC-Util（`acutil.lua`）が必要です。ゲームを終了し、旧版の IPF
 
 同じ一覧で現在の表示状態、編集状態、最終表示からの時間を個別に変更できます。**変更あり** を押すと時間・表示状態の絞り込みが解除され、隠したものを含めて変更が残っている UI が並びます。変更を取り消したものは「未編集」、一度保存してから復元したものは「復元済み」です。
 
+## マップ移動後
+
+同じキャラクターでマップを移動すると、編集中の画面を閉じ、保存した調整と表示履歴を引き継ぎます。対象の UI が再び表示されたときに調整を反映します。移動前に保存していないプレビューは破棄します。
+
+移動後は **Addons → Tweak UI** または `/tweakui` で開き直せます。画面の準備が済んでいない場合は最長6秒待ちます。待機中は **Esc** で取り消せます。
+
 ## Tweak UI の変更を元に戻す
 
 **変更あり・復元・一時停止** は Tweak UI 独自の変更だけが対象です。これらの変更と表示履歴はバラックに戻ったとき、ゲームの再起動時、Lua の再読み込み時に失われます。
 
 - 個別の **戻す** で表示・位置・倍率の変更をそれぞれ解除し、**保存** します。**元に戻す** または一覧の **復元** はその対象の全変更をすぐに解除します。
 - `/tweakui off` で全変更を一時解除します。`/tweakui on` で再開します。公式 HUD 編集が開いている間も適用を停止します。
-- `/tweakui status` で検出件数、実行時の列挙の有無、エラー数を確認できます。ファイルへのログ出力はありません。
+- `/tweakui status` で検出件数とエラー数に加え、初期化、ウィンドウの表示、タイマーの設定、更新回数、Addons への登録を確認できます。正常に開いているときは `frame current shown`、メニューに登録済みなら `Addons OK` と表示されます。ファイルへのログ出力はありません。
 - 取り外す場合は全変更を一時解除してからゲームを終了し、Tweak UI の IPF を `data/` の外へ移します。
 
 ## 試用版の範囲
@@ -51,4 +57,5 @@ AC-Util（`acutil.lua`）が必要です。ゲームを終了し、旧版の IPF
 Open **Addons → Tweak UI** at the bottom right or type `/tweakui` or `/hudtune`. Requires AC-Util. Drag a panel by its heading. Choose **Pick on screen** or use the list. By default it shows absent, never-edited frames seen in the last five minutes.
 
 - **Edit in native HUD** opens the game editor. The movable comparison window keeps the original settings for the selected item. Save or cancel in the game editor to see the final values alongside them. Native saves persist across logins.
+- After a map change, reopen the editor from Addons or type `/tweakui`. Confirmed adjustments and history stay with the same character for this session. Unconfirmed previews are discarded. Use `/tweakui status` to check the frame, timer, updates and menu registration.
 - For other frames, drag the outline, adjust visibility or scale, then choose **Apply**. Press Esc to cancel. Use **All changes** to restore individual frames, `/tweakui off` to pause, or `/tweakui on` to resume. These controls affect only Tweak UI's session overrides.

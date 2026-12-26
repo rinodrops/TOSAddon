@@ -26,7 +26,11 @@ function control:SetEventScriptArgString(event,arg) self.arg[event]=arg end
 function control:EnableHitTest(n) self.hit=n end
 function control:SetText(s) self.text=s end
 function control:SetUpdateScript(fn) self.tick=fn end
-function control:Start(t) self.delay=t end
+function control:Stop() self.running=false end
+function control:Start(t)
+    assert(not self.running,"Duplicate timer start")
+    self.delay,self.running=t,true
+end
 for id in ("SetTextAlign SetSkinName EnableScrollBar EnableHittestGroupBox EnableMove EnableDrawFrame "..
     "SetImage SetColorTone SetEnableStretch SetTextMaxWidth SetTextFixWidth SetTextTooltip "..
     "EnableResizeByText EnableHideProcess EnableHideUpdate"):gmatch("%S+") do control[id]=noop end
@@ -61,7 +65,8 @@ end
 
 return function(source,client,jp)
     local time,x,y,pressed,focus,width=1,0,0,false,nil,1920
-    local frames,events,errors={},{},{}
+    local frames,events,errors,messages={},{},{},{}
+    session={GetMySession=function() return {GetCID=function() return "123" end} end}
     local owner=object("hudtuner")
     local timer=owner:CreateOrGetControl("timer","watch",0,0,1,1)
     frames.hudtuner=owner
@@ -72,7 +77,10 @@ return function(source,client,jp)
         GetFrame=function(id) return frames[id] end,GetSceneWidth=function() return width end,
         GetSceneHeight=function() return 1080 end,GetFocusObject=function() return focus end,
         GetClientInitialWidth=function() return 1920 end,GetClientInitialHeight=function() return 1080 end,
-        SysMsg=function(s) if s:find("Paused:") then errors[#errors+1]=s end end}
+        SysMsg=function(s)
+            messages[#messages+1]=s
+            if s:find("Paused:") then errors[#errors+1]=s end
+        end}
     if not jp then
         ui.GetFrameCount=function() return 1 end
         ui.GetFrameByIndex=function(n) assert(n==0);return frames.future_ui end
@@ -415,5 +423,141 @@ return function(source,client,jp)
     assert(g.count==0 and not next(g.rows) and not next(g.ever))
     print("PASS mouse-transparent layer 300, protected popups, respawn and barracks")
     assert(not g.mode and owner.visible==0 and g.errors==0 and #errors==0)
+    -- Reinitialization and GAME_START need not arrive together or in a fixed order.
+    local cid="123"
+    session={GetMySession=function()
+        if cid then return {GetCID=function() return cid end} end
+    end}
+    local staleCalls=0
+    local function replaceOwner()
+        local function invalid()
+            staleCalls=staleCalls+1
+            error("Attempted to use a retired frame")
+        end
+        owner.ShowWindow,owner.IsVisible,owner.SetOffset,owner.GetChild=invalid,invalid,invalid,invalid
+        timer.Stop,timer.Start=invalid,invalid
+        owner=object("hudtuner")
+        owner.visible=0
+        timer=owner:CreateOrGetControl("timer","watch",0,0,1,1)
+        frames.hudtuner=owner
+    end
+    local function assertList()
+        assert(g.mode=="list" and frames.hudtuner.visible==1,"List not visible in current frame")
+        assert(g.panel==owner.children.panel and g.panel.visible==1 and owner.children.shield.visible==0)
+        assert(owner.layer==92 and owner.w==526 and timer.running and staleCalls==0)
+    end
+    local function menu()
+        _G[ACUTIL_sysmenuAddons.hudtuner.functionString]()
+        assertList()
+    end
+    focus=nil
+    cast=object("castingbar",100,200,240,30)
+    frames.castingbar=cast
+    msg("GAME_START");tick();cmd({})
+    HUDTUNER_ACTION(nil,nil,"select:castingbar")
+    press("right");press("larger");press("save")
+    moveHandle(owner,-26,31)
+    local savedX,savedY=owner.x,owner.y
+    assert(cast.x==101 and cast.scale==1.05)
+    press("row1");press("right")
+    assert(cast.x==102)
+    replaceOwner()
+    msg("GAME_START");msg("GAME_START_3SEC")
+    menu()
+    assert(owner.x==savedX and owner.y==savedY and g.filter.history=="changed")
+    assert(not g.selected and not g.draft and cast.x==101 and cast.scale==1.05)
+    press("pick")
+    owner.visible=0
+    acutil.slashCommands["/hudtune"]({})
+    assertList()
+    press("pick")
+    replaceOwner()
+    cmd({});assertList()
+    assert(not g.armed and not g.grip and not g.drag)
+    msg("GAME_START");msg("GAME_START_3SEC")
+    assert(owner.visible==0)
+    menu()
+    assert(cast.x==101 and cast.scale==1.05)
+    print("PASS current frame, invisible capture, repeated moves, list position and draft cleanup")
+
+    replaceOwner()
+    cast=object("castingbar",100,200,240,30)
+    cast.visible=0
+    frames.castingbar=cast
+    HUDTUNER_ON_INIT(addon,owner);g=get()
+    msg("GAME_START_3SEC");tick()
+    assert(g.started and g.ever.castingbar and g.rows.castingbar.edit)
+    assert(cast.visible==0 and cast.x==100 and cast.scale==1)
+    menu()
+    cast.visible=1;msg("CAST_BEGIN");tick()
+    assert(cast.x==101 and cast.scale==1.05)
+    press("close")
+    frames.hud_editor.visible=1
+    replaceOwner();msg("GAME_START");tick();cmd({})
+    assert(frames.hud_editor.visible==1 and owner.visible==0 and cast.x==100)
+    frames.hud_editor.visible=0;tick()
+    assert(cast.x==101 and cast.scale==1.05)
+    print("PASS same-character reinitialization, delayed reappearance and native HUD isolation")
+
+    local sys=frames.sysmenu
+    local other={functionString="OTHER_OPEN"}
+    ACUTIL_sysmenuAddons={other=other}
+    acutil.slashCommands={}
+    frames.sysmenu=nil
+    frames.hudtuner=nil
+    width=0
+    msg("GAME_START");msg("GAME_START_3SEC")
+    cmd({})
+    assert(g.openUntil and not g.mode)
+    replaceOwner()
+    width=1920
+    time=time+1;msg("FPS_UPDATE")
+    assertList()
+    press("close")
+    frames.sysmenu=sys
+    dock.children.acutiladdon=nil
+    local previous=count
+    for _=1,12 do tick(.5) end
+    assert(count==previous+1 and ACUTIL_sysmenuAddons.other==other and badge.x==103)
+    assert(acutil.slashCommands["/hudtune"]==cmd and acutil.slashCommands["/tweakui"]==cmd)
+    menu()
+    press("close")
+    acutil.slashCommands["/tweakui"]({});assertList()
+    cmd({"status"})
+    local status=table.concat(messages,"\n")
+    assert(status:find("frame current") and status:find("Addons OK") and status:find("ticks %d+"))
+    press("close")
+    msg("GAME_START_3SEC")
+    ACUTIL_sysmenuAddons={other=other}
+    tick(1.5)
+    menu()
+    press("close")
+    width=0
+    cmd({});msg("ESCAPE_PRESSED");width=1920;tick()
+    assert(not g.mode and owner.visible==0)
+    frames.sysmenu=nil
+    msg("GAME_START")
+    for _=1,15 do tick(.6) end
+    assert(g.tries==0)
+    frames.sysmenu=sys
+    cmd({});assertList()
+    press("close")
+    print("PASS delayed frame, viewport, dock, commands, diagnostics and menu registration")
+
+    cid=nil
+    cast=object("castingbar",100,200,240,30)
+    frames.castingbar=cast
+    msg("GAME_START");tick();assert(cast.x==100)
+    cid="123";tick(.6)
+    assert(cast.x==101 and cast.scale==1.05)
+    cid="456";msg("GAME_START");tick()
+    assert(cast.x==100 and cast.scale==1 and not g.ever.castingbar and not g.rows.castingbar.edit)
+    assert(not next(g.positions))
+    menu()
+    press("pick")
+    msg("BARRACK_GOSELECT");msg("GAME_START_3SEC");tick()
+    assert(owner.visible==0 and not g.started and not next(g.rows) and not g.mode)
+    assert(g.errors==0 and staleCalls==0)
+    print("PASS pending identity, character boundary and late events after logout")
     print("PASS editor session",jp and "Japanese" or "English",client and "AC-Util" or "standalone")
 end
