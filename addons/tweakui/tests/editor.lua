@@ -67,14 +67,14 @@ return function(source,client,jp)
     local time,x,y,pressed,focus,width=1,0,0,false,nil,1920
     local frames,events,errors,messages={},{},{},{}
     MakeDirectory=function(path)
-        assert(path=="../addons" or path=="../addons/hudtuner")
+        assert(path=="../addons" or path=="../addons/tweakui")
         if not vim.uv.fs_stat(path) then assert(vim.uv.fs_mkdir(path,448)) end
         return true
     end
     session={GetMySession=function() return {GetCID=function() return "123" end} end}
-    local owner=object("hudtuner")
+    local owner=object("tweakui")
     local timer=owner:CreateOrGetControl("timer","watch",0,0,1,1)
-    frames.hudtuner=owner
+    frames.tweakui=owner
     local addon={RegisterMsg=function(_,msg,fn) events[msg]=fn end}
     local count=0
     ui={LBUTTONDOWN=1,LBUTTONUP=2,RIGHT=3,CENTER_HORZ=4,CENTER_VERT=5,BOTTOM=6,
@@ -122,7 +122,7 @@ return function(source,client,jp)
         click(owner.children.panel.children[key])
         assert(not errors[1],errors[1])
     end
-    HUDTUNER_ON_INIT(addon,owner)
+    TWEAKUI_ON_INIT(addon,owner)
     local g=get()
     local cmd=assert(acutil.slashCommands["/tweakui"])
     assert(cmd==acutil.slashCommands["/hudtune"])
@@ -147,7 +147,7 @@ return function(source,client,jp)
     icon.margin,badge.margin={left=20,top=1},{left=53,top=3}
     dock.children.hudGroup_character,dock.children.hudNotice_character=icon,badge
     msg("GAME_START_3SEC");msg("GAME_START_3SEC")
-    assert(count==1 and badge.x==103 and ACUTIL_sysmenuAddons.hudtuner.functionString=="HUDTUNER_OPEN")
+    assert(count==1 and badge.x==103 and ACUTIL_sysmenuAddons.tweakui.functionString=="TWEAKUI_OPEN")
     assert(timer.delay==.04 and owner.visible==0 and g.count==0)
     local cast=object("castingbar",140,300,400,65)
     frames.castingbar=cast
@@ -245,7 +245,7 @@ return function(source,client,jp)
             newer.x,newer.y,newer.scale=160,300,.8
             tick()
             if not g.mode then cmd({}) end
-            HUDTUNER_ACTION(nil,nil,"select:future_ui")
+            TWEAKUI_ACTION(nil,nil,"select:future_ui")
             press("right");press("larger");press("save")
             assert(newer.x==161 and math.abs(newer.scale-.84)<.00001)
         end
@@ -279,10 +279,10 @@ return function(source,client,jp)
                 assert(newer.scale==.9 and not g.rows.future_ui.conflict)
             end
         end
-        HUDTUNER_ACTION(nil,nil,"select:future_ui")
+        TWEAKUI_ACTION(nil,nil,"select:future_ui")
         press("right");newer.scale=.95;press("cancel")
         assert(newer.x==160 and newer.scale==.95 and not g.rows.future_ui.conflict)
-        HUDTUNER_ACTION(nil,nil,"select:future_ui")
+        TWEAKUI_ACTION(nil,nil,"select:future_ui")
         press("larger");newer.scale=.99;press("save")
         assert(g.selected.conflict=="scale" and newer.scale==.99)
         press("reset")
@@ -290,7 +290,7 @@ return function(source,client,jp)
         newer.GetScaleX=function() return .85 end
         newer.GetScaleY=function() return .8 end
         tick()
-        HUDTUNER_ACTION(nil,nil,"select:future_ui")
+        TWEAKUI_ACTION(nil,nil,"select:future_ui")
         assert(not g.selected.base)
         press("cancel")
         newer.GetScaleX,newer.GetScaleY=nil,nil
@@ -352,7 +352,7 @@ return function(source,client,jp)
             assert(g.mode=="list")
             focus=frames[id]
             tick()
-            HUDTUNER_ACTION(nil,nil,"select:"..id)
+            TWEAKUI_ACTION(nil,nil,"select:"..id)
             assert(g.selected and g.selected.id==id,id)
             assert(g.panel.children.native.visible==1 and g.panel.children.save.visible==0,id)
         end
@@ -503,25 +503,25 @@ return function(source,client,jp)
         end
         owner.ShowWindow,owner.IsVisible,owner.SetOffset,owner.GetChild=invalid,invalid,invalid,invalid
         timer.Stop,timer.Start=invalid,invalid
-        owner=object("hudtuner")
+        owner=object("tweakui")
         owner.visible=0
         timer=owner:CreateOrGetControl("timer","watch",0,0,1,1)
-        frames.hudtuner=owner
+        frames.tweakui=owner
     end
     local function assertList()
-        assert(g.mode=="list" and frames.hudtuner.visible==1,"List not visible in current frame")
+        assert(g.mode=="list" and frames.tweakui.visible==1,"List not visible in current frame")
         assert(g.panel==owner.children.panel and g.panel.visible==1 and owner.children.shield.visible==0)
         assert(owner.layer==92 and owner.w==526 and timer.running and staleCalls==0)
     end
     local function menu()
-        _G[ACUTIL_sysmenuAddons.hudtuner.functionString]()
+        _G[ACUTIL_sysmenuAddons.tweakui.functionString]()
         assertList()
     end
     focus=nil
     cast=object("castingbar",100,200,240,30)
     frames.castingbar=cast
     msg("GAME_START");tick();cmd({})
-    HUDTUNER_ACTION(nil,nil,"select:castingbar")
+    TWEAKUI_ACTION(nil,nil,"select:castingbar")
     press("right");press("larger");press("save")
     moveHandle(owner,-26,31)
     local savedX,savedY=owner.x,owner.y
@@ -551,7 +551,7 @@ return function(source,client,jp)
     cast=object("castingbar",100,200,240,30)
     cast.visible=0
     frames.castingbar=cast
-    HUDTUNER_ON_INIT(addon,owner);g=get()
+    TWEAKUI_ON_INIT(addon,owner);g=get()
     msg("GAME_START_3SEC");tick()
     assert(g.started and g.ever.castingbar and g.rows.castingbar.edit)
     assert(cast.visible==0 and cast.x==100 and cast.scale==1)
@@ -571,7 +571,7 @@ return function(source,client,jp)
     ACUTIL_sysmenuAddons={other=other}
     acutil.slashCommands={}
     frames.sysmenu=nil
-    frames.hudtuner=nil
+    frames.tweakui=nil
     width=0
     msg("GAME_START");msg("GAME_START_3SEC")
     cmd({})
@@ -632,7 +632,7 @@ return function(source,client,jp)
         cid=id
         replaceOwner()
         get,rows=assert(loadstring(source.."\nreturn function() return g end,rows"))()
-        HUDTUNER_ON_INIT(addon,owner)
+        TWEAKUI_ON_INIT(addon,owner)
         g=get()
         cmd=assert(acutil.slashCommands["/tweakui"])
         msg("GAME_START")
@@ -651,10 +651,10 @@ return function(source,client,jp)
     end
     local function selectRow(id)
         if not g.mode then cmd({}) end
-        HUDTUNER_ACTION(nil,nil,"select:"..id)
+        TWEAKUI_ACTION(nil,nil,"select:"..id)
         assert(g.selected and g.selected.id==id,id)
     end
-    local path="../addons/hudtuner/layout_123.txt"
+    local path="../addons/tweakui/layout_123.txt"
     assert(read(path)=="TUI1 123 0\ncastingbar 0 105 0 101 0 200\nEND\n")
     restart("123")
     assert(cast.x==101 and cast.scale==1.05 and g.rows.castingbar.edit)
@@ -714,7 +714,7 @@ return function(source,client,jp)
     assert(cast.x==width-264 and cast.y==1080-33 and cast.scale==1.1)
     cmd({});press("changed")
     for _,id in ipairs({"minimap","future_ui","castingbar"}) do
-        HUDTUNER_ACTION(nil,nil,"undo:"..id)
+        TWEAKUI_ACTION(nil,nil,"undo:"..id)
     end
     assert(cast.x==100 and cast.y==200 and cast.scale==1)
     print("PASS session-only frame, retired name, native takeover, resolution clamping and reset")
@@ -758,7 +758,7 @@ return function(source,client,jp)
     assert(g.paused and read(path)=="Changed by another process")
     for _,bad in ipairs({"","TUI1 123 0\ncastingbar 0 105\n","TUI1 456 0\nEND\n",
         "TUI1 123 0\ncastingbar 0 500\nEND\n","TUI1 123 0\ncastingbar 1 100\ncastingbar 0 105\nEND\n",
-        "TUI1 123 0\nhudtuner 1 100\nEND\n","TUI1 123 0\ncastingbar 1 100 1 888888 1 0\nEND\n",
+        "TUI1 123 0\ntweakui 1 100\nEND\n","TUI1 123 0\ncastingbar 1 100 1 888888 1 0\nEND\n",
         string.rep("a",32769)}) do
         write(path,bad)
         restart("123")
@@ -781,7 +781,7 @@ return function(source,client,jp)
     press("right");press("save")
     assert(g.saveError and g.saveError:find("Layout limit reached") and not g.selected.edit)
     press("cancel")
-    HUDTUNER_ACTION(nil,nil,"undo:retired_1")
+    TWEAKUI_ACTION(nil,nil,"undo:retired_1")
     selectRow("castingbar")
     press("right");press("save")
     assert(not g.saveError and g.rows.castingbar.edit and cast.x==101)

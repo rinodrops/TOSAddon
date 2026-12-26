@@ -7,7 +7,7 @@ Pick a HUD element in Tree of Savior to move, hide or resize it. If it has alrea
 ## Install and open
 
 1. Exit the game. Check for AC-Util's `acutil.lua` and `json.lua` in the game's `release/lua/` folder. Addon Manager can install both.
-2. Move any older `_hudtuner-*.ipf` files out of `data/`. Put one copy of **`_hudtuner-💧-v0.3.0.ipf`** directly in `data/`. If Discord changed the filename, restore it, including the water drop.
+2. Move any older `_tweakui-*.ipf` files out of `data/`. Put one copy of **`_tweakui-💧-v0.3.0.ipf`** directly in `data/`. If Discord changed the filename, restore it, including the water drop.
 3. Log in and choose **Addons → Tweak UI** from the document icon at the bottom right, or type `/tweakui` in chat. The Japanese client uses Japanese labels. Other clients use English.
 
 This beta is a manual install. Start somewhere safe, out of combat. Avoid having two HUD editors adjust the same element.
@@ -55,8 +55,8 @@ Pick the minimap and choose **Edit in native HUD**. The game editor opens alongs
 | `/tweakui status` | Show version, errors, Addons registration, saved frames, conflicts and storage status in chat. |
 
 - **Conflict** means a frame rejected an edit or another process may have changed it. Use **All changes → Reset** for that frame. Check whether another addon also controls it.
-- **Write failed** means the change did not save. Check write access to `addons/hudtuner/` and the limit of 128 saved frames per character. Pausing still works immediately, but may not carry over to the next login.
-- **Unreadable** means Tweak UI paused without overwriting the file. Exit the game. Back up `addons/hudtuner/`, then move the affected `layout_<CID>.txt` and its `.bak` and `.tmp` files out of the folder if present. To try the previous save, copy the backup back and remove only the final `.bak` from its name. CID identifies the character. If you are unsure which file to move, move the entire folder aside for a clean start on all characters.
+- **Write failed** means the change did not save. Check write access to `addons/tweakui/` and the limit of 128 saved frames per character. Pausing still works immediately, but may not carry over to the next login.
+- **Unreadable** means Tweak UI paused without overwriting the file. Exit the game. Back up `addons/tweakui/`, then move the affected `layout_<CID>.txt` and its `.bak` and `.tmp` files out of the folder if present. To try the previous save, copy the backup back and remove only the final `.bak` from its name. CID identifies the character. If you are unsure which file to move, move the entire folder aside for a clean start on all characters.
 - **To uninstall**, exit the game and move the Tweak UI IPF out of `data/`. Keep the settings folder if you plan to reinstall.
 
 ## Beta notes and feedback

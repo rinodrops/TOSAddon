@@ -61,12 +61,12 @@
   },
   {
     "name": "Tweak UI",
-    "file": "hudtuner",
+    "file": "tweakui",
     "extension": "ipf",
     "fileVersion": "v0.3.0",
-    "releaseTag": "hudtuner-v0.3.0",
+    "releaseTag": "tweakui-v0.3.0",
     "unicode": "💧",
     "description": "右下の Addons から開き、画面や履歴から HUD を選んで表示・位置・倍率を調整。キャラクター別保存と標準 HUD 編集の前後比較に対応。AC-Util が必要です。<br>Open Tweak UI from Addons at the bottom right. Pick a frame on screen or from recent history to hide, move or resize it. Save per character and compare native HUD edits. Requires AC-Util.",
-    "tags": ["hudtuner", "tweakui", "hud", "layout", "rinodrops"]
+    "tags": ["tweakui", "hud", "layout", "rinodrops"]
   }
 ]

@@ -7,17 +7,23 @@ const { build } = require('../../../tools/build.cjs');
 const { open } = require('../../../tools/ipf.cjs');
 const { assertHudLayer } = require('../../../tools/test_hud_layers.cjs');
 
-const { addon, files, prefix } = build('hudtuner');
-const xml = files.get(prefix + 'hudtuner.xml')().toString();
-const lua = files.get(prefix + 'hudtuner.lua')().toString();
+const { addon, files, prefix } = build('tweakui');
+const xml = files.get(prefix + 'tweakui.xml')().toString();
+const lua = files.get(prefix + 'tweakui.lua')().toString();
 const game = process.argv[2];
 assertHudLayer(xml, game);
 assert.match(xml, /<timer name="watch"/);
 assert.match(xml, /hittestframe="true" hittest="true"/);
 assert.equal(addon.name, 'Tweak UI');
+assert.equal(addon.file, 'tweakui');
+assert.equal(addon.releaseTag, 'tweakui-' + addon.fileVersion);
+assert.equal(prefix, 'addon_d.ipf/tweakui/');
+assert.match(xml, /<uiframe name="tweakui"/);
+assert.match(lua, /local ID, VERSION = "tweakui",/);
+assert.match(lua, /function TWEAKUI_ON_INIT\(addon, owner\)/);
 assert.doesNotMatch(lua, /HUD_EDITOR_(?:SAVE|CANCEL|PRESET|VISIBILITY|SIZE|NUDGE)|SETTINGS_FILE_(?:ATOMIC_SAVE|ENSURE)|function HUD_EDITOR_/);
 assert(lua.includes('"' + addon.fileVersion + '"'));
-assert.match(lua, /local directory="\.\.\/addons\/hudtuner"/);
+assert.match(lua, /local directory="\.\.\/addons\/tweakui"/);
 assert.deepEqual(lua.match(/io\.open\([^)]+\)/g), ['io.open(path,"rb")', 'io.open(tmp,"wb")']);
 assert.doesNotMatch(lua, /io\.write|ui\.OpenFrame|ui\.CloseFrame|ui\.GetFrame\s*=/);
 const hints = new Set(lua.match(/local hints = \[\[([^]*?)\]\]/)[1].trim().split(/\s+/));
@@ -81,7 +87,7 @@ try {
 } finally {
   for (const lang of ['ja', 'en']) {
     const base = path.join(temp, lang);
-    const folder = path.join(base, 'addons', 'hudtuner');
+    const folder = path.join(base, 'addons', 'tweakui');
     if (fs.existsSync(folder)) {
       for (const name of fs.readdirSync(folder)) {
         if (/^layout_\d+\.txt(?:\.tmp|\.bak)?$/.test(name)) fs.unlinkSync(path.join(folder, name));

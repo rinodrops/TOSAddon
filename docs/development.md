@@ -216,13 +216,13 @@ New Nexus があれば Indun Panel、Dungeon RP Charger、Quickslot Operate、Se
 ## Tweak UI
 
 ```powershell
-node addons/hudtuner/tests/test.cjs
-node addons/hudtuner/tests/test.cjs "C:\Program Files (x86)\Steam\steamapps\common\Tree of Savior (Japanese Ver.)"
+node addons/tweakui/tests/test.cjs
+node addons/tweakui/tests/test.cjs "C:\Program Files (x86)\Steam\steamapps\common\Tree of Savior (Japanese Ver.)"
 ```
 
-[日本語の操作説明書](../addons/hudtuner/README.md) · [English guide](../addons/hudtuner/README.en.md)
+[日本語の操作説明書](../addons/tweakui/README.md) · [English guide](../addons/tweakui/README.en.md)
 
-保存試験は一時フォルダーに言語ごとの `release/` と `addons/hudtuner/` を作り、配布 IPF のコードから実際に読み書きします。再起動、別キャラクター、適用停止、外部の倍率変更、対象不在での復元、標準 HUD への移管、設定ファイルの破損、書き込みの失敗とバックアップへの切り戻しを確認します。実機テストでは詠唱バーを保存して再ログインし、別キャラクターには反映されないこと、選択だけでスキルが発動しないこと、標準画面での保存とキャンセル、解除後のクリック領域を確認してください。
+保存試験は一時フォルダーに言語ごとの `release/` と `addons/tweakui/` を作り、配布 IPF のコードから実際に読み書きします。再起動、別キャラクター、適用停止、外部の倍率変更、対象不在での復元、標準 HUD への移管、設定ファイルの破損、書き込みの失敗とバックアップへの切り戻しを確認します。実機テストでは詠唱バーを保存して再ログインし、別キャラクターには反映されないこと、選択だけでスキルが発動しないこと、標準画面での保存とキャンセル、解除後のクリック領域を確認してください。
 
 配布 IPF から Lua を読み、選択、重なり、直近300秒の境界、非表示中の編集、再生成、表示条件、復元、公式 HUD 編集中の停止を日本語と英語の模擬画面で確認します。マップ移動時に古いウィンドウを無効化し、ウィンドウとメニューの再生成、遅延、再初期化後の操作、キャラクター別の状態の分離も検査します。第1引数を指定すると、標準 HUD の14項目と XML の対応、詠唱バー、画面通知、AC-Util の登録も確認します。パッチ 418851 の標準 HUD の Lua から選択・表示・保存・キャンセル・戦闘時の処理を読み、描画とファイル入出力を模擬して開始時と終了後の値を検査します。実際の設定は変更しません。
 

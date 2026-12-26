@@ -1,5 +1,5 @@
 -- Tweak UI by rinodrops. Only confirmed changes to stable frames persist.
-local ID, VERSION = "hudtuner", "v0.3.0"
+local ID, VERSION = "tweakui", "v0.3.0"
 local g, frame
 local floor, min, max = math.floor, math.min, math.max
 local function round(x) return floor(x + 0.5) end
@@ -162,7 +162,7 @@ restquickslot buff_separatedlist durnotify fieldloot localareaname targetinfo ta
 minimized_tp_button minimized_winter_event mini_addons_rd_shops mini_addons_rd
 cloverfinder_rd skipswitch vakarineswitch quicktravel tpjoyext_rd]]
 local blocked = names([[
-hudtuner hud_editor chat chatpopup_main apps menu systemmenu
+tweakui hud_editor chat chatpopup_main apps menu systemmenu
 login barrack character_select loading loadingscreen opening quit exit gameexit
 dialog dialogselect dialogselect_etc restart restart_contents death resurrection
 trade trade_request market_buy buywithcoll confirm popup fade screenfade blackscreen
@@ -226,7 +226,7 @@ local function permitted(id)
     local k = id:lower()
     if blocked[k] or k:match("%d%d%d%d%d+$") then return false end
     for _, token in ipairs({"msgbox","messagebox","dialog","balloon","tooltip","loading",
-        "confirm","hudtuner","inputstring","cutscene","cinematic","tutorial","systemmenu"}) do
+        "confirm","tweakui","inputstring","cutscene","cinematic","tutorial","systemmenu"}) do
         if k:find(token, 1, true) then return false end
     end
     return true
@@ -234,7 +234,7 @@ end
 
 -- Only stable, named frames can be matched across launches. Unknown frames remain editable.
 local stable=names(hints.." "..quick)
-local directory="../addons/hudtuner"
+local directory="../addons/tweakui"
 local function character()
     local me=session.GetMySession()
     local id=me and tostring(me:GetCID())
@@ -720,7 +720,7 @@ local function label(id,x,y,w,text,color,size,align)
     return c
 end
 local function bind(c,event,key)
-    c:SetEventScript(event,"HUDTUNER_ACTION")
+    c:SetEventScript(event,"TWEAKUI_ACTION")
     c:SetEventScriptArgString(event,key)
 end
 local function button(id,x,y,w,text,key,active,flat)
@@ -1366,7 +1366,7 @@ local function menuReady()
     local sys=ui.GetFrame("sysmenu")
     local bar=sys and sys:GetChild("hudMenuDock")
     local item=ACUTIL_sysmenuAddons and ACUTIL_sysmenuAddons[ID]
-    return bar and bar:GetChild("acutiladdon") and item and item.functionString=="HUDTUNER_OPEN"
+    return bar and bar:GetChild("acutiladdon") and item and item.functionString=="TWEAKUI_OPEN"
 end
 
 local function registerCommands(acutil)
@@ -1383,7 +1383,7 @@ local function register()
     local sys=ui.GetFrame("sysmenu")
     local bar=sys and sys:GetChild("hudMenuDock")
     if not bar then return false end
-    if not menuReady() then acutil.addSysIcon(ID,"option_icon","Tweak UI","HUDTUNER_OPEN") end
+    if not menuReady() then acutil.addSysIcon(ID,"option_icon","Tweak UI","TWEAKUI_OPEN") end
     if not menuReady() then return false end
     for _,key in ipairs({"character","content","community"}) do
         local b,n=bar:GetChild("hudGroup_"..key),bar:GetChild("hudNotice_"..key)
@@ -1426,7 +1426,7 @@ local function watch()
     if frame.EnableHideProcess then frame:EnableHideProcess(1) end
     if timer.Stop then timer:Stop() end
     timer:EnableHideUpdate(1)
-    timer:SetUpdateScript("HUDTUNER_TICK")
+    timer:SetUpdateScript("TWEAKUI_TICK")
     timer:Start(0.04)
     g.watching=true
     return true
@@ -1571,7 +1571,7 @@ local function guard(fn,...)
 end
 
 local function start()
-    HUDTUNER_LEAVE()
+    TWEAKUI_LEAVE()
     g.barracks,g.started=false,true
     g.nextTick,g.ticks=0,0
     retry()
@@ -1589,43 +1589,43 @@ local function open()
     update()
 end
 
-function HUDTUNER_ACTION(_,_,key)
+function TWEAKUI_ACTION(_,_,key)
     if frame and frame==ui.GetFrame(ID) then guard(action,key) end
 end
-function HUDTUNER_OPEN()
+function TWEAKUI_OPEN()
     guard(open)
 end
-function HUDTUNER_ESCAPE()
+function TWEAKUI_ESCAPE()
     g.openUntil=nil
     if g.mode and g.mode~="native" and frame==ui.GetFrame(ID) then guard(show,nil) end
 end
-function HUDTUNER_TICK()
+function TWEAKUI_TICK()
     guard(update)
     return 1
 end
-function HUDTUNER_REGISTER()
+function TWEAKUI_REGISTER()
     if g.barracks then return end
     if not g.started then return guard(start) end
     retry()
     g.nextTick=0
     guard(update)
 end
-function HUDTUNER_LEAVE()
+function TWEAKUI_LEAVE()
     g.started,g.ready,g.native,g.tries,g.openUntil=false,false,false,0,nil
     g.w,g.h,g.iw,g.ih,g.ratio=nil,nil,nil,nil,nil
     detach()
 end
-function HUDTUNER_START()
+function TWEAKUI_START()
     guard(start)
 end
-function HUDTUNER_LOGOUT()
+function TWEAKUI_LOGOUT()
     g.barracks=true
-    HUDTUNER_LEAVE()
+    TWEAKUI_LEAVE()
     clearSession()
     local owner=try(ui.GetFrame,ID)
     if owner then pcall(function() owner:ShowWindow(0) end) end
 end
-function HUDTUNER_CAST()
+function TWEAKUI_CAST()
     if g.started and g.ready and g.w and not g.native then check("castingbar",now()); g.nextScan=0 end
 end
 
@@ -1648,12 +1648,12 @@ local function status()
     say(string.format("Saved %d | session only %d | conflicts %d | storage %s",saved,temporary,conflicts,
         g.loadError and "unreadable" or g.saveError and "write failed" or g.path and "ready" or "waiting"))
     if g.loadError then
-        say("Exit the game and back up addons/hudtuner. Move the affected layout files out before restarting.")
+        say("Exit the game and back up addons/tweakui. Move the affected layout files out before restarting.")
     elseif g.saveError then
         if g.saveError:find("Layout limit reached",1,true) then
             say("Limit of 128 saved frames reached. Reset an unused frame first.")
         else
-            say("Check write access to addons/hudtuner. If the file changed, back it up and restart.")
+            say("Check write access to addons/tweakui. If the file changed, back it up and restart.")
         end
     end
     if g.lastError then say(g.lastError) end
@@ -1669,12 +1669,12 @@ command=function(args)
         guard(pause,key=="off")
         say(g.paused and "Overrides paused." or "Overrides active.")
     elseif key=="status" then status()
-    else HUDTUNER_OPEN() end
+    else TWEAKUI_OPEN() end
 end
 
-function HUDTUNER_ON_INIT(addon, owner)
+function TWEAKUI_ON_INIT(addon, owner)
     if g then
-        HUDTUNER_LEAVE()
+        TWEAKUI_LEAVE()
     else
         g={positions={},rows={},ever={},count=0,errors=0,quick={},pool={},known={},cursor=0,index=-1,
            filter=recent(),page=1,fast=names(quick),jp=option.GetCurrentCountry()=="Japanese",
@@ -1692,13 +1692,13 @@ function HUDTUNER_ON_INIT(addon, owner)
     local ok,lib=pcall(require,"acutil")
     if not ok or type(lib)~="table" then say("Install AC-Util to use Tweak UI."); return end
     registerCommands(lib)
-    addon:RegisterMsg("GAME_START","HUDTUNER_START")
-    addon:RegisterMsg("GAME_START_3SEC","HUDTUNER_REGISTER")
-    addon:RegisterMsg("BARRACK_GOSELECT","HUDTUNER_LOGOUT")
-    addon:RegisterMsg("ESCAPE_PRESSED","HUDTUNER_ESCAPE")
-    addon:RegisterMsg("FPS_UPDATE","HUDTUNER_TICK")
+    addon:RegisterMsg("GAME_START","TWEAKUI_START")
+    addon:RegisterMsg("GAME_START_3SEC","TWEAKUI_REGISTER")
+    addon:RegisterMsg("BARRACK_GOSELECT","TWEAKUI_LOGOUT")
+    addon:RegisterMsg("ESCAPE_PRESSED","TWEAKUI_ESCAPE")
+    addon:RegisterMsg("FPS_UPDATE","TWEAKUI_TICK")
     for _,event in ipairs({"CAST_BEGIN","CAST_END","DYNAMIC_CAST_BEGIN","DYNAMIC_CAST_END"}) do
-        addon:RegisterMsg(event,"HUDTUNER_CAST")
+        addon:RegisterMsg(event,"TWEAKUI_CAST")
     end
     try(watch)
 end
