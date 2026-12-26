@@ -21,6 +21,8 @@
         <checkbox name="sw_100_10" rect="0 0 74 23" imagesize="38 22" resizebytext="false" skin="skillability_trait_switch" visible="false" clicksound="button_click" oversound="button_over"/>
         <checkbox name="sw_100_11" rect="0 0 74 23" imagesize="38 22" resizebytext="false" skin="skillability_trait_switch" visible="false" clicksound="button_click" oversound="button_over"/>
         <checkbox name="sw_100_12" rect="0 0 74 23" imagesize="38 22" resizebytext="false" skin="skillability_trait_switch" visible="false" clicksound="button_click" oversound="button_over"/>
+        <checkbox name="sw_100_13" rect="0 0 74 23" imagesize="38 22" resizebytext="false" skin="skillability_trait_switch" visible="false" clicksound="button_click" oversound="button_over"/>
+        <checkbox name="sw_100_14" rect="0 0 74 23" imagesize="38 22" resizebytext="false" skin="skillability_trait_switch" visible="false" clicksound="button_click" oversound="button_over"/>
         <checkbox name="sw_115_1" rect="0 0 85 26" imagesize="44 25" resizebytext="false" skin="skillability_trait_switch" visible="false" clicksound="button_click" oversound="button_over"/>
         <checkbox name="sw_115_2" rect="0 0 85 26" imagesize="44 25" resizebytext="false" skin="skillability_trait_switch" visible="false" clicksound="button_click" oversound="button_over"/>
         <checkbox name="sw_115_3" rect="0 0 85 26" imagesize="44 25" resizebytext="false" skin="skillability_trait_switch" visible="false" clicksound="button_click" oversound="button_over"/>
@@ -33,6 +35,8 @@
         <checkbox name="sw_115_10" rect="0 0 85 26" imagesize="44 25" resizebytext="false" skin="skillability_trait_switch" visible="false" clicksound="button_click" oversound="button_over"/>
         <checkbox name="sw_115_11" rect="0 0 85 26" imagesize="44 25" resizebytext="false" skin="skillability_trait_switch" visible="false" clicksound="button_click" oversound="button_over"/>
         <checkbox name="sw_115_12" rect="0 0 85 26" imagesize="44 25" resizebytext="false" skin="skillability_trait_switch" visible="false" clicksound="button_click" oversound="button_over"/>
+        <checkbox name="sw_115_13" rect="0 0 85 26" imagesize="44 25" resizebytext="false" skin="skillability_trait_switch" visible="false" clicksound="button_click" oversound="button_over"/>
+        <checkbox name="sw_115_14" rect="0 0 85 26" imagesize="44 25" resizebytext="false" skin="skillability_trait_switch" visible="false" clicksound="button_click" oversound="button_over"/>
         <checkbox name="sw_130_1" rect="0 0 96 30" imagesize="49 29" resizebytext="false" skin="skillability_trait_switch" visible="false" clicksound="button_click" oversound="button_over"/>
         <checkbox name="sw_130_2" rect="0 0 96 30" imagesize="49 29" resizebytext="false" skin="skillability_trait_switch" visible="false" clicksound="button_click" oversound="button_over"/>
         <checkbox name="sw_130_3" rect="0 0 96 30" imagesize="49 29" resizebytext="false" skin="skillability_trait_switch" visible="false" clicksound="button_click" oversound="button_over"/>
@@ -45,5 +49,7 @@
         <checkbox name="sw_130_10" rect="0 0 96 30" imagesize="49 29" resizebytext="false" skin="skillability_trait_switch" visible="false" clicksound="button_click" oversound="button_over"/>
         <checkbox name="sw_130_11" rect="0 0 96 30" imagesize="49 29" resizebytext="false" skin="skillability_trait_switch" visible="false" clicksound="button_click" oversound="button_over"/>
         <checkbox name="sw_130_12" rect="0 0 96 30" imagesize="49 29" resizebytext="false" skin="skillability_trait_switch" visible="false" clicksound="button_click" oversound="button_over"/>
+        <checkbox name="sw_130_13" rect="0 0 96 30" imagesize="49 29" resizebytext="false" skin="skillability_trait_switch" visible="false" clicksound="button_click" oversound="button_over"/>
+        <checkbox name="sw_130_14" rect="0 0 96 30" imagesize="49 29" resizebytext="false" skin="skillability_trait_switch" visible="false" clicksound="button_click" oversound="button_over"/>
     </controls>
 </uiframe>

@@ -2,7 +2,8 @@
 -- Based on Clover Finder v2.0.1 by Toukibi. See LICENSE and README.md.
 -- Modified by rinodrops on 2026-12-16: new scan, marker lifecycle and settings migration.
 -- Modified by rinodrops on 2026-12-26: ObjectFinder RD trial, two maps and an Addons panel.
-local NAME, VERSION = "ObjectFinder RD", "v1.9.0"
+-- Modified by rinodrops on 2026-12-26: optional general map markers and scan timing diagnostics.
+local NAME, VERSION = "ObjectFinder RD", "v1.9.1"
 local ID = "cloverfinder_rd"
 local SETTINGS, LEGACY = "../addons/cloverfinder_rd/setting.json", "../addons/cloverfinder/setting.json"
 local INTERVAL, RADIUS, MAP_RADIUS = 0.25, 200, 700
@@ -24,6 +25,26 @@ local buffs = {
   [5087] = types.elite, [5105] = types.challenge
 }
 
+-- General categories are opt-in and never generate sound, overhead marks or chat.
+local categories = {"monster", "boss", "npc", "crystal", "chest", "item", "player"}
+local styles = {
+  monster = {color="FFFF6361", size=7, label={"Monsters", "通常モンスター", "일반 몬스터"}},
+  boss = {color="FFFF9A54", size=17, icon="icon_fieldboss", label={"Bosses", "ボス", "보스"}},
+  npc = {color="FFFFDF78", size=8, label={"NPCs", "NPC", "NPC"}},
+  crystal = {color="FFD592FF", size=9, label={"Root crystals", "ルーツクリスタル", "나무뿌리 수정"}},
+  chest = {color="FF68F7C5", size=15, icon="icon_item_jewelrybox", label={"Chests", "宝箱", "보물 상자"}},
+  item = {color="FFF2F5F7", size=6, label={"Drops", "ドロップ品", "드롭 아이템"}},
+  player = {color="FF58C6FF", size=7, label={"Other players", "他プレイヤー", "다른 플레이어"}}
+}
+local general = {}
+
+local function general_enabled()
+  for _, key in ipairs(categories) do
+    if settings["map_" .. key] then return true end
+  end
+  return false
+end
+
 local function say(message)
   CHAT_SYSTEM("[" .. NAME .. "] " .. message)
 end
@@ -37,6 +58,9 @@ local function defaults()
   }
   for _, key in ipairs(order) do
     result["alert_" .. key], result["map_" .. key] = true, true
+  end
+  for _, key in ipairs(categories) do
+    result["map_" .. key], result["blink_" .. key] = false, false
   end
   return result
 end
@@ -240,7 +264,7 @@ local function map_view(name)
           width = frame:GetWidth(), height = frame:GetHeight(), size = name == "map" and 24 or 18}
 end
 
-local function project(view, handle)
+local function project(view, handle, size)
   local p
   if view.frame:GetName() == "map" then
     local pos, prop = world.GetActorPos(handle), session.GetCurrentMapProp()
@@ -249,36 +273,61 @@ local function project(view, handle)
     p = info.GetPositionInMap(handle, view.w, view.h)
   end
   if not p or p.x < 0 or p.y < 0 or p.x >= view.w or p.y >= view.h then return end
-  local half = view.size / 2
+  local half = size / 2
   local x = math.floor(view.x + p.x - half + 0.5)
   local y = math.floor(view.y + p.y - half + 0.5)
-  if x >= 0 and y >= 0 and x + view.size <= view.width and y + view.size <= view.height then
+  if x >= 0 and y >= 0 and x + size <= view.width and y + size <= view.height then
     return x, y
   end
 end
 
 local function draw_pin(view, pins, handle, entry)
-  local x, y = project(view, handle)
+  local frame, kind = view.frame, entry.kind
+  local key = entry.category
+  local size = view.size
+  if key then size = kind.size + (view.size == 24 and 2 or 0) end
+  local x, y = project(view, handle, size)
   if not x then return end
-  local frame, size, kind = view.frame, view.size, entry.kind
   local prefix = "ofrd_pin_" .. (entry.demo and "test" or handle) .. "_"
   local pin = pins[prefix]
-  if not pin or pin.kind ~= kind or not frame:GetChild(prefix .. "icon")
-      or not frame:GetChild(prefix .. "fill") or not frame:GetChild(prefix .. "edge") then
+  local icon = key and kind.icon or kind[2]
+  local pulse = key and settings["blink_" .. key] and view.dim
+  local color = pulse and "FF464F5A" or kind.color or kind[7]
+  if not pin or pin.kind ~= kind or not frame:GetChild(prefix .. "edge")
+      or not frame:GetChild(prefix .. "fill") or (icon and not frame:GetChild(prefix .. "icon")) then
+    if pin then drop_pin(frame, prefix) end
     pin = {kind = kind}
     pins[prefix] = pin
     picture(frame, prefix .. "edge", "fullwhite", x, y, size, size, "FF14181E")
-    picture(frame, prefix .. "fill", "fullwhite", x+1, y+1, size-2, size-2, kind[7])
-    picture(frame, prefix .. "icon", kind[2], x+3, y+3, size-6, size-6)
-  elseif x ~= pin.x or y ~= pin.y then
-    frame:GetChild(prefix .. "edge"):SetOffset(x, y)
-    frame:GetChild(prefix .. "fill"):SetOffset(x+1, y+1)
-    frame:GetChild(prefix .. "icon"):SetOffset(x+3, y+3)
+    picture(frame, prefix .. "fill", "fullwhite", x+1, y+1, size-2, size-2, color)
+    if icon then picture(frame, prefix .. "icon", icon, x+3, y+3, size-6, size-6) end
+  else
+    if x ~= pin.x or y ~= pin.y then
+      frame:GetChild(prefix .. "edge"):SetOffset(x, y)
+      frame:GetChild(prefix .. "fill"):SetOffset(x+1, y+1)
+      if icon then frame:GetChild(prefix .. "icon"):SetOffset(x+3, y+3) end
+    end
+    if color ~= pin.color then frame:GetChild(prefix .. "fill"):SetColorTone(color) end
   end
-  pin.x, pin.y, pin.seen = x, y, true
+  pin.x, pin.y, pin.seen, pin.color = x, y, true, color
   if view.mx and math.abs(view.mx - x - size/2) <= size/2 and math.abs(view.my - y - size/2) <= size/2 then
     view.hover = entry
   end
+end
+
+local function hint_text(entry)
+  local key = entry.category
+  local kind = key and entry.kind.label[lang()-3] or entry.kind[lang()]
+  local name = entry.title
+  if entry.demo then name = "TEST"
+  elseif not key then
+    local monster = GetClassByType("Monster", entry.class_id)
+    name = monster and monster.Name
+  end
+  if name and dictionary and dictionary.ReplaceDicIDInCompStr then
+    name = dictionary.ReplaceDicIDInCompStr(name)
+  end
+  return "{ol}{b}{s15}{#FFE198}" .. kind .. "  {#FFFFFF}" .. (name or "")
 end
 
 local function cursor(view)
@@ -291,6 +340,14 @@ local function render(name, view)
   local frame, pins = view.frame, drawn[name]
   for _, pin in pairs(pins) do pin.seen = false end
   if ui.GetCursorPosX then pcall(cursor, view) end
+  view.dim = math.floor(imcTime.GetAppTime() * 2) % 2 == 1
+  for handle, entry in pairs(general) do
+    local enemy = tracked[handle]
+    if settings["map_" .. entry.category] and not (enemy and enemy.kind) then
+      local ok, err = pcall(draw_pin, view, pins, handle, entry)
+      if not ok then report_error(err) end
+    end
+  end
   for handle, entry in pairs(tracked) do
     if entry.kind and settings["map_" .. order[entry.kind[1]]] then
       local ok, err = pcall(draw_pin, view, pins, handle, entry)
@@ -311,7 +368,6 @@ local function render(name, view)
   end
   local hint = frame:GetChild("ofrd_hint")
   if view.hover then
-    local monster = not view.hover.demo and GetClassByType("Monster", view.hover.class_id)
     local w = math.min(290, view.width)
     local x = math.max(0, math.min(view.width-w, math.floor(view.mx)-15))
     local y = math.floor(view.my) + (view.my < 40 and 16 or -34)
@@ -319,15 +375,15 @@ local function render(name, view)
     hint:EnableHitTest(0)
     hint:EnableResizeByText(0)
     hint:SetTextMaxWidth(w)
-    hint:SetText("{ol}{b}{s15}{#FFE198}" .. view.hover.kind[lang()] .. "  {#FFFFFF}" ..
-      (view.hover.demo and "TEST" or (monster and monster.Name or "")))
+    hint:SetText(hint_text(view.hover))
   elseif hint then hint:ShowWindow(0) end
   return count
 end
 
 local function clear_tracking()
   for _, entry in pairs(tracked) do remove_marker(entry) end
-  tracked, next_wide = {}, 0
+  tracked, general, next_wide = {}, {}, 0
+  stats.source, stats.skipped = "off", 0
   for name in pairs(destinations) do
     clear_map(name)
     stats[name] = 0
@@ -336,17 +392,18 @@ local function clear_tracking()
 end
 
 function CLOVERFINDER_RD_RESET()
-  stats = {scans = 0, wide = 0, hits = 0, errors = 0, ms = 0, peak = 0, wide_errors = 0}
+  stats = {scans = 0, wide = 0, hits = 0, errors = 0, ms = 0, peak = 0, wide_errors = 0,
+           ticks = 0, fallback = 0}
   clear_tracking()
   remove_marker(preview)
   preview, next_scan, zone, paused, quiet = nil, 0, nil, nil, false
 end
 
 -- Keep wide membership separate from a nearby visit. Only nearby visits may send alerts.
-local function inspect(object, now, near)
-  local handle = GetHandle(object)
+local function inspect(object, now, near, handle, actor)
+  handle = handle or GetHandle(object)
   if not handle or handle == 0 then return end
-  local actor = world.GetActor(handle)
+  actor = actor or world.GetActor(handle)
   if not actor then return end
   if actor.IsDead and actor:IsDead() == 1 then
     remove_marker(tracked[handle])
@@ -378,12 +435,137 @@ local function inspect(object, now, near)
   end
 end
 
+local function property(obj, key)
+  if not obj then return nil end
+  if TryGetProp then return TryGetProp(obj, key) end
+  return obj[key]
+end
+
+local function yes(value)
+  return value == 1 or value == true or value == "YES"
+end
+
+local function visible_player(handle, actor, target)
+  if not actor or not target or not (target.IsDummyPC == 0 or target.IsDummyPC == false) then return end
+  if yes(target.isHidden) or yes(target.isCloaking) or yes(target.isInvisible) then return end
+  if actor.IsMyPC and yes(actor:IsMyPC()) then return end
+  if actor.IsVisible and not yes(actor:IsVisible()) then return end
+  local count = info.GetBuffCount(handle)
+  if type(count) ~= "number" or count < 0 then return end
+  for i = 0, count - 1 do
+    local buff = info.GetBuffIndexed(handle, i)
+    local cls = buff and buff.buffID and GetClassByType("Buff", buff.buffID)
+    local keyword = property(cls, "Keyword")
+    if not keyword then return end
+    local tags = string.lower(keyword .. " " .. (property(cls, "ClassName") or ""))
+    if tags:find("cloak") or tags:find("stealth") or tags:find("invisib") or tags:find("hiding") then return end
+  end
+  local name = info.GetPCName and info.GetPCName(handle) or target.name
+  if name and name ~= "" and name ~= "None" then return "player", name end
+end
+
+-- The client exposes live properties on the IES object and rank on the monster class.
+local function classify(obj, handle, actor)
+  -- Ground items may have an IES record but no character actor or PC flag.
+  local class = property(obj, "ClassName") or ""
+  if settings.map_item and class ~= "PC" then
+    local item_type = property(obj, "ItemType")
+    if (item_type and item_type ~= "None" and item_type ~= "")
+        or (property(obj, "GroupName") and GetClass and GetClass("Item", class)) then
+      return "item", property(obj, "Name")
+    end
+  end
+  if not actor then return end
+  local is_pc = info.IsPC(handle)
+  if yes(is_pc) then
+    if settings.map_player then return visible_player(handle, actor, info.GetTargetInfo(handle)) end
+    return
+  end
+  if is_pc ~= 0 and is_pc ~= false then return end
+  if class == "PC" then return end
+  local model = string.lower(class)
+  local faction = property(obj, "Faction")
+  if faction == "Pet" or faction == "Companion" or faction == "Summon" then return end
+  local title = property(obj, "Name")
+  if model:find("summon",1,true) or model:find("^pet_") then return end
+  local target = info.GetTargetInfo and info.GetTargetInfo(handle)
+  if target and (yes(target.isSummoned) or yes(target.IsDummyPC) or yes(target.isPet)) then return end
+  local owner = info.GetOwner and tonumber(info.GetOwner(handle))
+  if owner and owner > 0 and owner < 4294967295 and owner ~= handle then return end
+  if model:find("rootcrystal",1,true) or faction == "RootCrystal" then return "crystal", title end
+  if model:find("treasure",1,true) or model:find("treas_box",1,true) then return "chest", title end
+  if faction == "NPC" or faction == "Neutral" then return "npc", title end
+  if faction ~= "Monster" then return end
+  local cls = GetClassByType("Monster", actor:GetType())
+  local rank = property(obj, "MonRank") or property(cls, "MonRank")
+  local boss = rank == "Boss" or (target and yes(target.isBoss))
+  return boss and "boss" or "monster", title or property(cls, "Name")
+end
+
+local function enumerate_object(raw, base, me, now, matches)
+  local obj = raw
+  if base then obj = GetBaseObjectIES(raw) end
+  if not obj then return false end
+  local handle
+  if base and raw.GetHandleVal then handle = raw:GetHandleVal() end
+  if not handle or handle == 0 then handle = GetHandle(obj) end
+  if not handle or handle <= 0 then return false end
+  if handle == me then return end
+  local actor = world.GetActor(handle)
+  if actor and actor.IsDead and yes(actor:IsDead()) then return end
+  local key, title = classify(obj, handle, actor)
+  if not key then return end
+  if key == "monster" or key == "boss" then
+    -- This also suppresses a general point when that special type was explicitly hidden.
+    inspect(obj, now, false, handle, actor)
+  end
+  if settings["map_" .. key] then
+    matches[handle] = {category=key, title=title, kind=styles[key]}
+  end
+end
+
+local function base_objects()
+  local actor = GetMyActor()
+  if actor then return SelectBaseObject(actor, MAP_RADIUS, "ALL") end
+end
+
+local function classify_list(list, count, base, now)
+  assert(type(count) == "number" and (count == 0 or list), "Invalid object list")
+  local me, matches, skipped = session.GetMyHandle(), {}, 0
+  for i = 1, count do
+    if list[i] then
+      local ok, result = pcall(enumerate_object, list[i], base, me, now, matches)
+      if not ok or result == false then skipped = skipped + 1 end
+      if not ok then stats.lastObjectError = tostring(result) end
+    else skipped = skipped + 1 end
+  end
+  stats.source = base and "base" or "all"
+  stats.wide_count, stats.skipped, general = count, skipped, matches
+  return skipped < count
+end
+
+local function collect_general(pc, now)
+  stats.wide = stats.wide + 1
+  stats.lastObjectError = nil
+  -- Use one shared result for both maps. Fall back when the item selector is unavailable.
+  if settings.map_item and SelectBaseObject and GetBaseObjectIES and GetMyActor then
+    local ok, list, count = pcall(base_objects)
+    if ok and list and type(count) == "number" and count > 0 and classify_list(list, count, true, now) then
+      return
+    end
+  end
+  local list, count = SelectObject(pc, MAP_RADIUS, "ALL")
+  classify_list(list, count, false, now)
+end
+
 local function collect(pc, now, near)
   local list, count = SelectObject(pc, near and RADIUS or MAP_RADIUS, "ENEMY")
   assert(type(count) == "number" and (count == 0 or list), "Invalid enemy list")
   if near then
+    stats.first, stats.last = stats.first or now, now
     stats.scans, stats.nearby = stats.scans + 1, count
   else
+    stats.source, stats.skipped = "enemies", 0
     stats.wide, stats.wide_count = stats.wide + 1, count
   end
   for i = 1, count do
@@ -421,6 +603,7 @@ local function allowed()
 end
 
 local function get_views()
+  if general_enabled() or (preview and preview.demo) then return map_view("minimap"), map_view("map") end
   for _, key in ipairs(order) do
     if settings["map_" .. key] then return map_view("minimap"), map_view("map") end
   end
@@ -435,7 +618,7 @@ local function update_views(mini, area)
   end
 end
 
-local function scan(now)
+local function scan(now, scheduled)
   local current = session.GetMapName()
   if zone and current ~= zone then CLOVERFINDER_RD_RESET() end
   zone = current
@@ -455,14 +638,18 @@ local function scan(now)
   if not ready then report_error(mini) mini, area = nil, nil end
   local wide = mini or area
   if not wide then
-    next_wide, stats.wide_count = 0, 0
-  elseif now >= next_wide then
-    next_wide = now + 0.5
-    local success, err = pcall(collect, pc, now, false)
-    if not success then
+    general, next_wide, stats.wide_count, stats.source, stats.skipped = {}, 0, 0, "off", 0
+  elseif scheduled + 0.001 >= next_wide then
+    next_wide = scheduled + 0.5
+    local extras = general_enabled()
+    if not extras then general = {} end
+    local success, err = pcall(extras and collect_general or collect, pc, now, false)
+    if success then
+      stats.firstWide, stats.lastWide = stats.firstWide or now, now
+    else
       stats.wide_errors = stats.wide_errors + 1
       report_error(err)
-      wide, stats.wide_count = nil, 0
+      wide, general, stats.wide_count, stats.source = nil, {}, 0, "failed"
     end
   end
   for handle, entry in pairs(tracked) do
@@ -487,19 +674,30 @@ local function scan_clock()
   return imcTime.GetAppTime()
 end
 
-function CLOVERFINDER_RD_UPDATE()
+-- Keep a stable deadline when timer callbacks jitter. Do not catch up after a long frame.
+local function deadline(now, due, interval)
+  if due == 0 or now - due >= interval * 0.8 then return now + interval end
+  return due + interval
+end
+
+local function update(timer)
   if not settings or (not settings.Enabled and not preview) then return 1 end
   local now = imcTime.GetAppTime()
-  if now >= next_scan then
-    local start = scan_clock()
-    local ok, err = pcall(scan, now)
-    next_scan = now + INTERVAL
-    if not ok then report_error(err) end
-    stats.ms = (scan_clock() - start) * 1000
-    stats.peak = math.max(stats.peak, stats.ms)
-  end
+  if timer then stats.ticks = stats.ticks + 1 end
+  if now + 0.001 < next_scan then return 1 end
+  local start = scan_clock()
+  local next_time = deadline(now, next_scan, INTERVAL)
+  local ok, err = pcall(scan, now, next_time - INTERVAL)
+  next_scan = next_time
+  if not ok then report_error(err) end
+  if not timer then stats.fallback = stats.fallback + 1 end
+  stats.ms = (scan_clock() - start) * 1000
+  stats.peak = math.max(stats.peak, stats.ms)
   return 1
 end
+
+function CLOVERFINDER_RD_UPDATE() return update(true) end
+function CLOVERFINDER_RD_FPS() return update(false) end
 
 -- Only repair the observed one-slot AC-Util shift. The game owns visibility.
 local callback = "CLOVERFINDER_RD_OPEN"
@@ -557,6 +755,11 @@ function CLOVERFINDER_RD_START()
   CLOVERFINDER_RD_REGISTER()
 end
 
+local function frequency(count, first, last)
+  if count < 2 or not first or last <= first then return "-" end
+  return string.format("%.1f", (count - 1) / (last - first))
+end
+
 local function status(details)
   say(string.format("%s | party %s | %s | scans %d | nearby %d | detections %d | errors %d",
     settings.Enabled and "ON" or "OFF", settings.UsePartyChat and "ON" or "OFF",
@@ -566,8 +769,24 @@ local function status(details)
     say(string.format("%s | Addons %s | badges (character / content / community) %s", VERSION,
       (registered() and bar and bar:GetChild("acutiladdon")) and "OK" or "unavailable",
       check_badges(bar, false)))
-    say(string.format("Wide scans %d | enemies %d | failures %d | pins mini %d / area %d | %.2f ms (peak %.2f)",
+    say(string.format("Wide scans %d | objects %d | failures %d | pins mini %d / area %d | %.2f ms (peak %.2f)",
       stats.wide, stats.wide_count, stats.wide_errors, stats.minimap, stats.map, stats.ms, stats.peak))
+    say(string.format("Timer ticks %d | FPS scans %d | near %s Hz | wide %s Hz", stats.ticks, stats.fallback,
+      frequency(stats.scans, stats.first, stats.last), frequency(stats.wide, stats.firstWide, stats.lastWide)))
+    if general_enabled() then
+      local counts, parts = {}, {}
+      for handle, entry in pairs(general) do
+        if not (tracked[handle] and tracked[handle].kind) then
+          counts[entry.category] = (counts[entry.category] or 0) + 1
+        end
+      end
+      for _, key in ipairs(categories) do
+        if settings["map_" .. key] then parts[#parts+1] = key .. " " .. (counts[key] or 0) end
+      end
+      say(string.format("Source %s | skipped %d | %s", stats.source, stats.skipped, table.concat(parts, " / ")))
+      if settings.map_item and stats.source == "all" then say("Base objects unavailable. Drops may be missing.") end
+      if stats.lastObjectError then say(stats.lastObjectError) end
+    end
     if paused then say("Detection paused: " .. paused) end
   end
   if stats.lastError then say(stats.lastError) end
@@ -584,6 +803,9 @@ local function test_marker(with_maps)
 end
 
 local words = {
+  targets = {"Objects", "検出対象", "탐지 대상"},
+  blink = {"Blink", "点滅", "깜박임"},
+  target_note = {"Map only. No sound or party chat.", "地図にだけ表示し、通知はしません", "지도에만 표시합니다. 알림 없음"},
   special = {"Special monsters", "特殊モンスター", "특수 몬스터"},
   output = {"Display & alerts", "表示・通知", "표시 및 알림"},
   common = {"General settings", "共通設定", "공통 설정"},
@@ -666,6 +888,20 @@ local function special_page(f)
   end
 end
 
+local function targets_page(f)
+  label(f, "type", 16, 72, 137, 24, font(13, muted) .. tr("type"))
+  label(f, "pins", 150, 72, 121, 24, font(13, muted) .. tr("pins"), "center")
+  label(f, "blink", 268, 72, 124, 24, font(13, muted) .. tr("blink"), "center")
+  for i, key in ipairs(categories) do
+    local style, y = styles[key], 97 + (i-1)*26
+    picture(f, "swatch_" .. key, "fullwhite", px(17), px(y+3), px(18), px(18), style.color)
+    if style.icon then picture(f, "icon_" .. key, style.icon, px(18), px(y+4), px(16), px(16)) end
+    label(f, "kind_" .. key, 41, y, 126, 24, font(13) .. style.label[lang()-3])
+    toggle(f, i, "map_" .. key, 174, y)
+    toggle(f, i+7, "blink_" .. key, 293, y)
+  end
+end
+
 local function output_page(f)
   for i, key in ipairs({"Minimap","AreaMap","Overhead","Sound","UsePartyChat"}) do
     local y = 82 + (i-1)*31
@@ -714,18 +950,22 @@ local function draw(f, center)
   rule(f, "nav", 12, 69, 376)
   if common then common_page(f)
   else
-    for i, tab in ipairs({"special","output"}) do
-      local left = 12 + (i-1)*188
-      action(f, "tab_" .. tab, tab, left, 41, 188, "")
-      label(f, "caption_" .. tab, left, 41, 188, 25, font(14, page == tab and gold or muted) .. tr(tab), "center")
-      if page == tab then rule(f, "underline", left+8, 68, 172, true) end
+    local left = 12
+    for i, tab in ipairs({"special","targets","output"}) do
+      local width = ({144, 102, 130})[i]
+      action(f, "tab_" .. tab, tab, left, 41, width, "")
+      label(f, "caption_" .. tab, left, 41, width, 25, font(13, page == tab and gold or muted) .. tr(tab), "center")
+      if page == tab then rule(f, "underline", left+8, 68, width-16, true) end
+      left = left + width
     end
-    if page == "special" then special_page(f) else output_page(f) end
+    if page == "special" then special_page(f)
+    elseif page == "targets" then targets_page(f)
+    else output_page(f) end
   end
   rule(f, "foot", 12, 281, 376)
   local note = read_only and "error" or not settings.Enabled and "stopped"
-      or (not settings.AreaMap and not settings.Minimap) and "both_off" or "note"
-  label(f, "note", 16, 284, 275, 25, font(12, note == "note" and muted or "FFCE87") .. tr(note))
+      or (not settings.AreaMap and not settings.Minimap) and "both_off" or page == "targets" and "target_note" or "note"
+  label(f, "note", 16, 284, 275, 25, font(12, (note == "note" or note == "target_note") and muted or "FFCE87") .. tr(note))
   label(f, "slash", 293, 284, 90, 25, font(12, gold) .. "/finder", "right")
 end
 
@@ -754,6 +994,7 @@ local function change(key, value)
       CLOVERFINDER_RD_RESET()
       quiet = settings.Enabled
     else
+      if key:match("^map_") then next_wide = 0 end
       for _, entry in pairs(tracked) do
         if entry.kind and (not settings.Overhead or not settings["alert_" .. order[entry.kind[1]]]) then
           remove_marker(entry)
@@ -774,7 +1015,7 @@ function CLOVERFINDER_RD_ACTION(parent, ctrl, key)
   if key == "close" then return f:ShowWindow(0) end
   if key == "test" then return test_marker(true) end
   if key == "center" then return draw(f, true) end
-  if key == "special" or key == "output" then page = key
+  if key == "special" or key == "output" or key == "targets" then page = key
   elseif key == "gear" then
     if page == "common" then page = previous_page
     else previous_page, page = page, "common" end
@@ -818,11 +1059,12 @@ function CLOVERFINDER_RD_ON_INIT(addon, frame)
   acutil.slashCommand("/finder", function(args) command(args, true) end)
   addon:RegisterMsg("GAME_START", "CLOVERFINDER_RD_START")
   addon:RegisterMsg("GAME_START_3SEC", "CLOVERFINDER_RD_REGISTER")
-  addon:RegisterMsg("FPS_UPDATE", "CLOVERFINDER_RD_UPDATE")
+  addon:RegisterMsg("FPS_UPDATE", "CLOVERFINDER_RD_FPS")
   local timer = GET_CHILD_RECURSIVELY(frame, "scan_timer")
   if timer then
-    timer:SetUpdateScript("CLOVERFINDER_RD_UPDATE")
+    if frame.EnableHideProcess then frame:EnableHideProcess(1) end
     timer:EnableHideUpdate(1)
-    timer:Start(INTERVAL)
+    timer:SetUpdateScript("CLOVERFINDER_RD_UPDATE")
+    timer:Start(0.05)
   end
 end

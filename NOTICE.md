@@ -17,7 +17,7 @@
 
 - 原作は Toukibi さんの [Clover Finder v2.0.1](https://github.com/Toukibi/ToSAddon/tree/454bce3e221003410f1a11ca96e9776bc1e72419/Do-It-Yourself/With_ipf/CloverFinder) です。
 - 2026年12月16日、rinodrops が検出処理、表示の後始末、設定移行、動作確認コマンドを改修しました。CloverFinder RD には原作と同じ [GNU GPL v3](addons/cloverfinder_rd/LICENSE) を適用します。
-- 2026年12月26日、rinodrops が ObjectFinder RD に改称し、地図への表示、種類別の接近時の通知、Addons メニューから開く設定画面を追加しました。ライセンスは引き続き GNU GPL v3 です。
+- 2026年12月26日、rinodrops が ObjectFinder RD に改称し、地図への表示、種類別の接近時の通知、Addons メニューから開く設定画面を追加しました。同日、地図専用の7分類を追加し、走査タイマーを調整しました。ライセンスは引き続き GNU GPL v3 です。
 - [対応ソース](addons/cloverfinder_rd/src/) とビルドツールを公開し、手動導入用 ZIP の `source/` にも収録します。
 
 ## Popup Quest Warp RD

@@ -23,10 +23,10 @@
     "name": "ObjectFinder RD",
     "file": "cloverfinder_rd",
     "extension": "ipf",
-    "fileVersion": "v1.9.0",
-    "releaseTag": "cloverfinder_rd-v1.9.0",
+    "fileVersion": "v1.9.1",
+    "releaseTag": "cloverfinder_rd-v1.9.1",
     "unicode": "💧",
-    "description": "CloverFinder RD の後継版。特殊モンスター6種をミニマップとエリアマップに表示し、接近時に通知します。右下の Addons または /finder で設定を開きます。<br><br>Formerly CloverFinder RD. Shows six special monster types on both maps and alerts you when they are nearby. Open settings from Addons or /finder. Based on Toukibi's Clover Finder v2.0.1.",
+    "description": "CloverFinder RD の後継版。特殊モンスター6種をミニマップとエリアマップに表示し、接近時に通知します。通常モンスターや NPC など7種も地図に表示できます。右下の Addons または /finder で設定を開きます。<br><br>Formerly CloverFinder RD. Shows six special monster types on both maps and alerts you when they are nearby. Optionally mark seven more types, including NPCs and regular monsters. Open settings from Addons or /finder. Based on Toukibi's Clover Finder v2.0.1.",
     "tags": ["objectfinder", "map", "cloverfinder", "clover", "monster", "buff", "rinodrops"]
   },
   {

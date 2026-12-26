@@ -119,12 +119,13 @@ return function(source, helpers, switches, codec)
   if helpers then setfenv(assert(loadstring(helpers)), env)() end
   setfenv(assert(loadstring(source, "@cloverfinder_rd.lua")), env)()
   local function init()
-    local ctrl = {ShowWindow = noop, GetChildRecursivelyCast = function(self, key) return self[key] end}
+    local ctrl = {ShowWindow = noop, GetChildRecursivelyCast = function(self, key) return self[key] end,
+      EnableHideProcess = function(_, n) timers.hidden=n end}
     if not skipTimer then
       ctrl.scan_timer = {
         SetUpdateScript = function(_, name) timers.callback = env[name] end,
         EnableHideUpdate = function(_, n) assert(n == 1) end,
-        Start = function(_, dt) assert(dt == 0.25) end
+        Start = function(_, dt) assert(dt == 0.05 and timers.hidden==1) end
       }
     end
     env.CLOVERFINDER_RD_ON_INIT({
@@ -259,7 +260,8 @@ return function(source, helpers, switches, codec)
   function C:SetCheck(v) self.checked=v end
   function C:SetEventScript(_,v) self.callback=v end
   function C:SetEventScriptArgString(_,v) self.arg=v end
-  C.SetColorTone=noop C.SetEnableStretch=noop C.SetTextTooltip=noop C.SetSkinName=noop
+  function C:SetColorTone(value) self.color=value end
+  C.SetEnableStretch=noop C.SetTextTooltip=noop C.SetSkinName=noop
   C.EnableResizeByText=noop C.SetTextFixWidth=noop C.SetTextMaxWidth=noop C.SetTextAlign=noop
   C.SetUserValue=noop C.Invalidate=noop
   function C:GetUserIValue() return -1 end
@@ -303,6 +305,8 @@ return function(source, helpers, switches, codec)
   finder({})
   assert(files[target]==old)
   for i=1,12 do assert(panel:GetChild("sw_115_"..i).checked==1) end
+  click("tab_targets")
+  for i=1,14 do assert(panel:GetChild("sw_115_"..i).checked==0) end
   click("tab_output")
   assert(panel:GetChild("sw_115_1").checked==1 and panel:GetChild("sw_115_2").checked==1)
   assert(panel:GetChild("sw_115_5").checked==0)
@@ -316,6 +320,8 @@ return function(source, helpers, switches, codec)
       check_panel()
       click("gear")
       click("tab_special")
+      check_panel()
+      click("tab_targets")
       check_panel()
       click("tab_output")
       check_panel()
@@ -370,7 +376,7 @@ return function(source, helpers, switches, codec)
   end
   events.GAME_START()
   finder({"status"})
-  assert(logs[#logs-1]:find("0,0 / 0,0 / 0,0",1,true))
+  assert(logs[#logs-2]:find("0,0 / 0,0 / 0,0",1,true))
   events.GAME_START_3SEC()
   env[registry.cloverfinder_rd.functionString]()
   assert(registrations==1 and registry.other and panel.visible==1)
@@ -563,5 +569,215 @@ return function(source, helpers, switches, codec)
   tick(5)
   assert(wide_calls==scans and marker(1) and not pin(area,1) and not pin(mini,1))
   print("PASS all four choices for each type, independent neighbors and no unwanted scans or alerts")
+  -- Exercise timer jitter, a frame that arrives too early, and the FPS-only recovery path.
+  objects, far = {}, {}
+  skipTimer=false
+  init()
+  slash({"reset"})
+  local t0, firstVisit, firstWide = now, visits, wide_calls
+  for step=0,199 do
+    now=t0+step*0.05+(step%2==1 and -0.003 or 0)
+    assert(timers.callback()==1)
+    if step%20==0 then events.FPS_UPDATE() end
+  end
+  assert(visits-firstVisit==40 and wide_calls-firstWide==20)
+  finder({"status"})
+  assert(logs[#logs]:match("Timer ticks 200 | FPS scans 0 | near 4.0 Hz | wide 2.0 Hz"),logs[#logs])
+  now=now+5
+  firstVisit=visits
+  events.FPS_UPDATE()
+  timers.callback()
+  timers.callback()
+  assert(visits-firstVisit==1)
+  finder({"status"})
+  assert(logs[#logs]:match("FPS scans 1"))
+  print("PASS timer jitter, 40 near / 20 wide scans over 10 s, FPS fallback and no catch-up burst")
+
+  local group,classes,targets,owners,pc,props={},{},{},{},{},{}
+  local enemy_selector=env.SelectObject
+  local broad, bases, base_error, bad_obj=0,0,false,nil
+  local function entity(id, faction, class, rank)
+    local obj={id=id, Faction=faction, ClassName=class, Name="Object "..id, MonRank=rank}
+    group[#group+1]=obj
+    props[id]=obj
+    actors[id]={GetType=function() return id*10 end, IsDead=function() return obj.dead and 1 or 0 end}
+    buffs[id]={}
+    targets[id]={IsDummyPC=0, name="PC "..id}
+    return obj
+  end
+  env.GetHandle=function(obj) if type(obj)=="table" then return obj.id end return obj end
+  env.TryGetProp=function(obj,k,default) return obj[k] or default end
+  env.SelectObject=function(player,dist,mask)
+    if mask=="ENEMY" then return enemy_selector(player,dist,mask) end
+    assert(mask=="ALL" and dist==700 and player=="player")
+    broad=broad+1
+    return group,#group
+  end
+  env.GetMyActor=function() return actors[777] end
+  env.SelectBaseObject=function(actor,dist,mask)
+    assert(mask=="ALL" and dist==700 and actor==actors[777])
+    if base_error then error("unavailable") end
+    local list={}
+    for _,obj in ipairs(group) do
+      list[#list+1]={data=obj,GetHandleVal=function(self) return self.data.id end}
+    end
+    bases=bases+1
+    return list,#list
+  end
+  env.GetBaseObjectIES=function(raw)
+    if raw.data.id==bad_obj then error("stale object") end
+    return raw.data
+  end
+  env.info.IsPC=function(id) return pc[id] or 0 end
+  env.info.GetTargetInfo=function(id) return targets[id] end
+  env.info.GetOwner=function(id) return owners[id] or 0 end
+  env.GetClassByType=function(class,id)
+    if class=="Buff" then return classes[id] end
+    assert(class=="Monster")
+    return {Name="Target"}
+  end
+  env.dictionary={ReplaceDicIDInCompStr=function(s) return "Localized "..s end}
+  entity(301,"Monster","onion","Normal")
+  entity(302,"Monster","boss_test","Boss")
+  local merchant=entity(303,"NPC","merchant")
+  entity(304,"Neutral","rootcrystal_01")
+  entity(305,"Neutral","treasurebox")
+  entity(306,nil,"coin").ItemType="Consume"
+  actors[306]=nil
+  entity(307,"PC","PC")
+  pc[307]=1
+  entity(308,"Pet","pet_dog")
+  entity(309,"Monster","boss_copy","Boss")
+  targets[309].isSummoned=1
+  entity(310,"Monster","pet_boss","Boss")
+  owners[310]=777
+  entity(311,"PC","PC")
+  pc[311]=1
+  targets[311]=nil
+  entity(312,"PC","PC")
+  pc[312]=1
+  targets[312].IsDummyPC=1
+  entity(313,"Unknown","mystery")
+  entity(777,"PC","PC")
+  pc[777]=1
+  local all_keys={"monster","boss","npc","crystal","chest","item","player"}
+  start,messages=alerts,#party
+  finder({})
+  click("tab_targets")
+  for i,key in ipairs(all_keys) do
+    click("sw_115_"..i)
+    assert(saved()["map_"..key] and not saved()["blink_"..key])
+  end
+  tick(4)
+  assert(bases==2 and broad==0)
+  for i=301,307 do
+    assert(pin(mini,i) and pin(area,i) and pin(area,i).hit==0,i)
+  end
+  for i=308,313 do assert(not pin(mini,i) and not pin(area,i)) end
+  assert(not pin(mini,777) and not pin(area,777))
+  assert(pin(mini,301).w<pin(mini,302).w and pin(mini,305).w>pin(mini,303).w)
+  assert(mini:GetChild("ofrd_pin_302_icon").img=="icon_fieldboss")
+  assert(mini:GetChild("ofrd_pin_305_icon").img=="icon_item_jewelrybox")
+  assert(not mini:GetChild("ofrd_pin_301_icon"))
+  assert(mini:GetChild("ofrd_hint").caption:find("Localized"))
+  finder({"status"})
+  assert(logs[#logs]:find("Source base | skipped 0",1,true),logs[#logs])
+  for _,key in ipairs(all_keys) do assert(logs[#logs]:find(key.." 1",1,true)) end
+  click("sw_115_8")
+  local fill=mini:GetChild("ofrd_pin_301_fill")
+  tick(2)
+  local tone=fill.color
+  tick(2)
+  assert(fill.color~=tone)
+  init()
+  tick(2)
+  assert(saved().blink_monster and pin(area,301))
+  for i,key in ipairs(all_keys) do
+    action("map_"..key)
+    tick(2)
+    assert(not pin(mini,300+i) and not pin(area,300+i))
+    for j=301,307 do if j~=300+i then assert(pin(mini,j),j) end end
+    action("map_"..key)
+    tick(2)
+    assert(pin(mini,300+i) and pin(area,300+i))
+  end
+  assert(alerts==start and #party==messages and broad>0)
+  print("PASS seven independent opt-in categories, both selectors, icon sizes, blink and silent map-only points")
+
+  classes[8]={Keyword="Buff;Cloaking;Other"}
+  buffs[307]={{buffID=8}}
+  tick(2)
+  assert(not pin(area,307))
+  classes[8]=nil
+  tick(2)
+  assert(not pin(mini,307))
+  classes[8]={Keyword="None",ClassName="Regular"}
+  tick(2)
+  assert(pin(area,307))
+  targets[307].isHidden=1
+  tick(2)
+  assert(not pin(mini,307))
+  targets[307].isHidden=0
+  props[302].dead=true
+  bad_obj=303
+  tick(2)
+  assert(not pin(area,302) and not pin(area,303) and pin(area,304))
+  finder({"status"})
+  assert(logs[#logs-1]:find("Source base | skipped 1",1,true))
+  bad_obj=nil
+  merchant.Faction="Monster"
+  merchant.MonRank="Boss"
+  tick(2)
+  assert(mini:GetChild("ofrd_pin_303_icon").img=="icon_fieldboss")
+  merchant.Faction="NPC"
+  tick(2)
+  assert(not mini:GetChild("ofrd_pin_303_icon") and pin(mini,303))
+  base_error=true
+  tick(3)
+  assert(pin(area,301) and pin(area,303))
+  finder({"status"})
+  assert(logs[#logs]:find("Base objects unavailable",1,true))
+  base_error=false
+  local resolver=env.GetBaseObjectIES
+  env.GetBaseObjectIES=noop
+  tick(2)
+  assert(pin(area,303) and pin(mini,301))
+  env.GetBaseObjectIES=resolver
+  buffs[301]={{buffID=5028,arg2=1}}
+  tick(10)
+  assert(mini:GetChild("ofrd_pin_301_icon").img=="icon_item_jewelrybox")
+  assert(not marker(301) and alerts==start)
+  action("map_gold")
+  tick(3)
+  assert(not pin(mini,301) and not pin(area,301))
+  objects={301}
+  tick(3)
+  assert(marker(301) and alerts==start+1 and not pin(mini,301))
+  action("map_gold")
+  tick(4)
+  assert(alerts==start+1 and pin(area,301))
+  buffs[301]={}
+  tick(10)
+  assert(not marker(301) and not mini:GetChild("ofrd_pin_301_icon") and pin(mini,301))
+  restricted=true
+  local previousBases=bases
+  tick(4)
+  assert(not pin(mini,301) and not pin(area,303) and bases==previousBases)
+  restricted=false
+  tick(3)
+  assert(pin(area,303))
+  action("Minimap")
+  action("AreaMap")
+  previousBases=bases
+  tick(4)
+  assert(bases==previousBases and not pin(area,303) and not pin(mini,303))
+  action("Minimap")
+  action("AreaMap")
+  tick(2)
+  assert(pin(area,303) and pin(mini,303))
+  group,objects={},{}
+  tick(3)
+  assert(not pin(area,301) and not pin(area,303) and not pin(mini,307))
+  print("PASS hidden and unknown PCs, ownership, dead and stale objects, special priority, fallback and PvP")
   print("PASS ObjectFinder RD settings, preview, opt-in chat and recovery", helpers and "client" or "mock")
 end

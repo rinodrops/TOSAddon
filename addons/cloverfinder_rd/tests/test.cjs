@@ -14,7 +14,10 @@ const { assertHudLayer } = require('../../../tools/test_hud_layers.cjs');
 assertHudLayer(xml, process.argv[2]);
 assert(source.includes('"' + addon.fileVersion + '"'));
 const switches = [...xml.matchAll(/<checkbox name="(sw_\d+_\d+)"/g)].map(m => m[1]);
-assert.equal(new Set(switches).size, 36);
+assert.equal(new Set(switches).size, 42);
+for (const size of [100, 115, 130]) {
+  for (let i = 1; i <= 14; i++) assert(switches.includes('sw_' + size + '_' + i));
+}
 function quote(text) {
   assert(!text.includes(']======]'));
   return '[======[' + text + ']======]';
