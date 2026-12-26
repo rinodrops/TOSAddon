@@ -235,6 +235,55 @@ return function(source,client,jp)
     assert(newer.y==399 and not g.rows.future_ui.conflict)
     print("PASS capture, overlap, drag, escape, pause, game HUD ownership, map change and conflict")
 
+    do
+        local function scaleEdit()
+            newer.x,newer.y,newer.scale=160,300,.8
+            tick()
+            if not g.mode then cmd({}) end
+            HUDTUNER_ACTION(nil,nil,"select:future_ui")
+            press("right");press("larger");press("save")
+            assert(newer.x==161 and math.abs(newer.scale-.84)<.00001)
+        end
+        for _,case in ipairs({"pause","map","native","reset","both","readback","round"}) do
+            scaleEdit()
+            newer.scale=.9
+            if case=="pause" then
+                cmd({"off"});cmd({"on"})
+            elseif case=="map" then
+                msg("GAME_START");tick();cmd({})
+            elseif case=="native" then
+                frames.hud_editor.visible=1;tick();frames.hud_editor.visible=0;tick();cmd({})
+            elseif case=="reset" then
+                press("undo1")
+            elseif case=="both" then
+                newer.x=376;tick()
+            elseif case=="readback" then
+                newer.GetScale=function() return nil end
+                tick()
+                newer.GetScale=function(self) return self.scale end
+            elseif case=="round" then
+                newer.scale=.840001;tick()
+                assert(not g.rows.future_ui.conflict)
+                press("undo1")
+            end
+            assert(newer.scale==(case=="round" and .8 or .9),case)
+            assert(newer.x==(case=="both" and 376 or 160),case)
+            if case~="reset" and case~="round" then
+                assert(g.rows.future_ui.conflict=="scale",case)
+                press("changed");press("undo1")
+                assert(newer.scale==.9 and not g.rows.future_ui.conflict)
+            end
+        end
+        HUDTUNER_ACTION(nil,nil,"select:future_ui")
+        press("right");newer.scale=.95;press("cancel")
+        assert(newer.x==160 and newer.scale==.95 and not g.rows.future_ui.conflict)
+        HUDTUNER_ACTION(nil,nil,"select:future_ui")
+        press("larger");newer.scale=.99;press("save")
+        assert(g.selected.conflict=="scale" and newer.scale==.99)
+        press("reset")
+        assert(not g.rows.future_ui.edit)
+        print("PASS independent scale and position ownership, early reset, pause, map, native edit and lost readback")
+    end
     newer.visible=0
     cast.visible=0
     frames.fps=object("fps",1680,30,150,30)

@@ -1,5 +1,5 @@
 -- Tweak UI by rinodrops. Trial overrides live only in this Lua session.
-local ID, VERSION = "hudtuner", "v0.2.1"
+local ID, VERSION = "hudtuner", "v0.2.2"
 local g, frame
 local floor, min, max = math.floor, math.min, math.max
 local function round(x) return floor(x + 0.5) end
@@ -198,11 +198,8 @@ minimized_tp_button openingameshopbtn minimized_godprotection_button minimizedal
 ]])
 -- These high-layer frames ignore mouse input. Interactive popups stay protected.
 local transparent = names("notice monsterskilluse monsterskilluse_normalmon sequentialpickitem sequentialpickitem2")
--- Fixed-size HUDs with a unit base scale in the trial client. Other frames must report their scale.
-local unit = names([[
-castingbar notice ctrltargetui fps joystickquickslot joystickrestquickslot restquickslot
-buff_separatedlist charbaseinfo minimized_guild_housing mini_addons_rd_shops
-]])
+-- Only the two mouse-transparent trial frames may assume a unit scale.
+local unit = names("castingbar notice")
 local labels = {
     castingbar={"詠唱バー","Casting bar"}, notice={"画面通知","Notifications"},
     ctrltargetui={"ターゲット固定","Target lock"}, fps={"FPS","FPS"},
@@ -296,9 +293,10 @@ local function scaleOf(f, id)
     local ok, x, y = pcall(function()
         if f.GetScaleX and f.GetScaleY then return f:GetScaleX(), f:GetScaleY() end
         if f.GetScale then return f:GetScale() end
+        if unit[id] then return "unit" end
     end)
-    if ok and type(x) == "number" and x > 0 and x < 5 and (not y or y == x) then return x end
-    if unit[id] then return 1 end
+    if ok and x=="unit" then return 1,false end
+    if ok and type(x)=="number" and x>0 and x<5 and (y==nil or y==x) then return x,true end
 end
 
 -- Save screen-edge distances, independent of the frame's own gravity.
@@ -328,13 +326,31 @@ local function current(r)
     return r.edit or {}
 end
 
--- Release only properties we still own. Never reopen a transient or naturally closed window.
+-- A missing readback is not evidence that a previously readable scale is ours.
+local function scaleChanged(r,f,a)
+    if not a.scale then return false end
+    local value,measured=scaleOf(f,r.id)
+    if not measured then return a.measured or not value end
+    return math.abs(value-a.base*a.scale/100)>0.001
+end
+
+local function moved(f,a)
+    return a.x and (f:GetX()~=a.x or f:GetY()~=a.y)
+end
+
+-- Relinquish each property independently, even when a pause precedes the next tick.
 local function restore(r, f)
     local a = r.applied
     if not a then return end
     if a.frame == f then
-        if a.x and f:GetX() == a.x and f:GetY() == a.y then f:SetOffset(a.ox, a.oy) end
-        if a.scale then f:SetScale(a.base, a.base) end
+        local scaleLost = scaleChanged(r,f,a)
+        if scaleLost then r.conflict="scale"
+        elseif moved(f,a) then r.conflict="position" end
+        if a.x then
+            local x,y=f:GetX(),f:GetY()
+            if x==a.x or y==a.y then f:SetOffset(x==a.x and a.ox or x,y==a.y and a.oy or y) end
+        end
+        if a.scale and not scaleLost then f:SetScale(a.base, a.base) end
     end
     r.applied = nil
 end
@@ -342,8 +358,12 @@ end
 local function apply(r, f, e)
     local a = r.applied
     if not a then
-        a = {frame=f, ox=f:GetX(), oy=f:GetY(), base=r.base}
+        a = {frame=f, ox=f:GetX(), oy=f:GetY()}
         r.applied = a
+    end
+    if e.scale and not a.scale then
+        a.base,a.measured=scaleOf(f,r.id)
+        if not a.base then restore(r,f); r.conflict="scale"; return end
     end
     if e.scale ~= a.scale then
         if not a.base then error("The original scale is unknown") end
@@ -356,15 +376,21 @@ local function apply(r, f, e)
     x, y = x-dx, y-dy
     -- Park the live frame off screen. Native show/hide events still determine its lifetime.
     if e.hide then x, y = g.w + 64 - dx, g.h + 64 - dy end
-    if not e.hide and not e.x and not e.scale then x, y = a.ox, a.oy end
+    local reposition=e.hide or e.x or (e.scale and (x~=a.ox or y~=a.oy))
+    if not reposition then
+        if not a.x then return end
+        x,y=a.ox,a.oy
+    end
     if x ~= f:GetX() or y ~= f:GetY() then
+        if not a.x then a.ox,a.oy=f:GetX(),f:GetY() end
         f:SetOffset(x,y)
         a.x, a.y = f:GetX(), f:GetY()
         if math.abs(a.x-x)>1 or math.abs(a.y-y)>1 then
             restore(r,f)
-            r.conflict = true
+            r.conflict = "position"
         end
     end
+    if not reposition then a.x,a.y=nil,nil end
 end
 
 local function forget_oldest()
@@ -396,10 +422,10 @@ local function observe(id, time)
     local layer = f:GetLayerLevel()
     local a = r and r.applied
     if a and a.frame ~= f then r.applied, a = nil, nil end
-    if a and a.x and (a.x ~= f:GetX() or a.y ~= f:GetY()) then
-        -- Another owner moved this frame. Do not fight it on every tick.
+    if a and (moved(f,a) or scaleChanged(r,f,a)) then
         restore(r,f)
-        r.conflict, a = true, nil
+        a=nil
+        x,y,width,height=nativeBounds(f,id)
     end
     if (layer > 100 and not transparent[id]) or width < 2 or height < 2 or (width >= g.w and height >= g.h) then
         if r then restore(r,f); r.visible, r.live = nil, false end
@@ -418,11 +444,14 @@ local function observe(id, time)
     if not a then
         r.box = {x=x, y=y, w=width, h=height}
         r.base = scaleOf(f,id)
+    elseif not a.x then
+        a.ox,a.oy=f:GetX(),f:GetY()
+        r.box.x,r.box.y=x,y
     end
     r.layer, r.live = layer, true
     local e = current(r)
     if not g.paused and not g.native and next(e) and not r.conflict and not managed(id) then
-        if e.scale and not r.base then r.conflict = true; restore(r,f)
+        if e.scale and not r.base then r.conflict = "scale"; restore(r,f)
         else apply(r,f,e) end
     else
         restore(r,f)
@@ -613,6 +642,7 @@ local function age(r,time)
 end
 local function changes(r)
     local e=r.edit
+    if r.conflict then return tr("競合・停止","Conflict") end
     if nativeModule[r.id] then return tr("標準 HUD","Native HUD") end
     if not e then return g.ever[r.id] and tr("復元済み","Reset") or tr("未編集","New") end
     return (e.hide and "V  " or "")..(e.x and "P  " or "")..(e.scale and "S "..e.scale.."%" or "")
@@ -927,12 +957,13 @@ local function drawEdit()
         button("save",271,309,104,tr("保存","Apply"))
     else
         local text = g.paused and tr("一時停止中です","Overrides paused")
-            or r.conflict and tr("他の処理が位置を変更しました","Frame changed or rejected the edit")
+            or r.conflict=="scale" and tr("倍率が変わったか取得できないため停止しました","Scale changed or unavailable. Edit suspended.")
+            or r.conflict and tr("位置の変更や競合のため停止しました","Frame changed or rejected the edit")
             or tr("標準 HUD 編集で管理されています","Managed by the native HUD editor")
         label("locked",14,153,363,text,gold,14,"center")
     end
     rule("endline",297,391)
-    if r.edit or next(e) then button("reset",14,309,125,tr("元に戻す","Reset frame")) end
+    if r.edit or r.conflict or next(e) then button("reset",14,309,125,tr("元に戻す","Reset frame")) end
     button("cancel",148,309,112,module and tr("一覧へ","List") or tr("キャンセル","Cancel"))
 end
 
@@ -1010,8 +1041,8 @@ local function show(mode)
 end
 
 local function reset(r)
-    r.edit,r.conflict=nil,nil
     if r.applied then restore(r,ui.GetFrame(r.id)) end
+    r.edit,r.conflict=nil,nil
     check(r.id,now())
 end
 
@@ -1159,6 +1190,8 @@ local function action(key)
     end
     if not canEdit(r) then return end
     if key=="save" then
+        check(r.id,time)
+        if not canEdit(r) then return draw() end
         if next(e) then r.edit,g.ever[r.id]=copy(e),true
         else reset(r) end
         g.selected=nil
@@ -1435,7 +1468,6 @@ function HUDTUNER_LEAVE()
     g.started,g.ready,g.native,g.tries,g.openUntil=false,false,false,0,nil
     g.w,g.h,g.iw,g.ih,g.ratio=nil,nil,nil,nil,nil
     detach()
-    for _,r in pairs(g.rows) do r.conflict=nil end
 end
 function HUDTUNER_START()
     guard(start)
