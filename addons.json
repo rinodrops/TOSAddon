@@ -6,7 +6,7 @@
     "fileVersion": "v1.1.0",
     "releaseTag": "mini_addons_rd-v1.1.0",
     "unicode": "💧",
-    "description": "キャラクターゲージ、PT バフの絞り込み、所持品の表示、自動奉納など 49 項目。日本語・英語・韓国語対応。旧 Mini Addons と Nexus Addons P は外してください。<br>v1.1.0 で設定を右下の Addons と /minird に移し、商店ボタンを独立化。v1.0.1 で標準画面との重なりを修正。<br><br>49 options for character gauges, party buff filters, inventory, automatic offerings and more. Supports Japanese, English and Korean. Remove the original Mini Addons and Nexus Addons P.<br>v1.1.0 moves settings to Addons and /minird and gives town shops their own bar. v1.0.1 fixed overlap with game windows.",
+    "description": "キャラクターゲージ、PT バフの絞り込み、所持品の表示、自動奉納など 49 項目。日本語・英語・韓国語対応。旧 Mini Addons と Nexus Addons P は外してください。<br>v1.1.0 で設定を右下の Addons と /minird に移し、右上に移動・拡縮できる商店アイコンを追加。v1.0.1 で標準画面との重なりを修正。<br><br>49 options for character gauges, party buff filters, inventory, automatic offerings and more. Supports Japanese, English and Korean. Remove the original Mini Addons and Nexus Addons P.<br>v1.1.0 moves settings to Addons and /minird and adds a movable, resizable column of town shop icons. v1.0.1 fixed overlap with game windows.",
     "tags": ["mini_addons", "mini", "quests", "party", "relic", "buff", "rinodrops"]
   },
   {

@@ -278,6 +278,7 @@ local messages = {
     party_info = {"PT 欄の幅を調整", "Fit party width", "파티 너비 조정"},
     mini_btn = {"インスタンスの小ボタン非表示", "Hide instance buttons", "인던 버튼 숨기기"},
     market_display = {"街で商店ボタンを表示", "Shop buttons in town", "마을 상점 버튼"},
+    shop_size = {"商店アイコンの大きさ", "Shop icon size", "상점 아이콘 크기"},
     cupole_portion = {"クポルポーション欄を隠す", "Hide Kupole potions", "큐폴 포션 숨기기"},
     pet_ring = {"ペットメニューを隠す", "Hide pet menu", "펫 메뉴 숨기기"},
     multiple_item = {"追加報酬券のお知らせ", "Reward ticket alert", "추가 보상권 알림"},
@@ -361,6 +362,11 @@ local function select_language(code)
     language = languages[code] or (country == "Japanese" and 1 or country == "kr" and 3 or 2)
 end
 local scales = {100, 115, 130}
+local shop_sizes = {
+    [44] = {shop_larger = 56},
+    [56] = {shop_smaller = 44, shop_larger = 64},
+    [64] = {shop_smaller = 56}
+}
 local function valid_scale(value)
     for _, percent in ipairs(scales) do
         if percent == value then return true end
@@ -482,7 +488,7 @@ local gauges = {
 
 local function defaults()
     local options = {version = 2, paused = false, zoom = 336, ui_scale = 115, channel_scale = 115,
-        ui_language = "auto", party_ids = ""}
+        shop_size = 56, ui_language = "auto", party_ids = ""}
     options.weekly_boss_reward, options.keep_first, options.reward_week = false, false, "previous"
     options.coin_use, options.coin_scope = false, "new"
     options.bet_enabled, options.bet_first, options.bet_second = false, true, true
@@ -628,6 +634,7 @@ local function load_prefs()
     valid.ui_scale = valid_scale(data.ui_scale) and data.ui_scale or 100
     -- Inherit the old window size once, before either setting can change.
     valid.channel_scale = valid_scale(data.channel_scale) and data.channel_scale or valid.ui_scale
+    if shop_sizes[data.shop_size] then valid.shop_size = data.shop_size end
     for i, key in ipairs(keys) do
         if key == "party_buff" then
             valid.party_buff = data.party_buff == true
@@ -704,12 +711,6 @@ local function load_prefs()
             if type(data[key]) ~= "number" or data[key] % 1 ~= 0 then return false end
             valid[key] = data[key]
         end
-    end
-    -- The old shortcuts sat one row below the panel. Seed the separate bar
-    -- once from that position without writing back during login.
-    if valid.market_display and not data.shop_x and not data.shop_y then
-        valid.shop_x = valid.x or 16
-        valid.shop_y = (valid.y or 490) + px(30, valid.ui_scale)
     end
     valid.paused = data.paused
     prefs = valid
@@ -1742,7 +1743,11 @@ end
 local function clear_shops()
     if state.shop_icons then
         local strip = ui.GetFrame(id .. "_shops")
-        if strip then strip:ShowWindow(0) end
+        if strip then
+            strip:EnableHitTest(0)
+            strip:EnableHittestFrame(0)
+            strip:ShowWindow(0)
+        end
         state.shop_icons, state.shop_layout = nil, nil
     end
 end
@@ -1760,6 +1765,11 @@ local function modern_shops(menu)
             local icon = text and text:match("{img%s+([%w_]+)%s+")
             if not icon or type(_G[shop[2]]) ~= "function" then return "wait_ui" end
             icons[i] = {icon = icon, tooltip = text}
+            for key, suffix in pairs({over = "_cursoron", down = "_clicked"}) do
+                local image = icon .. suffix
+                local exists = not ui.IsImageExist or ui.IsImageExist(image)
+                if exists and exists ~= 0 then icons[i][key] = image end
+            end
         end
         state.shop_icons = icons
     end
@@ -3215,6 +3225,36 @@ local function fixed_label(parent, name, x, y, w, h, size, value, align, scale)
     return fixed_text(rd_control(parent, "richtext", name, x, y, w, h, scale), size, value, align, scale)
 end
 
+-- Leave the stock TP and event column untouched. The HUD uses logical
+-- coordinates, which can be wider than the initial resolution.
+function launcher.bounds()
+    if FRAME_HUD_SCREEN_BOUNDS then
+        local _, w, h = FRAME_HUD_SCREEN_BOUNDS()
+        if w and h and w > 0 and h > 0 then return w, h end
+    end
+    return ui.GetClientInitialWidth(), ui.GetClientInitialHeight()
+end
+
+function launcher.place(strip, w, h, x, y)
+    strip:SetPos(clamp(x, w - strip:GetWidth()), clamp(y, h - strip:GetHeight()))
+    state.shop_x, state.shop_y = strip:GetX(), strip:GetY()
+end
+
+function MINI_ADDONS_RD_SHOP_FACE(_, picture, face)
+    local index = tonumber(picture:GetName():match("^shop_(%d+)$"))
+    local entry = state.shop_icons and state.shop_icons[index]
+    if not entry or not state.active or state.left_map then return end
+    AUTO_CAST(picture)
+    local side = prefs.shop_size
+    local y = (index - 1) * (side + 8)
+    picture:SetImage(entry[face] or entry.icon)
+    -- Loading a texture can restore its original dimensions and offset.
+    picture:SetGravity(ui.LEFT, ui.TOP)
+    picture:Resize(side, side)
+    picture:SetMargin(14, y, 0, 0)
+    picture:SetOffset(14, y)
+end
+
 function launcher.shops()
     local name = id .. "_shops"
     local strip = ui.GetFrame(name)
@@ -3223,23 +3263,37 @@ function launcher.shops()
         if not strip then return "wait_ui" end
         AUTO_CAST(strip)
         hide(strip, "icon")
-        strip:SetSkinName("blackbox_op_80")
+        strip:SetSkinName("None")
         strip:SetLayerLevel(92)
         strip:EnableMove(1)
-        strip:EnableHittestFrame(1)
         strip:SetEventScript(ui.LBUTTONUP, "MINI_ADDONS_RD_SHOPS_MOVED")
         state.shop_layout = nil
     end
-    local layout = table.concat({prefs.ui_scale, ui.GetClientInitialWidth(), ui.GetClientInitialHeight()}, "/")
+    local w, h = launcher.bounds()
+    local side = prefs.shop_size
+    local layout = table.concat({side, w, h}, "/")
     if layout ~= state.shop_layout then
-        strip:Resize(px(136), px(30))
-        place_window(strip, prefs.shop_x or 16, prefs.shop_y or 490 + px(30), "shop_")
-        fixed_label(strip, "grip", 0, 0, 14, 30, 13, "{#9adffd}||", "center")
+        strip:EnableHitTest(1)
+        strip:EnableHittestFrame(1)
+        strip:Resize(14 + side, #shops * (side + 8) - 8)
+        -- The native event frame occupies the band 332..432 from the right.
+        -- Even the largest icon leaves a 12-unit gap.
+        launcher.place(strip, w, h, prefs.shop_x or w - 476 - side / 2 - 14,
+            prefs.shop_y or 60 - side / 2)
+        fixed_label(strip, "grip", 0, 0, 14, side, 13, "{#9adffd}||", "center", 100)
         for i, entry in ipairs(state.shop_icons) do
-            local icon = "{img " .. entry.icon .. " " .. px(21) .. " " .. px(24) .. "}"
-            local b = button(strip, "shop_" .. i, 15 + (i - 1) * 40, 1, 39, icon,
-                "MINI_ADDONS_RD_SHOP", tostring(i))
-            b:SetTextTooltip(font(14) .. entry.tooltip)
+            local pic = control(strip, "picture", "shop_" .. i, 0, 0, side, side)
+            pic:SetEnableStretch(1)
+            pic:EnableHitTest(1)
+            pic:SetTextTooltip(font(14, 100) .. entry.tooltip)
+            for event, face in pairs({[ui.MOUSEON] = "over", [ui.MOUSEOFF] = "icon", [ui.LBUTTONDOWN] = "down"}) do
+                pic:SetEventScript(event, "MINI_ADDONS_RD_SHOP_FACE")
+                pic:SetEventScriptArgString(event, face)
+            end
+            pic:SetEventScript(ui.LBUTTONUP, "MINI_ADDONS_RD_SHOP")
+            pic:SetEventScriptArgString(ui.LBUTTONUP, tostring(i))
+            MINI_ADDONS_RD_SHOP_FACE(strip, pic, "icon")
+            pic:ShowWindow(1)
         end
         state.shop_layout = layout
     end
@@ -3247,7 +3301,13 @@ function launcher.shops()
 end
 
 function MINI_ADDONS_RD_SHOPS_MOVED(frame)
-    if state.active and state.shop_icons and not state.left_map then save_drag(frame, "shop_") end
+    if not state.active or not state.shop_layout or state.left_map then return end
+    local w, h = launcher.bounds()
+    local x, y = state.shop_x, state.shop_y
+    launcher.place(frame, w, h, frame:GetX(), frame:GetY())
+    if x == state.shop_x and y == state.shop_y then return end
+    prefs.shop_x, prefs.shop_y = state.shop_x, state.shop_y
+    save()
 end
 
 -- Use pixel edges after scaling. A native button can recenter its own
@@ -7112,6 +7172,7 @@ local function render_tabs(panel, mutable)
     for i = 2, #page do
         local key = page[i]
         local y = 34 + (i - 2) * 26
+        if page[1] == "buttons" and i > 3 then y = y + 26 end
         local text = tr(key)
         if key == "auto_zoom" then text = text .. "  " .. prefs.zoom end
         if key == "relic_gauge" then
@@ -7152,6 +7213,29 @@ local function render_tabs(panel, mutable)
     end
     render_size(panel, "channel_", prefs.channel_scale, language == 2 and 94 or 122,
         page[1] == "hud" and 35 + (#page - 1) * 26, mutable)
+    launcher.size_row(panel, page[1] == "buttons", mutable)
+end
+
+function launcher.size_row(panel, show, mutable)
+    if not show then
+        for _, key in ipairs({"shop_size", "shop_value", "shop_smaller", "shop_larger"}) do hide(panel, key) end
+        return
+    end
+    local y = 34 + 2 * 26
+    fixed_label(panel, "shop_size", 20, y, 164, 23, 14, tr("shop_size"))
+    fixed_label(panel, "shop_value", 217, y, 58, 23, 14, prefs.shop_size .. " px", "center")
+    for i, key in ipairs({"shop_smaller", "shop_larger"}) do
+        if shop_sizes[prefs.shop_size][key] then
+            local image = i == 1 and "btn_worldmap_zoomout" or "btn_worldmap_zoomin"
+            local exists = ui.IsImageExist and ui.IsImageExist(image)
+            local n = px(21)
+            local caption = exists and exists ~= 0 and "{img " .. image .. " " .. n .. " " .. n .. "}"
+                or (i == 1 and "−" or "+")
+            action(panel, key, i == 1 and 185 or 276, y, 31, 23, caption, key, true):SetEnable(mutable and 1 or 0)
+        else
+            hide(panel, key)
+        end
+    end
 end
 
 -- Reuse the same native switch controls as the tabs. Clear the previous
@@ -7374,7 +7458,8 @@ local function render()
     local page = pages[state.tab or 1]
     local height = state.view == "review" and review_height() or state.view == "settings" and 175
         or state.view == "gauges" and 168 or state.view == "goddess" and 220 or (state.view == "rewards" or state.view == "coins") and 148 or state.view and 142
-        or 38 + 26 * (#page - 1) + (page[1] == "hud" and 30 or (page[1] == "content" or page[1] == "equipment") and 26 or 0)
+        or 38 + 26 * (#page - 1) + (page[1] == "hud" and 30
+            or (page[1] == "content" or page[1] == "equipment" or page[1] == "buttons") and 26 or 0)
     frame:Resize(px(expanded and 318 or 94), px(expanded and (height + 30) or 28))
     -- Anchor the default header to the tallest tab so switching tabs never moves it.
     local center = expanded and state.menu
@@ -7404,6 +7489,7 @@ end
 
 function MINI_ADDONS_RD_SHOP(_, ctrl, arg)
     if not state.active or state.left_map or not state.shop_layout then return end
+    MINI_ADDONS_RD_SHOP_FACE(nil, ctrl, "over")
     local shop = shops[tonumber(arg)]
     if shop and shop_menu() and shops_allowed() and type(_G[shop[2]]) == "function" then
         _G[shop[2]]()
@@ -7520,6 +7606,11 @@ function MINI_ADDONS_RD_ACTION(_, ctrl, arg)
         elseif channel_scale and state.tab == 2 then
             if not valid_scale(channel_scale) or channel_scale == prefs.channel_scale then return end
             prefs.channel_scale = channel_scale
+        elseif state.tab == 3 and shop_sizes[prefs.shop_size][arg] then
+            prefs.shop_size = shop_sizes[prefs.shop_size][arg]
+            save()
+            refresh({"market_display"})
+            return render()
         elseif (arg == "minus" or arg == "plus") and state.tab == 2 then
             prefs.zoom = math.max(1, math.min(700, prefs.zoom + (arg == "minus" and -10 or 10)))
         elseif arg == "solodun_reward" then
@@ -7635,7 +7726,7 @@ function MINI_ADDONS_RD_ACTION(_, ctrl, arg)
         return
     end
     save()
-    refresh(scale and {"daily_quest", "market_display"} or channel_scale and {"channel_info"} or nil)
+    refresh(scale and {"daily_quest"} or channel_scale and {"channel_info"} or nil)
     render()
 end
 

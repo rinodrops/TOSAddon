@@ -49,7 +49,7 @@ The active tab is underlined. Use the switch on the right to turn an option on o
 Open the gear at the top right of **Mini RD**. Click **Back** to return to the previous tab.
 
 - **Language** offers **Auto**, **日本語**, **English** and **한국어**. Auto uses Japanese on the Japanese client, Korean on the Korean client and English elsewhere. Game windows and item and skill names follow the client language.
-- **UI size** offers **Small**, **Standard** (default) and **Large**. It resizes the panel, launcher, shop buttons and daily quest window together. The [channel switcher](#channel-switcher) has a separate size. Language and size changes take effect immediately and are saved per account.
+- **UI size** offers **Small**, **Standard** (default) and **Large**. It resizes the panel, launcher and daily quest window together. Shop icons and the [channel switcher](#channel-switcher) each have their own size. Language and size changes take effect immediately and are saved per account.
 - **Reset position** restores the settings panel, shop bar, daily quest window, raid record and channel switcher to their initial positions after confirmation.
 - **Pause all** stops RD without clearing your switches. Click **Resume** above the tabs to continue. Pausing leaves the cursor and camera where they are and keeps closed menus closed.
 
@@ -129,7 +129,8 @@ Use the game’s stop button, close the event window, change the offer settings,
 | Option | What it does |
 | --- | --- |
 | Hide instance buttons | Hides up to eight small buttons inside instances. The new bottom-right menu stays visible. |
-| Shop buttons in town | In supported towns, the market and two shop shortcuts appear on a separate bar. Drag the two lines on its left to move it. The shortcuts work even while settings are open. Turn the option off to keep them hidden across logins. |
+| Shop buttons in town | In supported towns, the Market, Mercenary Badge Shop and Goddess Token Shop appear in a column to the left of the TP and event icons at the top right. Drag the two lines next to the top icon to move all three. You can use them while settings are open. Turn this off to keep them hidden across logins. |
+| Shop icon size | Use − and + to choose 44, 56 (default) or 64 px. Size and position are saved per account. **Reset position** in general settings anchors the icons to the top right again and keeps your chosen size. |
 | Hide Kupole potions | Hides the potion bar. RD does not save its position. |
 | Hide pet menu | Closes the companion’s radial menu. |
 | Play town BGM | Play a track in town with the game’s BGM player. RD replays it once on your next town visit if the title and row still match. Stopping playback or changing the playlist can prevent replay. |

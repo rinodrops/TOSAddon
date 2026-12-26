@@ -178,6 +178,16 @@ if (process.argv[2]) {
   assert.match(data['ui.ipf/uixml/controlset.xml'].src, /<checkbox name="toggle"[^>]*imagesize="44 26"[^>]*skin="skillability_trait_switch"/);
   const skin = data['ui.ipf/baseskinset/skillability_trait_controls.xml'].src;
   const assets = data['ui.ipf/baseskinset/baseskinset.xml'].src;
+  for (const name of ['market_shortcut_btn02', 'pvpmine_shop_btn_total', 'goddess6_shop_btn']) {
+    assert(menu.includes('{img ' + name + ' '), name);
+    for (const state of ['', '_cursoron', '_clicked']) {
+      assert.match(assets, new RegExp('<image name="' + name + state + '"[^>]*imgrect="\\d+ \\d+ 44 44"'));
+    }
+  }
+  for (const icon of ['btn_worldmap_zoomin', 'btn_worldmap_zoomout']) {
+    assert(assets.includes('name="' + icon + '"'), icon);
+  }
+  console.log('PASS client shop icons, hover and pressed images, and size controls');
   assert.match(assets, /<image name="option_icon"[^>]*imgrect="\d+ \d+ 21 21"/);
   assert.match(assets, /<image name="fullwhite"/);
   assert.match(data['ui.ipf/baseskinset/sacred_frame.xml'].src, /<skin name="tos_renewal_vscroll"/);

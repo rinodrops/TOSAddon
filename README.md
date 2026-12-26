@@ -47,7 +47,7 @@ Toukibi さんの Clover Finder v2.0.1 をもとにしています。[コマン�
 
 ### Mini Addons RD
 
-**v1.1.0**　右下の **Addons → Mini Addons RD** または `/minird` で設定を開きます。街の商店ボタンは独立して移動できます。Addons を使えない場合は従来の **Mini RD** ボタンが表示されます。
+**v1.1.0**　右下の **Addons → Mini Addons RD** または `/minird` で設定を開きます。街の商店アイコンは右上に縦に並び、位置と大きさを個別に設定できます。Addons を使えない場合は従来の **Mini RD** ボタンが表示されます。
 
 **v1.0.1**　インベントリやキャラクター情報を開いたときに、Mini RD ボタンと設定パネルが手前に残る問題を修正しました。
 
@@ -162,7 +162,7 @@ Based on Clover Finder v2.0.1 by Toukibi. [Commands](addons/cloverfinder_rd/READ
 
 #### Mini Addons RD
 
-**v1.1.0** — Open settings from **Addons → Mini Addons RD** at the bottom right or type `/minird`. Move the town shop bar separately. The **Mini RD** button remains available if the Addons menu is unavailable.
+**v1.1.0** — Open settings from **Addons → Mini Addons RD** at the bottom right or type `/minird`. Move and resize the column of town shop icons at the top right. The **Mini RD** button remains available if the Addons menu is unavailable.
 
 **v1.0.1** — Fixed the Mini RD button and settings panel appearing over the inventory and character window.
 

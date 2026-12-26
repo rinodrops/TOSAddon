@@ -24,7 +24,7 @@ local function check_layout(parent)
                     local line = parent.children.tab_line or parent.children.active_line
                     assert(line.hit == 0 and line.visible == 1 and 2 * line.x + line.width == 2 * c.x + c.width)
                 end
-            elseif not c.image then
+            elseif not c.image or parent.name == "mini_addons_rd_shops" then
                 for _, other in ipairs(visible) do
                     assert(c.x + c.width <= other.x or other.x + other.width <= c.x
                         or c.y + c.height <= other.y or other.y + other.height <= c.y,
@@ -149,7 +149,10 @@ local function widget(name)
     function w:SetUpdateScript(s) self.callback = s end
     function w:Start(t) assert(not self.timer) self.timer = t end
     function w:Stop() self.timer = nil end
-    function w:SetImage(value) self.image = value end
+    function w:SetImage(value)
+        self.image = value
+        if name:match("^shop_%d$") then self.x, self.y, self.width, self.height = 0, 0, 44, 44 end
+    end
     function w:SetEnableStretch(value) self.stretch = value end
     function w:SetColorTone(tone) self.tone = tone end
     function w:EnableHitTest(value) self.hit = value end
@@ -227,6 +230,7 @@ return function(source, helpers, codec, integration, nexus_first)
         RELIC_MAX_RP = 1000, IsServerSection = zero, GetMyAccountObj = function() return account end,
         TryGetProp = function(o, k) return o[k] end,
         ui = {LBUTTONUP = 1, ENTERKEY = 5, CENTER_HORZ = 2, CENTER_VERT = 3, TOP = 4,
+            LEFT = 6, MOUSEON = 7, MOUSEOFF = 8, LBUTTONDOWN = 9,
             GetClientInitialHeight = function() return 1080 end, GetClientInitialWidth = function() return 1920 end,
             GetFrame = function(k) return frames[k] end, CreateNewFrame = function(_, k) return frame(k) end}
     }
@@ -1117,26 +1121,74 @@ return function(source, helpers, codec, integration, nexus_first)
     tick()
     local strip = assert(frames.mini_addons_rd_shops)
     local function check_shops(visible, count)
-        assert(strip.visible == visible and strip.layer == hud_layer)
+        assert(strip.visible == visible and strip.hit == visible and strip.layer == hud_layer)
+        assert(strip.skin == "None" and strip.children.grip.hit == 0)
         assert(not strip.children.shop_close and not ui.children.shop_1)
         for i = 1, 3 do assert(strip.children["shop_" .. i].visible == 1) end
         assert(#calls == count and shop_calls == 1)
     end
     check_shops(1, 0)
-    for _, pct in ipairs({130, 115, 100}) do
-        panel()
-        check_shops(1, 0)
-        scale(pct)
-        panel()
-        check_shops(1, 0)
-        local function px(n) return math.floor((n * pct + 50) / 100) end
-        assert(strip.width == px(136) and strip.height == px(30))
-        for i = 1, 3 do
-            local shortcut = strip.children["shop_" .. i]
-            assert(shortcut.text:find(px(21) .. " " .. px(24) .. "}", 1, true))
-            assert(shortcut.width == px(39))
+    do
+        local sprites = {"market_shortcut_btn02", "pvpmine_shop_btn_total", "goddess6_shop_btn"}
+        local function check_icons(side, width)
+            assert(strip.width == side + 14 and strip.height == side * 3 + 16)
+            assert(strip.x + 14 + side/2 == width - 476 and strip.y + side/2 == 60)
+            assert(strip.x + strip.width <= width - 444)
+            for i, icon in ipairs(sprites) do
+                local pic = strip.children["shop_" .. i]
+                assert(pic.image == icon and pic.stretch == 1 and pic.hit == 1 and pic.tip:find(icon))
+                for _, ev in ipairs({{env.ui.MOUSEON, "_cursoron"}, {env.ui.LBUTTONDOWN, "_clicked"}, {env.ui.MOUSEOFF, ""}}) do
+                    env[pic.events[ev[1]]](strip, pic, pic.args[ev[1]])
+                    assert(pic.image == icon .. ev[2] and pic.width == side and pic.height == side)
+                    assert(pic.x == 14 and pic.y == (i - 1) * (side + 8))
+                end
+            end
+            check_layout(strip)
+            check_shops(1, 0)
         end
-        check_layout(strip)
+        check_icons(56, 1920)
+        panel()
+        local small, large = "shop_smaller", "shop_larger"
+        local function check_size_row(side)
+            check_layout(ui)
+            local row = options.children
+            assert(row.shop_value.text:find(side .. " px") and row.shop_value.visible == 1)
+            assert(row[small].visible == (side == 44 and 0 or 1))
+            assert(row[large].visible == (side == 64 and 0 or 1))
+            check_icons(side, 1920)
+        end
+        for _, pct in ipairs({130, 115, 100}) do
+            scale(pct)
+            check_size_row(56)
+            press(small)
+            check_size_row(44)
+            env.MINI_ADDONS_RD_ACTION(nil, nil, small)
+            check_size_row(44)
+            press(large)
+            press(large)
+            check_size_row(64)
+            env.MINI_ADDONS_RD_ACTION(nil, nil, large)
+            check_size_row(64)
+            press(small)
+            press("page_2")
+            assert(options.children.shop_value.visible == 0 and options.children[large].visible == 0)
+            env.MINI_ADDONS_RD_ACTION(nil, nil, large)
+            press("page_3")
+            check_size_row(56)
+        end
+        press(large)
+        panel()
+        init()
+        wait_map()
+        check_icons(64, 1920)
+        env.FRAME_HUD_SCREEN_BOUNDS = function() return 4, 2560, 1080 end
+        tick()
+        check_icons(64, 2560)
+        env.FRAME_HUD_SCREEN_BOUNDS = nil
+        tick()
+        check_icons(64, 1920)
+        assert(not vim.json.decode(disk[saved]).shop_x)
+        print("PASS vertical shop icons, native feedback, size limits, independent scaling and right anchor")
     end
     local function shortcut(key)
         local c = strip.children["shop_" .. key]
@@ -1144,6 +1196,7 @@ return function(source, helpers, codec, integration, nexus_first)
     end
     panel()
     shortcut(1)
+    assert(strip.children.shop_1.image == "market_shortcut_btn02_cursoron")
     panel()
     for i = 2, 3 do shortcut(i) assert(#calls == i and calls[i] == i) end
     assert(calls[1] == 1)
@@ -1152,10 +1205,20 @@ return function(source, helpers, codec, integration, nexus_first)
     env[strip.events[1]](strip)
     local moved = vim.json.decode(disk[saved])
     assert(moved.shop_x == 301 and moved.shop_y == 202 and moved.x == previous.x and moved.y == previous.y)
+    assert(moved.shop_size == 64)
+    env.FRAME_HUD_SCREEN_BOUNDS = function() return 4, 360, 300 end
+    tick()
+    assert(strip.x + strip.width == 360 and strip.y + strip.height == 300)
+    env[strip.events[1]](strip)
+    env.FRAME_HUD_SCREEN_BOUNDS = nil
+    tick()
+    assert(strip.x == 301 and strip.y == 202)
     integrated = true
     shortcut(1)
     tick()
     check_shops(0, 3)
+    shortcut(2)
+    assert(#calls == 3)
     integrated = false
     tick()
     check_shops(1, 3)
@@ -1299,24 +1362,27 @@ return function(source, helpers, codec, integration, nexus_first)
         assert(calls == 3 and registry.cloverfinder_rd and badge.x == 83 and open.visible == 0)
         if register then assert(dock.width == 356) end
         local old = vim.json.decode(disk[saved])
-        old.x, old.y, old.shop_x, old.shop_y = 411, 42, nil, nil
+        old.x, old.y, old.shop_x, old.shop_y, old.shop_size = 411, 42, nil, nil, nil
         disk[saved] = vim.json.encode(old)
         local snapshot = disk[saved]
         init()
         wait_map()
-        assert(strip.x == 411 and strip.y == 72 and disk[saved] == snapshot)
+        assert(strip.x == 1402 and strip.y == 32 and strip.width == 70 and disk[saved] == snapshot)
         command({})
         ui:SetPos(706, 500)
         env.MINI_ADDONS_RD_MOVED(ui)
         init()
         wait_map()
-        assert(strip.x == 411 and strip.y == 72)
+        assert(strip.x == 1402 and strip.y == 32)
+        strip:SetPos(200, 30)
+        env[strip.events[1]](strip)
         command({})
         assert(ui.x == 706 and ui.y == 500)
         press("gear")
         press("reset")
         press("second")
-        assert(strip.x == 16 and strip.y == 520)
+        assert(strip.x == 1402 and strip.y == 32)
+        assert(not vim.json.decode(disk[saved]).shop_x)
         local top = ui.y
         press("page_4")
         assert(ui.y == top)
