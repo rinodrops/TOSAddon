@@ -97,6 +97,7 @@ return function(t)
     hold("daily_quest", "p_unknown")
     mini.game_start_catch_up = true
     for _, k in ipairs(keys) do hold(k, exclusive[k] and "p_control" or nil) end
+    dofile("p_handoff.lua")(t, core, mini, hold)
     for _, k in ipairs(keys) do
         local cfg = flags(0)
         cfg[k] = nested[k] and {use=1} or 1
