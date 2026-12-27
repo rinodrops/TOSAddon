@@ -1,4 +1,4 @@
-# Tweak UI v0.3.0 beta
+# Tweak UI v0.3.1 beta
 
 English · [日本語](README.md)
 
@@ -7,7 +7,7 @@ Pick a HUD element in Tree of Savior to move, hide or resize it. If it has alrea
 ## Install and open
 
 1. Exit the game. Check for AC-Util's `acutil.lua` and `json.lua` in the game's `release/lua/` folder. Addon Manager can install both.
-2. Move any older `_tweakui-*.ipf` files out of `data/`. Put one copy of **`_tweakui-💧-v0.3.0.ipf`** directly in `data/`. If Discord changed the filename, restore it, including the water drop.
+2. Move any older `_tweakui-*.ipf` files out of `data/`. Put one copy of **`_tweakui-💧-v0.3.1.ipf`** directly in `data/`. If Discord changed the filename, restore it, including the water drop.
 3. Log in and choose **Addons → Tweak UI** from the document icon at the bottom right, or type `/tweakui` in chat. The Japanese client uses Japanese labels. Other clients use English.
 
 This beta is a manual install. Start somewhere safe, out of combat. Avoid having two HUD editors adjust the same element.

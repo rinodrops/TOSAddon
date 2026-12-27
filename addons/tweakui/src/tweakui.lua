@@ -1,5 +1,5 @@
 -- Tweak UI by rinodrops. Only confirmed changes to stable frames persist.
-local ID, VERSION = "tweakui", "v0.3.0"
+local ID, VERSION = "tweakui", "v0.3.1"
 local g, frame
 local floor, min, max = math.floor, math.min, math.max
 local function round(x) return floor(x + 0.5) end
@@ -214,7 +214,7 @@ local labels = {
     cupole_external_addon={"クポルポーション","Kupole potion"}, minimized_winter_event={"イベントボタン","Event buttons"},
     headsupdisplay={"HP・SP","HP / SP"}, fieldloot={"獲得リスト","Loot tracker"},
     inventory={"インベントリ","Inventory"}, status={"キャラクター情報","Character info"},
-    localareaname={"地域名","Area name"}, mini_addons_rd_shops={"Mini RD 商店","Mini RD shops"}
+    localareaname={"地域名","Area name"}, mini_addons_rd_shops={"RD Mini 商店","RD Mini shops"}
 }
 local function title(id)
     local label = labels[id]
@@ -921,7 +921,7 @@ local function grip(width,height)
     c:EnableHitTest(1)
     bind(c,ui.LBUTTONDOWN,"grip")
     bind(c,ui.LBUTTONUP,"dropGrip")
-    for i=0,1 do paint(g.panel,"handle"..i,14+i*4,floor((height-15)/2)+2,2,15,"FF93ADBD") end
+    for i=0,1 do paint(g.panel,"handle"..i,14+i*4,floor((height-15)/2)+2,2,15,"FF9ADFFD") end
 end
 
 local function drawComparison()
@@ -1139,13 +1139,20 @@ local function draw()
         outline(g.selected or g.hover)
     end
     local panel=ctl(frame,"groupbox","panel",full and x or 0,full and y or 0,pw,ph)
-    panel:SetSkinName("blackbox_op_80")
+    panel:SetSkinName("None")
     panel:EnableScrollBar(0)
     panel:EnableHitTest(1)
     panel:EnableHittestGroupBox(true)
-    panel:EnableDrawFrame(1)
+    panel:EnableDrawFrame(0)
     g.panel=panel
     hideChildren(panel)
+    -- Create the backdrop first even when the compact picker is the initial view.
+    local top=list and 43 or g.mode=="pick" and 0 or g.mode=="edit" and 58 or 40
+    local bg=ctl(panel,"groupbox","body_bg",0,top,pw,ph-top)
+    bg:SetSkinName("blackbox_op_80")
+    bg:EnableDrawFrame(1)
+    bg:EnableScrollBar(0)
+    bg:EnableHitTest(0)
     if list then drawList(now())
     elseif g.mode=="pick" then drawPicker()
     elseif g.mode=="edit" then drawEdit()
