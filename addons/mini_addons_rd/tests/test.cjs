@@ -9,7 +9,7 @@ const { open } = require('../../../tools/ipf.cjs');
 
 const id = 'mini_addons_rd';
 const { addon, files, prefix, manual } = build(id);
-assert.equal(path.basename(manual), '_mini_addons_rd-💧-v1.1.3.ipf');
+assert.equal(path.basename(manual), '_mini_addons_rd-💧-v1.1.4.ipf');
 assert.equal(files.size, 2);
 const source = files.get(prefix + id + '.lua')().toString();
 assert(source.includes(`"RD Mini Addons   ${addon.fileVersion}"`));
@@ -145,10 +145,9 @@ function fixtures(base) {
   if (fs.existsSync(path.join(base, optional))) {
     addons[optional] = {src: fs.readFileSync(path.join(base, optional), 'utf8')};
   }
-  // Inspect the audited build only. Do not execute P or load real account settings.
+  // Inspect the audited builds only. Do not execute P or load real account settings.
   const installed = fs.readdirSync(path.join(base, 'data'));
-  const p = installed.find(name => /^_nexus_addons_p-.*-v2\.33\.1\.ipf$/i.test(name));
-  if (p) {
+  for (const p of installed.filter(name => /^_nexus_addons_p-.*-v2\.33\.[12]\.ipf$/i.test(name))) {
     const archive = open(path.join(base, 'data', p)).files;
     const entry = [...archive.keys()].find(k => k.endsWith('/_nexus_addons_p.lua'));
     const mini = archive.get(entry)().toString().split('local addon_name = "MINI_ADDONS_P"')[1];
@@ -160,7 +159,12 @@ function fixtures(base) {
       if (nested.includes(key + '=true')) assert.match(value.split('    }')[0], /^\{[^]*?\buse = [01]\b/, key);
       else assert.match(value, /^[01]\b/, key);
     }
-    console.log('PASS Nexus Addons P v2.33.1 installed IPF: 49 settings including five nested switches');
+    assert(mini.includes('core_g.badge_children["mini_addons"] = all'));
+    for (const key of ['cupole_portion', 'separated_buff', 'party_info']) {
+      const definition = mini.split('name = "' + key + '"')[1].split('}')[0];
+      assert.equal(definition.includes('updated = "2.33.2"'), p.endsWith('v2.33.2.ipf'), key);
+    }
+    console.log('PASS', p, '49 settings, five nested switches and three HUD update stamps');
   }
   const files = installed.filter(name => /^_(?:new_nexus_addons|minigaugetext)-.*\.ipf$/i.test(name));
   for (const file of files) {
