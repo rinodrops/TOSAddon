@@ -1,4 +1,4 @@
--- Mini Addons RD by rinodrops. Derived from norisan's Mini Addons v1.8.1.
+-- RD Mini Addons by rinodrops. Derived from norisan's Mini Addons v1.8.1.
 -- Includes adaptations from Nexus Addons P v2.28.0. See NOTICE.md for provenance.
 --[[
 MIT License
@@ -50,7 +50,7 @@ local messages = {
     coin_new_hint = {"街で新たに取得した分だけを使います。", "Only new coins received in town.", "마을에서 새로 얻은 코인만 사용합니다."},
     coin_mix_hint = {"所持分とまとまった場合は使いません。", "Stacks merged with old coins are skipped.", "기존 보유분과 합쳐지면 사용하지 않습니다."},
     coin_all_hint = {"街への入場時と設定変更後に所持分も使用。", "Includes coins held on arrival or setup.", "마을 입장 및 설정 변경 시 보유분도 사용합니다."},
-    coin_close_hint = {"設定変更後は Mini RD を閉じると開始。", "Close Mini RD to apply changes.", "설정 변경 후 Mini RD를 닫으면 시작합니다."},
+    coin_close_hint = {"設定変更後は RD Mini を閉じると開始。", "Close RD Mini to apply changes.", "설정 변경 후 RD Mini를 닫으면 시작합니다."},
     coin_stopped = {"処理を停止しました。再開は OFF → ON。", "Stopped. Switch off and on to resume.", "중단됨. 껐다 켜면 다시 시작합니다."},
     goddess = {"女神の加護", "Goddess' Grace", "여신의 가호"},
     show_goddess = {"自動表示", "Auto-open", "자동 표시"},
@@ -305,7 +305,7 @@ local messages = {
     pause = {"一括停止", "Pause all", "모두 중지"},
     resume = {"再開", "Resume", "다시 시작"},
     settings = {"共通設定", "General settings", "공통 설정"},
-    gear = {"Mini RD の共通設定", "Mini RD settings", "Mini RD 공통 설정"},
+    gear = {"RD Mini の共通設定", "RD Mini settings", "RD Mini 공통 설정"},
     import = {"旧設定を引き継ぐ", "Import settings", "이전 설정 가져오기"},
     p = {"Nexus P", "Nexus P", "Nexus P"},
     original = {"単体版", "Original", "원본"},
@@ -326,7 +326,36 @@ local messages = {
     invalid = {"設定を読めません。保存を停止中", "Invalid settings. Saving disabled.", "설정 오류. 저장 중지"},
     unsaved = {"保存失敗。このセッションのみ有効", "Save failed. Session only.", "저장 실패. 현재 세션만 적용"},
     missing = {"取込可能な設定がありません", "No compatible settings found", "가져올 설정 없음"},
-    duplicate = {"旧版または P 版と重複のため停止", "Original or P detected. RD paused.", "원본 또는 P 감지. RD 중지"},
+    duplicate = {"旧 Mini Addons と重複のため停止", "Original Mini Addons detected", "기존 Mini Addons와 중복되어 중지"},
+    badge_p = {"P待機", "P wait", "P대기"},
+    badge_control = {"P制御", "P only", "P제어"},
+    badge_part = {"一部", "Part", "일부"},
+    badge_partial = {"一部待機", "Partial", "일부 대기"},
+    badge_check = {"確認中", "Check", "확인중"},
+    badge_unknown = {"不明", "P ?", "미확인"},
+    badge_restart = {"再起動", "Restart", "재시작"},
+    badge_window = {"窓待ち", "Close", "창대기"},
+    badge_next = {"次回", "Next", "다음"},
+    p_legend = {"P待機＝P版が担当　P制御＝個別OFFでも待機", "P wait = P active    P only = P in control", "P대기 = P에서 사용 중   P제어 = 꺼도 P가 제어"},
+    p_loading = {"P版を確認中", "Checking Nexus Addons P", "P 버전 확인 중"},
+    p_unknown = {"P版の状態不明のため待機中", "Waiting for valid P settings", "P 버전 상태 불명으로 대기 중"},
+    p_on = {"P版で有効なため待機中", "Waiting because this is enabled in P", "P 버전에서 사용 중이므로 대기 중"},
+    p_control = {"P版が制御するため待機中", "Waiting while P controls this feature", "P 버전이 제어하므로 대기 중"},
+    p_window = {"P版の処理待ち・対象の窓を閉じてください", "Waiting · Close the affected window", "P 버전 처리 대기 · 해당 창을 닫으세요"},
+    p_visible = {"P版の窓が閉じるまで待機中", "Waiting for P's window to close", "P 버전 창이 닫힐 때까지 대기 중"},
+    p_restart = {"P版の処理が残るため再起動待ち", "Restart the game to clear P hooks", "P 버전 처리 해제를 위해 재시작 필요"},
+    p_gauge = {"一部待機・自分のRPはP版で表示", "Partial · P handles your RP gauge", "일부 대기 · 내 RP는 P 버전에서 표시"},
+    p_rp = {"P版のRP補充と重なるため待機中", "Waiting for P's RP charger or entry", "P 버전 RP 충전과 겹쳐 대기 중"},
+    p_inventory = {"P版の所持品表示を優先して待機中", "Waiting for P's inventory display", "P 버전 인벤토리 표시로 대기 중"},
+    p_party = {"P版でPT欄が折りたたまれたため待機中", "Waiting for P's party list to expand", "P 버전 파티 목록이 접혀 대기 중"},
+    p_width = {"P版がチャット欄の幅を調整中", "P controls the chat input width", "P 버전에서 채팅창 너비 조정 중"},
+    p_reroll = {"P版の錬成処理を優先して待機中", "Waiting for P's skill reroll", "P 버전 스킬 재설정으로 대기 중"},
+    p_all = {"P版が全受領・1段目は残せません", "P claims all tiers, including the first", "P 버전 전체 수령으로 첫 단계 유지 불가"},
+    p_keep = {"P版の1段目保持を優先して待機中", "Waiting while P keeps the first tier", "P 버전 첫 단계 유지로 대기 중"},
+    p_off_tip = {"P版の該当機能をOFFにしてください。", "Disable the matching feature in P.", "P 버전에서 해당 기능을 끄세요."},
+    p_control_tip = {"P版のMini AddonsをOFFにして{nl}ゲームを再起動してください。", "Disable Mini Addons in P and restart the game.", "P 버전의 Mini Addons를 끄고 게임을 재시작하세요."},
+    p_next = {"次の機会から実行します", "Resumes at the next opportunity", "다음 기회부터 실행합니다"},
+    p_overlap = {"一部待機・通常のボス通知はP版で表示", "Partial · P handles regular boss notices", "일부 대기 · 일반 보스 알림은 P 버전에서 표시"},
     waiting = {"待機", "Waiting", "대기"},
     wait_chat_space = {"宛先が長いときは入力欄を優先します。", "Link buttons are hidden when the input area is too narrow.", "입력 공간이 부족하면 링크 버튼을 숨깁니다."},
     wait_ui = {"必要な画面部品の準備を待っています。", "Waiting for the required UI controls.", "필요한 UI가 준비될 때까지 기다립니다."},
@@ -518,6 +547,171 @@ local function requested(key)
     return prefs[key] or key == "auto_gacha" and auto_bet()
 end
 local status = {}
+
+-- P owns its settings and hooks. Keep transient decisions out of the RD preferences.
+local coexist = {}
+do
+    local nested = {auto_zoom=true, cupole_portion=true, velnice=true, event_shout=true, baubas_call=true}
+    -- P still writes to these controls or handles the event with the individual switch off.
+    local exclusive = {separated_buff=true, quest_hide=true, party_info=true, cupole_portion=true,
+        under_staff=true, chat_frame=true, event_shout=true}
+    -- These jobs or hooks can outlive their switch. Keep this evidence across GAME_START.
+    local persistent = {rp_charge=true, goodbye_ragana=true, group_chat=true}
+    local residual = {}
+    local delayed = {skill_enchant="common_skill_enchant", auto_craft="itemcraft"}
+    local windows = {daily_quest="mini_addons_p_q7quest", channel_info="mini_addons_p_channel"}
+    local seen_mini = false
+    local all = {"weekly_boss_reward", "keep_first", "coin_use"}
+    for _, key in ipairs(keys) do all[#all + 1] = key end
+
+    local function switch(settings, key)
+        local value = settings[key]
+        if nested[key] then value = type(value) == "table" and value.use end
+        if value == 0 or value == 1 then return value end
+    end
+
+    local function context()
+        if type(_G.MINI_ADDONS_ON_INIT) == "function" then return "duplicate" end
+        if type(_G._NEXUS_ADDONS_P_ON_INIT) ~= "function" then
+            if state.p_detected then return "p_unknown" end
+            return
+        end
+        state.p_detected = true
+        local author = _G.ADDONS and _G.ADDONS.norisan
+        local core = author and author._NEXUS_ADDONS_P
+        if not core then return "p_loading" end
+        if core.origin_conflict or tostring(session.loginInfo.GetAID()) ~= state.aid then return "p_unknown" end
+        if not state.p_map_ready or not core.loaded or not core.settings then return "p_loading" end
+        if core.loaded ~= true or tostring(core.active_id) ~= state.aid or type(core.settings) ~= "table"
+            or not core.map_id or core.map_id ~= session.GetMapID() then return "p_unknown" end
+        local player = session.GetMySession()
+        if not player or not core.cid or tostring(player:GetCID()) ~= tostring(core.cid) then return "p_unknown" end
+        local mini, entry = author.MINI_ADDONS_P, core.settings.mini_addons
+        if type(entry) ~= "table" then return "p_unknown" end
+        if entry.use == 0 then
+            if mini and (mini.initialized or mini.game_start_catch_up) then return "p_loading" end
+            if mini and (mini.frame or mini.hook_installed and next(mini.hook_installed)) then seen_mini = true end
+            return nil, core
+        end
+        if entry.use ~= 1 then return "p_unknown" end
+        seen_mini = true
+        if not mini or not mini.initialized then return "p_loading" end
+        if mini.initialized ~= true or mini.game_start_catch_up ~= true or type(mini.settings) ~= "table"
+            or tostring(mini.active_id) ~= state.aid or tostring(mini.cid) ~= tostring(core.cid) then
+            return "p_unknown"
+        end
+        return nil, core, mini
+    end
+
+    local function independent(key, core)
+        local cfg = core.settings
+        if key == "rp_charge" then
+            local charger = cfg.dungeon_rp_charger
+            if core.dungeon_rp_charger_running or core.ip_entry then return "p_rp" end
+            if type(charger) ~= "table" or (charger.use ~= 0 and charger.use ~= 1) then return "p_unknown" end
+            if charger.use == 1 and (not core.MAP_SANCTUARY_3F or core.map_id == core.MAP_SANCTUARY_3F) then
+                return "p_rp"
+            end
+        elseif key == "pt_info" or key == "party_buff" then
+            local icons = cfg.party_icon_only
+            if icons and icons.use == 1 and icons.expanded ~= 1 then return "p_party" end
+        elseif key == "separated_buff" and cfg.separate_buff_custom and cfg.separate_buff_custom.use == 1 then
+            return "p_control"
+        elseif key == "inventory_mod" and cfg.another_inventory and cfg.another_inventory.use == 1 then
+            return "p_inventory"
+        end
+    end
+
+    local function decision(key, reason, core, mini)
+        if reason or not core then return reason end
+        -- P can leave a delayed material fill or crafting callback in the current window.
+        local name = delayed[key]
+        local window = name and ui.GetFrame(name)
+        local shown = window and window:IsVisible() == 1
+        if name and not shown then residual[name] = nil end
+        if mini then
+            local cfg = mini.settings
+            local flag = switch(cfg, key)
+            if not flag then return "p_unknown" end
+            if flag == 1 then
+                if persistent[key] then residual[key] = true end
+                if shown then residual[name] = true end
+                if key == "relic_gauge" then return "p_gauge" end
+                -- P sets this flag only when delegating modern inventory search to the client.
+                if key == "icor_status_search" and mini.ikor_search_unsupported_logged == true
+                    and INV_FIXED_SLOTSET_OF_TAB and INV_REFRESH_SLOT_FILTER_ALPHA and INV_FIXED_SLOT_BY_GUID then
+                    return independent(key, core)
+                end
+                return "p_on"
+            end
+            if exclusive[key] then return "p_control" end
+            if key == "weekly_boss_reward" or key == "keep_first" then
+                local other = switch(cfg, key == "keep_first" and "weekly_boss_reward" or "keep_first")
+                if not other then return "p_unknown" end
+                if other == 1 then return key == "keep_first" and "p_all" or "p_keep" end
+            elseif key == "chat_new_btn" and cfg.chat_width and cfg.chat_width.use == 1 then
+                return "p_width"
+            elseif key == "skill_enchant" and cfg.skill_reroll == 1 then
+                return "p_reroll"
+            end
+        elseif seen_mini and exclusive[key] then
+            return "p_restart"
+        end
+        if residual[key] then return "p_restart" end
+        if shown and (residual[name] or (key == "auto_craft" and window.HaveUpdateScript
+            and window:HaveUpdateScript("CREATE_CRAFT_ARTICLE") == true)) then return "p_window" end
+        if windows[key] and seen_mini then
+            local f = ui.GetFrame(windows[key])
+            if f and f:IsVisible() == 1 then return "p_visible" end
+        end
+        return independent(key, core)
+    end
+
+    local function read(key)
+        return decision(key, context())
+    end
+
+    function coexist.live(key)
+        if not state.p_detected and type(_G._NEXUS_ADDONS_P_ON_INIT) ~= "function"
+            and type(_G.MINI_ADDONS_ON_INIT) ~= "function" then return end
+        local ok, value = pcall(read, key)
+        if not ok then return "p_unknown" end
+        return value
+    end
+
+    function coexist.blocked(key)
+        local reason = state.holds and state.holds[key]
+        if not reason or reason == "p_gauge" then reason = coexist.live(key) end
+        return reason and reason ~= "p_gauge"
+    end
+
+    function coexist.sync()
+        if not state.p_detected and type(_G._NEXUS_ADDONS_P_ON_INIT) ~= "function"
+            and type(_G.MINI_ADDONS_ON_INIT) ~= "function" then
+            state.holds = state.holds or {}
+            return
+        end
+        local ok, reason, core, mini = pcall(context)
+        if not ok then reason = "p_unknown" end
+        if reason == "p_loading" and (state.ticks or 0) >= 6 then
+            state.p_delays = (state.p_delays or 0) + 1
+            if state.p_delays > 24 then reason = "p_unknown" end
+        else
+            state.p_delays = nil
+        end
+        local holds = state.holds or {}
+        state.holds, state.p_mini = holds, mini ~= nil
+        if state.p_reason ~= reason then state.p_reason, state.redraw = reason, true end
+        for _, key in ipairs(all) do
+            local valid, next_reason = pcall(decision, key, reason, core, mini)
+            if not valid then next_reason = "p_unknown" end
+            if next_reason ~= holds[key] then
+                holds[key], state.redraw = next_reason, true
+            end
+        end
+    end
+end
+
 local function child(parent, name)
     return parent and GET_CHILD_RECURSIVELY(parent, name)
 end
@@ -865,7 +1059,7 @@ local function save_drag(frame, prefix)
 end
 
 function MINI_ADDONS_RD_DAILY_MOVED(frame)
-    if not state.active or not prefs.daily_quest then return end
+    if not state.active or not prefs.daily_quest or coexist.blocked("daily_quest") then return end
     save_drag(frame, "daily_")
 end
 
@@ -931,7 +1125,8 @@ local function show_party()
             local row = frame:GetChild(name)
             local map_id, ch = member:GetMapID(), member:GetChannel()
             local map = row and map_id and map_id > 0 and GetClassByType("Map", map_id)
-            if map and map.Name and ch and ch >= 0 then
+            local location = row and row:GetChild("mini_addons_location")
+            if map and map.Name and ch and ch >= 0 and not (state.p_mini and location and location:IsVisible() == 1) then
                 local level, buffs = row:GetChild("lvbox"), row:GetChild("buffList")
                 local x = level and level:GetX() or 76
                 local width = math.min(row:GetWidth(), buffs and buffs:GetX() or 224) - x - 4
@@ -1293,7 +1488,7 @@ do
         if not HEADSUPDISPLAY_OPTION or HEADSUPDISPLAY_OPTION.relic_equip ~= 1 then
             return sta, nil, "wait_relic"
         end
-        if visible(frame:GetChild("pcRelicGauge")) then return sta, nil, "held" end
+        if coexist.live("relic_gauge") or visible(frame:GetChild("pcRelicGauge")) then return sta, nil, "held" end
         local rp = amount(shared_item_relic.get_rp(GetMyPCObject()))
         return sta, rp, not rp and "wait_rp" or nil
     end
@@ -1530,6 +1725,7 @@ do
 
     function MINI_ADDONS_RD_GAUGE_EVENT(_, msg)
         if not state.active or state.left_map or not state.running.relic_gauge
+            or coexist.blocked("relic_gauge")
             or status.relic_gauge == "failed" then return end
         if msg == "party" and gauges.others() then state.gauge_party = true end
         if state.gauge_pending or not (gauges.own() or state.gauge_party) then return end
@@ -1544,7 +1740,7 @@ do
     function MINI_ADDONS_RD_GAUGE_DRAW()
         local pending, party = state.gauge_pending, state.gauge_party
         state.gauge_pending, state.gauge_party = nil, nil
-        if pending and state.active and not state.left_map and state.running.relic_gauge then
+        if pending and state.active and not state.left_map and state.running.relic_gauge and not coexist.blocked("relic_gauge") then
             local ok, reason = pcall(update, true, party)
             if ok and reason ~= status.relic_gauge then
                 status.relic_gauge = reason
@@ -1566,7 +1762,9 @@ local function restore_buff()
     if not box then return end
     local previous = box:GetUserValue(skin_key)
     if previous and previous ~= "None" and previous ~= "" then
-        if string.lower(box:GetSkinName() or "") == "none" then box:SetSkinName(previous) end
+        if string.lower(box:GetSkinName() or "") == "none" and not coexist.blocked("separated_buff") then
+            box:SetSkinName(previous)
+        end
         box:SetUserValue(skin_key, "None")
     end
 end
@@ -1621,18 +1819,20 @@ features.pc_name = {
     end,
     stop = function()
         local c = child(ui.GetFrame("headsupdisplay"), "name_text")
-        if c and state.name_before and c:GetText() == state.name_after then c:SetText(state.name_before) end
+        if c and state.name_before and c:GetText() == state.name_after and not coexist.blocked("pc_name") then
+            c:SetText(state.name_before)
+        end
         state.name_before, state.name_after = nil, nil
     end
 }
 
-local function hide_frames(names, allowed)
+local function hide_frames(names, allowed, key)
     local function restore()
         for _, name in ipairs(names) do
             local f = ui.GetFrame(name)
             if f and f:GetUserValue("MINI_RD_HIDDEN") == "yes" then
                 f:SetUserValue("MINI_RD_HIDDEN", "no")
-                if f:IsVisible() == 0 then f:ShowWindow(1) end
+                if f:IsVisible() == 0 and not coexist.blocked(key) then f:ShowWindow(1) end
             end
         end
     end
@@ -1655,13 +1855,13 @@ local function hide_frames(names, allowed)
         stop = restore
     }
 end
-features.quest_hide = hide_frames({"questinfoset_2"})
-features.cupole_portion = hide_frames({"cupole_external_addon"})
+features.quest_hide = hide_frames({"questinfoset_2"}, nil, "quest_hide")
+features.cupole_portion = hide_frames({"cupole_external_addon"}, nil, "cupole_portion")
 features.mini_btn = hide_frames({
     "openingameshopbtn", "minimized_pilgrim_mode", "minimized_total_shop_button",
     "minimized_total_party_button", "minimized_tp_button", "minimized_total_board_button",
     "minimized_guidequest_button", "minimized_fullscreen_navigation_menu_button"
-}, function() return zone_ready() and map_type() == "Instance" end)
+}, function() return zone_ready() and map_type() == "Instance" end, "mini_btn")
 
 features.pet_ring = {
     update = function()
@@ -1718,7 +1918,7 @@ do
         if not menu then return false end
         local dock = menu:GetChild("hudMenuDock")
         if not registered(dock) then
-            lib.addSysIcon(id, "option_icon", "Mini Addons RD", callback)
+            lib.addSysIcon(id, "option_icon", "RD Mini Addons", callback)
             if not registered(dock) then return false end
         end
         for _, key in ipairs({"character", "content", "community"}) do
@@ -1806,7 +2006,7 @@ features.market_display = {
     stop = function()
         clear_shops()
         local fold = ui.GetFrame("minimized_folding_button")
-        if state.opened_shops and fold and fold:IsVisible() == 1 and map_type() == "City" then
+        if state.opened_shops and not coexist.blocked("market_display") and fold and fold:IsVisible() == 1 and map_type() == "City" then
             MINIMIZED_TOTAL_SHOP_BUTTON_CLICK()
         end
         state.shops_checked, state.opened_shops = nil, nil
@@ -1822,7 +2022,7 @@ local function restore_buffs(row, empty)
     local base = row:GetChild("buffList")
     if base and base:GetUserValue("MINI_RD_FILTER") == "yes" then
         local hp = row:GetChild("hp")
-        if not empty and hp and hp:IsVisible() == 1 then base:ShowWindow(1) end
+        if not empty and hp and hp:IsVisible() == 1 and not coexist.blocked("party_buff") then base:ShowWindow(1) end
         base:SetUserValue("MINI_RD_FILTER", "no")
     end
 end
@@ -1997,7 +2197,7 @@ features.party_info = {
     update = fit_party,
     stop = function()
         local frame = ui.GetFrame("partyinfo")
-        if frame and state.party_width and frame:GetWidth() == state.party_width then
+        if frame and state.party_width and frame:GetWidth() == state.party_width and not coexist.blocked("party_info") then
             frame:Resize(frame:GetOriginalWidth(), frame:GetHeight())
         end
         state.party_width = nil
@@ -2033,7 +2233,7 @@ local function ticket_notice()
 end
 
 function MINI_ADDONS_RD_RECORD()
-    state.check_ticket = true
+    if not coexist.blocked("multiple_item") then state.check_ticket = true end
 end
 features.multiple_item = {update = ticket_notice, stop = function() state.ticket_checked = nil end}
 
@@ -2078,6 +2278,7 @@ local function restore_record()
     state.record = nil
     if not old or not f or f:GetUserValue("MINI_RD_RECORD") ~= "yes" then return end
     f:SetUserValue("MINI_RD_RECORD", "no")
+    if coexist.blocked("raid_record") then return end
     if f:GetWidth() == 550 and f:GetHeight() == old.height then
         if old.x then remember_record(f, old) end
         f:Resize(old.w, old.h)
@@ -2163,7 +2364,7 @@ local function reset_restart()
     for _, name in ipairs({"restart", "restart_contents"}) do
         local frame = ui.GetFrame(name)
         if frame and frame:GetUserValue("MINI_RD_MOVABLE") == "yes" then
-            frame:EnableMove(0)
+            if not coexist.blocked("restart_move") then frame:EnableMove(0) end
             frame:SetUserValue("MINI_RD_MOVABLE", "no")
         end
     end
@@ -2229,7 +2430,7 @@ features.auto_cast = {
     update = character_cast,
     stop = function()
         local player = state.cast_applied ~= nil and session.GetMySession()
-        if player and state.cast_key == "cast_" .. tostring(player:GetCID())
+        if not coexist.blocked("auto_cast") and player and state.cast_key == "cast_" .. tostring(player:GetCID())
             and config.GetEnableAutoCasting() == state.cast_applied then
             config.SetEnableAutoCasting(state.cast_base)
             local check = child(ui.GetFrame("systemoption"), "Check_EnableAutoCasting")
@@ -2273,7 +2474,7 @@ features.chat_recv = {update = party_alerts, stop = function() state.party_healt
 do
     local function reset()
         local f = ui.GetFrame("indunenter")
-        if f and state.match_layer and f:GetLayerLevel() == 97 then
+        if f and state.match_layer and f:GetLayerLevel() == 97 and not coexist.blocked("automatch_layer") then
             f:SetLayerLevel(state.match_layer)
         end
         state.match_layer, state.match_held = nil, nil
@@ -2440,7 +2641,7 @@ do
         end
         attach(open_name, function(h)
             return function(n, title, note, yes, no, lo, hi, initial, ...)
-                if h.enabled and state.active and prefs.velnice then
+                if h.enabled and state.active and prefs.velnice and not coexist.blocked("velnice") then
                     local ok, value = pcall(prepare, n, yes, lo, hi, initial)
                     if ok then initial = value end
                 end
@@ -2449,7 +2650,7 @@ do
         end)
         attach(confirm_name, function(h)
             return function(n, text, ...)
-                if h.enabled and state.active and prefs.velnice then pcall(remember, n, text) end
+                if h.enabled and state.active and prefs.velnice and not coexist.blocked("velnice") then pcall(remember, n, text) end
                 return h.original(n, text, ...)
             end
         end)
@@ -2475,7 +2676,7 @@ local function wave_notice(data)
 end
 
 function MINI_ADDONS_RD_WAVE(_, msg, data)
-    if not state.active or not prefs.velnice then return end
+    if not state.active or not prefs.velnice or coexist.blocked("velnice") then return end
     if msg == "SOLO_D_TIMER_TEXT_GAUGE_UPDATE" then
         if type(data) == "string" then pcall(wave_notice, data) end
     else
@@ -2994,10 +3195,10 @@ do
             reason = "wait_ui"
         end
         if not INV_REFRESH_SLOT_FILTER_ALPHA or not INV_FIXED_SLOT_BY_GUID then search = search or "wait_ui" end
-        local paint = prefs.inventory_mod and status.inventory_mod ~= "failed"
+        local paint = prefs.inventory_mod and status.inventory_mod ~= "failed" and not coexist.blocked("inventory_mod")
             and (not mod or mod == "frames_only" or mod == "limited_plus")
-        local find = prefs.icor_status_search and status.icor_status_search ~= "failed" and not search
-        local handoff = prefs.icor_status_search and search == "wait_search"
+        local find = prefs.icor_status_search and status.icor_status_search ~= "failed" and not search and not coexist.blocked("icor_status_search")
+        local handoff = prefs.icor_status_search and search == "wait_search" and not coexist.blocked("icor_status_search")
         if reason or not (paint or find or handoff) then
             undo(frame, old, mod == "frames_only")
             state.bag = nil
@@ -3091,13 +3292,33 @@ local function stop_all()
 end
 
 local function refresh(selection)
+    coexist.sync()
+    if state.holds.coin_use then
+        if state.coins and state.coins.pending then state.coin_error = true end
+        state.coins = nil
+        if state.holds.coin_use ~= "p_loading" or zone_ready() then state.coin_entry = nil end
+    end
+    if (state.holds.weekly_boss_reward or state.holds.keep_first) and (state.reward_run or state.reward_entry
+        or prefs.keep_first or state.reward_native) then
+        if state.holds.weekly_boss_reward ~= "p_loading" or zone_ready() or state.reward_run then
+            rewards.cancel()
+            state.reward_native = nil
+        end
+    end
     state.bag_checked = nil
     local changed = false
     state.active = state.ready and not state.duplicate and not prefs.paused
     for _, key in ipairs(selection or keys) do
         local old = status[key]
-        if not state.active or not requested(key) then
+        local reason = state.holds[key]
+        if not state.active or not requested(key) or (reason and reason ~= "p_gauge") then
             stop(key)
+            if reason and reason ~= "p_gauge" and (reason ~= "p_loading" or zone_ready()) then
+                if key == "auto_zoom" and zone_ready() then state.zoom = prefs.zoom end
+                if key == "solodun_reward" then state.solo_skipped = true end
+                if key == "auto_gacha" then state.goddess_done = true end
+                if key == "multiple_item" then state.ticket_checked, state.check_ticket = true, nil end
+            end
         elseif old ~= "failed" then
             state.running[key] = true
             local ok, result = pcall(features[key].update)
@@ -3106,7 +3327,7 @@ local function refresh(selection)
             else
                 stop(key)
                 status[key] = "failed"
-                print("[Mini Addons RD] Display update failed: " .. key .. " (" .. tostring(result) .. ")")
+                print("[RD Mini Addons] Display update failed: " .. key .. " (" .. tostring(result) .. ")")
             end
         end
         if old ~= status[key] then changed = true end
@@ -3127,6 +3348,44 @@ end
 local function on_off(enabled)
     if enabled then return "{#99edb4}ON{/}" end
     return "{#d6dde1}OFF{/}"
+end
+
+-- The thumb tracks the RD preference. Only the caption reflects a hold.
+function coexist.notice(key)
+    if prefs.paused or not state.holds then return end
+    local check = key == "bet_enabled" and "auto_gacha" or key
+    if key == "bet_enabled" then
+        if not prefs.bet_enabled then return end
+    elseif not requested(key) then
+        return
+    end
+    if check == "relic_gauge" and not prefs.relic_gauge and state.holds[check] == "p_gauge" then return end
+    if state.holds[check] then return state.holds[check] end
+    if check == "baubas_call" and state.p_mini then return "p_overlap" end
+    if check == "solodun_reward" and state.solo_skipped then return "p_next" end
+end
+
+function coexist.tip(reason)
+    local hint = tr(reason)
+    if reason == "p_control" then return hint .. "{nl}" .. tr("p_control_tip") end
+    if reason == "p_on" or reason == "p_gauge" or reason == "p_all" or reason == "p_keep" then
+        return hint .. "{nl}" .. tr("p_off_tip")
+    end
+    return hint
+end
+
+do
+    local badges = {
+        p_loading="badge_check", p_unknown="badge_unknown", p_restart="badge_restart",
+        p_control="badge_control", p_window="badge_window", p_visible="badge_window",
+        p_gauge="badge_part", p_overlap="badge_part", p_next="badge_next"
+    }
+
+    function coexist.caption(reason, summary)
+        local key = badges[reason] or "badge_p"
+        if summary and key == "badge_part" then key = "badge_partial" end
+        return "{#ffce87}" .. tr(key) .. "{/}"
+    end
 end
 
 local function switch_tip(key)
@@ -3156,8 +3415,17 @@ local function render_switch(panel, row, y, key, mutable, left, hint)
     end
     local fallback = "plain_" .. row
     local value = on_off(prefs[key])
-    local tip = hint or switch_tip(key)
-    if tip ~= "" then value = "{#ffce87}ON{/}" end
+    local reason = prefs[key] and coexist.notice(key)
+    local tip = reason and coexist.tip(reason) or hint or switch_tip(key)
+    -- Keep the thumb and row fixed. Use the right margin for the longer captions.
+    local width, size = 74, 14
+    if reason then
+        value = coexist.caption(reason)
+        width = 81
+        size = language == 2 and (reason == "p_restart" and 10 or 11) or 12
+    elseif tip ~= "" then
+        value = "{#ffce87}ON{/}"
+    end
     if key == "under_staff" and tip == "" then tip = tr("under_hint") end
     if key == "rp_charge" then tip = (tip ~= "" and tip .. "{nl}" or "") .. tr("rp_hint") end
     if key == "status_upgrade" then tip = (tip ~= "" and tip .. "{nl}" or "") .. tr("upgrade_hint") end
@@ -3168,15 +3436,15 @@ local function render_switch(panel, row, y, key, mutable, left, hint)
     end
     if active then
         hide(panel, fallback)
-        fit(active, px(left), px(y), px(74), px(23))
+        fit(active, px(left), px(y), px(width), px(23))
         active:SetCheck(prefs[key] and 1 or 0)
-        active:SetText(font(14) .. value)
+        active:SetText(font(size) .. value)
         active:SetEventScript(ui.LBUTTONUP, "MINI_ADDONS_RD_ACTION")
         active:SetEventScriptArgString(ui.LBUTTONUP, key)
         active:ShowWindow(1)
     else
         -- Keep the controls usable if an older frame lacks the checkboxes.
-        active = button(panel, fallback, left, y, 74, value, "MINI_ADDONS_RD_ACTION", key, 23)
+        active = button(panel, fallback, left, y, width, value, "MINI_ADDONS_RD_ACTION", key, 23)
     end
     active:SetTextTooltip(tip ~= "" and font(14) .. tip or "")
     active:SetEnable(mutable and 1 or 0)
@@ -3200,6 +3468,19 @@ local function mark(parent, name, x, y, w, h, tone)
     pic:SetEnableStretch(1)
     pic:SetColorTone(tone)
     pic:ShowWindow(1)
+end
+
+-- Leave the drag row clear. Use the resized frame edges to avoid rounding gaps.
+local function panel_body(frame, header, scale)
+    local y = px(header, scale)
+    local w, h = frame:GetWidth(), frame:GetHeight() - y
+    frame:SetSkinName("None")
+    local bg = fit(control(frame, "groupbox", "rd_body", 0, y, w, h), 0, y, w, h)
+    bg:EnableDrawFrame(1)
+    bg:EnableScrollBar(0)
+    bg:EnableHitTest(0)
+    bg:SetSkinName("blackbox_op_80")
+    bg:ShowWindow(1)
 end
 
 local function choice(panel, name, x, y, w, caption, active)
@@ -3243,7 +3524,7 @@ end
 function MINI_ADDONS_RD_SHOP_FACE(_, picture, face)
     local index = tonumber(picture:GetName():match("^shop_(%d+)$"))
     local entry = state.shop_icons and state.shop_icons[index]
-    if not entry or not state.active or state.left_map then return end
+    if not entry or not state.active or state.left_map or coexist.blocked("market_display") then return end
     AUTO_CAST(picture)
     local side = prefs.shop_size
     local y = (index - 1) * (side + 8)
@@ -3301,7 +3582,7 @@ function launcher.shops()
 end
 
 function MINI_ADDONS_RD_SHOPS_MOVED(frame)
-    if not state.active or not state.shop_layout or state.left_map then return end
+    if not state.active or not state.shop_layout or state.left_map or coexist.blocked("market_display") then return end
     local w, h = launcher.bounds()
     local x, y = state.shop_x, state.shop_y
     launcher.place(frame, w, h, frame:GetX(), frame:GetY())
@@ -3383,6 +3664,7 @@ do
     local function enabled(key)
         if key == "chat_layout" then return enabled("chat_new_btn") or enabled("group_chat") end
         return state.active and not state.left_map and requested(key) and status[key] ~= "failed"
+            and not coexist.blocked(key)
     end
 
     local function bind(key, name, handler)
@@ -3494,11 +3776,12 @@ do
             local ok, action, id = pcall(decision, ...)
             if not ok or not action then return before(...) end
             if action == "ignore" then return end
+        if coexist.blocked("under_staff") then return before(...) end
             -- The stock Yes callback sends first. Never fall through or retry
             -- if the client fails while updating its own controls afterwards.
             match = {id = id, sent = true}
             if not pcall(_INDUNENTER_REQ_UNDERSTAFF_ENTER_ALLOW) then
-                print("[Mini Addons RD] Could not finish the entry confirmation")
+                print("[RD Mini Addons] Could not finish the entry confirmation")
             end
         end
 
@@ -3640,10 +3923,12 @@ do
         end
 
         local function dispatch(parts)
+        if coexist.blocked("rp_charge") then return false end
             session.ResetItemList()
             for _, part in ipairs(parts) do session.AddItemID(part.guid, part.take) end
             local list = session.GetItemIDList()
             if list:Count() ~= #parts or not own_list(list, parts) then return false end
+        if coexist.blocked("rp_charge") then return false end
             return item.DialogTransaction("RELIC_CHARGE_RP", list)
         end
 
@@ -3938,6 +4223,7 @@ do
                 or ui.GetFirstMsgBox() then return cancel("upgrade_changed") end
             if run.resume and now < run.resume or not available() then return end
             if not quote(c, run.amounts) then return cancel("upgrade_changed") end
+        if coexist.blocked(key) then return cancel() end
             run.attempts = run.attempts + 1
             run.phase, run.deadline = "waiting", now + 10
             hooks[exec].original(c.bg, c.btn)
@@ -4241,7 +4527,6 @@ do
                 panel = assert(ui.CreateNewFrame("notice_on_pc", window, 0, 0, 0, 0))
                 AUTO_CAST(panel)
                 hide(panel, "icon")
-                panel:SetSkinName("blackbox_op_80")
                 panel:EnableHittestFrame(1)
                 panel:EnableMove(1)
             end
@@ -4257,8 +4542,8 @@ do
             else
                 place(panel, panel:GetX(), panel:GetY())
             end
-            mark(panel, "header", 0, 0, px(392), px(34), "F42D4049")
-            fixed_label(panel, "caption", 12, 3, 330, 28, 15, "Ⅱ  Mini RD   " .. tr("hair_title"))
+            panel_body(panel, 34)
+            fixed_label(panel, "caption", 12, 3, 330, 28, 15, "{#9adffd}||{/}  RD Mini   " .. tr("hair_title"))
             button(panel, "close", 354, 3, 30, "{#ffe198}×", event, "close", 28):SetSkinName("None")
             fixed_label(panel, "name_label", 12, 41, 53, 27, 14, tr("hair_name"))
             mark(panel, "edge", px(68), px(41), px(211), px(27), "FF80989F")
@@ -4374,7 +4659,7 @@ do
             if not ok then
                 close()
                 ui.SysMsg(tr("hair_invalid"))
-                print("[Mini Addons RD] Could not edit hair presets: " .. tostring(err))
+                print("[RD Mini Addons] Could not edit hair presets: " .. tostring(err))
             end
         end
 
@@ -4582,10 +4867,11 @@ do
 
     local function recipe_focus(before, page, row, ...)
         local result = pack(before(page, row, ...))
+        if not enabled("auto_craft") then return unpack(result, 1, result.n) end
         local ok, err = pcall(fill_recipe, page, row)
         if not ok then
             status.auto_craft, state.redraw = "failed", true
-            print("[Mini Addons RD] Could not fill recipe: " .. tostring(err))
+            print("[RD Mini Addons] Could not fill recipe: " .. tostring(err))
         end
         return unpack(result, 1, result.n)
     end
@@ -4975,7 +5261,6 @@ do
                 f = ui.CreateNewFrame("notice_on_pc", window, 0, 0, 0, 0)
                 if not f then return "wait_ui" end
                 AUTO_CAST(f)
-                f:SetSkinName("blackbox_op_80")
                 f:SetLayerLevel(92)
                 f:EnableMove(1)
                 f:EnableHittestFrame(1)
@@ -4988,6 +5273,7 @@ do
             local layout = table.concat({scale, rows, w, h}, "/")
             if state.channel_layout ~= layout then
                 f:Resize(px(width, scale), px(29 + rows * pitch, scale))
+                panel_body(f, 25, scale)
                 place_window(f, prefs.channel_x or w - f:GetWidth() - 16, prefs.channel_y or 342, "channel_")
                 state.channel_layout = layout
             end
@@ -5217,6 +5503,7 @@ do
                 or (boss and (boss == local_name or boss == "맹화의 바우바"))
             if special and not baubas then return end
             if not ((baubas and enabled("baubas_call")) or (not special and enabled("event_shout"))) then return end
+        if baubas and not special and state.p_mini and key:find("{map}", 1, true) then return end
             if baubas then
                 boss = local_name or tr("baubas")
                 if not place then
@@ -5435,7 +5722,6 @@ do
             f = assert(ui.CreateNewFrame("notice_on_pc", builds_id, 0, 0, 0, 0))
             AUTO_CAST(f)
             hide(f, "icon")
-            f:SetSkinName("blackbox_op_80")
             f:SetLayerLevel(103)
             f:EnableMove(1)
             f:EnableHittestFrame(1)
@@ -5443,9 +5729,10 @@ do
         if b.scale ~= prefs.ui_scale then
             b.scale = prefs.ui_scale
             f:Resize(px(620), px(394))
+            panel_body(f, 38)
             place(f, (ui.GetClientInitialWidth() - f:GetWidth()) / 2, (ui.GetClientInitialHeight() - f:GetHeight()) / 2)
         end
-        rd_label(f, "title", 14, 10, 348, 25, 16, tr("week_title"):format(b.week, b.count))
+        rd_label(f, "title", 14, 10, 348, 25, 16, "{#9adffd}||{/}  " .. tr("week_title"):format(b.week, b.count))
         build_button(f, "close", 574, 6, 36, "×")
         build_button(f, "tree", 12, 41, 139, tr("week_one")):ShowWindow(b.scan and 0 or 1)
         build_button(f, "all", 159, 41, 139, tr("week_all")):ShowWindow(b.scan and 0 or 1)
@@ -5753,6 +6040,7 @@ do
         end
         if now < run.due then return end
         if not available() or not balance(run, run.rate) then return bet.cancel() end
+        if coexist.blocked("auto_gacha") then return bet.cancel() end
         run.waiting, run.due = now, now + run.interval
         AUTO_GODPROTECTION_DEDICATION_CLICK()
     end
@@ -6117,6 +6405,7 @@ do
     end
 
     local function send(run, kind, value)
+        if coexist.blocked(run.manual and "keep_first" or "weekly_boss_reward") then return finish("claim_cancelled") end
         local fn = kind == "Damage" and weekly_boss.RequestAcceptAbsoluteReward
             or kind == "Ranking" and weekly_boss.RequestAccpetRankingReward
         if not fn or prefs.reward_pending then return finish("claim_stop") end
@@ -6326,6 +6615,7 @@ do
 
     function rewards.tick()
         if not state.active or not (prefs.keep_first or state.reward_entry or state.reward_run) then return end
+        if coexist.blocked("weekly_boss_reward") or coexist.blocked("keep_first") then return end
         if state.unsaved or state.read_only or not pcall(update) then rewards.cancel("claim_stop") end
     end
 
@@ -6423,6 +6713,7 @@ do
         if not hook or _G[claim] ~= hook.callback or not soloDungeonClient
             or button and button:GetEventScript(ui.LBUTTONUP) ~= claim
             or type(soloDungeonClient.ReqSoloDungeonReward) ~= "function" then return "held" end
+        if coexist.blocked(key) then return end
         if not record(week) then return "solo_save" end
         local sent, result = pcall(hook.original)
         if not sent or result == false then
@@ -6436,6 +6727,7 @@ do
     -- Only a timer tick may dispatch. Rendering and preference changes cannot.
     function rewards.solo_tick()
         if not enabled(key) or state.solo_failed or state.read_only or state.unsaved then return end
+        if state.solo_skipped then return end
         local ok, reason = pcall(request)
         if not ok then reason = "solo_busy" end
         state.solo_reason = reason
@@ -6525,6 +6817,7 @@ do
     end
 
     function MINI_ADDONS_RD_COIN_PICK(_, _, id, count)
+        if coexist.blocked("coin_use") then return end
         local run = state.coins
         if run and not pcall(pickup, run, tonumber(id), tonumber(count)) then stop() end
     end
@@ -6579,6 +6872,7 @@ do
             or IS_INVENTORY_REWARD_BOX(obj) or item.GetCoolDown(stack.id) ~= 0 then return end
         local before = balance()
         if not before or before < 0 or state.reward_run or blocked() or identity() ~= run.owner then return end
+        if coexist.blocked("coin_use") then return end
         run.pending = {stack = stack, before = before, deadline = now + 8}
         INV_ICON_USE(inv)
     end
@@ -6642,6 +6936,7 @@ do
 
     function coins.tick()
         if not state.active or not prefs.coin_use or state.coin_error or not zone_ready() then return end
+        if coexist.blocked("coin_use") then return end
         if state.read_only or state.unsaved or not pcall(tick) then stop() end
     end
 end
@@ -6777,7 +7072,7 @@ end
 
 local function picker_header(frame, editor, layout)
     local w, wide = layout.w, layout.w >= 600
-    mark(frame, "header", 0, 0, px(w), px(34), "F42D4049")
+    panel_body(frame, 34)
     action(frame, "back", w - 38, 2, 32, 29, "{#ffe198}×", "back", true):SetTextTooltip(font(14) .. tr("back"))
     local x, y = wide and math.floor(w * 0.54) or 12, layout.top == 100 and 35 or 41
     local width = w - x - 85
@@ -6876,7 +7171,6 @@ local function show_picker(editor)
         frame = assert(ui.CreateNewFrame("notice_on_pc", picker_id, 0, 0, 0, 0))
         AUTO_CAST(frame)
         hide(frame, "icon")
-        frame:SetSkinName("blackbox_op_80")
         frame:SetLayerLevel(102)
         frame:EnableMove(1)
         frame:EnableHittestFrame(1)
@@ -6893,9 +7187,9 @@ local function show_picker(editor)
         picker_header(frame, editor, layout)
         editor.initialized = true
     end
-    local title = (layout.w >= 350 and "{#b9d9ef}Ⅱ  Mini RD   " or "") .. "{#ffffff}" .. tr("party_buff")
+    local title = (layout.w >= 350 and "{#b9d9ef}RD Mini   " or "") .. "{#ffffff}" .. tr("party_buff")
     if state.unsaved and layout.w < 550 then title = "{#ffce87}" .. tr("buff_unsaved") end
-    fixed_label(frame, "title", 12, 3, layout.w - 52, 28, 15, title)
+    fixed_label(frame, "title", 12, 3, layout.w - 52, 28, 15, "{#9adffd}||{/}  " .. title)
     picker_tabs(frame, editor, layout)
     picker_rows(frame, editor, layout)
     frame:ShowWindow(1)
@@ -7040,7 +7334,7 @@ do
         render_switch(panel, 1, 6, "auto_gacha", mutable)
         rd_label(panel, "bet_label", 10, 34, 218, 22, 14, tr("bet_enabled"))
         local master = render_switch(panel, 2, 33, "bet_enabled", mutable)
-        master:SetTextTooltip(font(13) .. tr("bet_help"))
+        if not coexist.notice("bet_enabled") then master:SetTextTooltip(font(13) .. tr("bet_help")) end
         mark(panel, "bet_rule", px(10), px(60), px(298), 1, "68D0C8B6")
         fixed_label(panel, "bet_rate", 65, 62, 51, 18, 12, tr("bet_multiplier"), "center")
         fixed_label(panel, "bet_times", 123, 62, 102, 18, 12, tr("bet_count"), "center")
@@ -7136,6 +7430,15 @@ function gauges.render(panel, mutable)
     fixed_label(panel, "legend", 6, 140, 306, 22, 12, tr("gauge_note"), "center")
 end
 
+-- The summary button remains usable even when the detail switch is waiting.
+function coexist.summary(b, key, value, hint, wide, error_state)
+    local reason = coexist.notice(key)
+    local tip = reason and coexist.tip(reason) or hint or ""
+    if reason and not error_state then value = coexist.caption(reason, true) end
+    fixed_label(b, "summary", wide and 147 or 208, 1, wide and 122 or 61, 22, 13, value, "right")
+    b:SetTextTooltip(tip ~= "" and font(13) .. tip or "")
+end
+
 local function render_tabs(panel, mutable)
     local page = pages[state.tab or 1]
     local left, right = px(8), px(310)
@@ -7157,10 +7460,12 @@ local function render_tabs(panel, mutable)
         local coin = page[1] == "equipment"
         local name = coin and "coin_details" or "reward_details"
         local b = action(panel, name, 10, 34 + (#page - 1) * 26, 298, 23, "", name, true)
-        rd_label(b, "caption", 0, 1, coin and 202 or 265, 22, 14, tr(coin and "coins" or "rewards"))
+        rd_label(b, "caption", 0, 1, 202, 22, 14, tr(coin and "coins" or "rewards"))
         if coin then
             local value = state.coin_error and "{#ffce87}!" or on_off(prefs.coin_use)
-            fixed_label(b, "summary", 208, 1, 61, 22, 13, value, "right")
+            coexist.summary(b, "coin_use", value, nil, false, state.coin_error)
+        else
+            coexist.summary(b, prefs.keep_first and "keep_first" or "weekly_boss_reward", "")
         end
         rd_label(b, "arrow", 278, 0, 20, 22, 15, "{#ffe6a1}›")
         b:SetEnable(mutable and 1 or 0)
@@ -7180,10 +7485,9 @@ local function render_tabs(panel, mutable)
             rd_label(b, "caption", 0, 1, 198, 22, 14, tr("gauges"))
             local active = prefs.relic_gauge
             for _, field in ipairs(gauges.fields) do active = active or prefs[field] end
-            fixed_label(b, "summary", 208, 1, 61, 22, 13, on_off(active), "right")
+            coexist.summary(b, key, on_off(active), tr("gauge_hint"))
             rd_label(b, "arrow", 278, 0, 20, 22, 15, "{#ffe6a1}›")
             b:SetEnable(mutable and 1 or 0)
-            b:SetTextTooltip(font(13) .. tr("gauge_hint"))
             for _, scale in ipairs(scales) do hide(panel, "toggle_" .. scale .. "_" .. (i - 1)) end
             hide(panel, "plain_" .. (i - 1))
         elseif key == "auto_gacha" then
@@ -7191,7 +7495,7 @@ local function render_tabs(panel, mutable)
             rd_label(b, "caption", 0, 1, 144, 22, 14, tr("goddess"))
             local summary = state.bet_error and tr("failed") or auto_bet() and tr("bet_auto")
                 or prefs.auto_gacha and tr("bet_only") or "OFF"
-            fixed_label(b, "summary", 147, 1, 122, 22, 13, "{#b9d9ef}" .. summary, "right")
+            coexist.summary(b, key, "{#b9d9ef}" .. summary, nil, true, state.bet_error)
             rd_label(b, "arrow", 278, 0, 20, 22, 15, "{#ffe6a1}›")
             b:SetEnable(mutable and 1 or 0)
             for _, scale in ipairs(scales) do hide(panel, "toggle_" .. scale .. "_" .. (i - 1)) end
@@ -7202,7 +7506,8 @@ local function render_tabs(panel, mutable)
             rd_label(b, "arrow", 194, 0, 20, 22, 15, "{#ffe6a1}›")
             b:SetEnable(mutable and 1 or 0)
         else
-            rd_label(panel, "name_" .. key, 10, y + 1, key == "auto_zoom" and 132 or 218, 22, 14, text)
+            local width = key == "auto_zoom" and 132 or 218
+            rd_label(panel, "name_" .. key, 10, y + 1, width, 22, 14, text)
         end
         if key ~= "auto_gacha" and key ~= "relic_gauge" then render_switch(panel, i - 1, y, key, mutable) end
     end
@@ -7278,7 +7583,8 @@ local function render_options(panel, mutable, detail)
     rd_label(panel, "keep_label", 10, 82, 218, 22, 14, tr("keep_first"))
     render_switch(panel, 2, 81, "keep_first", can_edit)
     rd_label(panel, "keep_hint", 10, 105, 298, 18, 12, "{#b9d9ef}" .. tr("claim_keep"))
-    local message = prefs.paused and "paused" or state.reward_note
+    local message = prefs.paused and "paused" or state.reward_note or coexist.notice("keep_first")
+        or coexist.notice("weekly_boss_reward")
         or (prefs.weekly_boss_reward and "claim_entry" or "claim_manual")
     rd_label(panel, "reward_status", 10, 124, 298, 20, 12, "{#ffe6a1}" .. tr(message))
 end
@@ -7398,8 +7704,8 @@ local function render_header(frame, mutable)
     local main = not state.view
     local reason = state.duplicate and "duplicate" or not state.ready and "loading"
         or state.retry and "retry" or state.read_only and "invalid" or state.unsaved and "unsaved"
-        or main and prefs.paused and "paused"
-    local title = main and "Mini Addons RD   v1.1.0"
+        or main and prefs.paused and "paused" or main and state.p_reason
+    local title = main and "RD Mini Addons   v1.1.3"
         or state.view == "gauges" and tr("gauges")
         or state.view == "coins" and tr("coins")
         or state.view == "goddess" and tr("goddess")
@@ -7432,7 +7738,7 @@ local function render()
             frame:ShowWindow(0)
             return
         end
-        print("[Mini Addons RD] Cannot open party buff picker: " .. tostring(err))
+        print("[RD Mini Addons] Cannot open party buff picker: " .. tostring(err))
         main_view()
     end
     local expanded = state.expanded
@@ -7460,7 +7766,12 @@ local function render()
         or state.view == "gauges" and 168 or state.view == "goddess" and 220 or (state.view == "rewards" or state.view == "coins") and 148 or state.view and 142
         or 38 + 26 * (#page - 1) + (page[1] == "hud" and 30
             or (page[1] == "content" or page[1] == "equipment" or page[1] == "buttons") and 26 or 0)
-    frame:Resize(px(expanded and 318 or 94), px(expanded and (height + 30) or 28))
+    -- A single key for the whole tab replaces the per-row explanation bands.
+    local legend = expanded and not state.view and state.p_detected
+    if legend then height = height + 25 end
+    local scrolling = expanded and px(height + 30) > ui.GetClientInitialHeight()
+    local viewport = scrolling and math.floor(ui.GetClientInitialHeight() * 100 / prefs.ui_scale) - 31 or height
+    frame:Resize(px(expanded and 318 or 94), px(expanded and (viewport + 30) or 28))
     -- Anchor the default header to the tallest tab so switching tabs never moves it.
     local center = expanded and state.menu
     place_window(frame, prefs.x or (center and (ui.GetClientInitialWidth() - frame:GetWidth()) / 2 or 16),
@@ -7468,7 +7779,7 @@ local function render()
     fit(grip, 0, 0, px(14), px(28))
     grip:SetText(font(13) .. "{#9adffd}||")
     fit(open, px(expanded and 290 or 14), px(1), px(expanded and 26 or 78), px(26))
-    open:SetText(font(14) .. (expanded and "×" or state.duplicate and "Mini !" or prefs.paused and "Mini II" or "Mini RD"))
+    open:SetText(font(14) .. (expanded and "×" or state.duplicate and "Mini !" or prefs.paused and "Mini II" or "RD Mini"))
     open:SetTextTooltip(font(14) .. tr(expanded and "close_panel" or state.duplicate and "duplicate"
         or prefs.paused and "paused" or "drag"))
     if not expanded then return end
@@ -7477,18 +7788,30 @@ local function render()
     local view = state.view
     local name = (not view or view == "gauges" or view == "rewards" or view == "goddess" or view == "coins") and "options"
         or (view == "settings" or view == "review") and view or "prompt"
-    local panel = rd_control(frame, "groupbox", name, 0, 29, 318, height)
+    local panel = rd_control(frame, "groupbox", name, 0, 29, 318, viewport)
     panel:SetSkinName("blackbox_op_80")
-    panel:EnableScrollBar(0)
+    panel:EnableScrollBar(scrolling and 1 or 0)
     panel:ShowWindow(1)
-    if name == "options" then render_options(panel, mutable, view or false)
+    if name == "options" then
+        local changed = state.options_view ~= (view or false) or state.p_tab ~= state.tab
+        state.p_tab = state.tab
+        render_options(panel, mutable, view or false)
+        if legend then
+            mark(panel, "p_rule", px(10), px(height - 25), px(298), 1, "68D0C8B6")
+            fixed_label(panel, "p_legend", 6, height - 24, 306, 21, 12,
+                "{#ffce87}" .. tr("p_legend"), "center")
+        else
+            hide(panel, "p_rule")
+            hide(panel, "p_legend")
+        end
+        if changed or not scrolling then panel:SetScrollPos(0) end
     elseif view == "settings" then render_settings(panel)
     elseif view == "review" then render_review(panel)
     else render_prompt(panel) end
 end
 
 function MINI_ADDONS_RD_SHOP(_, ctrl, arg)
-    if not state.active or state.left_map or not state.shop_layout then return end
+    if not state.active or state.left_map or not state.shop_layout or coexist.blocked("market_display") then return end
     MINI_ADDONS_RD_SHOP_FACE(nil, ctrl, "over")
     local shop = shops[tonumber(arg)]
     if shop and shop_menu() and shops_allowed() and type(_G[shop[2]]) == "function" then
@@ -7518,7 +7841,10 @@ end
 function MINI_ADDONS_RD_PANEL()
     if state.editor then return MINI_ADDONS_RD_ESCAPE() end
     state.expanded = not state.expanded
-    if state.expanded then launcher.register() end
+    if state.expanded then
+        coexist.sync()
+        launcher.register()
+    end
     main_view()
     offer_import()
     render()
@@ -7535,6 +7861,7 @@ end
 function MINI_ADDONS_RD_REGISTER()
     if not state.started or state.left_map then return end
     local previous = state.menu
+    state.p_map_ready = true
     launcher.register()
     if previous ~= state.menu and not state.expanded then render() end
 end
@@ -7736,7 +8063,6 @@ end
 
 local function duplicate()
     return type(_G.MINI_ADDONS_ON_INIT) == "function"
-        or type(_G._NEXUS_ADDONS_P_ON_INIT) == "function"
 end
 
 local function start()
@@ -7767,7 +8093,7 @@ function MINI_ADDONS_RD_PARTY()
         pcall(remember_party)
         if prefs.chat_recv and refresh({"chat_recv"}) then state.redraw = true end
     end
-    if state.active and prefs.party_buff and not state.buff_pending then
+    if state.active and prefs.party_buff and not state.buff_pending and not coexist.blocked("party_buff") then
         local rd = ui.GetFrame(id)
         if rd then
             state.buff_pending = true
@@ -7779,7 +8105,7 @@ end
 function MINI_ADDONS_RD_PARTY_DRAW()
     local pending = state.buff_pending
     state.buff_pending = nil
-    if pending and state.active and prefs.party_buff then
+    if pending and state.active and prefs.party_buff and not coexist.blocked("party_buff") then
         if refresh({"party_buff", "party_info"}) then state.redraw = true end
     end
     return 0
@@ -7803,7 +8129,11 @@ function MINI_ADDONS_RD_TICK()
         end
     end
     state.ticks = math.min(6, (state.ticks or 0) + 1)
-    if prefs.paused then return end
+    if state.ticks >= 6 then state.p_map_ready = true end
+    if prefs.paused then
+        coexist.sync()
+        return
+    end
     rewards.tick()
     local changed = refresh()
     coins.tick()

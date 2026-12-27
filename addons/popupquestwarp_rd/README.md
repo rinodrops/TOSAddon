@@ -1,4 +1,4 @@
-# Popup Quest Warp RD 💧
+# RD Popup Quest Warp 💧
 
 日本語 · [English](#english)
 
@@ -8,7 +8,7 @@
 
 1. ゲームを終了し、旧版の `_popupquestwarp-⛄-v1.0.1.ipf` を含む旧 IPF を `data/` の外に移します。設定フォルダーは残します。
 2. Addon Manager から導入するか、手動配布 ZIP の `data/` と `addons/` をゲームフォルダーに統合します。`source/` はビルド用です。
-3. `data/_popupquestwarp_rd-💧-v1.0.1.ipf` と `addons/popupquestwarp_rd/` を確認します。設定フォルダーがない場合は作成してください。
+3. `data/_popupquestwarp_rd-💧-v1.0.2.ipf` と `addons/popupquestwarp_rd/` を確認します。設定フォルダーがない場合は作成してください。
 
 初回起動時に `addons/popupquestwarp/setting.json` と `setting_sub.json` があれば、位置、表示方向、帰還石の表示、街の開閉、お気に入りを引き継ぎます。旧設定には書き込みません。新しい設定は全キャラクター共通で `addons/popupquestwarp_rd/setting.json` に保存します。
 
@@ -25,13 +25,13 @@ Addon Manager の `acutil.lua` が使える場合、`/ppqw` でバーの表示�
 
 ## English
 
-Popup Quest Warp RD is an unofficial port of Toukibi’s [Popup Quest Warp v1.0.1](https://github.com/Toukibi/ToSAddon/tree/454bce3e221003410f1a11ca96e9776bc1e72419/PopupQuestWarp). It puts quest destinations, town stones and warp scrolls on a compact bar.
+RD Popup Quest Warp is an unofficial port of Toukibi’s [Popup Quest Warp v1.0.1](https://github.com/Toukibi/ToSAddon/tree/454bce3e221003410f1a11ca96e9776bc1e72419/PopupQuestWarp). It puts quest destinations, town stones and warp scrolls on a compact bar.
 
 ### Installation and migration
 
 1. Close the game. Move any old Popup Quest Warp IPF outside `data/`. Keep the original settings folder.
 2. Use Addon Manager or merge the manual ZIP’s `data/` and `addons/` directories into the game directory. Keep `source/` outside the game directory.
-3. Check for `data/_popupquestwarp_rd-💧-v1.0.1.ipf` and create `addons/popupquestwarp_rd/` if your ZIP tool skipped it.
+3. Check for `data/_popupquestwarp_rd-💧-v1.0.2.ipf` and create `addons/popupquestwarp_rd/` if your ZIP tool skipped it.
 
 On first launch, the addon reads `setting.json` and `setting_sub.json` from `addons/popupquestwarp/` if available. It imports the position, orientation, visible stones, town sections and bookmarks. All characters share the new `addons/popupquestwarp_rd/setting.json`. The original files remain unchanged.
 

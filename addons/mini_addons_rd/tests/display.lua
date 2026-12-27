@@ -5,8 +5,20 @@ local function zero() return 0 end
 
 -- Verify hit boxes independently of the text. Hidden controls can keep their
 -- previous dimensions until their tab is shown again.
+local headers = {
+    mini_addons_rd_buff_picker = "title", mini_addons_rd_hair = "caption",
+    mini_addons_rd_builds = "title", mini_addons_rd_channels = "heading"
+}
 local function check_layout(parent)
     local visible = {}
+    local heading = headers[parent.name]
+    if heading then
+        local title, bg = assert(parent.children[heading]), assert(parent.children.rd_body)
+        assert(parent.skin == "None" and not parent.children.header and title.text:find("||", 1, true))
+        assert(title.hit == 0 and title.y + title.height <= bg.y)
+        assert(bg.x == 0 and bg.width == parent.width and bg.y + bg.height == parent.height)
+        assert(bg.skin == "blackbox_op_80" and bg.visible == 1 and bg.draw == 1 and bg.hit == 0 and bg.scroll == 0)
+    end
     for _, c in pairs(parent.children) do
         if c.visible == 1 and c.name ~= "refresh" then
             assert(c.x >= 0 and c.y >= 0 and c.x + c.width <= parent.width
@@ -24,6 +36,9 @@ local function check_layout(parent)
                     local line = parent.children.tab_line or parent.children.active_line
                     assert(line.hit == 0 and line.visible == 1 and 2 * line.x + line.width == 2 * c.x + c.width)
                 end
+            elseif c.name == "rd_body" then
+                -- The decorative background sits behind the interactive controls.
+                assert(heading and c.hit == 0)
             elseif not c.image or parent.name == "mini_addons_rd_shops" then
                 for _, other in ipairs(visible) do
                     assert(c.x + c.width <= other.x or other.x + other.width <= c.x
@@ -156,6 +171,7 @@ local function widget(name)
     function w:SetEnableStretch(value) self.stretch = value end
     function w:SetColorTone(tone) self.tone = tone end
     function w:EnableHitTest(value) self.hit = value end
+    function w:EnableDrawFrame(value) self.draw = value end
     function w:EnableScrollBar(value) self.scroll = value end
     function w:SetScrollPos(value) self.scroll_pos = value end
     function w:RemoveAllChild() self.children = {} end
@@ -394,7 +410,7 @@ return function(source, helpers, codec, integration, nexus_first)
     press("apply")
     assert(ui.width == 366 and ui.height == 228)
     assert(ui.children.gear.text:find("option_icon 21 21"))
-    assert(ui.children.gear.tip:find("Mini RD の共通設定"))
+    assert(ui.children.gear.tip:find("RD Mini の共通設定"))
     check_layout(ui)
     assert(disk[saved] and vim.json.decode(disk[saved]).coin_use == false and not daily())
     assert(vim.json.decode(disk[saved]).ui_scale == 115)
@@ -495,7 +511,7 @@ return function(source, helpers, codec, integration, nexus_first)
                 if pct == 115 then
                     local gear = ui.children.gear
                     assert(gear.width == 32 and gear.height == 32 and gear.text:find("option_icon 21 21"))
-                    assert(gear.skin == "None" and gear.tip:find("Mini RD の共通設定"))
+                    assert(gear.skin == "None" and gear.tip:find("RD Mini の共通設定"))
                 end
             end
             press("page_1")
@@ -1295,7 +1311,7 @@ return function(source, helpers, codec, integration, nexus_first)
         local register = lib.addSysIcon
         function lib.addSysIcon(key, icon, name, callback)
             calls = calls + 1
-            assert(key == "mini_addons_rd" and name == "Mini Addons RD" and icon == "option_icon")
+            assert(key == "mini_addons_rd" and name == "RD Mini Addons" and icon == "option_icon")
             if register then return register(key, icon, name, callback) end
             registry[key] = {functionString=callback}
             dock:add("acutiladdon")
@@ -1303,7 +1319,7 @@ return function(source, helpers, codec, integration, nexus_first)
         menu.children.hudMenuDock = nil
         init()
         local command = assert(lib.slashCommands["/minird"])
-        assert(calls == 0 and open.visible == 1 and open.text:find("Mini RD"))
+        assert(calls == 0 and open.visible == 1 and open.text:find("RD Mini"))
         menu.children.hudMenuDock = dock
         local late = env[events.GAME_START_3SEC]
         late()
@@ -1390,7 +1406,7 @@ return function(source, helpers, codec, integration, nexus_first)
         registry.mini_addons_rd = nil
         lib.addSysIcon = function() error("Menu unavailable") end
         late()
-        assert(open.visible == 1 and open.text:find("Mini RD"))
+        assert(open.visible == 1 and open.text:find("RD Mini"))
         command({})
         assert(options.visible == 1)
         panel()
@@ -1607,7 +1623,7 @@ return function(source, helpers, codec, integration, nexus_first)
                 check_size(pct)
                 if country == "Japanese" then
                     assert(ui.children.headline.text:find("共通設定"))
-                    assert(ui.children.gear.tip:find("Mini RD の共通設定"))
+                    assert(ui.children.gear.tip:find("RD Mini の共通設定"))
                 end
                 press("import")
                 local review = ui.children.review
@@ -1696,7 +1712,8 @@ return function(source, helpers, codec, integration, nexus_first)
     dofile("hair_enchant.lua")(test_context)
     dofile("solodun_reward.lua")(test_context)
     dofile("gauges.lua")(test_context)
+    dofile("nexus_p.lua")(test_context)
     assert(#denied == 0 and #errors == 1, errors[2])
-    print("PASS Mini Addons RD gear, tabs, all-tab import, switches, RP clearance, 100%, 115%, 130% UI scale: " .. (integration and (nexus_first and "Nexus first" or "RD first")
+    print("PASS RD Mini Addons gear, tabs, all-tab import, switches, RP clearance, 100%, 115%, 130% UI scale: " .. (integration and (nexus_first and "Nexus first" or "RD first")
         or helpers and "client helpers" or "standalone"))
 end

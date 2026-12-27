@@ -19,7 +19,8 @@ function validateCatalog(entries = catalog) {
     if (name === 'ObjectFinder') {
       assert.equal(file, 'cloverfinder_rd', 'Keep the original ObjectFinder update path');
     } else {
-      assert.equal(name.endsWith(' RD'), file.endsWith('_rd'), 'Expected paired RD suffixes');
+      assert(!name.endsWith(' RD'), 'Use the RD prefix for display names');
+      assert.equal(name.startsWith('RD '), file.endsWith('_rd'), 'Expected RD name prefix and _rd file suffix');
     }
     assert.match(fileVersion, /^v\d+\.\d+\.\d+$/);
     assert.equal(releaseTag, `${file}-${fileVersion}`);

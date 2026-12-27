@@ -2,7 +2,7 @@
 
 日本語 · [English](#english) · [한국어](#한국어) · [License](#license)
 
-**ObjectFinder v2.0.0（旧 CloverFinder RD）** は、希少な特殊モンスター（クローバーモンスター）を地図に表示し、近づくと頭上のマークと音で知らせます。通常モンスターや NPC、ドロップ品なども地図に追加し、名前で探せます。
+**ObjectFinder v2.0.1（旧 CloverFinder RD）** は、希少な特殊モンスター（クローバーモンスター）を地図に表示し、近づくと頭上のマークと音で知らせます。通常モンスターや NPC、ドロップ品なども地図に追加し、名前で探せます。
 
 右下の書類アイコンで **Addons → ObjectFinder** を選びます。`/finder` と `/clover` でも開けます。 たとえば「検出対象」で通常モンスターの地図表示を ON にして `/finder ポポ` と入力すると、地図上の「ポポリオン」などに水色の枠が付きます。
 
@@ -12,7 +12,7 @@ Toukibi さんの [Clover Finder v2.0.1](https://github.com/Toukibi/ToSAddon/tre
 
 1. ゲームを終了し、更新前の IPF と設定をバックアップします。旧 Clover Finder と Object Detector は通知やマークが重複するため、各 IPF を `data/` の外に退避してください。重複を検知すると注意を表示します。ファイルは自動で削除しません。
 2. **Addon Manager** で ObjectFinder を導入します。CloverFinder RD v1 をお使いの場合は既存の登録を更新してください。識別名は `cloverfinder_rd` のままです。
-3. **手動導入** の場合は ZIP の `data/` と `addons/` をゲームの同名フォルダーに統合します。更新時は本アドオンの旧 IPF を退避し、`_cloverfinder_rd-💧-v2.0.0.ipf` に入れ替えます。`source/` のコピーは不要です。どちらの方法でも、Addon Manager が提供する `release/lua/acutil.lua` と `release/lua/json.lua` が必要です。
+3. **手動導入** の場合は ZIP の `data/` と `addons/` をゲームの同名フォルダーに統合します。更新時は本アドオンの旧 IPF を退避し、`_cloverfinder_rd-💧-v2.0.1.ipf` に入れ替えます。`source/` のコピーは不要です。どちらの方法でも、Addon Manager が提供する `release/lua/acutil.lua` と `release/lua/json.lua` が必要です。
 
 **設定の引き継ぎ**　`addons/cloverfinder_rd/setting.json` はそのまま残します。v1 の検出状態、言語、PT 通知を維持し、初回の設定変更時に旧形式のファイルを `setting.json.v1.bak` に退避します。新規導入時は検出 ON、PT 通知 OFF です。ObjectFinder の設定がない場合は原作の `addons/cloverfinder/setting.json` から上記の3項目を読み込みます。**以前の PT 通知が ON なら引き継ぎ後も ON です。**
 
@@ -82,7 +82,7 @@ Toukibi さんの [Clover Finder v2.0.1](https://github.com/Toukibi/ToSAddon/tre
 
 ## English
 
-**ObjectFinder v2.0.0 (formerly CloverFinder RD)** marks rare special monsters on the minimap and area map. When you get close, it plays a sound and displays a marker above the monster. You can also add objects to the maps and search by name.
+**ObjectFinder v2.0.1 (formerly CloverFinder RD)** marks rare special monsters on the minimap and area map. When you get close, it plays a sound and displays a marker above the monster. You can also add objects to the maps and search by name.
 
 Open **Addons → ObjectFinder** from the document icon at the bottom right, or enter `/finder` or `/clover`. To try a search, enable **Monsters** under **Objects**, then type `/finder Kepa`.
 
@@ -92,7 +92,7 @@ This unofficial fork of [Clover Finder v2.0.1 by Toukibi](https://github.com/Tou
 
 1. Close the game and back up your current IPF and settings. Move the original Clover Finder and Object Detector IPFs out of `data/` to prevent duplicate alerts or markers. ObjectFinder warns when it detects these addons but leaves their files alone.
 2. In **Addon Manager**, install ObjectFinder or update the existing CloverFinder RD entry. The ID remains `cloverfinder_rd`.
-3. For a **manual installation**, merge the ZIP’s `data/` and `addons/` folders into the matching game folders. When upgrading, move the previous ObjectFinder or CloverFinder RD IPF out of `data/` and use `_cloverfinder_rd-💧-v2.0.0.ipf`. Keep `source/` outside the game directory. Both methods require `release/lua/acutil.lua` and `release/lua/json.lua` from Addon Manager.
+3. For a **manual installation**, merge the ZIP’s `data/` and `addons/` folders into the matching game folders. When upgrading, move the previous ObjectFinder or CloverFinder RD IPF out of `data/` and use `_cloverfinder_rd-💧-v2.0.1.ipf`. Keep `source/` outside the game directory. Both methods require `release/lua/acutil.lua` and `release/lua/json.lua` from Addon Manager.
 
 **Settings** — Keep `addons/cloverfinder_rd/setting.json`. ObjectFinder retains your v1 detection, language and party chat settings. It backs up the v1 file as `setting.json.v1.bak` on the first change. Detection starts on and party chat starts off for new users. If ObjectFinder has no settings, it imports these three preferences from the original `addons/cloverfinder/setting.json`. **Previously enabled party chat stays on.**
 
@@ -146,7 +146,7 @@ New enemies are checked every 0.25 seconds, then every two seconds if detection 
 
 ## 한국어
 
-**ObjectFinder v2.0.0**(이전 이름 CloverFinder RD)은 희귀한 특수 몬스터를 미니맵과 지역 지도에 표시합니다. 가까이 다가가면 몬스터 머리 위에 표시가 나타나고 알림음이 울립니다. 일반 몬스터, NPC, 드롭 아이템 등도 지도에 표시하고 이름으로 찾을 수 있습니다.
+**ObjectFinder v2.0.1**(이전 이름 CloverFinder RD)은 희귀한 특수 몬스터를 미니맵과 지역 지도에 표시합니다. 가까이 다가가면 몬스터 머리 위에 표시가 나타나고 알림음이 울립니다. 일반 몬스터, NPC, 드롭 아이템 등도 지도에 표시하고 이름으로 찾을 수 있습니다.
 
 오른쪽 아래 문서 아이콘에서 **Addons → ObjectFinder**를 선택하거나 `/finder` 또는 `/clover`를 입력하세요. **탐지 대상**에서 일반 몬스터의 지도 표시를 켜고 `/finder 케파`를 입력하면 이름에 ‘케파’가 들어가는 몬스터를 찾을 수 있습니다.
 
@@ -156,7 +156,7 @@ Toukibi 님의 [Clover Finder v2.0.1](https://github.com/Toukibi/ToSAddon/tree/4
 
 1. 게임을 종료하고 기존 IPF와 설정 파일을 백업하세요. 알림이나 표시가 중복되지 않도록 원본 Clover Finder와 Object Detector의 IPF는 `data/` 밖으로 옮기세요. 기존 애드온이 하나라도 감지되면 경고만 표시하며 파일을 자동으로 삭제하지 않습니다.
 2. **Addon Manager**에서 ObjectFinder를 설치하세요. CloverFinder RD 사용자는 기존 항목을 업데이트하면 됩니다. 식별자는 `cloverfinder_rd`로 유지됩니다.
-3. **수동 설치** 시 ZIP의 `data/`와 `addons/`를 게임의 같은 이름의 폴더에 합치세요. 업데이트할 때는 이 애드온의 이전 IPF를 `data/` 밖으로 옮기고 `_cloverfinder_rd-💧-v2.0.0.ipf`로 교체하세요. `source/`는 복사할 필요가 없습니다. 두 설치 방법 모두 Addon Manager가 제공하는 `release/lua/acutil.lua`와 `release/lua/json.lua`가 필요합니다.
+3. **수동 설치** 시 ZIP의 `data/`와 `addons/`를 게임의 같은 이름의 폴더에 합치세요. 업데이트할 때는 이 애드온의 이전 IPF를 `data/` 밖으로 옮기고 `_cloverfinder_rd-💧-v2.0.1.ipf`로 교체하세요. `source/`는 복사할 필요가 없습니다. 두 설치 방법 모두 Addon Manager가 제공하는 `release/lua/acutil.lua`와 `release/lua/json.lua`가 필요합니다.
 
 **설정 유지**　`addons/cloverfinder_rd/setting.json`을 그대로 두세요. v1의 탐지 상태, 언어, 파티 알림을 유지하며 처음 설정을 변경할 때 기존 파일을 `setting.json.v1.bak`으로 백업합니다. 새로 설치하면 탐지는 켜지고 파티 알림은 꺼집니다. ObjectFinder 설정이 없으면 원본 `addons/cloverfinder/setting.json`에서 위 세 항목을 가져옵니다. **기존에 켜 둔 파티 알림은 계속 켜져 있습니다.**
 
