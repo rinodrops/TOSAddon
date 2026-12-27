@@ -1,8 +1,8 @@
-# Mini Addons RD
+# RD Mini Addons
 
 **日本語** · [English](README.en.md) · [한국어](README.ko.md)
 
-Mini Addons RD は、Tree of Savior の画面表示や操作を好みに合わせて調整できるアドオンです。6 つのタブに 49 項目があります。**単独で動作し、New Nexus Addons とも併用できます。**
+RD Mini Addons は、Tree of Savior の画面表示や操作を好みに合わせて調整できるアドオンです。6 つのタブに 49 項目があります。**単独で動作し、New Nexus Addons とも併用できます。**
 
 [導入と更新](#installation-and-updates) · [旧設定の引き継ぎ](#import-settings) · [共通設定](#general-settings) · [復元とアンインストール](#recovery-and-removal) · [原版から変わった点](#changes-from-the-original) · [確認状況と不具合報告](#testing-and-support)
 
@@ -13,8 +13,8 @@ Mini Addons RD は、Tree of Savior の画面表示や操作を好みに合わ�
 ## 導入と更新
 
 1. ゲームを終了し、旧 **Mini Addons** と **Nexus Addons P** の IPF を `data/` の外に退避します。旧設定は残します。New Nexus Addons はそのまま使えます。
-2. **Addon Manager** で「Mini Addons RD」を検索して導入または更新します。手動で導入する場合は、以前の RD の IPF を退避し、[Releases](https://github.com/rinodrops/TOSAddon/releases) から `mini_addons_rd-v1.1.0-manual.zip` をダウンロードします。`data/` と `addons/` の中身をゲームの同名フォルダーに統合します。`source/` はコピー不要です。
-3. ログイン後、画面右下の書類アイコン **Addons → Mini Addons RD** を選ぶか、`/minird` と入力します。旧設定の案内が出たら、下の手順で移行するか **新規で始める** を選びます。
+2. **Addon Manager** で「RD Mini Addons」を検索して導入または更新します。手動で導入する場合は、以前の RD の IPF を退避し、[Releases](https://github.com/rinodrops/TOSAddon/releases) から `mini_addons_rd-v1.1.1-manual.zip` をダウンロードします。`data/` と `addons/` の中身をゲームの同名フォルダーに統合します。`source/` はコピー不要です。
+3. ログイン後、画面右下の書類アイコン **Addons → RD Mini Addons** を選ぶか、`/minird` と入力します。旧設定の案内が出たら、下の手順で移行するか **新規で始める** を選びます。
 
 **新規で始める** と全機能が OFF になります。RD の更新時は前回の設定を使います。再取り込みは不要です。設定にはゲーム付属の `json_imc.lua` を使います。IPF だけを導入した場合は `addons/mini_addons_rd/` も作成してください。
 
@@ -44,7 +44,7 @@ PT バフだけを移す場合は、移行元を選んだ後に **PT バフの�
 
 ## 共通設定
 
-右下の **Addons** と `/minird` は AC-Util を使います。メニューに登録できない場合は従来の **Mini RD** ボタンから開けます。AC-Util がなくても各機能は使えます。一括停止中は **Mini II** を押して **再開** を選べます。
+右下の **Addons** と `/minird` は AC-Util を使います。メニューに登録できない場合は従来の **RD Mini** ボタンから開けます。AC-Util がなくても各機能は使えます。一括停止中は **Mini II** を押して **再開** を選べます。
 
 設定窓は左端の二本線をドラッグして移動し、右上の **×** で閉じます。もう一度メニューやコマンドから開いても、編集中の内容はそのままです。インベントリやキャラクター情報を開くと、設定窓、商店ボタン、CH 切替窓は重なった部分が後ろに隠れます。
 
@@ -305,7 +305,7 @@ RD のスイッチは ON のままです。オレンジ色の ON にカーソル
 
 ### コインの自動使用
 
-**装備 → コインの自動使用 ›** で対象範囲を選び、**街で自動使用** を ON にします。変更後は Mini RD を閉じると処理を開始します。対象は **女神の証（サウレ）** の 1、100、1,000、5,000、10,000、50,000、1,000,000 の 7 種類です。ほかの女神の証、傭兵団や王国再建団のコイン、報酬箱は使いません。
+**装備 → コインの自動使用 ›** で対象範囲を選び、**街で自動使用** を ON にします。変更後は RD Mini を閉じると処理を開始します。対象は **女神の証（サウレ）** の 1、100、1,000、5,000、10,000、50,000、1,000,000 の 7 種類です。ほかの女神の証、傭兵団や王国再建団のコイン、報酬箱は使いません。
 
 | 対象範囲 | 使用するタイミング |
 | --- | --- |
@@ -377,4 +377,4 @@ RD のスイッチは ON のままです。オレンジ色の ON にカーソル
 
 不具合は **Discord（`rinodrops`）** または [GitHub Issues](https://github.com/rinodrops/TOSAddon/issues) へお知らせください。RD とクライアントのバージョン、併用アドオン、対象機能、再現手順、期待した結果と実際の結果を添えてください。画像を含め、アカウント ID やキャラクター名は伏せてください。
 
-[原作と変更点](../../NOTICE.md#mini-addons-rd) ・ [P 版のライセンス](LICENSE)
+[原作と変更点](../../NOTICE.md#rd-mini-addons) ・ [P 版のライセンス](LICENSE)

@@ -1,8 +1,8 @@
-# Mini Addons RD
+# RD Mini Addons
 
 [日本語](README.md) · **English** · [한국어](README.ko.md)
 
-Customize the Tree of Savior interface and common actions with 49 options across six tabs. **Mini Addons RD works on its own or alongside New Nexus Addons.**
+Customize the Tree of Savior interface and common actions with 49 options across six tabs. **RD Mini Addons works on its own or alongside New Nexus Addons.**
 
 [Installation and updates](#installation-and-updates) · [Import settings](#import-settings) · [General settings](#general-settings) · [Recovery and removal](#recovery-and-removal) · [Changes from the original](#changes-from-the-original) · [Testing and support](#testing-and-support)
 
@@ -11,8 +11,8 @@ Customize the Tree of Savior interface and common actions with 49 options across
 ## Installation and updates
 
 1. Exit the game. Move the IPFs for **the original Mini Addons** and **Nexus Addons P** out of `data/`. Keep their settings. You can leave New Nexus Addons in place.
-2. In **Addon Manager**, search for **Mini Addons RD** and install or update it. For a manual installation, move any older RD IPF out of `data/`, then download `mini_addons_rd-v1.1.0-manual.zip` from [Releases](https://github.com/rinodrops/TOSAddon/releases). Merge `data/` and `addons/` into the matching game folders. Leave `source/` in the archive.
-3. After logging in, choose **Addons → Mini Addons RD** from the document icon at the bottom right or type `/minird`. If RD finds old settings, follow the steps below or choose **Start fresh**.
+2. In **Addon Manager**, search for **RD Mini Addons** and install or update it. For a manual installation, move any older RD IPF out of `data/`, then download `mini_addons_rd-v1.1.1-manual.zip` from [Releases](https://github.com/rinodrops/TOSAddon/releases). Merge `data/` and `addons/` into the matching game folders. Leave `source/` in the archive.
+3. After logging in, choose **Addons → RD Mini Addons** from the document icon at the bottom right or type `/minird`. If RD finds old settings, follow the steps below or choose **Start fresh**.
 
 Choose **Start fresh** to begin with every feature off. RD updates keep your settings, so you can skip the import. RD uses the game’s `json_imc.lua` to save settings. If you install only the IPF, also create `addons/mini_addons_rd/`.
 
@@ -24,7 +24,7 @@ If **Mini !** appears, RD detected the original or P and paused. Exit the game a
 
 ## Import settings
 
-Use the first-run prompt or open **Addons → Mini Addons RD → gear → Import settings**. RD leaves the source files untouched.
+Use the first-run prompt or open **Addons → RD Mini Addons → gear → Import settings**. RD leaves the source files untouched.
 
 1. Choose **Original** or **Nexus P** if RD finds both. With one source, RD goes straight to the preview.
 2. Choose **All settings** when offered. Scroll through **Current → New** for all six tabs, including switches that will turn off.
@@ -40,13 +40,13 @@ To transfer only your party buff settings, select the source and choose **Party 
 
 ## General settings
 
-The **Addons** menu and `/minird` use AC-Util. If menu registration fails, open settings with the **Mini RD** button. All features work without AC-Util. While paused, click **Mini II** and choose **Resume**.
+The **Addons** menu and `/minird` use AC-Util. If menu registration fails, open settings with the **RD Mini** button. All features work without AC-Util. While paused, click **Mini II** and choose **Resume**.
 
 Drag the two lines on the left to move settings. Click **×** at the top right to close. Choosing the menu entry or command again keeps the current view and edits. The inventory and character windows cover the settings panel, shop bar and channel switcher where they overlap.
 
 The active tab is underlined. Use the switch on the right to turn an option on or off. Click any option marked **›** to see its settings. Hover over an amber **ON** to see why an option is waiting or suspended. For **Unavailable**, switch the option off and back on to retry.
 
-Open the gear at the top right of **Mini RD**. Click **Back** to return to the previous tab.
+Open the gear at the top right of **RD Mini**. Click **Back** to return to the previous tab.
 
 - **Language** offers **Auto**, **日本語**, **English** and **한국어**. Auto uses Japanese on the Japanese client, Korean on the Korean client and English elsewhere. Game windows and item and skill names follow the client language.
 - **UI size** offers **Small**, **Standard** (default) and **Large**. It resizes the panel, launcher and daily quest window together. Shop icons and the [channel switcher](#channel-switcher) each have their own size. Language and size changes take effect immediately and are saved per account.
@@ -245,7 +245,7 @@ RD saves no gear, scroll or attempt count. Preset editing is unavailable during 
 
 ### Auto-use coins
 
-Under **Gear → Auto-use coins**, choose a scope and turn on **Auto-use in town**. It starts off even after importing old settings. Close Mini RD to apply the change. Only Saule certificates worth 1, 100, 1,000, 5,000, 10,000, 50,000 or 1,000,000 qualify.
+Under **Gear → Auto-use coins**, choose a scope and turn on **Auto-use in town**. It starts off even after importing old settings. Close RD Mini to apply the change. Only Saule certificates worth 1, 100, 1,000, 5,000, 10,000, 50,000 or 1,000,000 qualify.
 
 | Scope | When coins are used |
 | --- | --- |
@@ -306,4 +306,4 @@ Windows may overlap with some display settings or add-on combinations. Some Japa
 
 Report problems on **Discord (`rinodrops`)** or [GitHub Issues](https://github.com/rinodrops/TOSAddon/issues). Include your RD and client versions, other add-ons, the affected option, steps to reproduce, and expected and actual results. Hide account IDs and character names, including in screenshots.
 
-[Credits and changes](../../NOTICE.md#mini-addons-rd) · [Nexus Addons P license](LICENSE)
+[Credits and changes](../../NOTICE.md#rd-mini-addons) · [Nexus Addons P license](LICENSE)

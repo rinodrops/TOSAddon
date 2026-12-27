@@ -206,6 +206,10 @@ return function(source, dir, client)
     for button, key in ipairs({"X", "A", "Y", "B"}) do
       local i = (group - 1) * 4 + button
       right(i)
+      local grip, header = panel:GetChild("grip"), panel:GetChild("header")
+      assert(grip.hit == 0 and plain(grip) == "||" and header.hit == 0)
+      assert(grip.x + grip.width <= header.x and header.y + header.height <= 38)
+      assert(plain(header):match("^RD tpJoyExt"))
       local expected = shoulder .. " " .. key .. "（枠" .. i .. "）"
       assert(plain(panel:GetChild("header")):find(expected, 1, true), expected)
       click("exit")

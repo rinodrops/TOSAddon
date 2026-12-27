@@ -9,10 +9,10 @@ const { open } = require('../../../tools/ipf.cjs');
 
 const id = 'mini_addons_rd';
 const { addon, files, prefix, manual } = build(id);
-assert.equal(path.basename(manual), '_mini_addons_rd-💧-v1.1.0.ipf');
+assert.equal(path.basename(manual), '_mini_addons_rd-💧-v1.1.1.ipf');
 assert.equal(files.size, 2);
 const source = files.get(prefix + id + '.lua')().toString();
-assert(source.includes(`"Mini Addons RD   ${addon.fileVersion}"`));
+assert(source.includes(`"RD Mini Addons   ${addon.fileVersion}"`));
 // Every installation guide must point to the same asset as the catalog.
 const archive = addon.releaseTag + '-manual.zip';
 for (const [guide, copies] of [
@@ -461,4 +461,4 @@ if (result.error) throw result.error;
 const report = result.stdout + result.stderr;
 console.log(report);
 assert.equal(result.status, 0);
-assert.equal((report.match(/PASS Mini Addons RD/g) || []).length, script.length - 2);
+assert.equal((report.match(/PASS RD Mini Addons/g) || []).length, script.length - 2);

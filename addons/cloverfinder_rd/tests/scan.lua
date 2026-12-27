@@ -299,6 +299,10 @@ return function(source, helpers, switches, codec)
   end
   local function action(key) env.CLOVERFINDER_RD_ACTION(panel,nil,key,0) end
   local function check_panel()
+    local bg,grip,title=panel:GetChild("body_bg"),panel:GetChild("grip"),panel:GetChild("title")
+    assert(bg.visible==1 and bg.hit==0 and bg.w==panel.w and bg.y+bg.h==panel.h)
+    assert(grip.visible==1 and grip.hit==0 and grip.x+grip.w<=title.x)
+    assert(title.hit==0 and title.y+title.h<=bg.y and bg.y==math.floor(saved().Size*0.4+0.5))
     for _,c in ipairs(panel.children) do
       if c.visible==1 then
         assert(c.x>=0 and c.y>=0 and c.x+c.w<=panel.w and c.y+c.h<=panel.h, c.name)

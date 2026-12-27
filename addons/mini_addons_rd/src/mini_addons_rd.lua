@@ -1,4 +1,4 @@
--- Mini Addons RD by rinodrops. Derived from norisan's Mini Addons v1.8.1.
+-- RD Mini Addons by rinodrops. Derived from norisan's Mini Addons v1.8.1.
 -- Includes adaptations from Nexus Addons P v2.28.0. See NOTICE.md for provenance.
 --[[
 MIT License
@@ -50,7 +50,7 @@ local messages = {
     coin_new_hint = {"街で新たに取得した分だけを使います。", "Only new coins received in town.", "마을에서 새로 얻은 코인만 사용합니다."},
     coin_mix_hint = {"所持分とまとまった場合は使いません。", "Stacks merged with old coins are skipped.", "기존 보유분과 합쳐지면 사용하지 않습니다."},
     coin_all_hint = {"街への入場時と設定変更後に所持分も使用。", "Includes coins held on arrival or setup.", "마을 입장 및 설정 변경 시 보유분도 사용합니다."},
-    coin_close_hint = {"設定変更後は Mini RD を閉じると開始。", "Close Mini RD to apply changes.", "설정 변경 후 Mini RD를 닫으면 시작합니다."},
+    coin_close_hint = {"設定変更後は RD Mini を閉じると開始。", "Close RD Mini to apply changes.", "설정 변경 후 RD Mini를 닫으면 시작합니다."},
     coin_stopped = {"処理を停止しました。再開は OFF → ON。", "Stopped. Switch off and on to resume.", "중단됨. 껐다 켜면 다시 시작합니다."},
     goddess = {"女神の加護", "Goddess' Grace", "여신의 가호"},
     show_goddess = {"自動表示", "Auto-open", "자동 표시"},
@@ -305,7 +305,7 @@ local messages = {
     pause = {"一括停止", "Pause all", "모두 중지"},
     resume = {"再開", "Resume", "다시 시작"},
     settings = {"共通設定", "General settings", "공통 설정"},
-    gear = {"Mini RD の共通設定", "Mini RD settings", "Mini RD 공통 설정"},
+    gear = {"RD Mini の共通設定", "RD Mini settings", "RD Mini 공통 설정"},
     import = {"旧設定を引き継ぐ", "Import settings", "이전 설정 가져오기"},
     p = {"Nexus P", "Nexus P", "Nexus P"},
     original = {"単体版", "Original", "원본"},
@@ -1718,7 +1718,7 @@ do
         if not menu then return false end
         local dock = menu:GetChild("hudMenuDock")
         if not registered(dock) then
-            lib.addSysIcon(id, "option_icon", "Mini Addons RD", callback)
+            lib.addSysIcon(id, "option_icon", "RD Mini Addons", callback)
             if not registered(dock) then return false end
         end
         for _, key in ipairs({"character", "content", "community"}) do
@@ -3106,7 +3106,7 @@ local function refresh(selection)
             else
                 stop(key)
                 status[key] = "failed"
-                print("[Mini Addons RD] Display update failed: " .. key .. " (" .. tostring(result) .. ")")
+                print("[RD Mini Addons] Display update failed: " .. key .. " (" .. tostring(result) .. ")")
             end
         end
         if old ~= status[key] then changed = true end
@@ -3200,6 +3200,19 @@ local function mark(parent, name, x, y, w, h, tone)
     pic:SetEnableStretch(1)
     pic:SetColorTone(tone)
     pic:ShowWindow(1)
+end
+
+-- Leave the drag row clear. Use the resized frame edges to avoid rounding gaps.
+local function panel_body(frame, header, scale)
+    local y = px(header, scale)
+    local w, h = frame:GetWidth(), frame:GetHeight() - y
+    frame:SetSkinName("None")
+    local bg = fit(control(frame, "groupbox", "rd_body", 0, y, w, h), 0, y, w, h)
+    bg:EnableDrawFrame(1)
+    bg:EnableScrollBar(0)
+    bg:EnableHitTest(0)
+    bg:SetSkinName("blackbox_op_80")
+    bg:ShowWindow(1)
 end
 
 local function choice(panel, name, x, y, w, caption, active)
@@ -3498,7 +3511,7 @@ do
             -- if the client fails while updating its own controls afterwards.
             match = {id = id, sent = true}
             if not pcall(_INDUNENTER_REQ_UNDERSTAFF_ENTER_ALLOW) then
-                print("[Mini Addons RD] Could not finish the entry confirmation")
+                print("[RD Mini Addons] Could not finish the entry confirmation")
             end
         end
 
@@ -4241,7 +4254,6 @@ do
                 panel = assert(ui.CreateNewFrame("notice_on_pc", window, 0, 0, 0, 0))
                 AUTO_CAST(panel)
                 hide(panel, "icon")
-                panel:SetSkinName("blackbox_op_80")
                 panel:EnableHittestFrame(1)
                 panel:EnableMove(1)
             end
@@ -4257,8 +4269,8 @@ do
             else
                 place(panel, panel:GetX(), panel:GetY())
             end
-            mark(panel, "header", 0, 0, px(392), px(34), "F42D4049")
-            fixed_label(panel, "caption", 12, 3, 330, 28, 15, "Ⅱ  Mini RD   " .. tr("hair_title"))
+            panel_body(panel, 34)
+            fixed_label(panel, "caption", 12, 3, 330, 28, 15, "{#9adffd}||{/}  RD Mini   " .. tr("hair_title"))
             button(panel, "close", 354, 3, 30, "{#ffe198}×", event, "close", 28):SetSkinName("None")
             fixed_label(panel, "name_label", 12, 41, 53, 27, 14, tr("hair_name"))
             mark(panel, "edge", px(68), px(41), px(211), px(27), "FF80989F")
@@ -4374,7 +4386,7 @@ do
             if not ok then
                 close()
                 ui.SysMsg(tr("hair_invalid"))
-                print("[Mini Addons RD] Could not edit hair presets: " .. tostring(err))
+                print("[RD Mini Addons] Could not edit hair presets: " .. tostring(err))
             end
         end
 
@@ -4585,7 +4597,7 @@ do
         local ok, err = pcall(fill_recipe, page, row)
         if not ok then
             status.auto_craft, state.redraw = "failed", true
-            print("[Mini Addons RD] Could not fill recipe: " .. tostring(err))
+            print("[RD Mini Addons] Could not fill recipe: " .. tostring(err))
         end
         return unpack(result, 1, result.n)
     end
@@ -4975,7 +4987,6 @@ do
                 f = ui.CreateNewFrame("notice_on_pc", window, 0, 0, 0, 0)
                 if not f then return "wait_ui" end
                 AUTO_CAST(f)
-                f:SetSkinName("blackbox_op_80")
                 f:SetLayerLevel(92)
                 f:EnableMove(1)
                 f:EnableHittestFrame(1)
@@ -4988,6 +4999,7 @@ do
             local layout = table.concat({scale, rows, w, h}, "/")
             if state.channel_layout ~= layout then
                 f:Resize(px(width, scale), px(29 + rows * pitch, scale))
+                panel_body(f, 25, scale)
                 place_window(f, prefs.channel_x or w - f:GetWidth() - 16, prefs.channel_y or 342, "channel_")
                 state.channel_layout = layout
             end
@@ -5435,7 +5447,6 @@ do
             f = assert(ui.CreateNewFrame("notice_on_pc", builds_id, 0, 0, 0, 0))
             AUTO_CAST(f)
             hide(f, "icon")
-            f:SetSkinName("blackbox_op_80")
             f:SetLayerLevel(103)
             f:EnableMove(1)
             f:EnableHittestFrame(1)
@@ -5443,9 +5454,10 @@ do
         if b.scale ~= prefs.ui_scale then
             b.scale = prefs.ui_scale
             f:Resize(px(620), px(394))
+            panel_body(f, 38)
             place(f, (ui.GetClientInitialWidth() - f:GetWidth()) / 2, (ui.GetClientInitialHeight() - f:GetHeight()) / 2)
         end
-        rd_label(f, "title", 14, 10, 348, 25, 16, tr("week_title"):format(b.week, b.count))
+        rd_label(f, "title", 14, 10, 348, 25, 16, "{#9adffd}||{/}  " .. tr("week_title"):format(b.week, b.count))
         build_button(f, "close", 574, 6, 36, "×")
         build_button(f, "tree", 12, 41, 139, tr("week_one")):ShowWindow(b.scan and 0 or 1)
         build_button(f, "all", 159, 41, 139, tr("week_all")):ShowWindow(b.scan and 0 or 1)
@@ -6777,7 +6789,7 @@ end
 
 local function picker_header(frame, editor, layout)
     local w, wide = layout.w, layout.w >= 600
-    mark(frame, "header", 0, 0, px(w), px(34), "F42D4049")
+    panel_body(frame, 34)
     action(frame, "back", w - 38, 2, 32, 29, "{#ffe198}×", "back", true):SetTextTooltip(font(14) .. tr("back"))
     local x, y = wide and math.floor(w * 0.54) or 12, layout.top == 100 and 35 or 41
     local width = w - x - 85
@@ -6876,7 +6888,6 @@ local function show_picker(editor)
         frame = assert(ui.CreateNewFrame("notice_on_pc", picker_id, 0, 0, 0, 0))
         AUTO_CAST(frame)
         hide(frame, "icon")
-        frame:SetSkinName("blackbox_op_80")
         frame:SetLayerLevel(102)
         frame:EnableMove(1)
         frame:EnableHittestFrame(1)
@@ -6893,9 +6904,9 @@ local function show_picker(editor)
         picker_header(frame, editor, layout)
         editor.initialized = true
     end
-    local title = (layout.w >= 350 and "{#b9d9ef}Ⅱ  Mini RD   " or "") .. "{#ffffff}" .. tr("party_buff")
+    local title = (layout.w >= 350 and "{#b9d9ef}RD Mini   " or "") .. "{#ffffff}" .. tr("party_buff")
     if state.unsaved and layout.w < 550 then title = "{#ffce87}" .. tr("buff_unsaved") end
-    fixed_label(frame, "title", 12, 3, layout.w - 52, 28, 15, title)
+    fixed_label(frame, "title", 12, 3, layout.w - 52, 28, 15, "{#9adffd}||{/}  " .. title)
     picker_tabs(frame, editor, layout)
     picker_rows(frame, editor, layout)
     frame:ShowWindow(1)
@@ -7399,7 +7410,7 @@ local function render_header(frame, mutable)
     local reason = state.duplicate and "duplicate" or not state.ready and "loading"
         or state.retry and "retry" or state.read_only and "invalid" or state.unsaved and "unsaved"
         or main and prefs.paused and "paused"
-    local title = main and "Mini Addons RD   v1.1.0"
+    local title = main and "RD Mini Addons   v1.1.1"
         or state.view == "gauges" and tr("gauges")
         or state.view == "coins" and tr("coins")
         or state.view == "goddess" and tr("goddess")
@@ -7432,7 +7443,7 @@ local function render()
             frame:ShowWindow(0)
             return
         end
-        print("[Mini Addons RD] Cannot open party buff picker: " .. tostring(err))
+        print("[RD Mini Addons] Cannot open party buff picker: " .. tostring(err))
         main_view()
     end
     local expanded = state.expanded
@@ -7468,7 +7479,7 @@ local function render()
     fit(grip, 0, 0, px(14), px(28))
     grip:SetText(font(13) .. "{#9adffd}||")
     fit(open, px(expanded and 290 or 14), px(1), px(expanded and 26 or 78), px(26))
-    open:SetText(font(14) .. (expanded and "×" or state.duplicate and "Mini !" or prefs.paused and "Mini II" or "Mini RD"))
+    open:SetText(font(14) .. (expanded and "×" or state.duplicate and "Mini !" or prefs.paused and "Mini II" or "RD Mini"))
     open:SetTextTooltip(font(14) .. tr(expanded and "close_panel" or state.duplicate and "duplicate"
         or prefs.paused and "paused" or "drag"))
     if not expanded then return end
