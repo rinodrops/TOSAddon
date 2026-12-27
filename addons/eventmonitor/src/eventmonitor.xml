@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<uiframe name="eventmonitor" x="0" y="0" width="375" height="114" create="open">
+    <frame layout_gravity="left top" margin="0 0 0 0"/>
+    <skin frameskin="None"/>
+    <draw drawtitlebar="false" drawtitlebarframe="false"/>
+    <layer layerlevel="92"/>
+    <input moveable="true" hittest="true" hittestframe="true" moveintitlebar="false"/>
+    <option visible="false" hideable="false" closebutton="false"/>
+    <controls>
+        <groupbox name="background" rect="0 34 375 80" skin="blackbox_op_80" draw="true" hittest="false" hittestbox="false" resizebyparent="false" scrollbar="false"/>
+        <groupbox name="viewport" rect="10 42 355 42" skin="None" draw="false" hittest="false" hittestbox="false" resizebyparent="false" scrollbar="true"/>
+        <richtext name="message" parent="viewport" rect="0 0 350 22" hittest="false" textalign="left top" fixwidth="true" resizebytext="true"/>
+        <timer name="addontimer" rect="0 0 10 10"/>
+    </controls>
+</uiframe>
