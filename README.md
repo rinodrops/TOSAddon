@@ -11,7 +11,7 @@
 | アドオン | 主な機能 | 必要なもの | 手動導入用 ZIP |
 | --- | --- | --- | --- |
 | [ObjectFinder](addons/cloverfinder_rd/README.md) | 特殊モンスターの接近通知、地図表示と名前検索（旧 CloverFinder RD） | `acutil.lua`、`json.lua` | `cloverfinder_rd-v2.0.1-manual.zip` |
-| [RD Mini Addons](addons/mini_addons_rd/README.md) · [English](addons/mini_addons_rd/README.en.md) · [한국어](addons/mini_addons_rd/README.ko.md) | キャラクターゲージ、PT バフの絞り込み、所持品の表示、報酬受領など 49 項目 | 単独で動作。Addons とコマンドに `acutil.lua` | `mini_addons_rd-v1.1.1-manual.zip` |
+| [RD Mini Addons](addons/mini_addons_rd/README.md) · [English](addons/mini_addons_rd/README.en.md) · [한국어](addons/mini_addons_rd/README.ko.md) | キャラクターゲージ、PT バフの絞り込み、所持品の表示、報酬受領など 49 項目 | 単独で動作。Addons とコマンドに `acutil.lua` | `mini_addons_rd-v1.1.2-manual.zip` |
 | [RD Popup Quest Warp](addons/popupquestwarp_rd/README.md) | クエストの行き先、街の帰還石・スクロール、お気に入りを一覧表示 | コマンドのみ `acutil.lua` | `popupquestwarp_rd-v1.0.2-manual.zip` |
 | [SkipSwitch](addons/skipswitch/README.md) | NPC の会話送りとカードブックの確認省略を個別に切り替え | なし | `skipswitch-v1.2.1-manual.zip` |
 | [RD tpJoyExt](addons/tpjoyext_rd/README.md) | ゲームパッド用の40枠を上下2段に表示 | `tpUtil`（別途導入） | `tpjoyext_rd-v1.1.2-manual.zip` |
@@ -51,6 +51,8 @@ Toukibi さんの Clover Finder v2.0.1 をもとにしています。[コマン�
 
 ### RD Mini Addons
 
+**v1.1.2**　Nexus Addons P と併用できます。P 版と競合する項目は設定を保って待機し、スイッチの下に理由を表示します。[併用時の制限](addons/mini_addons_rd/README.md#nexus-p)
+
 **v1.1.1**　RD Mini Addons に改称しました。チャンネル、PT バフ、ヘアアクセのプリセット、週次ビルドの各窓も、設定窓と同じくタイトル行の背景を透明にしました。
 
 **v1.1.0**　右下の **Addons → Mini Addons RD** または `/minird` で設定を開きます。街の商店アイコンは右上に縦に並び、位置と大きさを個別に設定できます。Addons を使えない場合は従来の **Mini RD** ボタンが表示されます。
@@ -59,7 +61,7 @@ Toukibi さんの Clover Finder v2.0.1 をもとにしています。[コマン�
 
 **v1.0.0**　norisan さんの Mini Addons を現行 UI に対応させました。自分と他のプレイヤーの HP 表示を別々に設定でき、PT バフは一覧から選べます。単独でも New Nexus Addons と一緒でも使えます。歯車から日本語・英語・韓国語を選べます。
 
-- **旧版からの移行**　旧 Mini Addons と Nexus Addons P の IPF を外し、設定フォルダーを残してください。初回に移行元を選んで変更点を確認できます。新規で始めると全機能が OFF です。
+- **旧版からの移行**　旧単体版 Mini Addons の IPF を外し、設定フォルダーを残してください。初回に移行元を選んで変更点を確認できます。新規で始めると全機能が OFF です。
 - **自動操作**　自動奉納、コイン使用、入場前の RP 補充、報酬の自動受領は RD で個別に有効にします。[使い方と消費条件](addons/mini_addons_rd/README.md) ・ [実機での確認範囲](addons/mini_addons_rd/README.md#testing-and-support) ・ [原作とライセンス](NOTICE.md#rd-mini-addons)
 
 ### RD Popup Quest Warp
@@ -138,7 +140,7 @@ Select an addon name to open its English guide.
 | Addon | What it does | Requires | Manual ZIP |
 | --- | --- | --- | --- |
 | [ObjectFinder](addons/cloverfinder_rd/README.md#english) | Nearby special monster alerts, map markers and name search (formerly CloverFinder RD) | `acutil.lua` and `json.lua` | `cloverfinder_rd-v2.0.1-manual.zip` |
-| [RD Mini Addons](addons/mini_addons_rd/README.en.md) · [日本語](addons/mini_addons_rd/README.md) · [한국어](addons/mini_addons_rd/README.ko.md) | 49 options including character gauges, party buff filters, bag decorations and reward claims | Standalone. `acutil.lua` for Addons and the command | `mini_addons_rd-v1.1.1-manual.zip` |
+| [RD Mini Addons](addons/mini_addons_rd/README.en.md) · [日本語](addons/mini_addons_rd/README.md) · [한국어](addons/mini_addons_rd/README.ko.md) | 49 options including character gauges, party buff filters, bag decorations and reward claims | Standalone. `acutil.lua` for Addons and the command | `mini_addons_rd-v1.1.2-manual.zip` |
 | [RD Popup Quest Warp](addons/popupquestwarp_rd/README.md#english) | Lists quest destinations, town stones, scrolls and favorite maps | `acutil.lua` for commands only | `popupquestwarp_rd-v1.0.2-manual.zip` |
 | [SkipSwitch](addons/skipswitch/README.md#english) | Toggles NPC dialogue advancement and card book prompts independently | None | `skipswitch-v1.2.1-manual.zip` |
 | [RD tpJoyExt](addons/tpjoyext_rd/README.md#english) | Displays 40 gamepad quickslots in two rows | `tpUtil` (install separately) | `tpjoyext_rd-v1.1.2-manual.zip` |
@@ -178,6 +180,8 @@ Based on Clover Finder v2.0.1 by Toukibi. [Commands](addons/cloverfinder_rd/READ
 
 #### RD Mini Addons
 
+**v1.1.2** — RD keeps your preferences and shows why individual features are waiting when Nexus Addons P is active. [Compatibility notes](addons/mini_addons_rd/README.en.md#nexus-p)
+
 **v1.1.1** — Renamed to RD Mini Addons. The channel, party buff, hair accessory preset and weekly build windows now have transparent headers like the settings window.
 
 **v1.1.0** — Open settings from **Addons → Mini Addons RD** at the bottom right or type `/minird`. Move and resize the column of town shop icons at the top right. The **Mini RD** button remains available if the Addons menu is unavailable.
@@ -186,7 +190,7 @@ Based on Clover Finder v2.0.1 by Toukibi. [Commands](addons/cloverfinder_rd/READ
 
 **v1.0.0** — This release adapts norisan’s Mini Addons to the current UI. Customize your own HP display separately from other players’ gauges and choose which party buffs to show. RD works on its own or with New Nexus Addons. Use the gear menu to choose Japanese, English or Korean.
 
-- **Migration** — Remove the IPFs for the original Mini Addons and Nexus Addons P. Keep their settings folders. On first launch, choose a source and review the changes or start fresh with all features off.
+- **Migration** — Remove the original standalone Mini Addons IPF. Keep their settings folders. On first launch, choose a source and review the changes or start fresh with all features off.
 - **Automatic actions** — Enable offers, coin use, RP refills and reward claims individually in RD. [Guide and costs](addons/mini_addons_rd/README.en.md) · [In-game testing](addons/mini_addons_rd/README.en.md#testing-and-support) · [Credits and license](NOTICE.md#rd-mini-addons)
 
 #### RD Popup Quest Warp for quest and town travel

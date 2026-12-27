@@ -3,10 +3,10 @@
     "name": "RD Mini Addons",
     "file": "mini_addons_rd",
     "extension": "ipf",
-    "fileVersion": "v1.1.1",
-    "releaseTag": "mini_addons_rd-v1.1.1",
+    "fileVersion": "v1.1.2",
+    "releaseTag": "mini_addons_rd-v1.1.2",
     "unicode": "💧",
-    "description": "キャラクターゲージ、PT バフの絞り込み、所持品の表示、自動奉納など 49 項目。日本語・英語・韓国語対応。旧 Mini Addons と Nexus Addons P は外してください。<br>v1.1.1 RD Mini Addons に改称。補助窓の見出しを透明にしました。<br>v1.1.0 で設定を右下の Addons と /minird に移し、右上に移動・拡縮できる商店アイコンを追加。v1.0.1 で標準画面との重なりを修正。<br><br>49 options for character gauges, party buff filters, inventory, automatic offerings and more. Supports Japanese, English and Korean. Remove the original Mini Addons and Nexus Addons P.<br>v1.1.1 Renamed to RD Mini Addons. Secondary windows now have transparent headers.<br>v1.1.0 moves settings to Addons and /minird and adds a movable, resizable column of town shop icons. v1.0.1 fixed overlap with game windows.",
+    "description": "キャラクターゲージ、PT バフの絞り込み、所持品の表示、自動奉納など 49 項目。日本語・英語・韓国語対応。旧単体版は外してください。<br>v1.1.2 Nexus Addons P と併用時は競合する機能だけ待機し、理由を表示します。<br>v1.1.1 RD Mini Addons に改称。補助窓の見出しを透明にしました。<br>v1.1.0 で設定を右下の Addons と /minird に移し、右上に移動・拡縮できる商店アイコンを追加。<br><br>49 options for character gauges, party buff filters, inventory, automatic offerings and more. Supports Japanese, English and Korean. Remove the original standalone Mini Addons.<br>v1.1.2 RD yields to Nexus Addons P by feature and shows why a switch is waiting.<br>v1.1.1 Renamed to RD Mini Addons. Secondary windows now have transparent headers.<br>v1.1.0 moves settings to Addons and /minird and adds a movable, resizable column of town shop icons.",
     "tags": ["mini_addons", "mini", "quests", "party", "relic", "buff", "rinodrops"]
   },
   {

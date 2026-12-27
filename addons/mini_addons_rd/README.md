@@ -2,7 +2,7 @@
 
 **日本語** · [English](README.en.md) · [한국어](README.ko.md)
 
-RD Mini Addons は、Tree of Savior の画面表示や操作を好みに合わせて調整できるアドオンです。6 つのタブに 49 項目があります。**単独で動作し、New Nexus Addons とも併用できます。**
+RD Mini Addons は、Tree of Savior の画面表示や操作を好みに合わせて調整できるアドオンです。6 つのタブに 49 項目があります。単独でも、New Nexus Addons または [Nexus Addons P](#nexus-p) と一緒でも使えます。
 
 [導入と更新](#installation-and-updates) · [旧設定の引き継ぎ](#import-settings) · [共通設定](#general-settings) · [復元とアンインストール](#recovery-and-removal) · [原版から変わった点](#changes-from-the-original) · [確認状況と不具合報告](#testing-and-support)
 
@@ -12,15 +12,27 @@ RD Mini Addons は、Tree of Savior の画面表示や操作を好みに合わ�
 
 ## 導入と更新
 
-1. ゲームを終了し、旧 **Mini Addons** と **Nexus Addons P** の IPF を `data/` の外に退避します。旧設定は残します。New Nexus Addons はそのまま使えます。
-2. **Addon Manager** で「RD Mini Addons」を検索して導入または更新します。手動で導入する場合は、以前の RD の IPF を退避し、[Releases](https://github.com/rinodrops/TOSAddon/releases) から `mini_addons_rd-v1.1.1-manual.zip` をダウンロードします。`data/` と `addons/` の中身をゲームの同名フォルダーに統合します。`source/` はコピー不要です。
+1. ゲームを終了し、旧単体版 **Mini Addons** の IPF を `data/` の外に退避します。旧設定は残します。Nexus Addons P と New Nexus Addons はどちらか一方だけを使ってください。
+2. **Addon Manager** で「RD Mini Addons」を検索して導入または更新します。手動で導入する場合は、以前の RD の IPF を退避し、[Releases](https://github.com/rinodrops/TOSAddon/releases) から `mini_addons_rd-v1.1.2-manual.zip` をダウンロードします。`data/` と `addons/` の中身をゲームの同名フォルダーに統合します。`source/` はコピー不要です。
 3. ログイン後、画面右下の書類アイコン **Addons → RD Mini Addons** を選ぶか、`/minird` と入力します。旧設定の案内が出たら、下の手順で移行するか **新規で始める** を選びます。
 
 **新規で始める** と全機能が OFF になります。RD の更新時は前回の設定を使います。再取り込みは不要です。設定にはゲーム付属の `json_imc.lua` を使います。IPF だけを導入した場合は `addons/mini_addons_rd/` も作成してください。
 
-**Mini !** が出たら旧版または P 版との重複で RD が停止しています。ゲームを終了して IPF を確認してください。手動導入から Manager に切り替えるときも、RD の IPF は 1 本だけ残してください。
+**Mini !** が出たら旧単体版との重複で RD が停止しています。ゲームを終了して IPF を確認してください。手動導入から Manager に切り替えるときも、RD の IPF は 1 本だけ残してください。
 
 > **消費する機能を有効にする前に**　[自動奉納](#goddess-grace-offers)はシルバー、[RP 補充](#refill-rp-before-entry)は入場画面を開いた時点でエクトナイト、[コインの自動使用](#auto-use-coins)は街で女神の証（サウレ）を使います。[ステータス付与の反復](#repeat-stat-upgrades)は最大費用を確認して開始します。いずれも旧設定の取り込みで新たに有効になることはありません。
+
+<a name="nexus-p"></a>
+
+## Nexus Addons P と併用する
+
+P 版に内蔵された Mini Addons（P-mini）が ON でも、RD の設定画面を開けます。たとえば P でデイリー別窓を使い、装備忘れ通知だけは RD で使えます。P の設定は書き換えません。
+
+- **橙色の ON と Ⅱ** の下に「P版で有効なため待機中」と出るときは、RD の設定を ON のまま残し、P に任せています。RD を OFF にすることもできます。P 側の該当機能を OFF にすると、安全を確認できた表示から再開します。「一部待機」では、たとえば自分の RP だけを P に任せ、他のゲージは RD が表示します。
+- **「P版が制御するため待機中」** の場合、P-mini は個別 OFF でも同じ場所を操作します。分離バフの背景、クエスト欄、PT 欄の幅、クポルポーション欄、少人数入場確認、追加チャット窓の移動、フィールドボス通知の 7 項目です。RD で使うには P-mini 全体を OFF にし、ゲームを再起動します。他の P 機能が同じ場所を使う場合は、その機能も確認してください。
+- **確認中・状態不明** の間は判定できない処理を保留します。**再起動待ち** は P の処理が残るため、該当機能を OFF にしたままゲームを再起動してください。入場や消費、報酬受領は次の機会に確認し、待機中の操作を後から実行しません。P が週ボス報酬を全受領する場合、RD で 1 段目は残せません。
+
+P v2.33.1 の設定定義を照合し、切替を模擬試験しました。実際のゲーム内での併用は検証中です。
 
 <a name="import-settings"></a>
 

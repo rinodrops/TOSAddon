@@ -2,7 +2,7 @@
 
 [日本語](README.md) · [English](README.en.md) · **한국어**
 
-RD Mini Addons로 트리 오브 세이비어의 화면 표시와 조작 방식을 바꿀 수 있습니다. 6개 탭에서 49개 항목을 골라 사용하세요. **단독으로 사용할 수 있으며 New Nexus Addons와도 함께 쓸 수 있습니다.**
+RD Mini Addons로 트리 오브 세이비어의 화면 표시와 조작 방식을 바꿀 수 있습니다. 6개 탭에서 49개 항목을 골라 사용하세요. 단독으로 사용하거나 New Nexus Addons 또는 [Nexus Addons P](#nexus-p)와 함께 사용할 수 있습니다.
 
 [설치 및 업데이트](#installation-and-updates) · [이전 설정 가져오기](#import-settings) · [공통 설정](#general-settings) · [복구 및 삭제](#recovery-and-removal) · [원본과의 차이점](#changes-from-the-original) · [검증 범위와 문제 신고](#testing-and-support)
 
@@ -12,15 +12,27 @@ RD Mini Addons로 트리 오브 세이비어의 화면 표시와 조작 방식�
 
 ## 설치 및 업데이트
 
-1. 게임을 종료합니다. **기존 Mini Addons**와 **Nexus Addons P**의 IPF를 `data/` 폴더 밖으로 옮겨 보관하세요. 설정 폴더는 그대로 둡니다. New Nexus Addons는 계속 사용할 수 있습니다.
-2. **Addon Manager**에서 **RD Mini Addons**를 검색하여 설치하거나 업데이트하세요. 수동 설치 시에는 이전 RD의 IPF를 `data/` 밖으로 옮긴 뒤 [Releases](https://github.com/rinodrops/TOSAddon/releases)에서 `mini_addons_rd-v1.1.1-manual.zip`을 받으세요. 압축을 풀고 `data/`와 `addons/`의 내용을 게임 폴더 안의 같은 이름의 폴더에 각각 복사합니다. `source/`는 복사하지 않아도 됩니다.
+1. 게임을 종료하고 기존 **단독 버전 Mini Addons**의 IPF를 `data/` 폴더 밖으로 옮기세요. 설정은 그대로 둡니다. Nexus Addons P와 New Nexus Addons 중 하나만 사용하세요.
+2. **Addon Manager**에서 **RD Mini Addons**를 검색하여 설치하거나 업데이트하세요. 수동 설치 시에는 이전 RD의 IPF를 `data/` 밖으로 옮긴 뒤 [Releases](https://github.com/rinodrops/TOSAddon/releases)에서 `mini_addons_rd-v1.1.2-manual.zip`을 받으세요. 압축을 풀고 `data/`와 `addons/`의 내용을 게임 폴더 안의 같은 이름의 폴더에 각각 복사합니다. `source/`는 복사하지 않아도 됩니다.
 3. 접속 후 화면 오른쪽 아래의 문서 아이콘에서 **Addons → RD Mini Addons**를 선택하거나 `/minird`를 입력하세요. 이전 설정이 발견되면 아래 방법으로 가져오거나 **새로 시작**을 선택하세요.
 
 **새로 시작**을 선택하면 모든 기능이 꺼져 있습니다. RD를 업데이트하면 기존 설정이 유지되므로 다시 가져올 필요가 없습니다. 설정 저장에는 게임에 포함된 `json_imc.lua`를 사용합니다. IPF만 설치한다면 `addons/mini_addons_rd/` 폴더도 만드세요.
 
-**Mini !**가 표시되면 원본 또는 P 버전과 중복되어 RD가 멈춘 상태입니다. 게임을 종료하고 중복된 IPF를 확인하세요. 수동 설치에서 Addon Manager로 전환할 때도 `data/`에 RD의 IPF를 하나만 남겨 두세요.
+**Mini !**가 표시되면 기존 단독 버전과 중복되어 RD가 멈춘 상태입니다. 게임을 종료하고 중복된 IPF를 확인하세요. Addon Manager로 전환할 때도 `data/`에 RD의 IPF를 하나만 남겨 두세요.
 
 > **자동 기능을 켜기 전에 확인하세요.** [자동 봉헌](#goddess-grace-offers)은 실버를 사용합니다. [RP 충전](#refill-rp-before-entry)은 입장 창을 여는 순간 엑토나이트를 사용합니다. [코인 자동 사용](#auto-use-coins)은 마을에서 여신의 증표(사울레)를 사용합니다. [장비 능력치 반복 부여](#repeat-stat-upgrades)는 최대 비용을 확인한 뒤 시작합니다. 이전 설정을 가져와도 이 기능들이 자동으로 켜지지 않습니다.
+
+<a name="nexus-p"></a>
+
+## Nexus Addons P와 함께 사용하기
+
+P 버전에 포함된 Mini Addons(P-mini)가 켜져 있어도 RD 설정을 열 수 있습니다. 예를 들어 일일 퀘스트 창은 P에서, 장비 착용 알림은 RD에서 사용할 수 있습니다. RD는 P 설정을 변경하지 않습니다.
+
+- **주황색 ON과 Ⅱ** 아래에 “P 버전에서 사용 중이므로 대기 중”이 표시되면 RD는 설정을 유지하고 해당 기능을 P에 맡깁니다. 대기 중에도 RD 스위치를 끌 수 있습니다. P에서 해당 기능을 끄면 안전하게 표시할 수 있는 항목부터 다시 작동합니다. “일부 대기”는 내 RP 바처럼 겹치는 부분만 P에 맡긴다는 뜻입니다.
+- **“P 버전이 제어하므로 대기 중”** 은 개별 스위치를 꺼도 P-mini가 같은 대상을 제어한다는 뜻입니다. 분리 버프 배경, 퀘스트 목록, 파티 목록 너비, 쿠폴 포션 창, 인원 부족 입장 확인, 추가 채팅창 이동, 필드 보스 알림이 해당됩니다. RD에서 사용하려면 P-mini 전체를 끄고 게임을 다시 시작하세요. 같은 화면을 사용하는 다른 P 기능도 확인하세요.
+- P 설정을 확인 중이거나 상태를 알 수 없으면 해당 작업을 보류합니다. **재시작 필요** 표시가 나오면 P의 해당 기능을 끈 채 게임을 다시 시작하세요. 대기 중에 건너뛴 입장, 소모, 보상 수령을 나중에 실행하지 않습니다. P가 주간 보스 보상을 모두 받으면 RD에서 첫 단계 보상을 남길 수 없습니다.
+
+P v2.33.1의 설정 항목을 대조하고 기능 전환을 모의 시험했습니다. 실제 게임에서의 호환성은 확인 중입니다.
 
 <a name="import-settings"></a>
 

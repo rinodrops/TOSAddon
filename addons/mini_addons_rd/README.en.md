@@ -2,7 +2,7 @@
 
 [日本語](README.md) · **English** · [한국어](README.ko.md)
 
-Customize the Tree of Savior interface and common actions with 49 options across six tabs. **RD Mini Addons works on its own or alongside New Nexus Addons.**
+Customize the Tree of Savior interface and common actions with 49 options across six tabs. Use RD on its own, with New Nexus Addons, or with [Nexus Addons P](#nexus-p).
 
 [Installation and updates](#installation-and-updates) · [Import settings](#import-settings) · [General settings](#general-settings) · [Recovery and removal](#recovery-and-removal) · [Changes from the original](#changes-from-the-original) · [Testing and support](#testing-and-support)
 
@@ -10,17 +10,29 @@ Customize the Tree of Savior interface and common actions with 49 options across
 
 ## Installation and updates
 
-1. Exit the game. Move the IPFs for **the original Mini Addons** and **Nexus Addons P** out of `data/`. Keep their settings. You can leave New Nexus Addons in place.
-2. In **Addon Manager**, search for **RD Mini Addons** and install or update it. For a manual installation, move any older RD IPF out of `data/`, then download `mini_addons_rd-v1.1.1-manual.zip` from [Releases](https://github.com/rinodrops/TOSAddon/releases). Merge `data/` and `addons/` into the matching game folders. Leave `source/` in the archive.
+1. Exit the game. Move the original **standalone Mini Addons** IPF out of `data/`. Keep its settings. Use only one Nexus package at a time.
+2. In **Addon Manager**, search for **RD Mini Addons** and install or update it. For a manual installation, move any older RD IPF out of `data/`, then download `mini_addons_rd-v1.1.2-manual.zip` from [Releases](https://github.com/rinodrops/TOSAddon/releases). Merge `data/` and `addons/` into the matching game folders. Leave `source/` in the archive.
 3. After logging in, choose **Addons → RD Mini Addons** from the document icon at the bottom right or type `/minird`. If RD finds old settings, follow the steps below or choose **Start fresh**.
 
 Choose **Start fresh** to begin with every feature off. RD updates keep your settings, so you can skip the import. RD uses the game’s `json_imc.lua` to save settings. If you install only the IPF, also create `addons/mini_addons_rd/`.
 
-If **Mini !** appears, RD detected the original or P and paused. Exit the game and check for duplicate IPFs. When switching from a manual installation to Addon Manager, keep only one RD IPF in `data/`.
+If **Mini !** appears, RD detected the original standalone addon and paused. Exit the game and check for duplicate IPFs. Keep only one RD IPF in `data/` when switching to Addon Manager.
 
 > **Before enabling automatic actions**
 >
 > [Auto-offer](#goddess-grace-offers) spends silver. [RP refills](#refill-rp-before-entry) use Ectonite as soon as you open the entry window. [Auto-use coins](#auto-use-coins) uses Saule certificates in town. [Repeat stat upgrades](#repeat-stat-upgrades) requires you to confirm the maximum cost. Importing old settings cannot turn these features on.
+
+<a name="nexus-p"></a>
+
+## Using Nexus Addons P
+
+You can open RD settings while the Mini Addons module in P (P-mini) is running. For example, use P for the daily quest window and RD for equipment reminders. RD leaves your P settings alone.
+
+- **An amber ON and Ⅱ** with “Waiting because this is enabled in P” means RD remembers your choice while P handles the feature. You can still turn RD off. If you turn off the matching feature in P, RD resumes displays as soon as it can. “Partial” means RD yields only the overlapping part, such as your own RP bar.
+- **“Waiting while P controls this feature”** means P-mini can still act on that feature with its switch off. This covers the split buff background, quest tracker, party list width, Kupole potion panel, short-party entry prompt, popup chat movement and field boss notices. To use RD for these, disable P-mini and restart the game. Check for other P modules that use the same controls.
+- RD waits while it checks P or cannot confirm a setting. If RD asks for a **restart**, leave the matching P feature off and restart the game. RD skips missed entries, purchases and reward claims. If P claims all weekly boss rewards, RD cannot keep the first tier.
+
+We checked the settings in P v2.33.1 and simulated changes. In-game compatibility testing is still in progress.
 
 ## Import settings
 

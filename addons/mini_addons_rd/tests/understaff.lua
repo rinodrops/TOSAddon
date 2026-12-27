@@ -184,6 +184,13 @@ return function(t)
     assert(e[click] == stock and e[enable] == toggle)
     check(big, 0, 1)
     press("resume")
+    -- P can appear between observing the match and clicking the button.
+    begin()
+    e._NEXUS_ADDONS_P_ON_INIT = function() end
+    check(big, 0, 1)
+    e._NEXUS_ADDONS_P_ON_INIT = nil
+    t.init()
+    begin()
     local inner = e[click]
     assert(inner ~= stock)
     local function later(...) return inner(...) end
