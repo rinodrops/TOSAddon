@@ -1,5 +1,5 @@
 -- RD Mini Addons by rinodrops. Derived from norisan's Mini Addons v1.8.1.
--- Includes adaptations from Nexus Addons P v2.28.0. See NOTICE.md for provenance.
+-- Includes adaptations from Nexus Addons P v2.28.0 and v2.33.2. See NOTICE.md for provenance.
 --[[
 MIT License
 
@@ -341,6 +341,7 @@ local messages = {
     p_unknown = {"P版の状態不明のため待機中", "Waiting for valid P settings", "P 버전 상태 불명으로 대기 중"},
     p_on = {"P版で有効なため待機中", "Waiting because this is enabled in P", "P 버전에서 사용 중이므로 대기 중"},
     p_control = {"P版が制御するため待機中", "Waiting while P controls this feature", "P 버전이 제어하므로 대기 중"},
+    p_buff = {"P版の分離バフ専用機能が有効なため待機中", "Waiting while P's separate buff module is enabled", "P 버전의 분리 버프 전용 기능이 켜져 있어 대기 중"},
     p_window = {"P版の処理待ち・対象の窓を閉じてください", "Waiting · Close the affected window", "P 버전 처리 대기 · 해당 창을 닫으세요"},
     p_visible = {"P版の窓が閉じるまで待機中", "Waiting for P's window to close", "P 버전 창이 닫힐 때까지 대기 중"},
     p_restart = {"P版の処理が残るため再起動待ち", "Restart the game to clear P hooks", "P 버전 처리 해제를 위해 재시작 필요"},
@@ -553,8 +554,29 @@ local coexist = {}
 do
     local nested = {auto_zoom=true, cupole_portion=true, velnice=true, event_shout=true, baubas_call=true}
     -- P still writes to these controls or handles the event with the individual switch off.
-    local exclusive = {separated_buff=true, quest_hide=true, party_info=true, cupole_portion=true,
-        under_staff=true, chat_frame=true, event_shout=true}
+    local exclusive = {quest_hide=true, under_staff=true, chat_frame=true, event_shout=true}
+    coexist.handoff = {separated_buff=true, party_info=true, cupole_portion=true}
+    -- P keeps its version local. Use each loaded definition's update stamp,
+    -- never the account's last viewed version. Index the list once per load.
+    local definitions, rows
+    local function supports_handoff(core, key)
+        local list = core.badge_children and core.badge_children.mini_addons
+        if type(list) ~= "table" then return false end
+        if list ~= definitions then
+            definitions, rows = list, {}
+            for i, def in ipairs(list) do
+                if type(def) == "table" and coexist.handoff[def.name] then rows[def.name] = i end
+            end
+        end
+        local def = list[rows[key]]
+        if type(def) ~= "table" or def.name ~= key or type(def.updated) ~= "string" then return false end
+        local major, minor, patch = def.updated:match("^(%d+)%.(%d+)%.(%d+)$")
+        if not major then return false end
+        major, minor, patch = tonumber(major), tonumber(minor), tonumber(patch)
+        if major ~= 2 then return major > 2 end
+        if minor ~= 33 then return minor > 33 end
+        return patch >= 2
+    end
     -- These jobs or hooks can outlive their switch. Keep this evidence across GAME_START.
     local persistent = {rp_charge=true, goodbye_ragana=true, group_chat=true}
     local residual = {}
@@ -612,11 +634,11 @@ do
             if charger.use == 1 and (not core.MAP_SANCTUARY_3F or core.map_id == core.MAP_SANCTUARY_3F) then
                 return "p_rp"
             end
-        elseif key == "pt_info" or key == "party_buff" then
+        elseif key == "pt_info" or key == "party_buff" or key == "party_info" then
             local icons = cfg.party_icon_only
             if icons and icons.use == 1 and icons.expanded ~= 1 then return "p_party" end
         elseif key == "separated_buff" and cfg.separate_buff_custom and cfg.separate_buff_custom.use == 1 then
-            return "p_control"
+            return "p_buff"
         elseif key == "inventory_mod" and cfg.another_inventory and cfg.another_inventory.use == 1 then
             return "p_inventory"
         end
@@ -644,7 +666,6 @@ do
                 end
                 return "p_on"
             end
-            if exclusive[key] then return "p_control" end
             if key == "weekly_boss_reward" or key == "keep_first" then
                 local other = switch(cfg, key == "keep_first" and "weekly_boss_reward" or "keep_first")
                 if not other then return "p_unknown" end
@@ -654,8 +675,9 @@ do
             elseif key == "skill_enchant" and cfg.skill_reroll == 1 then
                 return "p_reroll"
             end
-        elseif seen_mini and exclusive[key] then
-            return "p_restart"
+        end
+        if seen_mini and (exclusive[key] or (coexist.handoff[key] and not supports_handoff(core, key))) then
+            return mini and "p_control" or "p_restart"
         end
         if residual[key] then return "p_restart" end
         if shown and (residual[name] or (key == "auto_craft" and window.HaveUpdateScript
@@ -1826,13 +1848,19 @@ features.pc_name = {
     end
 }
 
-local function hide_frames(names, allowed, key)
+local function hide_frames(names, allowed, key, can_restore)
     local function restore()
         for _, name in ipairs(names) do
             local f = ui.GetFrame(name)
             if f and f:GetUserValue("MINI_RD_HIDDEN") == "yes" then
                 f:SetUserValue("MINI_RD_HIDDEN", "no")
-                if f:IsVisible() == 0 and not coexist.blocked(key) then f:ShowWindow(1) end
+                if f:IsVisible() == 0 and not coexist.blocked(key) then
+                    if can_restore then
+                        local ok, show = pcall(can_restore)
+                        if not ok or not show then return end
+                    end
+                    f:ShowWindow(1)
+                end
             end
         end
     end
@@ -1856,7 +1884,17 @@ local function hide_frames(names, allowed, key)
     }
 end
 features.quest_hide = hide_frames({"questinfoset_2"}, nil, "quest_hide")
-features.cupole_portion = hide_frames({"cupole_external_addon"}, nil, "cupole_portion")
+features.cupole_portion = hide_frames({"cupole_external_addon"}, nil, "cupole_portion", function()
+    -- The main Kupole may have changed while hidden. Zero is a valid empty
+    -- slot, but the client also returns zero before the account is ready.
+    local pc = GetMyPCObject()
+    if not pc or not GetMyAccountObj(pc) then return false end
+    local equipped = GET_CUPOLE_EQUIP_INFO(pc)
+    local index = type(equipped) == "table" and tonumber(equipped[1])
+    if not index or index < 0 or index % 1 ~= 0 or not GET_CUPOLE_CLASS_BY_INDEX(index) then return false end
+    local item = GET_CUPOLE_SPECIAL_ITEMS(nil, index)
+    return type(item) == "number" and item >= 0
+end)
 features.mini_btn = hide_frames({
     "openingameshopbtn", "minimized_pilgrim_mode", "minimized_total_shop_button",
     "minimized_total_party_button", "minimized_tp_button", "minimized_total_board_button",
@@ -2169,11 +2207,19 @@ end
 features.party_buff = {update = filter_party, stop = clear_buffs}
 
 -- Respect the client's variable row heights. Only shrink the empty right margin.
+-- P can borrow RD's width and return it one timer tick after its switch changes.
+local function party_width_pending(frame)
+    local applied = tonumber(frame:GetUserValue("MINI_ADDONS_P_APPLIED_WIDTH"))
+    return applied and frame:GetWidth() == applied
+end
+
 local function fit_party()
     local frame = ui.GetFrame("partyinfo")
     if not frame then return "wait_ui" end
+    if party_width_pending(frame) then return end
     local full = frame:GetOriginalWidth()
-    if frame:GetWidth() ~= full and frame:GetWidth() ~= state.party_width then return "held" end
+    local applied = tonumber(frame:GetUserValue("MINI_ADDONS_RD_APPLIED_WIDTH"))
+    if frame:GetWidth() ~= full and frame:GetWidth() ~= applied then return "held" end
     local required, found = 248, false
     for i = 0, frame:GetChildCount() - 1 do
         local row = frame:GetChildByIndex(i)
@@ -2188,8 +2234,10 @@ local function fit_party()
         end
     end
     local width = found and math.min(full, required) or full
-    if frame:GetWidth() ~= width then frame:Resize(width, frame:GetHeight()) end
-    state.party_width = width
+    if frame:GetWidth() ~= width then
+        frame:Resize(width, frame:GetHeight())
+        frame:SetUserValue("MINI_ADDONS_RD_APPLIED_WIDTH", width)
+    end
     if not found then return "wait_party" end
 end
 
@@ -2197,10 +2245,13 @@ features.party_info = {
     update = fit_party,
     stop = function()
         local frame = ui.GetFrame("partyinfo")
-        if frame and state.party_width and frame:GetWidth() == state.party_width and not coexist.blocked("party_info") then
+        local applied = frame and tonumber(frame:GetUserValue("MINI_ADDONS_RD_APPLIED_WIDTH"))
+        if not applied then return end
+        if party_width_pending(frame) then return "pending" end
+        frame:SetUserValue("MINI_ADDONS_RD_APPLIED_WIDTH", "None")
+        if frame:GetWidth() == applied and not coexist.blocked("party_info") then
             frame:Resize(frame:GetOriginalWidth(), frame:GetHeight())
         end
-        state.party_width = nil
     end
 }
 
@@ -3278,17 +3329,33 @@ end
 
 local function stop(key)
     if state.running and state.running[key] then
-        local ok = pcall(features[key].stop)
+        -- Wait for P to finish before releasing RD's changes, even when
+        -- the user has turned RD off or paused it in the meantime.
+        if coexist.handoff[key] and state.holds and state.holds[key] and not state.duplicate then
+            status[key] = nil
+            return
+        end
+        local ok, result = pcall(features[key].stop)
         if not ok then status[key] = "failed" return end
+        if result == "pending" then return end
         state.running[key] = nil
     end
     status[key] = nil
 end
 
-local function stop_all()
+local function stop_all(restarting)
     state.active = false
     state.coins, state.coin_entry = nil, nil
-    for _, key in ipairs(keys) do stop(key) end
+    -- Only the original controls carry RD's markers. A new frame has none.
+    local pending = {}
+    for _, key in ipairs(keys) do
+        if restarting and coexist.handoff[key] and state.running then
+            pending[key] = state.running[key]
+        else
+            stop(key)
+        end
+    end
+    return pending
 end
 
 local function refresh(selection)
@@ -3377,7 +3444,7 @@ end
 do
     local badges = {
         p_loading="badge_check", p_unknown="badge_unknown", p_restart="badge_restart",
-        p_control="badge_control", p_window="badge_window", p_visible="badge_window",
+        p_control="badge_control", p_buff="badge_control", p_window="badge_window", p_visible="badge_window",
         p_gauge="badge_part", p_overlap="badge_part", p_next="badge_next"
     }
 
@@ -7705,7 +7772,7 @@ local function render_header(frame, mutable)
     local reason = state.duplicate and "duplicate" or not state.ready and "loading"
         or state.retry and "retry" or state.read_only and "invalid" or state.unsaved and "unsaved"
         or main and prefs.paused and "paused" or main and state.p_reason
-    local title = main and "RD Mini Addons   v1.1.3"
+    local title = main and "RD Mini Addons   v1.1.4"
         or state.view == "gauges" and tr("gauges")
         or state.view == "coins" and tr("coins")
         or state.view == "goddess" and tr("goddess")
@@ -8132,6 +8199,9 @@ function MINI_ADDONS_RD_TICK()
     if state.ticks >= 6 then state.p_map_ready = true end
     if prefs.paused then
         coexist.sync()
+        for key in pairs(coexist.handoff) do
+            if state.running[key] then stop(key) end
+        end
         return
     end
     rewards.tick()
@@ -8144,8 +8214,7 @@ end
 function MINI_ADDONS_RD_START()
     rewards.cancel()
     hide_picker()
-    stop_all()
-    state = {started = true, running = {}}
+    state = {started = true, running = stop_all(true)}
     prefs, status = defaults(), {}
     select_language("auto")
     ui.GetFrame(id):ShowWindow(0)
@@ -8157,8 +8226,7 @@ function MINI_ADDONS_RD_ON_INIT(addon, frame)
     rewards.cancel()
     hide_picker()
     seen = {}
-    stop_all()
-    prefs, state, status = defaults(), {}, {}
+    prefs, state, status = defaults(), {running = stop_all(true)}, {}
     frame:ShowWindow(0)
     hide(frame, "headline")
     hide(frame, "options")

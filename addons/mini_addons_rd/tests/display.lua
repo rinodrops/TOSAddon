@@ -891,6 +891,9 @@ return function(source, helpers, codec, integration, nexus_first)
     local closed = frame("minimized_tp_button")
     closed.visible = 0
     local cupole = frame("cupole_external_addon")
+    env.GET_CUPOLE_EQUIP_INFO = function() return {1} end
+    env.GET_CUPOLE_CLASS_BY_INDEX = function() return {} end
+    env.GET_CUPOLE_SPECIAL_ITEMS = function() return 0 end
     local shop = frame("minimized_market_button")
     local fold = frame("minimized_folding_button")
     frame("minimized_total_shop_button")
