@@ -11,7 +11,7 @@
 | アドオン | 主な機能 | 必要なもの | 手動導入用 ZIP |
 | --- | --- | --- | --- |
 | [ObjectFinder](addons/cloverfinder_rd/README.md) | 特殊モンスターの接近通知、地図表示と名前検索（旧 CloverFinder RD） | `acutil.lua`、`json.lua` | `cloverfinder_rd-v2.0.1-manual.zip` |
-| [RD Mini Addons](addons/mini_addons_rd/README.md) · [English](addons/mini_addons_rd/README.en.md) · [한국어](addons/mini_addons_rd/README.ko.md) | キャラクターゲージ、PT バフの絞り込み、所持品の表示、報酬受領など 49 項目 | 単独で動作。Addons とコマンドに `acutil.lua` | `mini_addons_rd-v1.1.3-manual.zip` |
+| [RD Mini Addons](addons/mini_addons_rd/README.md) · [English](addons/mini_addons_rd/README.en.md) · [한국어](addons/mini_addons_rd/README.ko.md) | キャラクターゲージ、PT バフの絞り込み、所持品の表示、報酬受領など 49 項目 | 単独で動作。Addons とコマンドに `acutil.lua` | `mini_addons_rd-v1.1.4-manual.zip` |
 | [RD Popup Quest Warp](addons/popupquestwarp_rd/README.md) | クエストの行き先、街の帰還石・スクロール、お気に入りを一覧表示 | コマンドのみ `acutil.lua` | `popupquestwarp_rd-v1.0.2-manual.zip` |
 | [SkipSwitch](addons/skipswitch/README.md) | NPC の会話送りとカードブックの確認省略を個別に切り替え | なし | `skipswitch-v1.2.1-manual.zip` |
 | [RD tpJoyExt](addons/tpjoyext_rd/README.md) | ゲームパッド用の40枠を上下2段に表示 | `tpUtil`（別途導入） | `tpjoyext_rd-v1.1.2-manual.zip` |
@@ -50,6 +50,8 @@ Addon Manager では CloverFinder RD をそのまま更新してください。�
 Toukibi さんの Clover Finder v2.0.1 をもとにしています。[コマンド一覧](addons/cloverfinder_rd/README.md#コマンド) ・ [原作とライセンス](NOTICE.md#objectfinder)
 
 ### RD Mini Addons
+
+**v1.1.4**　Nexus Addons P v2.33.2 のクポルポーション欄、PT 欄の幅、分離バフの背景を個別に OFF にすると、その項目を RD で設定できます。
 
 **v1.1.3**　待機中のスイッチには ON の位置に「P待機」などを表示します。カーソルを合わせると理由が分かります。
 
@@ -140,7 +142,7 @@ Select an addon name to open its English guide.
 | Addon | What it does | Requires | Manual ZIP |
 | --- | --- | --- | --- |
 | [ObjectFinder](addons/cloverfinder_rd/README.md#english) | Nearby special monster alerts, map markers and name search (formerly CloverFinder RD) | `acutil.lua` and `json.lua` | `cloverfinder_rd-v2.0.1-manual.zip` |
-| [RD Mini Addons](addons/mini_addons_rd/README.en.md) · [日本語](addons/mini_addons_rd/README.md) · [한국어](addons/mini_addons_rd/README.ko.md) | 49 options including character gauges, party buff filters, bag decorations and reward claims | Standalone. `acutil.lua` for Addons and the command | `mini_addons_rd-v1.1.3-manual.zip` |
+| [RD Mini Addons](addons/mini_addons_rd/README.en.md) · [日本語](addons/mini_addons_rd/README.md) · [한국어](addons/mini_addons_rd/README.ko.md) | 49 options including character gauges, party buff filters, bag decorations and reward claims | Standalone. `acutil.lua` for Addons and the command | `mini_addons_rd-v1.1.4-manual.zip` |
 | [RD Popup Quest Warp](addons/popupquestwarp_rd/README.md#english) | Lists quest destinations, town stones, scrolls and favorite maps | `acutil.lua` for commands only | `popupquestwarp_rd-v1.0.2-manual.zip` |
 | [SkipSwitch](addons/skipswitch/README.md#english) | Toggles NPC dialogue advancement and card book prompts independently | None | `skipswitch-v1.2.1-manual.zip` |
 | [RD tpJoyExt](addons/tpjoyext_rd/README.md#english) | Displays 40 gamepad quickslots in two rows | `tpUtil` (install separately) | `tpjoyext_rd-v1.1.2-manual.zip` |
@@ -179,6 +181,8 @@ Update the existing CloverFinder RD entry in Addon Manager. Your settings and `/
 Based on Clover Finder v2.0.1 by Toukibi. [Commands](addons/cloverfinder_rd/README.md#commands) · [Credits and license](addons/cloverfinder_rd/README.md#license)
 
 #### RD Mini Addons
+
+**v1.1.4** — With Nexus Addons P v2.33.2, turn off individual options in P to let RD handle the Kupole potion panel, party list width or split buff background.
 
 **v1.1.3** — Switches show “P wait” and other short labels in place of ON. Hover for the reason.
 
