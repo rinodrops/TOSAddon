@@ -9,7 +9,7 @@ const { open } = require('../../../tools/ipf.cjs');
 
 const id = 'mini_addons_rd';
 const { addon, files, prefix, manual } = build(id);
-assert.equal(path.basename(manual), '_mini_addons_rd-💧-v1.1.2.ipf');
+assert.equal(path.basename(manual), '_mini_addons_rd-💧-v1.1.3.ipf');
 assert.equal(files.size, 2);
 const source = files.get(prefix + id + '.lua')().toString();
 assert(source.includes(`"RD Mini Addons   ${addon.fileVersion}"`));

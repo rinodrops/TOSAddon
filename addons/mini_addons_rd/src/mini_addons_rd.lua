@@ -327,6 +327,16 @@ local messages = {
     unsaved = {"保存失敗。このセッションのみ有効", "Save failed. Session only.", "저장 실패. 현재 세션만 적용"},
     missing = {"取込可能な設定がありません", "No compatible settings found", "가져올 설정 없음"},
     duplicate = {"旧 Mini Addons と重複のため停止", "Original Mini Addons detected", "기존 Mini Addons와 중복되어 중지"},
+    badge_p = {"P待機", "P wait", "P대기"},
+    badge_control = {"P制御", "P only", "P제어"},
+    badge_part = {"一部", "Part", "일부"},
+    badge_partial = {"一部待機", "Partial", "일부 대기"},
+    badge_check = {"確認中", "Check", "확인중"},
+    badge_unknown = {"不明", "P ?", "미확인"},
+    badge_restart = {"再起動", "Restart", "재시작"},
+    badge_window = {"窓待ち", "Close", "창대기"},
+    badge_next = {"次回", "Next", "다음"},
+    p_legend = {"P待機＝P版が担当　P制御＝個別OFFでも待機", "P wait = P active    P only = P in control", "P대기 = P에서 사용 중   P제어 = 꺼도 P가 제어"},
     p_loading = {"P版を確認中", "Checking Nexus Addons P", "P 버전 확인 중"},
     p_unknown = {"P版の状態不明のため待機中", "Waiting for valid P settings", "P 버전 상태 불명으로 대기 중"},
     p_on = {"P版で有効なため待機中", "Waiting because this is enabled in P", "P 버전에서 사용 중이므로 대기 중"},
@@ -3340,7 +3350,7 @@ local function on_off(enabled)
     return "{#d6dde1}OFF{/}"
 end
 
--- The switch represents the saved preference. The second line describes who is acting.
+-- The thumb tracks the RD preference. Only the caption reflects a hold.
 function coexist.notice(key)
     if prefs.paused or not state.holds then return end
     local check = key == "bet_enabled" and "auto_gacha" or key
@@ -3364,39 +3374,18 @@ function coexist.tip(reason)
     return hint
 end
 
--- Lay out status rows relative to the normal control positions, with no saved offsets.
-function coexist.layout(page, view)
-    local notes = {}
-    local function add(key, y, left)
-        local reason = coexist.notice(key)
-        if reason then notes[#notes + 1] = {reason=reason, key=key, y=y, left=left} end
+do
+    local badges = {
+        p_loading="badge_check", p_unknown="badge_unknown", p_restart="badge_restart",
+        p_control="badge_control", p_window="badge_window", p_visible="badge_window",
+        p_gauge="badge_part", p_overlap="badge_part", p_next="badge_next"
+    }
+
+    function coexist.caption(reason, summary)
+        local key = badges[reason] or "badge_p"
+        if summary and key == "badge_part" then key = "badge_partial" end
+        return "{#ffce87}" .. tr(key) .. "{/}"
     end
-    if not view then
-        for i = 2, #page do
-            local key = page[i]
-            local y = 34 + (i - 2) * 26
-            if page[1] == "buttons" and i > 3 then y = y + 26 end
-            add(key, y, (key == "relic_gauge" or key == "auto_gacha") and 0 or 234)
-        end
-        local bottom = 34 + (#page - 1) * 26
-        if page[1] == "content" then
-            add(prefs.keep_first and "keep_first" or "weekly_boss_reward", bottom, 0)
-        elseif page[1] == "equipment" then
-            add("coin_use", bottom, 0)
-        end
-    elseif view == "gauges" then
-        add("relic_gauge", 112, 151)
-    elseif view == "goddess" then
-        if prefs.auto_gacha then add("auto_gacha", 6, 234) end
-        add("bet_enabled", 33, 234)
-    elseif view == "rewards" then
-        add("weekly_boss_reward", 6, 234)
-        add("keep_first", 81, 234)
-    elseif view == "coins" then
-        add("coin_use", 6, 234)
-    end
-    state.p_notes = notes
-    return #notes * 21
 end
 
 local function switch_tip(key)
@@ -3428,7 +3417,15 @@ local function render_switch(panel, row, y, key, mutable, left, hint)
     local value = on_off(prefs[key])
     local reason = prefs[key] and coexist.notice(key)
     local tip = reason and coexist.tip(reason) or hint or switch_tip(key)
-    if tip ~= "" then value = "{#ffce87}ON{/}" end
+    -- Keep the thumb and row fixed. Use the right margin for the longer captions.
+    local width, size = 74, 14
+    if reason then
+        value = coexist.caption(reason)
+        width = 81
+        size = language == 2 and (reason == "p_restart" and 10 or 11) or 12
+    elseif tip ~= "" then
+        value = "{#ffce87}ON{/}"
+    end
     if key == "under_staff" and tip == "" then tip = tr("under_hint") end
     if key == "rp_charge" then tip = (tip ~= "" and tip .. "{nl}" or "") .. tr("rp_hint") end
     if key == "status_upgrade" then tip = (tip ~= "" and tip .. "{nl}" or "") .. tr("upgrade_hint") end
@@ -3439,15 +3436,15 @@ local function render_switch(panel, row, y, key, mutable, left, hint)
     end
     if active then
         hide(panel, fallback)
-        fit(active, px(left), px(y), px(74), px(23))
+        fit(active, px(left), px(y), px(width), px(23))
         active:SetCheck(prefs[key] and 1 or 0)
-        active:SetText(font(14) .. value)
+        active:SetText(font(size) .. value)
         active:SetEventScript(ui.LBUTTONUP, "MINI_ADDONS_RD_ACTION")
         active:SetEventScriptArgString(ui.LBUTTONUP, key)
         active:ShowWindow(1)
     else
         -- Keep the controls usable if an older frame lacks the checkboxes.
-        active = button(panel, fallback, left, y, 74, value, "MINI_ADDONS_RD_ACTION", key, 23)
+        active = button(panel, fallback, left, y, width, value, "MINI_ADDONS_RD_ACTION", key, 23)
     end
     active:SetTextTooltip(tip ~= "" and font(14) .. tip or "")
     active:SetEnable(mutable and 1 or 0)
@@ -7302,8 +7299,7 @@ do
         return numbers, changed
     end
 
-    local function summary(panel, offset)
-        offset = offset or 0
+    local function summary(panel)
         local v, dirty = values(panel)
         state.bet_dirty = dirty
         if dirty then bet.cancel() end
@@ -7318,8 +7314,8 @@ do
         local info = not v and "bet_range" or state.bet_error and "bet_error"
             or dirty and "bet_dirty" or prefs.paused and "paused" or state.bet_note
         local base = v and prefs.bet_first and string.format(tr("bet_base"), grouped(v.bet_rate1 * v.bet_count1)) or ""
-        rd_label(panel, "bet_plan", 10, 143 + offset, 298, 20, 13, "{#a6efd7}" .. next_text)
-        rd_label(panel, "bet_status", 10, 167 + offset, 196, 23, 12,
+        rd_label(panel, "bet_plan", 10, 143, 298, 20, 13, "{#a6efd7}" .. next_text)
+        rd_label(panel, "bet_status", 10, 167, 196, 23, 12,
             info and "{#ffe6a1}" .. tr(info) or "{#c6dfef}" .. base)
         local save_btn = panel:GetChild("bet_save")
         save_btn:SetEnable(not state.read_only and v and (dirty or state.bet_error) and 1 or 0)
@@ -7328,7 +7324,7 @@ do
 
     function MINI_ADDONS_RD_BET_EDIT()
         if state.view == "goddess" and not state.bet_drawing then
-            summary(ui.GetFrame(id):GetChild("options"), #state.p_notes * 21)
+            summary(ui.GetFrame(id):GetChild("options"))
         end
     end
 
@@ -7434,35 +7430,13 @@ function gauges.render(panel, mutable)
     fixed_label(panel, "legend", 6, 140, 306, 22, 12, tr("gauge_note"), "center")
 end
 
--- All option controls have been fitted at their unexpanded positions by render_options.
-function coexist.draw(panel)
-    local notes = state.p_notes
-    for i = 1, max_rows + 1 do
-        for _, prefix in ipairs({"hold_", "band_", "pause_l_", "pause_r_"}) do hide(panel, prefix .. i) end
-    end
-    if #notes == 0 then return end
-    for i = 0, panel:GetChildCount() - 1 do
-        local c = panel:GetChildByIndex(i)
-        if c:IsVisible() == 1 then
-            local y, offset = c:GetY(), 0
-            for _, note in ipairs(notes) do
-                if y >= px(note.y + 24) then offset = offset + 21 end
-            end
-            if offset > 0 then c:SetOffset(c:GetX(), y + px(offset)) end
-        end
-    end
-    for i, note in ipairs(notes) do
-        local top = note.y + (i - 1) * 21
-        local x = note.left > 0 and note.left - 8 or 12
-        local y = note.left > 0 and top + 5 or top + 27
-        mark(panel, "band_" .. i, px(8), px(top + 24), px(300), px(19), "DD513417")
-        mark(panel, "pause_l_" .. i, px(x), px(y), px(2), px(13), "FFFFCE87")
-        mark(panel, "pause_r_" .. i, px(x + 4), px(y), px(2), px(13), "FFFFCE87")
-        local reason = rd_label(panel, "hold_" .. i, 23, top + 24, 282, 19, 13,
-            "{#ffce87}" .. tr(note.reason))
-        reason:SetTextTooltip(font(13) .. coexist.tip(note.reason))
-        reason:EnableHitTest(1)
-    end
+-- The summary button remains usable even when the detail switch is waiting.
+function coexist.summary(b, key, value, hint, wide, error_state)
+    local reason = coexist.notice(key)
+    local tip = reason and coexist.tip(reason) or hint or ""
+    if reason and not error_state then value = coexist.caption(reason, true) end
+    fixed_label(b, "summary", wide and 147 or 208, 1, wide and 122 or 61, 22, 13, value, "right")
+    b:SetTextTooltip(tip ~= "" and font(13) .. tip or "")
 end
 
 local function render_tabs(panel, mutable)
@@ -7486,10 +7460,12 @@ local function render_tabs(panel, mutable)
         local coin = page[1] == "equipment"
         local name = coin and "coin_details" or "reward_details"
         local b = action(panel, name, 10, 34 + (#page - 1) * 26, 298, 23, "", name, true)
-        rd_label(b, "caption", 0, 1, coin and 202 or 265, 22, 14, tr(coin and "coins" or "rewards"))
+        rd_label(b, "caption", 0, 1, 202, 22, 14, tr(coin and "coins" or "rewards"))
         if coin then
             local value = state.coin_error and "{#ffce87}!" or on_off(prefs.coin_use)
-            fixed_label(b, "summary", 208, 1, 61, 22, 13, value, "right")
+            coexist.summary(b, "coin_use", value, nil, false, state.coin_error)
+        else
+            coexist.summary(b, prefs.keep_first and "keep_first" or "weekly_boss_reward", "")
         end
         rd_label(b, "arrow", 278, 0, 20, 22, 15, "{#ffe6a1}›")
         b:SetEnable(mutable and 1 or 0)
@@ -7509,10 +7485,9 @@ local function render_tabs(panel, mutable)
             rd_label(b, "caption", 0, 1, 198, 22, 14, tr("gauges"))
             local active = prefs.relic_gauge
             for _, field in ipairs(gauges.fields) do active = active or prefs[field] end
-            fixed_label(b, "summary", 208, 1, 61, 22, 13, on_off(active), "right")
+            coexist.summary(b, key, on_off(active), tr("gauge_hint"))
             rd_label(b, "arrow", 278, 0, 20, 22, 15, "{#ffe6a1}›")
             b:SetEnable(mutable and 1 or 0)
-            b:SetTextTooltip(font(13) .. tr("gauge_hint"))
             for _, scale in ipairs(scales) do hide(panel, "toggle_" .. scale .. "_" .. (i - 1)) end
             hide(panel, "plain_" .. (i - 1))
         elseif key == "auto_gacha" then
@@ -7520,7 +7495,7 @@ local function render_tabs(panel, mutable)
             rd_label(b, "caption", 0, 1, 144, 22, 14, tr("goddess"))
             local summary = state.bet_error and tr("failed") or auto_bet() and tr("bet_auto")
                 or prefs.auto_gacha and tr("bet_only") or "OFF"
-            fixed_label(b, "summary", 147, 1, 122, 22, 13, "{#b9d9ef}" .. summary, "right")
+            coexist.summary(b, key, "{#b9d9ef}" .. summary, nil, true, state.bet_error)
             rd_label(b, "arrow", 278, 0, 20, 22, 15, "{#ffe6a1}›")
             b:SetEnable(mutable and 1 or 0)
             for _, scale in ipairs(scales) do hide(panel, "toggle_" .. scale .. "_" .. (i - 1)) end
@@ -7531,7 +7506,7 @@ local function render_tabs(panel, mutable)
             rd_label(b, "arrow", 194, 0, 20, 22, 15, "{#ffe6a1}›")
             b:SetEnable(mutable and 1 or 0)
         else
-            local width = key == "auto_zoom" and 132 or coexist.notice(key) and 212 or 218
+            local width = key == "auto_zoom" and 132 or 218
             rd_label(panel, "name_" .. key, 10, y + 1, width, 22, 14, text)
         end
         if key ~= "auto_gacha" and key ~= "relic_gauge" then render_switch(panel, i - 1, y, key, mutable) end
@@ -7730,7 +7705,7 @@ local function render_header(frame, mutable)
     local reason = state.duplicate and "duplicate" or not state.ready and "loading"
         or state.retry and "retry" or state.read_only and "invalid" or state.unsaved and "unsaved"
         or main and prefs.paused and "paused" or main and state.p_reason
-    local title = main and "RD Mini Addons   v1.1.2"
+    local title = main and "RD Mini Addons   v1.1.3"
         or state.view == "gauges" and tr("gauges")
         or state.view == "coins" and tr("coins")
         or state.view == "goddess" and tr("goddess")
@@ -7791,11 +7766,12 @@ local function render()
         or state.view == "gauges" and 168 or state.view == "goddess" and 220 or (state.view == "rewards" or state.view == "coins") and 148 or state.view and 142
         or 38 + 26 * (#page - 1) + (page[1] == "hud" and 30
             or (page[1] == "content" or page[1] == "equipment" or page[1] == "buttons") and 26 or 0)
-    local extra = expanded and coexist.layout(page, state.view) or 0
-    height = height + extra
-    local scrolling = extra > 0 and px(height + 30) > ui.GetClientInitialHeight()
-    if scrolling then height = math.floor(ui.GetClientInitialHeight() * 100 / prefs.ui_scale) - 31 end
-    frame:Resize(px(expanded and 318 or 94), px(expanded and (height + 30) or 28))
+    -- A single key for the whole tab replaces the per-row explanation bands.
+    local legend = expanded and not state.view and state.p_detected
+    if legend then height = height + 25 end
+    local scrolling = expanded and px(height + 30) > ui.GetClientInitialHeight()
+    local viewport = scrolling and math.floor(ui.GetClientInitialHeight() * 100 / prefs.ui_scale) - 31 or height
+    frame:Resize(px(expanded and 318 or 94), px(expanded and (viewport + 30) or 28))
     -- Anchor the default header to the tallest tab so switching tabs never moves it.
     local center = expanded and state.menu
     place_window(frame, prefs.x or (center and (ui.GetClientInitialWidth() - frame:GetWidth()) / 2 or 16),
@@ -7812,7 +7788,7 @@ local function render()
     local view = state.view
     local name = (not view or view == "gauges" or view == "rewards" or view == "goddess" or view == "coins") and "options"
         or (view == "settings" or view == "review") and view or "prompt"
-    local panel = rd_control(frame, "groupbox", name, 0, 29, 318, height)
+    local panel = rd_control(frame, "groupbox", name, 0, 29, 318, viewport)
     panel:SetSkinName("blackbox_op_80")
     panel:EnableScrollBar(scrolling and 1 or 0)
     panel:ShowWindow(1)
@@ -7820,7 +7796,14 @@ local function render()
         local changed = state.options_view ~= (view or false) or state.p_tab ~= state.tab
         state.p_tab = state.tab
         render_options(panel, mutable, view or false)
-        coexist.draw(panel)
+        if legend then
+            mark(panel, "p_rule", px(10), px(height - 25), px(298), 1, "68D0C8B6")
+            fixed_label(panel, "p_legend", 6, height - 24, 306, 21, 12,
+                "{#ffce87}" .. tr("p_legend"), "center")
+        else
+            hide(panel, "p_rule")
+            hide(panel, "p_legend")
+        end
         if changed or not scrolling then panel:SetScrollPos(0) end
     elseif view == "settings" then render_settings(panel)
     elseif view == "review" then render_review(panel)

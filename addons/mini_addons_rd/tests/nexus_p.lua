@@ -9,6 +9,29 @@ return function(t)
         error(name)
     end
     local guard = up("coexist")
+    local function plain(c) return (c.text:gsub("{[^}]*}", "")) end
+    local function badge(c, caption, detail)
+        assert(c and c.visible == 1 and plain(c) == caption, c and c.text or caption)
+        assert(c.text:find("#ffce87", 1, true) and c.checked == 1)
+        assert(c.tip and c.tip:find(detail, 1, true), c.tip)
+    end
+    local function check_fit(size)
+        t.layout(t.ui)
+        for name, child in pairs(panel) do
+            if child.visible == 1 then
+                assert(not name:match("^hold_") and not name:match("^band_") and not name:match("^pause_[lr]_"))
+                if name:match("^toggle_") then
+                    local image = ({[100]=38, [115]=44, [130]=50})[size]
+                    assert(child:GetTextWidth() + image + 2 <= child.width, name .. ": " .. child.text)
+                elseif name == "p_legend" then
+                    assert(child:GetTextWidth() <= child.width, child.text)
+                elseif child.children.summary and child.children.summary.visible == 1 then
+                    local summary = child.children.summary
+                    assert(summary:GetTextWidth() <= summary.width, summary.text)
+                end
+            end
+        end
+    end
     local keys = {
         "daily_quest", "pt_info", "relic_gauge", "separated_buff", "party_buff",
         "auto_zoom", "pc_name", "quest_hide", "party_info", "automatch_layer",
@@ -43,6 +66,7 @@ return function(t)
         local cfg = {version=2, paused=false, zoom=336, ui_scale=size, party_ids="1,9"}
         for _, k in ipairs(keys) do cfg[k] = all end
         cfg.daily_quest = true
+        cfg.reward_week, cfg.coin_scope = "previous", "all"
         t.disk[path], t.disk[path .. ".bak"] = vim.json.encode(cfg), nil
         t.init()
         t.panel()
@@ -56,6 +80,7 @@ return function(t)
     e._NEXUS_ADDONS_P_ON_INIT = function() end
     t.tick()
     hold("daily_quest", "p_loading")
+    badge(panel.toggle_115_1, "確認中", "P版を確認中")
     assert(not up("state").running.daily_quest)
     author._NEXUS_ADDONS_P = core
     for _ = 1, 5 do t.tick() end
@@ -123,16 +148,39 @@ return function(t)
     local snapshot = vim.deepcopy(author)
     t.tick()
     assert(not up("state").running.daily_quest)
-    t.check_switch("daily_quest", "ON", "P版で有効なため待機中")
-    assert(panel.hold_1.visible == 1 and panel.pause_l_1.visible == 1 and panel.pause_r_1.visible == 1)
+    local c = panel.toggle_115_1
+    local height, x, y, below = t.ui.height, c.x, c.y, panel.toggle_115_2.y
+    local function stable()
+        assert(t.ui.height == height and c.x == x and c.y == y and panel.toggle_115_2.y == below)
+        check_fit(115)
+    end
+    badge(c, "P待機", "P版で有効なため待機中")
+    stable()
     t.press("switch_daily_quest")
-    assert(not vim.json.decode(t.disk[path]).daily_quest and panel.hold_1.visible == 0)
+    assert(not vim.json.decode(t.disk[path]).daily_quest)
+    t.check_switch("daily_quest", "OFF")
+    stable()
     t.press("switch_daily_quest")
-    assert(vim.json.decode(t.disk[path]).daily_quest and panel.hold_1.visible == 1)
+    assert(vim.json.decode(t.disk[path]).daily_quest)
+    badge(c, "P待機", "P版の該当機能をOFF")
+    stable()
+    -- Exercise the fallback for an old XML frame with a missing checkbox.
+    panel.toggle_115_1 = nil
+    t.press("page_1")
+    assert(plain(panel.plain_1) == "P待機" and panel.plain_1.tip:find("P版で有効"))
+    t.press("switch_daily_quest")
+    assert(plain(panel.plain_1) == "OFF")
+    panel.toggle_115_1 = c
+    t.press("page_1")
+    t.press("switch_daily_quest")
+    assert(panel.plain_1.visible == 0)
+    stable()
     assert(vim.deep_equal(author, snapshot))
     cfg.daily_quest = 0
     t.tick()
-    assert(up("state").running.daily_quest and panel.hold_1.visible == 0)
+    assert(up("state").running.daily_quest and plain(c) == "ON" and c.checked == 1)
+    assert(not c.tip:find("P版", 1, true))
+    stable()
     t.pause()
     cfg.daily_quest = 1
     t.tick()
@@ -142,6 +190,7 @@ return function(t)
     core.map_id = 8
     t.tick()
     hold("daily_quest", "p_unknown")
+    badge(c, "不明", "P版の状態不明")
     core.map_id, mini.active_id = 7, "old"
     hold("daily_quest", "p_unknown")
     mini.active_id = "915"
@@ -159,14 +208,32 @@ return function(t)
             login(lang, size, true)
             e.MINI_ADDONS_RD_REGISTER()
             t.tick()
-            assert(panel.hold_1.visible == 1)
+            local caption = ({Japanese="P待機", English="P wait", kr="P대기"})[lang]
+            local part = ({Japanese="一部待機", English="Partial", kr="일부 대기"})[lang]
+            local toggle = "toggle_" .. size .. "_"
+            assert(plain(panel[toggle .. 1]) == caption and panel[toggle .. 1].checked == 1)
+            assert(plain(panel.gauge_details.children.summary) == part and panel.gauge_details.tip:find("RP"))
+            assert(panel.p_legend.visible == 1 and panel.p_legend.text:find(caption, 1, true))
             for i = 1, 6 do
                 t.press("page_" .. i)
-                t.layout(t.ui)
+                check_fit(size)
                 local detail = ({[1]="gauge", [2]="goddess", [4]="reward", [5]="coin"})[i]
                 if detail then
+                    local entry = panel[detail .. "_details"]
+                    if i ~= 1 then
+                        assert(plain(entry.children.summary) == caption and entry.tip ~= "", detail)
+                    end
                     t.press(detail .. "_details")
-                    t.layout(t.ui)
+                    assert(panel.p_legend.visible == 0)
+                    check_fit(size)
+                    if i == 1 then
+                        assert(panel[toggle .. 7].tip:find("RP") and panel[toggle .. 7].checked == 1)
+                    elseif i == 2 then
+                        e.MINI_ADDONS_RD_BET_EDIT()
+                        check_fit(size)
+                    else
+                        assert(plain(panel[toggle .. 1]) == caption)
+                    end
                     t.press("back")
                 end
             end
@@ -175,10 +242,25 @@ return function(t)
     e.ui.GetClientInitialHeight = function() return 600 end
     t.press("page_4")
     t.layout(t.ui)
-    assert(t.ui.height <= 600 and t.ui.children.options.scroll == 1)
+    assert(t.ui.height == math.floor(379 * 1.3 + 0.5) and t.ui.children.options.scroll == 0)
+    e.ui.GetClientInitialHeight = function() return 420 end
+    t.press("page_4")
+    assert(t.ui.height <= 420 and t.ui.children.options.scroll == 1)
     t.press("reward_details")
     assert(t.ui.children.options.scroll == 0)
     t.press("back")
+    e.ui.GetClientInitialHeight = function() return 1080 end
+    login("Japanese", 115, true)
+    e.MINI_ADDONS_RD_REGISTER()
+    mini.settings.quest_hide = 0
+    t.tick()
+    t.press("page_2")
+    badge(panel.toggle_115_3, "P制御", "P版が制御")
+    mini.settings.goodbye_ragana = 0
+    t.tick()
+    badge(panel.toggle_115_7, "再起動", "再起動待ち")
+    check_fit(115)
     assert(#keys == 49)
+    print("PASS inline P captions, fixed rows, localized detail buttons, fallback controls and scrolling")
     print("PASS Nexus Addons P: 49 flags, load order, recovery, transfers, controls and localized layouts")
 end
