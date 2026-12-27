@@ -8,7 +8,7 @@ const { open } = require('../../../tools/ipf.cjs');
 const { assertHudLayer } = require('../../../tools/test_hud_layers.cjs');
 
 const { addon, files, prefix } = build('tpjoyext_rd');
-assert.equal(addon.name, 'tpJoyExt RD');
+assert.equal(addon.name, 'RD tpJoyExt');
 const quote = bytes => {
   const text = bytes.toString('utf8').replace(/^\uFEFF/, '');
   assert(!text.includes(']======]'));
@@ -25,6 +25,8 @@ const script = [
 const game = process.argv[2];
 const editor = files.get(prefix + 'tpjoyext_rd.xml')().toString('utf8');
 assertHudLayer(editor, game);
+assert.match(editor, /<skin frameskin="None"/);
+assert.match(editor, /<groupbox name="body_bg" rect="0 38 432 432" skin="blackbox_op_80" hittest="false" scrollbar="false"/);
 assert.match(editor, /width="432" height="470"/);
 assert.match(editor, /<timer name="action_timer"/);
 assert.match(editor, /<option visible="false"/);

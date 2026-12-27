@@ -25,7 +25,7 @@ local inventory, destinations, shown, timers = {}, {}, {}, {}
 local dirty_bag, dirty_quests, dirty_ui, next_scan, next_cd, start_until
 local function now() return imcTime.GetAppTime() end
 local function tr(ja, en) return prefs.Lang == "jp" and ja or en end
-local function tell(message) ui.SysMsg("[Popup Quest Warp RD] " .. message) end
+local function tell(message) ui.SysMsg("[RD Popup Quest Warp] " .. message) end
 local function clamp(n, limit) return math.max(0, math.min(math.floor(n), limit)) end
 
 local function defaults()
@@ -596,7 +596,7 @@ local function guarded(fn)
         local detail = tostring(err)
         if detail ~= last_error then
             last_error = detail
-            print("[Popup Quest Warp RD] " .. detail)
+            print("[RD Popup Quest Warp] " .. detail)
             tell(tr("更新できませんでした。右クリックで再読み込みしてください。",
                 "Update failed. Right-click to refresh."))
         end
@@ -667,7 +667,7 @@ function POPUPQUESTWARP_RD_MENU()
     if last_menu and time - last_menu < 0.12 then return end
     last_menu = time
     hide()
-    local menu = ui.CreateContextMenu("POPUPQUESTWARP_RD_CONTEXT", "Popup Quest Warp RD", 0, 0, 228, 0)
+    local menu = ui.CreateContextMenu("POPUPQUESTWARP_RD_CONTEXT", "RD Popup Quest Warp", 0, 0, 228, 0)
     local function add(action, label, checked)
         local mark = ""
         if checked ~= nil then mark = checked and "[ON]  " or "[OFF] " end

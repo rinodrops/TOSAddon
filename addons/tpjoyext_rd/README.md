@@ -1,4 +1,4 @@
-# tpJoyExt RD 💧
+# RD tpJoyExt 💧
 
 日本語 · [English](#english)
 
@@ -12,22 +12,22 @@ RD 版に関するお問い合わせは [rinodrops の連絡先](../../README.md
 
 **tpUtil は自動でインストールされません。** 手動で RD 版を導入する場合も必要です。v1.1.1 は日本語クライアントと tpUtil v1.6.0 で動作を確認しました。
 
-すでに tpJoyExt RD をお使いの方は「[RD 版の更新](#rd-版の更新)」をご覧ください。
+すでに RD tpJoyExt をお使いの方は「[RD 版の更新](#rd-版の更新)」をご覧ください。
 
 1. ゲームを終了し、先に Addon Manager で `tpUtil` を検索して別途インストールしてください。導入済みの場合はそのまま使えます。
 2. 原作の tpJoyExt を使っていた場合は「[旧版からの移行](#旧版からの移行)」を確認します。hotkeyabilityforjoy は無効にしてください。
-3. Addon Manager で `tpJoyExt RD` を検索してインストールします。手動で導入する場合は、下記の ZIP を使います。
+3. Addon Manager で `RD tpJoyExt` を検索してインストールします。手動で導入する場合は、下記の ZIP を使います。
 4. ゲームを起動してパッドに切り替え、画面下部に2段のスロットが表示されることを確認します。
 
 手動で導入する場合は、[Releases](https://github.com/rinodrops/TOSAddon/releases) から `tpjoyext_rd-v…-manual.zip` をダウンロードして展開します。中の `data` と `addons` をゲームの同名フォルダーに**統合**し、既存のファイルは残してください。
 
-v1.1.1 の配置例です。
+v1.1.2 の配置例です。
 
 ```text
 Tree of Savior (Japanese Ver.)/
 ├── data/
 │   ├── __tputil-🐈-v1.6.0.ipf
-│   └── _tpjoyext_rd-💧-v1.1.1.ipf
+│   └── _tpjoyext_rd-💧-v1.1.2.ipf
 └── addons/
     └── tpjoyext_rd/
         └── stg_tpjoyext_rd.lua   （初回起動時に生成）
@@ -35,13 +35,13 @@ Tree of Savior (Japanese Ver.)/
 
 ZIP の展開時に 💧 を含むファイル名が読めない場合は、7-Zip または PowerShell の `Expand-Archive` をお使いください。
 
-Releases の `tpjoyext_rd-v1.1.1.ipf` は Addon Manager が取得し、上記の名前に変更して配置するためのファイルです。
+Releases の `tpjoyext_rd-v1.1.2.ipf` は Addon Manager が取得し、上記の名前に変更して配置するためのファイルです。
 
 ## RD 版の更新
 
 ゲームを終了し、tpUtil と `addons/tpjoyext_rd/` を残します。このフォルダーには設定とキャラクター別の登録が入ります。
 
-- **Addon Manager** では、インストール済みの `tpJoyExt RD` を更新します。
+- **Addon Manager** では、インストール済みの `RD tpJoyExt` を更新します。
 - **手動** の場合は、以前の `_tpjoyext_rd-💧-*.ipf` を `data/` の外に退避し、新しい手動 ZIP の `data/` から IPF をコピーします。RD 版の IPF は1本だけにしてください。
 
 旧 hotkeyabilityforjoy は無効にし、使いたいポーズやマクロを空き枠に登録し直してください。割り当ては自動移行されません。**本文のあるマクロは実行時に発言します。** F8 で同じ行を編集すると、次回から新しい内容で実行されます。
@@ -106,7 +106,7 @@ R1＋R2 は休憩、L1＋L2 はコンパニオン操作と重なることがあ�
 
 ## English
 
-tpJoyExt RD puts all 40 gamepad quickslots on screen in two rows. It’s an unofficial fork of [tpJoyExt](https://github.com/kuronekotei/ToSAddon/tree/master/tpJoyExt) by TP＠黒猫亭, adapted for the December 2026 update to the Tree of Savior client.
+RD tpJoyExt puts all 40 gamepad quickslots on screen in two rows. It’s an unofficial fork of [tpJoyExt](https://github.com/kuronekotei/ToSAddon/tree/master/tpJoyExt) by TP＠黒猫亭, adapted for the December 2026 update to the Tree of Savior client.
 
 Feedback from players using English or Korean is welcome.
 
@@ -116,22 +116,22 @@ For questions or bug reports about the RD version, [contact rinodrops](../../REA
 
 **[tpUtil](https://github.com/kuronekotei/ToSAddon/tree/master/tpUtil) is not installed automatically.** It is required even if you use the manual ZIP. The Japanese client was tested with tpJoyExt RD v1.1.1 and tpUtil v1.6.0.
 
-If you already use tpJoyExt RD, see [Updating RD](#updating-rd).
+If you already use RD tpJoyExt, see [Updating RD](#updating-rd).
 
-1. Close the game, then search for `tpUtil` in Addon Manager and install it separately before installing tpJoyExt RD. Skip this step if you already have tpUtil.
+1. Close the game, then search for `tpUtil` in Addon Manager and install it separately before installing RD tpJoyExt. Skip this step if you already have tpUtil.
 2. If you use the original tpJoyExt, follow the [migration steps](#switching-from-tpjoyext) below before installing RD. Disable hotkeyabilityforjoy.
-3. Search for `tpJoyExt RD` in Addon Manager and install it. For manual installation, use the ZIP described below.
+3. Search for `RD tpJoyExt` in Addon Manager and install it. For manual installation, use the ZIP described below.
 4. Start the game and switch to gamepad mode. You should see two rows of quickslots at the bottom of the screen.
 
 For manual installation, download `tpjoyext_rd-v…-manual.zip` from [Releases](https://github.com/rinodrops/TOSAddon/releases) and extract it. **Merge** the `data` and `addons` folders into the matching folders in your game directory. Keep the existing folders and their contents.
 
-After you launch the game with v1.1.1 for the first time, the files should look like this.
+After you launch the game with v1.1.2 for the first time, the files should look like this.
 
 ```text
 Tree of Savior (Japanese Ver.)/
 ├── data/
 │   ├── __tputil-🐈-v1.6.0.ipf
-│   └── _tpjoyext_rd-💧-v1.1.1.ipf
+│   └── _tpjoyext_rd-💧-v1.1.2.ipf
 └── addons/
     └── tpjoyext_rd/
         └── stg_tpjoyext_rd.lua   (created on first launch)
@@ -139,13 +139,13 @@ Tree of Savior (Japanese Ver.)/
 
 If the 💧 in the filename appears garbled, extract the ZIP with 7-Zip or PowerShell’s `Expand-Archive`.
 
-Addon Manager downloads `tpjoyext_rd-v1.1.1.ipf` from Releases and renames it to the filename shown above.
+Addon Manager downloads `tpjoyext_rd-v1.1.2.ipf` from Releases and renames it to the filename shown above.
 
 ### Updating RD
 
 Close the game. Keep tpUtil installed and leave `addons/tpjoyext_rd/` in place. It holds your settings and per-character shortcuts.
 
-- **Addon Manager** — Update the existing `tpJoyExt RD` entry.
+- **Addon Manager** — Update the existing `RD tpJoyExt` entry.
 - **Manual ZIP** — Move the previous `_tpjoyext_rd-💧-*.ipf` out of `data/`, then copy the new IPF from the ZIP’s `data/` folder. Keep only one RD IPF in the game.
 
 If you used hotkeyabilityforjoy, disable it and assign your shortcuts again. RD does not import those bindings. **A macro with text sends a message when used.** Editing the same row in F8 changes what the shortcut does the next time you use it.

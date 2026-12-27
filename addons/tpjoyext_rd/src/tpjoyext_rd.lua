@@ -1,4 +1,4 @@
--- tpJoyExt RD by rinodrops, based on tpJoyExt v0.2.5 by TP＠黒猫亭
+-- RD tpJoyExt by rinodrops, based on tpJoyExt v0.2.5 by TP＠黒猫亭
 -- https://github.com/kuronekotei/ToSAddon/tree/master/tpJoyExt
 local inventory, messages
 
@@ -12,7 +12,7 @@ local legacyPath = "../addons/tpjoyext/stg_tpjoyext.lua"
 local settings = { RideOverRide = true, MsgBoxOK1 = false, AutoDisOma = false }
 rd.Stg = settings
 local settingsLayout = {
-  { name = "_", comm = "tpJoyExt RD 設定" },
+  { name = "_", comm = "RD tpJoyExt 設定" },
   { name = "RideOverRide", comm = "肩ボタン4個と△/Yで騎乗、×/Aで下乗" },
   { name = "MsgBoxOK1", comm = "R1+R2 と決定ボタンで一部の確認ダイアログに応答" },
   { name = "AutoDisOma", comm = "ディスペラーまたはお守りを自動で有効化（ディスペラー優先）" },
@@ -354,7 +354,7 @@ local function reconcile(frame, dropped)
       end
     end
   end
-  if changed and not saveBindings() then ui.SysMsg("tpJoyExt RD: Failed to save suspended bindings.") end
+  if changed and not saveBindings() then ui.SysMsg("RD tpJoyExt: Failed to save suspended bindings.") end
 end
 
 -- Some HUD rebuilds replace controls without a list notification. Only inspect
@@ -476,7 +476,8 @@ local function renderEditor()
     bindChoice(c, arg)
     return c
   end
-  label(f, "header", 16, 8, 360, 28, "{ol}{s16}{b}tpJoyExt RD    {#FFE198}" ..
+  label(f, "grip", 3, 8, 14, 28, "{ol}{s13}{#9adffd}||", "center")
+  label(f, "header", 20, 8, 360, 28, "{ol}{s16}{b}RD tpJoyExt    {#FFE198}" ..
     shortcut(edit.slot) .. "{#CCD4DB}" .. string.format(t.slot, edit.slot))
   button("exit", 388, 8, 28, 26, "×", "close")
   local pose = edit.kind == "pose"
@@ -544,7 +545,7 @@ function TPJOYEXT_RD_CHOOSE(frame, ctrl, action)
     end
     if not saveBindings() then
       game.bindings[index] = old
-      ui.SysMsg("tpJoyExt RD: Unable to save shortcuts. Check addons/tpjoyext_rd.")
+      ui.SysMsg("RD tpJoyExt: Unable to save shortcuts. Check addons/tpjoyext_rd.")
       return
     end
     closeEditor()
@@ -692,7 +693,7 @@ function TPJOYEXT_RD_TICK()
     local bindings = loadBindings()
     if not bindings then
       game.failed = true
-      ui.SysMsg("tpJoyExt RD: Cannot load shortcuts. Original data preserved.")
+      ui.SysMsg("RD tpJoyExt: Cannot load shortcuts. Original data preserved.")
       return 1
     end
     game.bindings, game.ready, game.dirty = bindings, true, true

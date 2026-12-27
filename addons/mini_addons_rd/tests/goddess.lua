@@ -353,6 +353,12 @@ return function(t)
     step(1.1)
     assert(opened == 2 and #calls == 2 and saved().bet_event == "20261222121200")
     e.GODPROTECTION_AUTO_STOP(f)
+    reset({bet_count1=1, bet_second=false})
+    begin()
+    e._NEXUS_ADDONS_P_ON_INIT = function() end
+    step(1.1)
+    assert(#calls == 0 and not timer)
+    e._NEXUS_ADDONS_P_ON_INIT = nil
     reset({bet_rate1=20})
     e.WORLD_EVENT_MAX_MULTIPLE = 10
     begin()

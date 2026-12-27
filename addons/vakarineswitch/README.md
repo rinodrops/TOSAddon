@@ -13,7 +13,7 @@
 ゲームを終了し、次のいずれかの方法で導入します。試用版から移行する場合は、先に未復帰の装備がないことを確認し、`addons/vakarineswitch/` をバックアップしてください。設定と復元記録は残し、古い `_vakarineswitch-💧-*.ipf` だけを `data/` の外に移します。
 
 - **Addon Manager** で `VakarineSwitch` を検索してインストールします。
-- **手動導入** では [Releases](https://github.com/rinodrops/TOSAddon/releases) から `vakarineswitch-v1.0.22-manual.zip` を取得し、`data/` と `addons/` をゲームの同名フォルダーに統合します。
+- **手動導入** では [Releases](https://github.com/rinodrops/TOSAddon/releases) から `vakarineswitch-v1.0.23-manual.zip` を取得し、`data/` と `addons/` をゲームの同名フォルダーに統合します。
 
 起動前に `data/` にある VakarineSwitch の IPF が1つだけで、設定用の `addons/vakarineswitch/` があることを確認します。手動展開時に空フォルダーが省略された場合は作成してください。
 
@@ -128,7 +128,7 @@ VakarineSwitch lets you re-equip gear, refresh Animus and cancel HP potion regen
 Close the game before installing. If you used a test build, resolve any missing gear warnings first and back up `addons/vakarineswitch/`. Keep your settings and recovery files in place. Move the old `_vakarineswitch-💧-*.ipf` out of `data/`.
 
 - **Addon Manager** — Search for `VakarineSwitch` and install it.
-- **Manual install** — Download `vakarineswitch-v1.0.22-manual.zip` from [Releases](https://github.com/rinodrops/TOSAddon/releases). Merge its `data/` and `addons/` folders into your game directory.
+- **Manual install** — Download `vakarineswitch-v1.0.23-manual.zip` from [Releases](https://github.com/rinodrops/TOSAddon/releases). Merge its `data/` and `addons/` folders into your game directory.
 
 Before starting the game, check that `data/` contains only one VakarineSwitch IPF and that `addons/vakarineswitch/` exists. Create the folder if your ZIP tool skipped it.
 

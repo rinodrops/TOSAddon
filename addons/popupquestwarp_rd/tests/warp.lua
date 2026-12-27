@@ -369,5 +369,5 @@ return function(source, client, json)
     assert(s.messages[1]:find("Cannot save"))
     s.open()
     assert(s.frames.popupquestwarp_rd_list.children.title.text:find("Quest warp"))
-    print("PASS Popup Quest Warp RD " .. (client and "with client functions" or "with mocks"))
+    print("PASS RD Popup Quest Warp " .. (client and "with client functions" or "with mocks"))
 end

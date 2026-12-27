@@ -20,10 +20,10 @@ node tools/build.cjs tpjoyext_rd
 
 | 生成物 | 用途 |
 | --- | --- |
-| `_dist/tpjoyext_rd-v1.1.1.ipf` | Addon Manager が Releases から取得するファイル |
-| `_dist/tpjoyext_rd-v1.1.1.ipf.sha256` | IPF のチェックサム |
-| `_dist/tpjoyext_rd-v1.1.1-manual.zip` | 手動インストール用。IPF と空の設定フォルダーを収録 |
-| `_dist/manual/_tpjoyext_rd-💧-v1.1.1.ipf` | ゲーム内でのファイル名を使ったローカル確認用 |
+| `_dist/tpjoyext_rd-v1.1.2.ipf` | Addon Manager が Releases から取得するファイル |
+| `_dist/tpjoyext_rd-v1.1.2.ipf.sha256` | IPF のチェックサム |
+| `_dist/tpjoyext_rd-v1.1.2-manual.zip` | 手動インストール用。IPF と空の設定フォルダーを収録 |
+| `_dist/manual/_tpjoyext_rd-💧-v1.1.2.ipf` | ゲーム内でのファイル名を使ったローカル確認用 |
 
 ## テスト
 
@@ -61,7 +61,7 @@ node addons/cloverfinder_rd/tests/test.cjs "C:\Program Files (x86)\Steam\steamap
 
 手動 ZIP の `source/` 直下で `node tools/build.cjs cloverfinder_rd` を実行すると IPF を再作成できます。配布用 IPF、ZIP 内の IPF、再生成物の SHA-256 を照合します。
 
-## Popup Quest Warp RD のビルドとテスト
+## RD Popup Quest Warp のビルドとテスト
 
 ```powershell
 node addons/popupquestwarp_rd/tests/test.cjs
@@ -141,7 +141,7 @@ IPF の Lua に模擬セッションを接続し、スイッチ8通り、13枠�
 
 右クリック設定では、表示と実際の着脱で通常のネックレスの選択が一致することを検査します。装備の必要レベルは `UseLv` で比較し、手動登録、同率、レベル不明、所持品変更、装備不可を区別します。折りたたみ、ページ切り替え、画面端の配置、試聴の再生要求と保存失敗時の動作も検査します。ゲーム内の表示と実際の音は実機で確認してください。
 
-## Mini Addons RD のビルドとテスト
+## RD Mini Addons のビルドとテスト
 
 v1.1.0 の設定窓は右下の Addons と `/minird` から開きます。ゲームのフォルダーを指定し `release/lua/acutil.lua` があると、実際の登録関数を模擬画面で実行します。通常の試験でも登録失敗時の代替ボタン、通知の二重補正防止、商店アイコンの右上への追従、手動移動、44・56・64 px での縦配置とホバー・押下画像の切り替え、一括停止と重複警告を検証します。実機では ObjectFinder と併用し、街を移動した後も各項目が一つずつ表示されることと、設定窓を閉じた後に同じ位置のゲーム画面をクリックできることを確認します。
 
@@ -215,7 +215,7 @@ New Nexus があれば Indun Panel、Dungeon RP Charger、Quickslot Operate、Se
 
 ## アドオンを追加するとき
 
-1. 原作をおおむねそのまま移植する場合は `Mini Addons RD` と `mini_addons_rd` のように、表示名と識別子に接尾辞を付けます。独自開発は `SkipSwitch` と `skipswitch` のように両方を省きます。ObjectFinder は旧 CloverFinder RD の更新経路を保つため、例外として識別子 `cloverfinder_rd` を維持します。改称後も原作の配布条件を確認し、出典を記載します。識別子は英小文字で始め、英小文字・数字・アンダースコアだけを使います。`unicode` は共通で 💧 です。
+1. 原作をおおむねそのまま移植する場合は `RD Mini Addons` と `mini_addons_rd` のように、表示名の先頭に `RD `、識別子の末尾に `_rd` を付けます。旧 Addon Manager で原作と同じ枠にまとめられるのを避けるためです。独自開発は `SkipSwitch` と `skipswitch` のように両方を省きます。ObjectFinder は旧 CloverFinder RD の更新経路を保つため、例外として識別子 `cloverfinder_rd` を維持します。改称後も原作の配布条件を確認し、出典を記載します。識別子は英小文字で始め、英小文字・数字・アンダースコアだけを使います。`unicode` は共通で 💧 です。
 2. `addons/<id>/src/<id>.lua` と `addons/<id>/src/<id>.xml` を配置します。フレーム名、初期化関数名、設定フォルダーは識別子に合わせます。
 3. [addons.json](../addons.json) に項目を追加します。バージョンはアドオンごとに管理し、タグを `<id>-vX.Y.Z` とします。
 4. [Addon Manager の実装](https://github.com/MizukiBelhi/Addon-Manager/blob/master/Source/AddonManager/DownloadManager.cs)は表示名を小文字にしたフォルダーの README を優先し、取得できない場合はルートの README を表示します。ルートから各アドオンの導入手順にたどれるようにします。
