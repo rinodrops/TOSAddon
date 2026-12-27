@@ -306,6 +306,14 @@ return function(t)
     step(9)
     assert(#calls == 0)
 
+    -- No follow-up after P takes over with a claim already in flight.
+    begin_auto(false)
+    e._NEXUS_ADDONS_P_ON_INIT = function() end
+    receipt()
+    step(6)
+    e._NEXUS_ADDONS_P_ON_INIT = nil
+    assert(#calls == 1)
+
     -- Never retry an uncertain claim, even across a fresh Lua initialization.
     begin_auto(false)
     step(30)

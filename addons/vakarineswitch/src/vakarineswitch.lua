@@ -1,6 +1,6 @@
 -- VakarineSwitch by rinodrops. Equipment changes are acknowledged by item identity.
 local folder = "../addons/vakarineswitch/"
-local version = "v1.0.22"
+local version = "v1.0.23"
 local notice_name, settings_name = "vakarineswitch_notice", "vakarineswitch_options"
 local animus = "NECK04_103"
 local slots = {"RH", "LH", "RH_SUB", "LH_SUB", "SHIRT", "PANTS", "GLOVES", "BOOTS",
@@ -2230,7 +2230,8 @@ local function show_settings()
     end
     local h = px(y + padding)
     panel:Resize(px(320), h)
-    place(bg, 0, 0, px(320), h)
+    local top = px(28)
+    place(bg, 0, top, px(320), h - top)
     near_bar(panel, bar:GetX(), h, false)
     panel:ShowWindow(1)
     place_notice()

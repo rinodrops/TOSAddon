@@ -288,6 +288,15 @@ return function(t)
         step(9)
         assert(#calls == 0)
     end
+    -- A late P startup must cancel an unsent transaction without a retry.
+    reset("all")
+    put("held", 1)
+    step(6)
+    e._NEXUS_ADDONS_P_ON_INIT = function() end
+    step(3)
+    e._NEXUS_ADDONS_P_ON_INIT = nil
+    step(5)
+    assert(#calls == 0)
     reset("all", nil, nil, nil, true)
     put("held", 1)
     step(9)

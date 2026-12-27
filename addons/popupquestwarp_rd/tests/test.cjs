@@ -6,7 +6,7 @@ const { build } = require('../../../tools/build.cjs');
 const { open } = require('../../../tools/ipf.cjs');
 
 const { files, prefix, manual } = build('popupquestwarp_rd');
-assert.equal(path.basename(manual), '_popupquestwarp_rd-💧-v1.0.1.ipf');
+assert.equal(path.basename(manual), '_popupquestwarp_rd-💧-v1.0.2.ipf');
 assert.equal(files.size, 2);
 const xml = files.get(prefix + 'popupquestwarp_rd.xml')().toString();
 assert.match(xml, /<timer name="refresh"/);
@@ -46,4 +46,4 @@ if (proc.error) throw proc.error;
 const report = proc.stdout + proc.stderr;
 console.log(report);
 assert.equal(proc.status, 0);
-assert.equal((report.match(/PASS Popup Quest Warp RD/g) || []).length, base ? 2 : 1);
+assert.equal((report.match(/PASS RD Popup Quest Warp/g) || []).length, base ? 2 : 1);

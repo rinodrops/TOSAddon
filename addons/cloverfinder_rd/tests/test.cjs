@@ -12,6 +12,9 @@ const source = files.get(prefix + 'cloverfinder_rd.lua')().toString();
 
 const { assertHudLayer } = require('../../../tools/test_hud_layers.cjs');
 assertHudLayer(xml, process.argv[2]);
+assert.match(xml, /<skin frameskin="None"/);
+assert.match(xml, /<groupbox name="body_bg" [^>]*skin="blackbox_op_80" hittest="false" scrollbar="false"/);
+assert(xml.indexOf('name="body_bg"') < xml.indexOf('<checkbox'));
 assert(source.includes('"' + addon.fileVersion + '"'));
 const switches = [...xml.matchAll(/<checkbox name="(sw_\d+_\d+)"/g)].map(m => m[1]);
 assert.equal(new Set(switches).size, 42);

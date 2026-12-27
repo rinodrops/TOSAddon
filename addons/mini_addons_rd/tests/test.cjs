@@ -9,10 +9,10 @@ const { open } = require('../../../tools/ipf.cjs');
 
 const id = 'mini_addons_rd';
 const { addon, files, prefix, manual } = build(id);
-assert.equal(path.basename(manual), '_mini_addons_rd-💧-v1.1.0.ipf');
+assert.equal(path.basename(manual), '_mini_addons_rd-💧-v1.1.3.ipf');
 assert.equal(files.size, 2);
 const source = files.get(prefix + id + '.lua')().toString();
-assert(source.includes(`"Mini Addons RD   ${addon.fileVersion}"`));
+assert(source.includes(`"RD Mini Addons   ${addon.fileVersion}"`));
 // Every installation guide must point to the same asset as the catalog.
 const archive = addon.releaseTag + '-manual.zip';
 for (const [guide, copies] of [
@@ -23,6 +23,14 @@ for (const [guide, copies] of [
   assert.deepEqual(names, Array(copies).fill(archive), guide);
 }
 console.log('PASS release version, in-game title and manual ZIP references');
+// Cross-check the fixture against the live page definitions and the three detail settings.
+const pages = source.split('local pages = {')[1].split('\n}')[0].trim().split('\n');
+const optionKeys = pages.flatMap(row => [...row.matchAll(/"(\w+)"/g)].slice(1).map(m => m[1]));
+optionKeys.push('weekly_boss_reward', 'keep_first', 'coin_use');
+const suite = fs.readFileSync(path.join(__dirname, 'nexus_p.lua'), 'utf8');
+const tested = [...suite.split('local keys = {')[1].split('}')[0].matchAll(/"(\w+)"/g)].map(m => m[1]);
+assert.equal(new Set(optionKeys).size, 49);
+assert.deepEqual(tested, optionKeys);
 // Check all translations, including rarely reached error and notification paths.
 const catalog = source.split('local messages = {')[1].split('local language =')[0];
 const translations = [...catalog.matchAll(/^\s*(\w+) = \{\s*"([^"]+)"\s*,\s*"([^"]+)"\s*,\s*"([^"]+)"\s*\}/gm)];
@@ -137,7 +145,24 @@ function fixtures(base) {
   if (fs.existsSync(path.join(base, optional))) {
     addons[optional] = {src: fs.readFileSync(path.join(base, optional), 'utf8')};
   }
-  const files = fs.readdirSync(path.join(base, 'data')).filter(name => /^_(?:new_nexus_addons|minigaugetext)-.*\.ipf$/i.test(name));
+  // Inspect the audited build only. Do not execute P or load real account settings.
+  const installed = fs.readdirSync(path.join(base, 'data'));
+  const p = installed.find(name => /^_nexus_addons_p-.*-v2\.33\.1\.ipf$/i.test(name));
+  if (p) {
+    const archive = open(path.join(base, 'data', p)).files;
+    const entry = [...archive.keys()].find(k => k.endsWith('/_nexus_addons_p.lua'));
+    const mini = archive.get(entry)().toString().split('local addon_name = "MINI_ADDONS_P"')[1];
+    const defaults = mini.split('local DEFAULT_SETTINGS = {')[1].split(/\r?\n}/)[0];
+    const nested = source.split('local nested = {')[1].split('}')[0];
+    for (const key of optionKeys) {
+      const value = defaults.split(new RegExp('^    ' + key + ' = ', 'm'))[1];
+      assert(value, key);
+      if (nested.includes(key + '=true')) assert.match(value.split('    }')[0], /^\{[^]*?\buse = [01]\b/, key);
+      else assert.match(value, /^[01]\b/, key);
+    }
+    console.log('PASS Nexus Addons P v2.33.1 installed IPF: 49 settings including five nested switches');
+  }
+  const files = installed.filter(name => /^_(?:new_nexus_addons|minigaugetext)-.*\.ipf$/i.test(name));
   for (const file of files) {
     for (const [key, bytes] of open(path.join(base, 'data', file)).files) {
       if (/\/(?:_nexus_addons|minigaugetext)\.lua$/.test(key)) addons[key] = {src: bytes().toString()};
@@ -461,4 +486,4 @@ if (result.error) throw result.error;
 const report = result.stdout + result.stderr;
 console.log(report);
 assert.equal(result.status, 0);
-assert.equal((report.match(/PASS Mini Addons RD/g) || []).length, script.length - 2);
+assert.equal((report.match(/PASS RD Mini Addons/g) || []).length, script.length - 2);

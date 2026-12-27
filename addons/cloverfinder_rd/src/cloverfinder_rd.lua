@@ -8,7 +8,7 @@
 -- Modified by rinodrops on 2026-12-26: exact display name search and map highlights.
 -- Modified by rinodrops on 2026-12-26: literal substring and quoted searches from the panel or /finder.
 -- Modified by rinodrops on 2026-12-26: rename to ObjectFinder, isolate scan failures and flag legacy addons.
-local NAME, VERSION = "ObjectFinder", "v2.0.0"
+local NAME, VERSION = "ObjectFinder", "v2.0.1"
 local ID = "cloverfinder_rd"
 local SETTINGS, LEGACY = "../addons/cloverfinder_rd/setting.json", "../addons/cloverfinder/setting.json"
 local INTERVAL, RADIUS, MAP_RADIUS = 0.25, 200, 700
@@ -1245,7 +1245,12 @@ local function draw(f, center)
     local c = f:GetChildByIndex(i)
     if c:GetName() ~= "scan_timer" then c:ShowWindow(0) end
   end
-  label(f, "title", 15, 9, 272, 25, font(16) .. NAME .. "  " .. font(12, muted) .. VERSION)
+  -- Keep the XML background behind the preallocated switches at every scale.
+  local top = px(40)
+  local bg = control(f, "groupbox", "body_bg", 0, top, w, h - top)
+  bg:EnableHitTest(0)
+  label(f, "grip", 3, 9, 14, 25, font(13, "9ADFFD") .. "||", "center")
+  label(f, "title", 20, 9, 267, 25, font(16) .. NAME .. "  " .. font(12, muted) .. VERSION)
   local common = page == "common"
   local gear = action(f, "gear", "gear", 300, 9, 54,
     common and font(13, gold) .. tr("back") or "{img option_icon " .. px(18) .. " " .. px(18) .. "}")

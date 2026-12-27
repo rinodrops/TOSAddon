@@ -1,12 +1,12 @@
 # 原作と参考資料
 
-## Mini Addons RD
+## RD Mini Addons
 
 - 原作は ajinorisan（norisan）さんの [Mini Addons v1.8.1](https://github.com/ajinorisan/TOSAddon-public/blob/758465233c9de97b41d7292fade02aba5ddb31c7/mini_addons/mini_addons/mini_addons.lua#L92-L95) です。[原作者の利用条件](https://github.com/ajinorisan/TOSAddon-public/blob/758465233c9de97b41d7292fade02aba5ddb31c7/README.md#L5-L10) は、作者名が norisan のアドオンの改変・再配布を認めています。
 - pinnkoro さんの [Nexus Addons P v2.28.0](https://github.com/pinnkoro/TOSAddon/releases/tag/nexus_addons_p) の初期化の分離、PT 表示、[バフ一覧の抽出条件と保存形式](https://github.com/pinnkoro/TOSAddon/blob/65a887e996557bb78e1ee82ba4058f061b552341/nexus_addons_p/src/addons/mini_addons/buff_list/buff_list.lua)、ハードレイドの対象一覧、スキル錬成の補助、[所持品の等級判定](https://github.com/pinnkoro/TOSAddon/blob/65a887e996557bb78e1ee82ba4058f061b552341/nexus_addons_p/src/addons/mini_addons/inventory/inventory_open.lua#L211-L355)、グループと CH の切替、システム行とボス通知の識別、無効化時の復元を参考にしました。P 版の [MIT ライセンス全文](addons/mini_addons_rd/LICENSE) は、元の著作権表示を含めて配布 IPF 内の Lua にも収録しています。
 - rinodrops が独立した設定画面、読み取り専用の旧設定取り込み、現行 UI 向けの 49 項目と日本語・英語・韓国語の表示切り替えを実装・保守します。New Nexus Addons は併用確認の対象です。配布物に含めていません。
 
-## tpJoyExt RD
+## RD tpJoyExt
 
 - 原作は TP＠黒猫亭さん（kuronekotei）の [tpJoyExt v0.2.5](https://github.com/kuronekotei/ToSAddon/tree/9b8abc939df81cd533926727d7a2ac408087559d/tpJoyExt) です。
 - 原作者は[リポジトリの利用条件](https://github.com/kuronekotei/ToSAddon#ライセンス)で、同リポジトリのソースとリリースの使用、改変、頒布を認めています。
@@ -21,7 +21,7 @@
 - 地図表示の着想は weizlogy さんの [Object Detector](https://github.com/weizlogy/tos/tree/7d7779e7b1307dc6c1a28faa922829241076bf0f/objectdetector) から得ました。現行クライアントの機能を使って独自に実装し、Object Detector のコード、設定、素材は配布物に含めていません。旧 Clover Finder や Object Detector との併用は避けてください。
 - [対応ソース](addons/cloverfinder_rd/src/) とビルドツールを公開し、手動導入用 ZIP の `source/` にも収録します。
 
-## Popup Quest Warp RD
+## RD Popup Quest Warp
 
 - 原作は Toukibi さんの [Popup Quest Warp v1.0.1](https://github.com/Toukibi/ToSAddon/tree/454bce3e221003410f1a11ca96e9776bc1e72419/PopupQuestWarp) です。
 - 2026年12月19日、rinodrops がワープ条件、所持品更新、設定移行と表示処理を改修しました。[GNU GPL v3](addons/popupquestwarp_rd/LICENSE) を適用し、[対応ソース](addons/popupquestwarp_rd/src/) とビルド手段を手動導入用 ZIP にも収録します。
