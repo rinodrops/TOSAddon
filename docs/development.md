@@ -52,10 +52,12 @@ node addons/tpjoyext_rd/tests/test.cjs "C:\Program Files (x86)\Steam\steamapps\c
 ```powershell
 node addons/eventmonitor/tests/test.cjs
 ./tools/manual.ps1 eventmonitor
-node addons/eventmonitor/tests/test.cjs "_dist/manual/_eventmonitor-💧-v1.0.0.ipf"
+node addons/eventmonitor/tests/test.cjs "_dist/manual/_eventmonitor-💧-v1.1.0.ipf"
 ```
 
 引数なしではカタログから IPF をビルドし、IPF のパスを渡すとそのファイルを読み取って検証します。テストは一時フォルダーで動作し、通知・タイマー・マウス入力・AC-Util の登録状態を模擬します。実際のチャット送信やゲームの設定変更は行いません。
+
+日本・グローバル・韓国の各サービスと日英韓の表示言語を組み合わせた 9 通りで、初回取得、再ログイン、更新間隔、収納・展開時の送信回数を確認します。手入力の `/이벤트`、コマンド競合、タイムアウト後の休止と復帰も対象です。英語・韓国語での実際の送信先や通知形式はこのテストでは確認できません。
 
 環境変数 `EVGAME` にゲームのインストール先を指定すると、クライアントの HUD レイヤーと `release/lua/json_imc.lua` を使います。ゲームの終了後に実行してください。未指定時は計測済みのレイヤー値と Neovim の JSON 処理を使います。
 
