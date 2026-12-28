@@ -1,19 +1,28 @@
 -- Event Monitor. Keep the client's localized response intact, including its arguments.
-local ID, VERSION = "eventmonitor", "v0.1.1"
+local ID, VERSION = "eventmonitor", "v0.1.2"
 local ACTIVE, INACTIVE, TIMEOUT = 300, 86400, 4
 local fanfare, information = "NOTICE_Dm_fanfare", "NOTICE_Dm_information"
 local team, cid, path, language, map, prefs
 local library, input, guard, retry_menu, last_route
 local pending, ready_at, layout, settings, read_only, unsaved
 local window, requested_view, placeholder, last_tick
+local drag, refresh_on_open, simple_settings
+-- Keep the original three saved indices stable.
+local scales = {1, 1.15, 1.3, 0.70, 0.85}
+local size_names = {"small", "standard", "large", "tiny", "extra_small"}
+local size_order = {4, 5, 1, 2, 3}
 local startup, last_report = {}
 local words = {
     refresh = {"更新", "Refresh", "새로고침"}, common = {"共通設定", "Settings", "공통 설정"},
     back = {"戻る", "Back", "뒤로"}, reset = {"位置を戻す", "Reset position", "위치 초기화"},
     size = {"表示サイズ", "UI size", "표시 크기"}, small = {"小", "Small", "작게"},
     standard = {"標準", "Standard", "기본"}, large = {"大", "Large", "크게"},
-    expand = {"展開", "Expand", "펼치기"}, fold = {"折りたたむ", "Collapse", "접기"},
-    close = {"閉じて更新を停止", "Close and stop updates", "닫고 갱신 중지"},
+    tiny = {"極小", "XXS", "최소"}, extra_small = {"特小", "XS", "아주 작게"},
+    reset_width = {"幅を戻す", "Reset width", "너비 초기화"},
+    expand = {"展開して更新", "Open and refresh", "펼치고 갱신"},
+    store = {"画面端に収納して更新を停止", "Dock and pause updates", "화면 가장자리에 접고 갱신 중지"},
+    close = {"完全に非表示", "Hide completely", "완전히 숨기기"},
+    reopen = {"Addons から再表示", "Reopen from Addons", "Addons에서 열기"},
     checking = {"確認中…", "Checking…", "확인 중…"},
     waiting = {"準備中…", "Preparing…", "준비 중…"},
     unavailable = {"表示の再試行中", "Retrying display", "표시 재시도 중"},
@@ -106,8 +115,8 @@ local function load_file(file)
     local data = ok and type(pair) == "table" and pair[1]
     if type(data) ~= "table" or pair[2] ~= true or pair[3] or data.version ~= 1
         or type(data.records) ~= "table" or type(data.paused) ~= "table"
-        or not ({open=true, folded=true, closed=true})[data.view]
-        or not ({true,true,true})[data.size] or (data.idle and not valid_record(data.idle)) then
+        or not ({open=true, folded=true, stored=true, closed=true})[data.view]
+        or not scales[data.size] or (data.idle and not valid_record(data.idle)) then
         return nil, false
     end
     for k, r in pairs(data.records) do
@@ -117,6 +126,10 @@ local function load_file(file)
         data.hold_until = nil
     end
     data.x, data.y = tonumber(data.x), tonumber(data.y)
+    if data.view == "folded" then data.view = "open" end
+    if data.side ~= "right" and data.side ~= "left" then data.side = nil end
+    data.inset, data.width = tonumber(data.inset), tonumber(data.width)
+    if data.width and data.width <= 0 then data.width = nil end
     return data
 end
 
@@ -162,7 +175,7 @@ local function latest()
 end
 
 local function due()
-    if prefs.view == "closed" or prefs.paused[cid] or pending or unsaved or read_only then return false end
+    if prefs.view ~= "open" or prefs.paused[cid] or pending or unsaved or read_only then return false end
     local time = os.time()
     if time < (prefs.hold_until or 0) then return false end
     if prefs.idle then return time >= prefs.idle.at + INACTIVE end
@@ -219,33 +232,36 @@ local function ensure_menu(force)
     end
 end
 
-local scales = {1, 1.15, 1.3}
 local function px(n) return math.floor(n * scales[prefs.size] + 0.5) end
-local function font(n) return "{ol}{b}{s" .. px(n) .. "}" end
+local function font(n) return "{ol}{b}{s" .. math.max(11, px(n)) .. "}" end
+local function clamp(n, low, high) return math.max(0, math.min(high, math.max(low, math.floor(n)))) end
+
 local function fit(c, x, y, w, h)
     c:SetOffset(x, y)
     c:Resize(w, h)
     return c
 end
 
+-- All controls use client UI coordinates. A custom width is independent of font size.
 local function control(kind, key, x, y, w, h)
-    local c = frame():CreateOrGetControl(kind, key, px(x), px(y), px(w), px(h))
+    local c = frame():CreateOrGetControl(kind, key, x, y, w, h)
     AUTO_CAST(c)
-    fit(c, px(x), px(y), px(w), px(h))
+    fit(c, x, y, w, h)
     c:EnableHitTest(kind == "button" and 1 or 0)
     c:ShowWindow(1)
     return c
 end
 
-local function label(key, x, y, w, h, text)
-    local c = control("richtext", key, x, y, w, h)
-    c:EnableResizeByText(0)
-    c:SetTextAlign("left", "center")
-    c:SetText(text)
+local function fill(key, x, y, w, h, color)
+    local c = control("picture", key, x, y, w, h)
+    c:SetImage("fullwhite")
+    c:SetEnableStretch(1)
+    c:SetColorTone(color)
+    return c
 end
 
-local function button(key, x, y, w, caption, tip)
-    local c = control("button", key, x, y, w, 26)
+local function button(key, x, y, w, h, caption, tip)
+    local c = control("button", key, x, y, w, h)
     c:SetSkinName(key == "refresh" and "test_gray_button" or "None")
     c:SetText(caption)
     c:SetEventScript(ui.LBUTTONUP, "EVENTMONITOR_ACTION")
@@ -254,33 +270,102 @@ local function button(key, x, y, w, caption, tip)
     return c
 end
 
-local function header()
-    local name = settings and tr("common") or "Event Monitor"
-    label("handle", 3, 0, 14, 32, font(16) .. "{#9ADFFD}||")
-    label("title", 19, 0, 165, 32, font(16) .. name .. "  " .. font(12) .. "{#D1DEE8}" .. VERSION)
-    if settings then
-        button("back", 264, 3, 70, font(14) .. tr("back"))
-    else
-        button("refresh", 198, 3, 72, font(13) .. tr("refresh")):SetEnable(not pending and route() and 1 or 0)
-        button("gear", 275, 3, 30, "{img option_icon " .. px(19) .. " " .. px(19) .. "}", "common")
-        local folded = prefs.view == "folded"
-        button("toggle", 309, 3, 30, font(18) .. (folded and "+" or "−"), folded and "expand" or "fold")
-    end
-    button("close", 343, 3, 29, font(19) .. "×", "close"):SetEnable(library and 1 or 0)
+local function drag_target(key, x, y, w, h)
+    local c = control("button", key, x, y, w, h)
+    c:SetSkinName("None")
+    c:SetEventScript(ui.LBUTTONDOWN, "EVENTMONITOR_DRAG_START")
+    c:SetEventScriptArgString(ui.LBUTTONDOWN, key)
+    c:SetEventScript(ui.LBUTTONUP, "EVENTMONITOR_DRAG_END")
+    return c
 end
 
-local function configuration()
-    label("size", 13, 41, 95, 26, font(14) .. tr("size"))
-    for i, name in ipairs({"small", "standard", "large"}) do
-        local x, active = 108 + (i - 1) * 85, i == prefs.size
-        local fill = control("picture", name .. "_fill", x, 41, 84, 26)
-        fill:SetImage("fullwhite")
-        fill:SetEnableStretch(1)
-        fill:SetColorTone(active and "FFC6D6DF" or "FF232B32")
-        button(name, x, 41, 84, "{b}{s" .. px(13) .. "}" .. (active and "{#15232C}" or "{#E3E9ED}") .. tr(name))
+local function header(g)
+    local pad, gear = 4, math.max(24, px(30))
+    local refresh = math.max(52, px(72))
+    local right = g.w - gear - refresh - 2 * pad
+    local name = settings and tr("common") or "Event Monitor"
+    local text = font(16) .. "{#9ADFFD}||{/}  " .. name
+    if settings then
+        right = g.w - math.max(60, px(72)) - pad
+        button("back", right, 0, g.w - right, g.cap, font(14) .. tr("back"))
+    else
+        if drag and drag.key == "grip" then
+            text = font(16) .. "{#B1F6FF}||  " .. g.w .. " px"
+        elseif right >= px(175) and prefs.size <= 3 then
+            text = text .. "  " .. font(12) .. "{#D1DEE8}" .. VERSION
+        end
+        button("refresh", right, 2, refresh, g.cap - 4, font(13) .. tr("refresh"))
+            :SetEnable(not pending and route() and 1 or 0)
+        button("gear", g.w - gear - pad, 0, gear, g.cap,
+            "{img option_icon " .. math.max(17, px(19)) .. " " .. math.max(17, px(19)) .. "}", "common")
     end
-    button("reset", 10, 75, 355, font(14) .. tr("reset") .. "   >")
-    return px(110)
+    drag_target("move", 0, 0, right, g.cap)
+    local title = control("richtext", "title", pad, 0, right - pad, g.cap)
+    title:EnableResizeByText(0)
+    title:SetTextAlign("left", "center")
+    title:SetText(text)
+end
+
+local function configuration(g)
+    local pad, row = 10, math.max(25, px(30))
+    local y, width = g.cap + 5, g.w - 2 * pad
+    local label = control("richtext", "size", pad, y, width, row)
+    label:SetText(font(14) .. tr("size"))
+    y = y + row
+    for i, idx in ipairs(size_order) do
+        local name, active = size_names[idx], idx == prefs.size
+        local x = math.floor((i - 1) * width / 5)
+        local w = math.floor(i * width / 5) - x - 1
+        fill(name .. "_fill", pad + x, y, w, row, active and "FFC6D6DF" or "FF35464F")
+        button(name, pad + x, y, w, row, "{b}{s" .. math.max(11, px(13)) .. "}"
+            .. (active and "{#15232C}" or "{#E3E9ED}") .. tr(name))
+    end
+    y = y + row + 5
+    button("reset_width", pad, y, width, row, font(14) .. tr("reset_width") .. "   >")
+    button("reset", pad, y + row, width, row, font(14) .. tr("reset") .. "   >")
+    y = y + 2 * row + 3
+    fill("separator", pad, y, width, 1, "8099B4C0")
+    button("close", pad, y + 2, width, row, font(14) .. "{#FFEDB8}" .. tr("close"), "reopen")
+    local hint = control("richtext", "reopen", pad, y + row, width, row)
+    hint:EnableResizeByText(0)
+    hint:SetTextAlign("center", "center")
+    hint:SetText(font(13) .. "{#B3C9D1}" .. tr("reopen"))
+    return y + 2 * row + 5
+end
+
+local function edge_tab(g, stored)
+    local x, y = (stored or g.left) and 0 or g.w - g.edge, stored and 0 or g.cap
+    local arrow = g.left == stored and ">" or "<"
+    fill("tab_bg", x, y, g.edge, g.tab_h, "EF223436")
+    button("tab", x, y, g.edge, g.tab_h, "{ol}{b}{s11}{#FFEDB8}EM{nl}{s15}" .. arrow,
+        stored and "expand" or "store")
+end
+
+local function grip(g)
+    local x = g.left and g.w - g.grip or 0
+    local height = g.h - g.cap
+    local c = drag_target("grip", x, g.cap, g.grip, height)
+    c:SetEventScript(ui.MOUSEON, "EVENTMONITOR_GRIP_ON")
+    c:SetEventScript(ui.MOUSEOFF, "EVENTMONITOR_GRIP_OFF")
+    local color = drag and drag.key == "grip" and "FFB1F6FF" or "B081A6B3"
+    local line_x, line_y = x + math.floor((g.grip - 6) / 2), g.cap + math.floor((height - 30) / 2)
+    fill("bar1", line_x, line_y, 2, 30, color)
+    fill("bar2", line_x + 4, line_y, 2, 30, color)
+end
+
+local function grip_color(color)
+    for _, name in ipairs({"bar1", "bar2"}) do
+        local line = frame():GetChild(name)
+        if line then
+            AUTO_CAST(line)
+            line:SetColorTone(color)
+        end
+    end
+end
+
+function EVENTMONITOR_GRIP_ON() grip_color("FFB1F6FF") end
+function EVENTMONITOR_GRIP_OFF()
+    if not drag then grip_color("B081A6B3") end
 end
 
 local function status(r)
@@ -304,43 +389,58 @@ local function status(r)
     return font(13) .. table.concat(lines, "{nl}" .. font(13)), #lines
 end
 
--- Validate offscreen as well, so a folded window never accepts a broken translation.
-local function message(text)
+local function wrapped(c, w, text)
+    c:Resize(w, 1)
+    c:EnableResizeByText(1)
+    c:SetTextFixWidth(1)
+    c:SetTextMaxWidth(w)
+    c:SetText(text)
+    return c:GetHeight()
+end
+
+-- Validate substitutions even for manual results received while the panel is hidden.
+local function message(text, width)
     local box = GET_CHILD(frame(), "viewport", "ui::CGroupBox")
     local body = GET_CHILD(box, "message", "ui::CRichText")
-    local w = px(335)
-    body:Resize(w, 1)
-    body:EnableResizeByText(1)
-    body:SetTextFixWidth(1)
-    body:SetTextMaxWidth(w)
-    body:SetText("{@st41}{s" .. px(16) .. "}" .. text)
+    local height = wrapped(body, width or px(335), "{@st41}{s" .. math.max(12, px(16)) .. "}" .. text)
     local shown = body:GetText() or ""
     if shown == "" or shown:lower():find("clientmessage.xml", 1, true) then return nil end
     local _, breaks = shown:gsub("{nl}", "\n"):gsub("\n", "")
-    return math.max(body:GetHeight(), (breaks + 1) * px(22)), box
+    return math.max(height, (breaks + 1) * math.max(17, px(22))), box
 end
 
-local function content(height)
+local function content(g)
     local r = latest()
     local text = r and r.text or tr(pending and "checking" or "empty")
     local caption, count = status(r)
-    local foot = px(20 * count + 14)
-    local full, box = message(text)
+    local x = g.left and g.edge + 5 or g.grip
+    local width = g.w - g.edge - 5 - g.grip
+    local y = g.cap + px(9)
+    local foot, line = 8
+    if count > 0 then
+        line = control("richtext", "status", x, 0, width, 1)
+        foot = foot + 5 + math.max(wrapped(line, width, caption), count * math.max(15, px(20)))
+    elseif frame():GetChild("status") then
+        frame():GetChild("status"):ShowWindow(0)
+    end
+    local full, box = message(text, width)
     if not full then return nil end
-    local visible = math.min(full, math.max(px(24), height - px(48) - foot))
-    fit(box, px(11), px(41), px(353), visible)
+    local available = math.max(24, g.sh - y - foot)
+    if full > available then
+        full = message(text, width - 18)
+        if not full then return nil end
+    end
+    local visible = math.min(full, available)
+    fit(box, x, y, width, visible)
     local scroll = full > visible and 1 or 0
     box:EnableHitTest(scroll)
     box:EnableScrollBar(scroll)
     if scroll == 1 then box:SetScrollBarSkinName("tos_renewal_vscroll") end
     if not layout or layout.text ~= text or scroll == 0 then box:SetScrollPos(0) end
     box:ShowWindow(1)
-    if count > 0 then
-        local line = control("richtext", "status", 11, 0, 353, count * 20)
-        line:SetOffset(px(11), px(45) + visible)
-        line:SetText(caption)
-    end
-    return px(41) + visible + foot, text
+    if line then line:SetOffset(x, y + visible + 5) end
+    g.text = text
+    return math.max(y + visible + foot, g.cap + g.tab_h)
 end
 
 local function clear_controls()
@@ -351,53 +451,103 @@ local function clear_controls()
     end
 end
 
--- This single XML row must work even if a dynamically created control failed.
+-- These controls are in the XML so they also work before dynamic drawing is ready.
 local function simple_row(key)
     local f = frame()
     local view = requested_view or (prefs and prefs.view)
-    if view == "closed" or not view then
+    drag, layout = nil, nil
+    if view ~= "open" then
         placeholder, startup.display = nil, "hidden"
         f:ShowWindow(0)
         return
     end
     if placeholder == key then return end
-    layout = nil
     if not cid then language = country() end
     pcall(clear_controls)
     f:Resize(375, 32)
     f:SetPos(24, 265)
-    local title = GET_CHILD(f, "startup", "ui::CRichText")
-    title:ShowWindow(1)
-    f:GetChild("startup_close"):ShowWindow(1)
+    if simple_settings then
+        for _, id in ipairs({"startup_back", "startup_hide"}) do
+            local c = GET_CHILD(f, id, "ui::CButton")
+            c:SetText("{ol}{b}{s14}" .. tr(id == "startup_back" and "back" or "close"))
+            c:SetTextTooltip("{ol}{s13}" .. tr("reopen"))
+            c:ShowWindow(1)
+        end
+    else
+        local title = GET_CHILD(f, "startup", "ui::CRichText")
+        title:ShowWindow(1)
+        f:GetChild("startup_gear"):ShowWindow(1)
+        local caption = "{ol}{b}{s16}{#9ADFFD}||  {/}Event Monitor  {s12}" .. VERSION
+        title:SetText(caption .. "    {s14}" .. tr(key))
+    end
     f:ShowWindow(1)
-    local caption = "{ol}{b}{s16}{#9ADFFD}||  {/}Event Monitor  {s12}" .. VERSION
-    title:SetText(caption .. "    {s14}" .. tr(key))
     placeholder, startup.display = key, key
+end
+
+function EVENTMONITOR_SIMPLE_SETTINGS()
+    local key = placeholder
+    if not key then return end
+    simple_settings, placeholder = not simple_settings, nil
+    simple_row(key)
+end
+
+local function geometry()
+    local sw, sh = ui.GetClientInitialWidth(), ui.GetClientInitialHeight()
+    local minimum = math.min(sw, math.max(215, px(260)))
+    local width = clamp(prefs.width or px(375), minimum, sw)
+    -- Migrate a saved absolute position once. Preserve the distance to the
+    -- outside edge when a different font size or resolution changes the width.
+    if not prefs.side or not prefs.inset then
+        local x = clamp(prefs.x or 24, 0, sw - width)
+        prefs.side = x + width / 2 >= sw / 2 and "right" or "left"
+        prefs.inset = prefs.side == "left" and x or sw - x - width
+    end
+    local left = prefs.side == "left"
+    local gap = clamp(prefs.inset, 0, sw - width)
+    if settings then width = math.min(sw, px(375)) end
+    if drag and drag.key == "grip" then width, gap = drag.width, drag.gap end
+    local x = clamp(left and gap or sw - gap - width, 0, sw - width)
+    return {sw=sw, sh=sh, w=width, x=x, y=prefs.y or 265, left=left, gap=gap,
+        cap=math.max(30, px(32)), edge=math.max(26, px(28)), tab_h=math.max(46, px(44)),
+        grip=math.max(14, px(14)), minimum=minimum}
 end
 
 local draw_step
 local function render()
     local f = frame()
-    if prefs.view == "closed" then f:ShowWindow(0) return true end
-    local sw, sh = ui.GetClientInitialWidth(), ui.GetClientInitialHeight()
-    clear_controls()
-    draw_step = "header"
-    header()
-    draw_step = "body"
-    local w, h, text = px(375), px(32)
-    if settings then h = configuration()
-    elseif prefs.view == "open" then h, text = content(sh) end
-    if not h then return false end
-    draw_step = "position"
-    f:Resize(w, h)
-    if h > px(32) then
-        fit(f:GetChild("background"), 0, px(32), w, h - px(32)):ShowWindow(1)
+    if prefs.view == "closed" then
+        layout = nil
+        f:ShowWindow(0)
+        return true
     end
-    local x = math.max(0, math.min(prefs.x or 24, sw - w))
-    local y = math.max(0, math.min(prefs.y or 265, sh - h))
-    layout = {x=x, y=y, sw=sw, sh=sh, text=text}
-    f:SetPos(x, y)
+    local g = geometry()
+    if not drag then clear_controls() end
+    draw_step = "header"
+    if prefs.view == "stored" then
+        g.w, g.h = g.edge, g.tab_h
+        g.x, g.y = g.left and 0 or g.sw - g.w, g.y + g.cap
+        edge_tab(g, true)
+    else
+        header(g)
+        draw_step = "body"
+        if settings then
+            g.h = configuration(g)
+        else
+            g.h = content(g)
+            if not g.h then return false end
+            edge_tab(g, false)
+            grip(g)
+        end
+        fit(f:GetChild("background"), 0, g.cap, g.w, g.h - g.cap):ShowWindow(1)
+    end
+    draw_step = "position"
+    g.y = clamp(drag and drag.y or g.y, 0, g.sh - g.h)
+    if drag and drag.key == "move" then g.x = clamp(drag.x, 0, g.sw - g.w) end
+    layout = g
+    f:Resize(g.w, g.h)
+    f:SetPos(g.x, g.y)
     f:ShowWindow(1)
+    simple_settings = nil
     return true
 end
 
@@ -529,7 +679,7 @@ end
 
 local last_request
 local function query()
-    if pending or not current() or prefs.view == "closed" or not route() then return end
+    if pending or not current() or prefs.view ~= "open" or not route() then return end
     local t = now()
     if last_request and t >= last_request and t - last_request < 1 then return end
     last_request = t
@@ -552,35 +702,112 @@ local function query()
     if not ok and pending == state then fail() end
 end
 
-function EVENTMONITOR_MOVED()
-    if not layout or not current() then return end
-    local x, y = frame():GetX(), frame():GetY()
-    if x == layout.x and y == layout.y then return end
-    prefs.x, prefs.y = x, y
-    if not draw() then return end
-    prefs.x, prefs.y = layout.x, layout.y
+local function pointer()
+    if GET_MOUSE_POS and ui.GetRatioWidth and ui.GetRatioHeight then
+        local x, y = GET_MOUSE_POS()
+        local sx, sy = ui.GetRatioWidth(), ui.GetRatioHeight()
+        if sx > 0 and sy > 0 then return math.floor(x / sx), math.floor(y / sy) end
+    end
+    return math.floor(ui.GetCursorPosX() * ui.GetClientInitialWidth() / ui.GetSceneWidth()),
+        math.floor(ui.GetCursorPosY() * ui.GetClientInitialHeight() / ui.GetSceneHeight())
+end
+
+local function drag_step(released)
+    local d = drag
+    if not d then return 0 end
+    if not layout or layout.sw ~= ui.GetClientInitialWidth() or layout.sh ~= ui.GetClientInitialHeight() then
+        drag = nil
+        draw()
+        return 0
+    end
+    local x, y = pointer()
+    local dx, dy = x - d.mx, y - d.my
+    if d.key == "grip" then
+        local width = clamp(d.start_w + (layout.left and dx or -dx), layout.minimum, layout.sw - d.gap)
+        if width ~= d.width then
+            d.width = width
+            if not draw() then return 0 end
+        end
+    else
+        d.x = clamp(d.start_x + dx, 0, layout.sw - layout.w)
+        d.y = clamp(d.start_y + dy, 0, layout.sh - layout.h)
+        frame():SetPos(d.x, d.y)
+    end
+    if not released and mouse.IsLBtnPressed() == 1 then return 1 end
+
+    drag = nil
+    if not current() then return 0 end
+    if d.key == "grip" then
+        EVENTMONITOR_GRIP_OFF()
+        if d.start_w == d.width then
+            header(layout)
+            return 0
+        end
+        prefs.width, prefs.inset, prefs.x = d.width, d.gap, layout.x
+    else
+        if d.x == d.start_x and d.y == d.start_y then return 0 end
+        local max_x = layout.sw - layout.w
+        if d.x < 8 then d.x = 0 elseif max_x - d.x < 8 then d.x = max_x end
+        prefs.side = d.x + layout.w / 2 >= layout.sw / 2 and "right" or "left"
+        prefs.inset = prefs.side == "left" and d.x or max_x - d.x
+        prefs.x, prefs.y = d.x, d.y
+    end
     save()
+    draw()
+    return 0
+end
+
+function EVENTMONITOR_DRAG()
+    local ok, result = pcall(drag_step, false)
+    if ok then return result end
+    drag = nil
+    draw()
+    return 0
+end
+
+function EVENTMONITOR_DRAG_START(_, _, key)
+    if drag or not layout or not current() or prefs.view ~= "open" then return end
+    if key ~= "move" and (settings or key ~= "grip") then return end
+    local mx, my = pointer()
+    drag = {key=key, mx=mx, my=my, start_x=layout.x, start_y=layout.y, start_w=layout.w,
+        x=layout.x, y=layout.y, width=layout.w, gap=layout.gap}
+    if key == "grip" then EVENTMONITOR_GRIP_ON() end
+    frame():RunUpdateScript("EVENTMONITOR_DRAG", 0.01, 0, 0, 1)
+end
+
+function EVENTMONITOR_DRAG_END()
+    if drag then drag_step(true) end
 end
 
 function EVENTMONITOR_ACTION(_, _, key)
-    if not current() then return end
+    if not current() or drag then return end
     if key == "refresh" then query() return end
-    if key == "close" then
-        release()
-        settings, prefs.view = false, "closed"
-    elseif key == "toggle" then prefs.view = prefs.view == "folded" and "open" or "folded"
+    if key == "close" then EVENTMONITOR_CLOSE() return end
+    if key == "tab" then
+        if prefs.view == "stored" then EVENTMONITOR_OPEN() return end
+        if prefs.view ~= "open" or settings then return end
+        -- Stop suppressing the central notice immediately, but keep the listener
+        -- until the existing request completes. A fast reopen must not send twice.
+        if pending then
+            pending.interrupted = true
+            if pending.hook and NOTICE_ON_MSG == pending.hook then NOTICE_ON_MSG = pending.original end
+        end
+        prefs.view, prefs.y, refresh_on_open = "stored", layout.y, nil
     elseif key == "gear" then settings = true
     elseif key == "back" then settings = false
-    elseif key == "reset" then prefs.x, prefs.y = nil, nil
-    elseif key == "small" then prefs.size = 1
-    elseif key == "standard" then prefs.size = 2
-    elseif key == "large" then prefs.size = 3
-    else return end
+    elseif key == "reset" then prefs.x, prefs.y, prefs.side, prefs.inset = nil, nil, "left", 24
+    elseif key == "reset_width" then prefs.width = nil
+    else
+        for idx, name in ipairs(size_names) do
+            if key == name then prefs.size = idx break end
+        end
+    end
     if key ~= "gear" and key ~= "back" then save() end
     draw()
 end
 
 local function reset_character()
+    drag, refresh_on_open, simple_settings = nil, nil, nil
     release()
     if guard and UI_CHAT == guard then
         UI_CHAT, input, guard = input, nil, nil
@@ -600,6 +827,7 @@ end
 local function apply_view()
     if not requested_view or not prefs then return end
     if prefs.view ~= requested_view then
+        refresh_on_open = prefs.view == "stored" and requested_view == "open" and not pending
         prefs.view = requested_view
         save()
     end
@@ -607,6 +835,7 @@ local function apply_view()
 end
 
 function EVENTMONITOR_CLOSE()
+    drag, refresh_on_open, simple_settings, settings, layout = nil, nil, nil, false, nil
     requested_view, placeholder, startup.display = "closed", nil, "hidden"
     release()
     if team and owner() == team then apply_view() end
@@ -653,6 +882,7 @@ local function tick()
     ensure_menu(false)
     if not ready_at or not prepare() then return end
     attach_input()
+    if drag and mouse.IsLBtnPressed() == 0 then EVENTMONITOR_DRAG_END() end
     local available = not not route()
     if last_route ~= available or placeholder or
         (layout and (layout.sw ~= ui.GetClientInitialWidth() or layout.sh ~= ui.GetClientInitialHeight())) then
@@ -670,7 +900,10 @@ local function tick()
             else fail() end
         end
     end
-    if now() >= ready_at and due() and available then query() end
+    if now() >= ready_at and not drag and available and (refresh_on_open or due()) then
+        refresh_on_open = nil
+        query()
+    end
 end
 
 local function update()
@@ -685,6 +918,7 @@ local function update()
 end
 
 function EVENTMONITOR_OPEN()
+    drag, simple_settings = nil, nil
     requested_view, settings, placeholder, last_route = "open", false, nil, nil
     if ready_at then update() else simple_row("waiting") end
     ui.SetTopMostFrame(frame())
@@ -745,6 +979,6 @@ function EVENTMONITOR_ON_INIT(addon, f)
         startup.error, startup.timer = "timer", "failed"
     end
     report()
-    f:EnableMove(1)
-    f:SetEventScript(ui.LBUTTONUP, "EVENTMONITOR_MOVED")
+    f:EnableMove(0)
+    f:SetEventScript(ui.LBUTTONUP, "EVENTMONITOR_DRAG_END")
 end

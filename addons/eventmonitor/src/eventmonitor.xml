@@ -4,14 +4,16 @@
     <skin frameskin="None"/>
     <draw drawtitlebar="false" drawtitlebarframe="false"/>
     <layer layerlevel="92"/>
-    <input moveable="true" hittest="true" hittestframe="true" moveintitlebar="false"/>
+    <input moveable="false" hittest="true" hittestframe="true" moveintitlebar="false"/>
     <option visible="false" hideable="false" closebutton="false"/>
     <controls>
         <groupbox name="background" rect="0 34 375 80" skin="blackbox_op_80" draw="true" hittest="false" hittestbox="false" resizebyparent="false" scrollbar="false"/>
         <groupbox name="viewport" rect="10 42 355 42" skin="None" draw="false" hittest="false" hittestbox="false" resizebyparent="false" scrollbar="true"/>
         <richtext name="message" parent="viewport" rect="0 0 350 22" hittest="false" textalign="left top" fixwidth="true" resizebytext="true"/>
         <richtext name="startup" rect="3 0 338 32" hittest="false" visible="false" textalign="left center" resizebytext="false" caption="{ol}{b}{s16}Event Monitor"/>
-        <button name="startup_close" rect="343 3 29 26" skin="test_gray_button" visible="false" caption="{ol}{b}{s16}X" LBtnUpScp="EVENTMONITOR_CLOSE"/>
+        <button name="startup_gear" rect="343 3 29 26" skin="None" visible="false" caption="{img option_icon 19 19}" LBtnUpScp="EVENTMONITOR_SIMPLE_SETTINGS"/>
+        <button name="startup_back" rect="280 3 92 26" skin="None" visible="false" LBtnUpScp="EVENTMONITOR_SIMPLE_SETTINGS"/>
+        <button name="startup_hide" rect="8 3 236 26" skin="test_gray_button" visible="false" LBtnUpScp="EVENTMONITOR_CLOSE"/>
         <timer name="addontimer" rect="0 0 10 10" hittest="false"/>
     </controls>
 </uiframe>
