@@ -47,6 +47,18 @@ node addons/tpjoyext_rd/tests/test.cjs "C:\Program Files (x86)\Steam\steamapps\c
 
 実機ではポーズだけのマクロを22番枠に登録し、見出しが `L1+L2 A（枠22）` であることを確認します。マップ移動、キーボードからパッドへの切り替え、再ログイン後に数字キーが戻ることを確認します。ポーズの画像が枠いっぱいに表示されて正面ボタンの文字を読めること、長い本文をホバーで読めること、上下段のスキル、特性を切り替えたときの明暗、ボード操作中の誤発動の有無も確認してください。
 
+## Event Monitor のビルドとテスト
+
+```powershell
+node addons/eventmonitor/tests/test.cjs
+./tools/manual.ps1 eventmonitor
+node addons/eventmonitor/tests/test.cjs "_dist/manual/_eventmonitor-💧-v1.0.0.ipf"
+```
+
+引数なしではカタログから IPF をビルドし、IPF のパスを渡すとそのファイルを読み取って検証します。テストは一時フォルダーで動作し、通知・タイマー・マウス入力・AC-Util の登録状態を模擬します。実際のチャット送信やゲームの設定変更は行いません。
+
+環境変数 `EVGAME` にゲームのインストール先を指定すると、クライアントの HUD レイヤーと `release/lua/json_imc.lua` を使います。ゲームの終了後に実行してください。未指定時は計測済みのレイヤー値と Neovim の JSON 処理を使います。
+
 ## ObjectFinder のビルドとテスト
 
 ```powershell
