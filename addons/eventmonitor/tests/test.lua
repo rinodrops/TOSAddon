@@ -340,18 +340,19 @@ notice(key,true)
 assert(box.scroll==0 and f.h<sh)
 print("PASS drag, reset, size, scroll, resolution change and translated heading")
 
-language="en"
-login()
+-- A fallback English label must not opt an unrelated language into polling.
+language="German"
 n=#sent
-assert(body.text~=example and f.refresh.enabled==0)
+login()
+assert(body.text~=example and f.refresh.enabled==0 and f.refresh.text:find("Refresh",1,true))
 tick(500)
 assert(#sent==n)
 UI_CHAT("/event")
 notice(key,true)
-assert(body.text==example and saved().records.c301.lang=="en")
+assert(body.text==example and saved().records.c301.lang=="German")
 language="Japanese"
 aid="201"
-service="GLOBAL"
+service="UNKNOWN"
 login()
 assert(f.refresh.enabled==0 and body.text~=example and #sent==n+1)
 service="GLOBAL_JP"
@@ -371,6 +372,95 @@ corrupt=assert(io.open(path,"rb"))
 assert(corrupt:read("*a")=="{bad data}")
 corrupt:close()
 print("PASS language switch, unverified service, command collision and corrupt settings")
+
+-- Start every language/service pair with a fresh profile and no manual input.
+do
+    local labels={Japanese="更新",English="Refresh",kr="새로고침"}
+    local samples={Japanese="[テスト]{nl}15/50",English="[Test]{nl}15/50",kr="[테스트]{nl}15/50"}
+    local oldExample=example
+    for i,nation in ipairs({"GLOBAL_JP","GLOBAL","GLOBAL_KOR"}) do
+        for j,lang in ipairs({"Japanese","English","kr"}) do
+            aid,service,language,example=tostring(600+i*10+j),nation,lang,samples[lang]
+            local count=#sent
+            login()
+            assert(#sent==count+1 and sent[#sent]=="/event",nation.." "..lang)
+            assert(f.refresh.enabled==0 and f.refresh.text:find(labels[lang],1,true))
+            notice("GUILD_EVENT_SAMPLE_STATUS",true)
+            notice(key,false)
+            assert(body.text==example and saved().records.c301.lang==lang and f.refresh.enabled==1)
+            login()
+            tick(296)
+            assert(#sent==count+1 and body.text==example)
+            tick(1)
+            assert(#sent==count+2 and sent[#sent]=="/event")
+            notice(key,false)
+            refresh()
+            notice("EventNotExist",true,info)
+            tick(86399)
+            assert(#sent==count+3 and saved().idle.lang==lang)
+            tick(1)
+            assert(#sent==count+4 and sent[#sent]=="/event")
+            notice(key,false)
+            click("tab")
+            tick(500)
+            assert(#sent==count+4)
+            click("tab")
+            assert(#sent==count+5 and sent[#sent]=="/event")
+            notice(key,false)
+        end
+    end
+    print("PASS first login, refresh, active and idle intervals, relogin and docking in nine service/language pairs")
+
+    local count=#sent
+    lib.slashCommands["/event"]=noop
+    tick(301)
+    EVENTMONITOR_ACTION(f,nil,"refresh")
+    assert(f.refresh.enabled==0 and #sent==count)
+    assert(f.status.text:find("다른 애드온이 /event 사용 중",1,true))
+    lib.slashCommands["/event"]=nil
+    tick(1)
+    assert(#sent==count+1 and sent[#sent]=="/event")
+    notice("[Unrelated event]",true)
+    tick(4)
+    assert(saved().paused.c301 and body.text==example and not saved().idle)
+    login()
+    tick(86401)
+    assert(#sent==count+1 and f.refresh.enabled==1)
+    for _,msg in ipairs({"/이벤트"," /p   /이벤트  ","/event"}) do
+        local before=#sent
+        assert(UI_CHAT(msg)==123 and sent[#sent]==msg and #sent==before+1)
+        notice(key,true)
+        assert(not saved().paused.c301 and saved().records.c301.at==time)
+        tick(1)
+        assert(#sent==before+1)
+    end
+    local stamp=saved().records.c301.at
+    for _,msg in ipairs({"/이벤트확인","/eventmonitor","/이벤트 extra","hello /이벤트"}) do
+        UI_CHAT(msg)
+        notice(key,true)
+        assert(saved().records.c301.at==stamp and f.refresh.enabled==1)
+    end
+    refresh()
+    UI_CHAT("/이벤트")
+    assert(NOTICE_ON_MSG==original and sent[#sent]=="/이벤트")
+    notice(key,true)
+    assert(saved().records.c301.at==time)
+    language="English"
+    count=#sent
+    tick(1)
+    assert(body.text~=example and #sent==count)
+    tick(3)
+    assert(#sent==count+1 and sent[#sent]=="/event")
+    notice(key,false)
+    assert(saved().records.c301.lang=="English")
+    language="en"
+    login()
+    assert(#sent==count+2 and sent[#sent]=="/event" and f.refresh.text:find("Refresh",1,true))
+    notice(key,false)
+    assert(saved().records.c301.lang=="en")
+    example,language,service=oldExample,"Japanese","GLOBAL_JP"
+    print("PASS late command conflict, failure pause, no alias retry, exact Korean manual input and live language change")
+end
 
 local diagPath = "../addons/eventmonitor/startup.log"
 local function diagnosis()
@@ -695,11 +785,14 @@ pressed=0
 assert(f.update()==0 and saved().width==300)
 login()
 assert(f.width==300 and f.visible==1)
-for _,lang in ipairs({"kr","en","Japanese"}) do
+for _,lang in ipairs({"kr","English","Japanese"}) do
     language=lang
     login()
+    n=n+1
+    assert(#sent==n and sent[n]=="/event" and body.text~=example)
+    notice(key,false)
     click("gear")
-    local labels={kr="완전히 숨기기",en="Hide completely",Japanese="完全に非表示"}
+    local labels={kr="완전히 숨기기",English="Hide completely",Japanese="完全に非表示"}
     assert(f.close.text:find(labels[lang],1,true) and f.close.enabled==1)
     for _,id in ipairs({"tiny","extra_small","small","standard","large"}) do
         click(id)
