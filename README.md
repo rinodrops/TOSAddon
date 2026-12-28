@@ -10,7 +10,7 @@
 
 | アドオン | 主な機能 | 必要なもの | 手動導入用 ZIP |
 | --- | --- | --- | --- |
-| [Event Monitor](addons/eventmonitor/README.md) · [English](addons/eventmonitor/README.en.md) | `/event` の進捗を小窓に表示。日本語版では自動更新 | 単独で動作。完全に非表示にするには `acutil.lua` | `eventmonitor-v1.0.0-manual.zip` |
+| [Event Monitor](addons/eventmonitor/README.md) · [English](addons/eventmonitor/README.en.md) · [한국어](addons/eventmonitor/README.ko.md) | `/event` の進捗を小窓に表示。日本語版では自動更新 | 単独で動作。完全に非表示にするには `acutil.lua` | `eventmonitor-v1.0.0-manual.zip` |
 | [ObjectFinder](addons/cloverfinder_rd/README.md) | 特殊モンスターの接近通知、地図表示と名前検索（旧 CloverFinder RD） | `acutil.lua`、`json.lua` | `cloverfinder_rd-v2.0.1-manual.zip` |
 | [RD Mini Addons](addons/mini_addons_rd/README.md) · [English](addons/mini_addons_rd/README.en.md) · [한국어](addons/mini_addons_rd/README.ko.md) | キャラクターゲージ、PT バフの絞り込み、所持品の表示、報酬受領など 49 項目 | 単独で動作。Addons とコマンドに `acutil.lua` | `mini_addons_rd-v1.1.4-manual.zip` |
 | [RD Popup Quest Warp](addons/popupquestwarp_rd/README.md) | クエストの行き先、街の帰還石・スクロール、お気に入りを一覧表示 | コマンドのみ `acutil.lua` | `popupquestwarp_rd-v1.0.2-manual.zip` |
@@ -148,7 +148,7 @@ Select an addon name to open its English guide.
 
 | Addon | What it does | Requires | Manual ZIP |
 | --- | --- | --- | --- |
-| [Event Monitor](addons/eventmonitor/README.en.md) · [日本語](addons/eventmonitor/README.md) | Keeps `/event` progress on screen. Auto-refresh on the Japanese client only | Standalone. `acutil.lua` to hide it completely | `eventmonitor-v1.0.0-manual.zip` |
+| [Event Monitor](addons/eventmonitor/README.en.md) · [日本語](addons/eventmonitor/README.md) · [한국어](addons/eventmonitor/README.ko.md) | Keeps `/event` progress on screen. Auto-refresh on the Japanese client only | Standalone. `acutil.lua` to hide it completely | `eventmonitor-v1.0.0-manual.zip` |
 | [ObjectFinder](addons/cloverfinder_rd/README.md#english) | Nearby special monster alerts, map markers and name search (formerly CloverFinder RD) | `acutil.lua` and `json.lua` | `cloverfinder_rd-v2.0.1-manual.zip` |
 | [RD Mini Addons](addons/mini_addons_rd/README.en.md) · [日本語](addons/mini_addons_rd/README.md) · [한국어](addons/mini_addons_rd/README.ko.md) | 49 options including character gauges, party buff filters, bag decorations and reward claims | Standalone. `acutil.lua` for Addons and the command | `mini_addons_rd-v1.1.4-manual.zip` |
 | [RD Popup Quest Warp](addons/popupquestwarp_rd/README.md#english) | Lists quest destinations, town stones, scrolls and favorite maps | `acutil.lua` for commands only | `popupquestwarp_rd-v1.0.2-manual.zip` |

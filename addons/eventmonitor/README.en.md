@@ -1,6 +1,6 @@
 # Event Monitor
 
-[日本語](README.md) · English
+[日本語](README.md) · English · [한국어](README.ko.md)
 
 Keep the latest `/event` progress on screen after the center notification fades. You can move the window, adjust its width, or leave just an **EM** tab at the edge of the screen.
 

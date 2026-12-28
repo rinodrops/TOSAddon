@@ -1,6 +1,6 @@
 # Event Monitor
 
-日本語 · [English](README.en.md)
+日本語 · [English](README.en.md) · [한국어](README.ko.md)
 
 Tree of Savior の `/event` で画面中央に出るイベント状況を、好きな位置に置ける小窓に残します。イベント名や回数はゲームから届いた表示をそのまま使います。
 
