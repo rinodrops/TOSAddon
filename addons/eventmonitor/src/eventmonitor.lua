@@ -3,7 +3,7 @@ local ID, VERSION = "eventmonitor", "v0.1.2"
 local ACTIVE, INACTIVE, TIMEOUT = 300, 86400, 4
 local fanfare, information = "NOTICE_Dm_fanfare", "NOTICE_Dm_information"
 local team, cid, path, language, map, prefs
-local library, input, guard, retry_menu, last_route
+local library, input, guard, retry_menu, last_route, last_reopen
 local pending, ready_at, layout, settings, read_only, unsaved
 local window, requested_view, placeholder, last_tick
 local drag, refresh_on_open, simple_settings
@@ -23,6 +23,8 @@ local words = {
     store = {"画面端に収納して更新を停止", "Dock and pause updates", "화면 가장자리에 접고 갱신 중지"},
     close = {"完全に非表示", "Hide completely", "완전히 숨기기"},
     reopen = {"Addons から再表示", "Reopen from Addons", "Addons에서 열기"},
+    reopen_command = {"/eventmonitor で再表示", "Reopen with /eventmonitor", "/eventmonitor로 열기"},
+    no_reopen = {"再表示には AC-Util が必要です", "Reopening requires AC-Util", "다시 열려면 AC-Util이 필요합니다"},
     checking = {"確認中…", "Checking…", "확인 중…"},
     waiting = {"準備中…", "Preparing…", "준비 중…"},
     unavailable = {"表示の再試行中", "Retrying display", "표시 재시도 중"},
@@ -203,22 +205,43 @@ local function align_badge(dock, key)
     end
 end
 
-local function register_menu()
-    local lib = require("acutil")
-    library = lib
-    if lib.slashCommand and (not lib.slashCommands or lib.slashCommands["/eventmonitor"] ~= EVENTMONITOR_OPEN) then
-        lib.slashCommand("/eventmonitor", EVENTMONITOR_OPEN)
-    end
+local function menu_dock()
     local menu = ui.GetFrame("sysmenu")
-    local dock = menu and menu:GetChild("hudMenuDock")
-    if not dock then return end
+    return menu and menu:GetChild("hudMenuDock")
+end
+
+local function menu_ready(dock)
     local entry = ACUTIL_sysmenuAddons and ACUTIL_sysmenuAddons[ID]
-    if not (entry and entry.functionString == "EVENTMONITOR_OPEN" and dock:GetChild("acutiladdon")) then
+    return dock and entry and entry.functionString == "EVENTMONITOR_OPEN" and dock:GetChild("acutiladdon") ~= nil
+end
+
+local function command_ready()
+    return library.slashCommands and library.slashCommands["/eventmonitor"] == EVENTMONITOR_OPEN
+end
+
+local function reopen_hint()
+    if library then
+        if read(function() return menu_ready(menu_dock()) end) then return "reopen" end
+        if command_ready() then return "reopen_command" end
+    end
+    return "no_reopen"
+end
+
+local function register_menu()
+    library = nil
+    local lib = require("acutil")
+    if type(lib) ~= "table" then return end
+    library = lib
+    if lib.slashCommand and not command_ready() then
+        pcall(lib.slashCommand, "/eventmonitor", EVENTMONITOR_OPEN)
+    end
+    local dock = menu_dock()
+    if not dock then return end
+    if not menu_ready(dock) then
         lib.addSysIcon(ID, "option_icon", "Event Monitor", "EVENTMONITOR_OPEN")
     end
     for _, key in ipairs({"character", "content", "community"}) do pcall(align_badge, dock, key) end
-    entry = ACUTIL_sysmenuAddons and ACUTIL_sysmenuAddons[ID]
-    return entry and entry.functionString == "EVENTMONITOR_OPEN" and dock:GetChild("acutiladdon") ~= nil
+    return menu_ready(dock)
 end
 
 local function ensure_menu(force)
@@ -325,11 +348,15 @@ local function configuration(g)
     button("reset", pad, y + row, width, row, font(14) .. tr("reset") .. "   >")
     y = y + 2 * row + 3
     fill("separator", pad, y, width, 1, "8099B4C0")
-    button("close", pad, y + 2, width, row, font(14) .. "{#FFEDB8}" .. tr("close"), "reopen")
+    last_reopen = reopen_hint()
+    local enabled = last_reopen ~= "no_reopen"
+    local color = enabled and "{#FFEDB8}" or "{#899399}"
+    button("close", pad, y + 2, width, row, font(14) .. color .. tr("close"), last_reopen)
+        :SetEnable(enabled and 1 or 0)
     local hint = control("richtext", "reopen", pad, y + row, width, row)
     hint:EnableResizeByText(0)
     hint:SetTextAlign("center", "center")
-    hint:SetText(font(13) .. "{#B3C9D1}" .. tr("reopen"))
+    hint:SetText(font(13) .. "{#B3C9D1}" .. tr(last_reopen))
     return y + 2 * row + 5
 end
 
@@ -461,18 +488,22 @@ local function simple_row(key)
         f:ShowWindow(0)
         return
     end
-    if placeholder == key then return end
+    if placeholder == key and (not simple_settings or last_reopen == reopen_hint()) then return end
     if not cid then language = country() end
     pcall(clear_controls)
     f:Resize(375, 32)
     f:SetPos(24, 265)
     if simple_settings then
-        for _, id in ipairs({"startup_back", "startup_hide"}) do
-            local c = GET_CHILD(f, id, "ui::CButton")
-            c:SetText("{ol}{b}{s14}" .. tr(id == "startup_back" and "back" or "close"))
-            c:SetTextTooltip("{ol}{s13}" .. tr("reopen"))
-            c:ShowWindow(1)
-        end
+        last_reopen = reopen_hint()
+        local back = GET_CHILD(f, "startup_back", "ui::CButton")
+        back:SetText("{ol}{b}{s14}" .. tr("back"))
+        back:ShowWindow(1)
+        local hide = GET_CHILD(f, "startup_hide", "ui::CButton")
+        local enabled = last_reopen ~= "no_reopen"
+        hide:SetText("{ol}{b}{s14}" .. tr(enabled and "close" or last_reopen))
+        hide:SetTextTooltip("{ol}{s13}" .. tr(last_reopen))
+        hide:SetEnable(enabled and 1 or 0)
+        hide:ShowWindow(1)
     else
         local title = GET_CHILD(f, "startup", "ui::CRichText")
         title:ShowWindow(1)
@@ -835,6 +866,8 @@ local function apply_view()
 end
 
 function EVENTMONITOR_CLOSE()
+    -- Registration can change after the settings panel was drawn.
+    if reopen_hint() == "no_reopen" then return end
     drag, refresh_on_open, simple_settings, settings, layout = nil, nil, nil, false, nil
     requested_view, placeholder, startup.display = "closed", nil, "hidden"
     release()
@@ -884,7 +917,7 @@ local function tick()
     attach_input()
     if drag and mouse.IsLBtnPressed() == 0 then EVENTMONITOR_DRAG_END() end
     local available = not not route()
-    if last_route ~= available or placeholder or
+    if last_route ~= available or placeholder or (settings and last_reopen ~= reopen_hint()) or
         (layout and (layout.sw ~= ui.GetClientInitialWidth() or layout.sh ~= ui.GetClientInitialHeight())) then
         if not draw() then
             if pending then fail() end

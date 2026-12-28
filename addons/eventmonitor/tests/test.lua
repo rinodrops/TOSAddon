@@ -699,6 +699,8 @@ for _,lang in ipairs({"kr","en","Japanese"}) do
     language=lang
     login()
     click("gear")
+    local labels={kr="완전히 숨기기",en="Hide completely",Japanese="完全に非表示"}
+    assert(f.close.text:find(labels[lang],1,true) and f.close.enabled==1)
     for _,id in ipairs({"tiny","extra_small","small","standard","large"}) do
         click(id)
         click("back")
@@ -710,4 +712,71 @@ for _,lang in ipairs({"kr","en","Japanese"}) do
     click("back")
 end
 assert(#sent==n)
-print("PASS final drag interruption, three languages, five sizes and hit areas")
+print("PASS drag interruption, three languages, five sizes and hit areas")
+
+-- Only a registered way back should allow a persistent close.
+local loadAc=package.preload.acutil
+local slash,icon=lib.slashCommand,lib.addSysIcon
+package.loaded.acutil=nil
+package.preload.acutil=function() error("Missing AC-Util") end
+ACUTIL_sysmenuAddons,lib.slashCommands={},{}
+login()
+click("gear")
+assert(f.close.enabled==0 and f.reopen.text:find("AC-Util",1,true))
+EVENTMONITOR_ACTION(f,nil,"close")
+EVENTMONITOR_CLOSE()
+assert(f.visible==1 and saved().view=="open" and f.back.visible==1)
+click("back")
+click("tab")
+tick(301)
+assert(saved().view=="stored" and #sent==n)
+click("tab")
+assert(#sent==n+1 and saved().view=="open")
+notice(key,false)
+login()
+assert(f.visible==1 and saved().view=="open")
+click("gear")
+
+-- Loading a module alone does not guarantee either registration succeeded.
+package.loaded.acutil=nil
+package.preload.acutil=loadAc
+lib.slashCommand,lib.addSysIcon=noop,noop
+tick(5)
+assert(f.close.enabled==0)
+lib.slashCommand=slash
+tick(5)
+assert(f.close.enabled==1 and f.reopen.text:find("/eventmonitor",1,true))
+click("close")
+assert(f.visible==0 and saved().view=="closed")
+lib.slashCommands["/eventmonitor"]()
+click("gear")
+lib.slashCommands["/eventmonitor"]=noop
+EVENTMONITOR_CLOSE()
+assert(f.visible==1 and saved().view=="open")
+tick(0.5)
+assert(f.close.enabled==0)
+lib.slashCommand,lib.addSysIcon=nil,icon
+tick(5)
+assert(f.close.enabled==1 and f.reopen.text:find("Addons",1,true))
+click("close")
+_G[ACUTIL_sysmenuAddons.eventmonitor.functionString]()
+assert(f.visible==1 and saved().view=="open" and #sent==n+1)
+
+-- The XML fallback calls the close handler directly during delayed login.
+frames.sysmenu=nil
+local knownCid=cid
+cid=nil
+login()
+EVENTMONITOR_SIMPLE_SETTINGS()
+assert(f.startup_hide.visible==1 and f.startup_hide.enabled==0 and f.startup_back.visible==1)
+EVENTMONITOR_CLOSE()
+assert(f.visible==1 and saved().view=="open")
+lib.slashCommand=slash
+tick(5)
+assert(f.startup_hide.enabled==1)
+EVENTMONITOR_CLOSE()
+assert(f.visible==0 and saved().view=="closed")
+frames.sysmenu,cid=sysmenu,knownCid
+lib.slashCommands["/eventmonitor"]()
+assert(f.visible==1 and saved().view=="open" and #sent==n+1)
+print("PASS final missing or delayed AC-Util, command only, menu only, stale handler and fallback row")
