@@ -1,23 +1,20 @@
-// Build a local test package without adding an entry to the public catalog.
+// Check the Manager build or an explicitly supplied copy of the same IPF.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const { spawnSync } = require('node:child_process');
-const { open, pack } = require('../../../tools/ipf.cjs');
+const { open } = require('../../../tools/ipf.cjs');
+const { build } = require('../../../tools/build.cjs');
 const { assertHudLayer } = require('../../../tools/test_hud_layers.cjs');
 
-const root = path.resolve(__dirname, '../../..');
+const addon = require('../../../addons.json').find(entry => entry.file === 'eventmonitor');
+assert.equal(addon.name, 'Event Monitor');
 const read = name => fs.readFileSync(path.join(__dirname, name));
 const entries = new Map(['lua', 'xml'].map(ext => [
   'addon_d.ipf/eventmonitor/eventmonitor.' + ext, read('../src/eventmonitor.' + ext)
 ]));
-const built = path.join(root, '_dist/manual/_eventmonitor-💧-v0.1.2.ipf');
-const target = process.argv[2] || built;
-if (!process.argv[2]) {
-  fs.mkdirSync(path.dirname(built), { recursive: true });
-  fs.writeFileSync(built, pack(entries, { base: 0, revision: 0 }));
-}
+const target = process.argv[2] || build(addon.file).output;
 const archive = open(target);
 assert.equal(archive.files.size, entries.size);
 const files = {};
@@ -28,7 +25,7 @@ for (const [key, bytes] of entries) {
   files[path.extname(key)] = new TextDecoder('utf8', { fatal: true }).decode(actual);
 }
 const lua = files['.lua'], xml = files['.xml'];
-assert.match(lua, /"eventmonitor", "v0\.1\.2"/);
+assert(lua.includes(`local ID, VERSION = "eventmonitor", "${addon.fileVersion}"`));
 assert.equal((lua.match(/\bui\.Chat,\s*"\/event"/g) || []).length, 1);
 assert.doesNotMatch(lua, /CHAT_SYSTEM|ui\.SysMsg|:SetDuration|os\.execute/);
 assert.match(xml, /uiframe name="eventmonitor"/);

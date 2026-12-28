@@ -1,5 +1,5 @@
 -- Event Monitor. Keep the client's localized response intact, including its arguments.
-local ID, VERSION = "eventmonitor", "v0.1.2"
+local ID, VERSION = "eventmonitor", "v1.0.0"
 local ACTIVE, INACTIVE, TIMEOUT = 300, 86400, 4
 local fanfare, information = "NOTICE_Dm_fanfare", "NOTICE_Dm_information"
 local team, cid, path, language, map, prefs

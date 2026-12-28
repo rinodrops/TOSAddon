@@ -1,5 +1,15 @@
 [
   {
+    "name": "Event Monitor",
+    "file": "eventmonitor",
+    "extension": "ipf",
+    "fileVersion": "v1.0.0",
+    "releaseTag": "eventmonitor-v1.0.0",
+    "unicode": "💧",
+    "description": "/event の進捗を移動・幅調整できる小窓に表示します。<br>v1.0.0 日本語版では開催中は5分ごとに自動更新。EM タブで収納すると更新を休止し、展開時に再取得します。ほかの言語では /event を手入力してください。<br><br>Keep /event progress in a movable, resizable window.<br>v1.0.0 Type /event to update. Automatic refresh is available only on the Japanese client. Click the EM tab to dock the window and pause updates. Click again to reopen.",
+    "tags": ["eventmonitor", "event", "progress", "hud", "rinodrops"]
+  },
+  {
     "name": "RD Mini Addons",
     "file": "mini_addons_rd",
     "extension": "ipf",
