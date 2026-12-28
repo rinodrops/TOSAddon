@@ -71,6 +71,9 @@ f:CreateOrGetControl(nil,"background")
 local box = f:CreateOrGetControl(nil,"viewport")
 local body = box:CreateOrGetControl(nil,"message")
 local timer = f:CreateOrGetControl(nil,"addontimer")
+f:CreateOrGetControl(nil,"startup")
+f:CreateOrGetControl(nil,"startup_close")
+function f:EnableHideProcess(v) self.hideProcess=v end
 local sysmenu = widget("sysmenu")
 local dock = sysmenu:CreateOrGetControl(nil,"hudMenuDock")
 local frames = {eventmonitor=f, sysmenu=sysmenu}
@@ -335,4 +338,156 @@ click("toggle")
 corrupt=assert(io.open(path,"rb"))
 assert(corrupt:read("*a")=="{bad data}")
 corrupt:close()
-print("PASS final language switch, unverified service, command collision and corrupt settings")
+print("PASS language switch, unverified service, command collision and corrupt settings")
+
+local diagPath = "../addons/eventmonitor/startup.log"
+local function diagnosis()
+    local file = assert(io.open(diagPath,"rb"))
+    local report = file:read("*a")
+    file:close()
+    assert(#report < 256 and not report:find("EVENT_") and not report:find("sensitive",1,true))
+    assert(not report:find("987654321",1,true))
+    return report
+end
+local function absent(name)
+    local file=io.open("../addons/eventmonitor/"..name..".json","rb")
+    assert(not file,name)
+end
+local function signal(msg)
+    bus[msg](f,msg)
+end
+local function fps(dt)
+    time,app=time+dt,app+dt
+    signal("FPS_UPDATE")
+end
+
+-- Neither GetFrame nor a hidden timer needs to work during initialization.
+frames.eventmonitor=nil
+aid,cid,server="987654321","9876543210",1
+ACUTIL_sysmenuAddons,lib.slashCommands={},{}
+local activations=menuCalls
+n=#sent
+EVENTMONITOR_ON_INIT(bus,f)
+assert(f.hideProcess==1 and menuCalls==activations+1 and lib.slashCommands["/eventmonitor"])
+signal("ZONE_ENTER_COMPLETE")
+assert(f.visible==1 and box.visible==1 and #sent==n)
+signal("GAME_START")
+signal("GAME_START_3SEC")
+local hook=NOTICE_ON_MSG
+signal("GAME_START_3SEC")
+signal("ZONE_ENTER_COMPLETE")
+assert(menuCalls==activations+1 and #sent==n+1 and hook==NOTICE_ON_MSG and hook~=original)
+notice(key,false)
+assert(diagnosis():find("display=open",1,true))
+click("close")
+assert(f.visible==0)
+cid=nil
+EVENTMONITOR_ON_INIT(bus,f)
+signal("GAME_START_3SEC")
+assert(f.visible==0 and diagnosis():find("waiting=character",1,true))
+lib.slashCommands["/eventmonitor"]()
+assert(f.visible==1 and f.startup.visible==1 and box.visible==0)
+EVENTMONITOR_CLOSE()
+cid="9876543210"
+fps(310)
+assert(f.visible==0 and #sent==n+1 and saved().view=="closed")
+EVENTMONITOR_OPEN()
+assert(#sent==n+2 and f.visible==1)
+notice(key,false)
+print("PASS direct entry with no frame lookup or timer, repeated callbacks and closed profile during delayed login")
+
+-- The Addons dock is allowed to appear later than the slash command.
+frames.sysmenu=nil
+server=0
+aid="9876543211"
+ACUTIL_sysmenuAddons,lib.slashCommands={},{}
+n=#sent
+EVENTMONITOR_ON_INIT(bus,f)
+signal("GAME_START_3SEC")
+assert(lib.slashCommands["/eventmonitor"] and not ACUTIL_sysmenuAddons.eventmonitor)
+assert(diagnosis():find("waiting=server",1,true) and f.visible==0)
+lib.slashCommands["/eventmonitor"]()
+assert(f.visible==1 and f.startup.visible==1 and box.visible==0)
+frames.sysmenu=sysmenu
+fps(5)
+assert(ACUTIL_sysmenuAddons.eventmonitor and #sent==n)
+absent("0_"..aid)
+absent("1_"..aid)
+server=1
+local requested=aid
+aid=nil
+fps(1)
+assert(#sent==n and diagnosis():find("waiting=team",1,true))
+aid,cid=requested,nil
+fps(1)
+assert(f.startup.visible==1 and box.visible==0 and #sent==n)
+assert(diagnosis():find("waiting=character",1,true))
+cid,map="302",""
+fps(1)
+assert(diagnosis():find("waiting=map",1,true) and #sent==n)
+local country=option.GetCurrentCountry
+map,option.GetCurrentCountry="forest",nil
+fps(1)
+assert(diagnosis():find("waiting=language",1,true) and #sent==n)
+absent("1_"..aid)
+option.GetCurrentCountry=country
+fps(1)
+assert(#sent==n+1 and body.text~=example and f.startup.visible==0)
+notice(key,false)
+assert(saved().records.c302 and not saved().records.c301)
+print("PASS late dock, manual open without identity, safe team, character, map and language recovery")
+
+-- The heartbeat works independently of timer initialization and stops on departure.
+n=#sent
+local start=timer.Start
+timer.Start=function() error("sensitive timer failure") end
+EVENTMONITOR_ON_INIT(bus,f)
+signal("ZONE_ENTER_COMPLETE")
+assert(f.visible==1 and diagnosis():find("last_error=timer",1,true))
+fps(299)
+assert(#sent==n)
+fps(1)
+assert(#sent==n+1 and diagnosis():find("timer=fallback",1,true))
+signal("MOVE_ZONE")
+fps(400)
+assert(#sent==n+1 and NOTICE_ON_MSG==original and f.visible==0)
+signal("ZONE_ENTER_COMPLETE")
+fps(4)
+assert(#sent==n+2)
+signal("BARRACK_GOSELECT")
+fps(400)
+assert(f.visible==0 and #sent==n+2 and NOTICE_ON_MSG==original)
+timer.Start=start
+print("PASS timer failure, fallback polling, map departure and barracks")
+
+-- A failed rich text widget must not cause outgoing requests or expose old progress.
+aid="9876543212"
+n=#sent
+local setText=body.SetText
+body.SetText=function() error("sensitive details " .. key) end
+login()
+assert(f.visible==1 and f.startup.visible==1 and f.startup_close.visible==1)
+assert(#sent==n and box.visible==0 and diagnosis():find("last_error=display",1,true))
+absent("1_"..aid)
+body.SetText=setText
+tick(5)
+assert(f.startup.visible==0 and box.visible==1 and #sent==n+1)
+notice(key,false)
+assert(diagnosis():find("display=open",1,true))
+
+local openFile=io.open
+local writes=0
+io.open=function(file,mode)
+    if file==diagPath and mode=="wb" then
+        writes=writes+1
+        error("No diagnostic storage")
+    end
+    return openFile(file,mode)
+end
+login()
+assert(f.visible==1 and writes>0 and body.text==example)
+local count=writes
+for _=1,20 do tick(0.5) end
+assert(writes==count and #sent==n+1)
+io.open=openFile
+print("PASS final fallback row, display recovery, bounded diagnostic writes and unavailable log")

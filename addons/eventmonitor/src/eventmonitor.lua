@@ -1,10 +1,12 @@
 -- Event Monitor. Keep the client's localized response intact, including its arguments.
-local ID, VERSION = "eventmonitor", "v0.1.0"
+local ID, VERSION = "eventmonitor", "v0.1.1"
 local ACTIVE, INACTIVE, TIMEOUT = 300, 86400, 4
 local fanfare, information = "NOTICE_Dm_fanfare", "NOTICE_Dm_information"
 local team, cid, path, language, map, prefs
 local library, input, guard, retry_menu, last_route
 local pending, ready_at, layout, settings, read_only, unsaved
+local window, requested_view, placeholder, last_tick
+local startup, last_report = {}
 local words = {
     refresh = {"更新", "Refresh", "새로고침"}, common = {"共通設定", "Settings", "공통 설정"},
     back = {"戻る", "Back", "뒤로"}, reset = {"位置を戻す", "Reset position", "위치 초기화"},
@@ -13,6 +15,8 @@ local words = {
     expand = {"展開", "Expand", "펼치기"}, fold = {"折りたたむ", "Collapse", "접기"},
     close = {"閉じて更新を停止", "Close and stop updates", "닫고 갱신 중지"},
     checking = {"確認中…", "Checking…", "확인 중…"},
+    waiting = {"準備中…", "Preparing…", "준비 중…"},
+    unavailable = {"表示の再試行中", "Retrying display", "표시 재시도 중"},
     empty = {"未取得", "No result yet", "확인 전"},
     stale = {"更新失敗・自動更新を休止", "Update failed · Paused", "갱신 실패 · 일시 정지"},
     retry = {"「更新」で再試行", "Refresh to retry", "새로고침으로 다시 시도"},
@@ -26,27 +30,63 @@ local function tr(key)
     return words[key][language == "Japanese" and 1 or language == "kr" and 3 or 2]
 end
 local function now() return imcTime.GetAppTime() end
-local function frame() return ui.GetFrame(ID) end
+local function frame() return window end
+
+-- Keep one bounded snapshot. Only fixed stage names enter this file, never
+-- callback arguments, raw errors, account IDs, or the contents of a notice.
+local function report()
+    local text = table.concat({
+        VERSION, "last_ok=" .. (startup.ok or "none"), "waiting=" .. (startup.wait or "none"),
+        "last_error=" .. (startup.error or "none"), "menu=" .. (startup.menu or "pending"),
+        "timer=" .. (startup.timer or "pending"), "display=" .. (startup.display or "hidden")
+    }, "\n") .. "\n"
+    if last_report == text then return end
+    last_report = text
+    pcall(function()
+        local file = io.open("../addons/eventmonitor/startup.log", "wb")
+        if file then
+            file:write(text)
+            file:close()
+        end
+    end)
+end
+
+local function read(fn)
+    local ok, value = pcall(fn)
+    if ok then return value end
+end
+
+local function country()
+    return read(function() return option.GetCurrentCountry() end)
+end
+
 local function valid_id(value)
     local s = tostring(value)
     if s:match("^%d+$") and s ~= "0" and #s <= 24 then return s end
 end
 
-local function identity()
-    local player = session.GetMySession()
-    local character = player and valid_id(player:GetCID())
-    local aid = valid_id(session.loginInfo.GetAID())
-    local server = valid_id(GetServerGroupID())
-    local zone = session.GetMapName()
-    if character and aid and server and zone and zone ~= "" and zone ~= "None" then
-        return server .. "_" .. aid, "c" .. character, zone, option.GetCurrentCountry()
-    end
+local function owner()
+    local server = valid_id(read(GetServerGroupID))
+    if not server then return nil, "server" end
+    local aid = valid_id(read(function() return session.loginInfo.GetAID() end))
+    if not aid then return nil, "team" end
+    return server .. "_" .. aid
+end
+
+local function character()
+    local id = valid_id(read(function() return session.GetMySession():GetCID() end))
+    if not id then return nil, "character" end
+    local zone = read(function() return session.GetMapName() end)
+    if not zone or zone == "" or zone == "None" then return nil, "map" end
+    local lang = country()
+    if not lang or lang == "" then return nil, "language" end
+    return "c" .. id, zone, lang
 end
 
 local function current()
-    if not prefs then return false end
-    local ok, owner, character, zone, lang = pcall(identity)
-    return ok and owner == team and character == cid and zone == map and lang == language
+    if not cid or not prefs or owner() ~= team then return false end
+    local id, zone, lang = character()
+    return id == cid and zone == map and lang == language
 end
 
 -- One layout and one no-event deadline per team. Active results belong to a character.
@@ -133,7 +173,7 @@ end
 local function route()
     -- Only the Japanese service and its /event spelling have been tested.
     return language == "Japanese" and config and type(config.GetServiceNation) == "function"
-        and config.GetServiceNation() == "GLOBAL_JP" and type(ui.Chat) == "function"
+        and read(config.GetServiceNation) == "GLOBAL_JP" and type(ui.Chat) == "function"
         and type(UI_CHAT) == "function" and type(NOTICE_ON_MSG) == "function"
         and input and not (library and library.slashCommands and library.slashCommands["/event"])
 end
@@ -164,7 +204,19 @@ local function register_menu()
         lib.addSysIcon(ID, "option_icon", "Event Monitor", "EVENTMONITOR_OPEN")
     end
     for _, key in ipairs({"character", "content", "community"}) do pcall(align_badge, dock, key) end
-    return true
+    entry = ACUTIL_sysmenuAddons and ACUTIL_sysmenuAddons[ID]
+    return entry and entry.functionString == "EVENTMONITOR_OPEN" and dock:GetChild("acutiladdon") ~= nil
+end
+
+local function ensure_menu(force)
+    if not force and (not retry_menu or now() < retry_menu) then return end
+    local ok, done = pcall(register_menu)
+    if ok and done then
+        startup.menu, retry_menu = "ready", nil
+    else
+        if not ok then startup.error = "menu" end
+        startup.menu, retry_menu = "waiting", now() + 5
+    end
 end
 
 local scales = {1, 1.15, 1.3}
@@ -291,19 +343,52 @@ local function content(height)
     return px(41) + visible + foot, text
 end
 
-local function draw()
+local function clear_controls()
     local f = frame()
-    if prefs.view == "closed" then f:ShowWindow(0) return true end
-    local sw, sh = ui.GetClientInitialWidth(), ui.GetClientInitialHeight()
     for i = 0, f:GetChildCount() - 1 do
         local c = f:GetChildByIndex(i)
         if c:GetName() ~= "addontimer" then c:ShowWindow(0) end
     end
+end
+
+-- This single XML row must work even if a dynamically created control failed.
+local function simple_row(key)
+    local f = frame()
+    local view = requested_view or (prefs and prefs.view)
+    if view == "closed" or not view then
+        placeholder, startup.display = nil, "hidden"
+        f:ShowWindow(0)
+        return
+    end
+    if placeholder == key then return end
+    layout = nil
+    if not cid then language = country() end
+    pcall(clear_controls)
+    f:Resize(375, 32)
+    f:SetPos(24, 265)
+    local title = GET_CHILD(f, "startup", "ui::CRichText")
+    title:ShowWindow(1)
+    f:GetChild("startup_close"):ShowWindow(1)
+    f:ShowWindow(1)
+    local caption = "{ol}{b}{s16}{#9ADFFD}||  {/}Event Monitor  {s12}" .. VERSION
+    title:SetText(caption .. "    {s14}" .. tr(key))
+    placeholder, startup.display = key, key
+end
+
+local draw_step
+local function render()
+    local f = frame()
+    if prefs.view == "closed" then f:ShowWindow(0) return true end
+    local sw, sh = ui.GetClientInitialWidth(), ui.GetClientInitialHeight()
+    clear_controls()
+    draw_step = "header"
     header()
+    draw_step = "body"
     local w, h, text = px(375), px(32)
     if settings then h = configuration()
     elseif prefs.view == "open" then h, text = content(sh) end
     if not h then return false end
+    draw_step = "position"
     f:Resize(w, h)
     if h > px(32) then
         fit(f:GetChild("background"), 0, px(32), w, h - px(32)):ShowWindow(1)
@@ -314,6 +399,19 @@ local function draw()
     f:SetPos(x, y)
     f:ShowWindow(1)
     return true
+end
+
+local function draw()
+    placeholder, draw_step = nil, "frame"
+    local ok, shown = pcall(render)
+    if ok and shown then
+        startup.display, startup.ok, startup.wait = prefs.view, "display", nil
+    else
+        startup.error, startup.wait = "display-" .. draw_step, "display"
+        pcall(simple_row, "unavailable")
+    end
+    report()
+    return ok and shown
 end
 
 local function identify(text)
@@ -436,10 +534,10 @@ local function query()
     if last_request and t >= last_request and t - last_request < 1 then return end
     last_request = t
     local state = begin(false)
+    if not draw() then release() return end
     -- Keep a short-lived guard on disk if loading interrupts the request.
     prefs.hold_until = os.time() + ACTIVE
     save()
-    draw()
     local original = NOTICE_ON_MSG
     state.original = original
     state.hook = function(f, msg, arg, ...)
@@ -459,7 +557,7 @@ function EVENTMONITOR_MOVED()
     local x, y = frame():GetX(), frame():GetY()
     if x == layout.x and y == layout.y then return end
     prefs.x, prefs.y = x, y
-    draw()
+    if not draw() then return end
     prefs.x, prefs.y = layout.x, layout.y
     save()
 end
@@ -482,56 +580,88 @@ function EVENTMONITOR_ACTION(_, _, key)
     draw()
 end
 
-function EVENTMONITOR_OPEN()
-    if not current() then return end
-    settings = false
-    if prefs.view ~= "open" then prefs.view = "open" save() end
-    draw()
-    ui.SetTopMostFrame(frame())
-end
-
-function EVENTMONITOR_LOADING()
+local function reset_character()
     release()
     if guard and UI_CHAT == guard then
         UI_CHAT, input, guard = input, nil, nil
     end
-    prefs, layout, ready_at, settings = nil, nil, nil, false
+    cid, map, layout, placeholder, last_route, settings = nil, nil, nil, nil, nil, false
+end
+
+function EVENTMONITOR_LOADING()
+    reset_character()
+    prefs, team, path, ready_at, requested_view = nil, nil, nil, nil, nil
+    startup.display = "hidden"
     frame():ShowWindow(0)
 end
 
-function EVENTMONITOR_START(_, msg)
-    if msg == "GAME_START" then
-        EVENTMONITOR_LOADING()
-        ready_at = now() + 4
-    elseif not prefs then
-        ready_at = now()
+-- The saved view belongs to a team. It is safe to open or close it before
+-- character progress becomes available, but never write to an unverified path.
+local function apply_view()
+    if not requested_view or not prefs then return end
+    if prefs.view ~= requested_view then
+        prefs.view = requested_view
+        save()
     end
+    requested_view = nil
+end
+
+function EVENTMONITOR_CLOSE()
+    requested_view, placeholder, startup.display = "closed", nil, "hidden"
+    release()
+    if team and owner() == team then apply_view() end
+    frame():ShowWindow(0)
+    report()
+end
+
+local function prepare()
+    local account, reason = owner()
+    if team ~= account then
+        reset_character()
+        team, prefs, path = nil, nil, nil
+        if account then
+            path = "../addons/" .. ID .. "/" .. account .. ".json"
+            read_only, unsaved = false, false
+            prefs = load()
+            team, startup.ok = account, "settings"
+        end
+    end
+    if not account then
+        startup.wait = reason
+        simple_row("waiting")
+        return false
+    end
+    apply_view()
+    local id, zone, lang = character()
+    if cid and (id ~= cid or zone ~= map or lang ~= language) then
+        reset_character()
+        ready_at = now() + 3
+    end
+    if not id then
+        startup.wait = zone
+        simple_row("waiting")
+        return false
+    end
+    if not cid then
+        cid, map, language = id, zone, lang
+        startup.ok, startup.wait = "character", nil
+    end
+    return true
 end
 
 local function tick()
-    if not ready_at or now() < ready_at then return end
-    if prefs and not current() then
-        EVENTMONITOR_LOADING()
-        ready_at = now() + 3
-        return
-    end
-    if not prefs then
-        team, cid, map, language = identity()
-        if not team or not language then return end
-        path = "../addons/" .. ID .. "/" .. team .. ".json"
-        read_only, unsaved = false, false
-        prefs = load()
-        retry_menu, last_route = 0, nil
-    end
-    if retry_menu and now() >= retry_menu then
-        local ok, done = pcall(register_menu)
-        if ok and done then retry_menu = nil else retry_menu = now() + 5 end
-    end
+    ensure_menu(false)
+    if not ready_at or not prepare() then return end
     attach_input()
     local available = not not route()
-    if last_route ~= available then
+    if last_route ~= available or placeholder or
+        (layout and (layout.sw ~= ui.GetClientInitialWidth() or layout.sh ~= ui.GetClientInitialHeight())) then
+        if not draw() then
+            if pending then fail() end
+            last_route = nil
+            return
+        end
         last_route = available
-        draw()
     end
     if pending then
         if pending.candidate then accept(pending.candidate, false)
@@ -540,32 +670,81 @@ local function tick()
             else fail() end
         end
     end
-    if layout and (layout.sw ~= ui.GetClientInitialWidth() or layout.sh ~= ui.GetClientInitialHeight()) then
-        draw()
+    if now() >= ready_at and due() and available then query() end
+end
+
+local function update()
+    local ok = pcall(tick)
+    if not ok then
+        startup.error = prefs and "update" or "settings"
+        if pending then pcall(fail) end
+        last_route = nil
+        pcall(simple_row, "unavailable")
     end
-    if due() and route() then query() end
+    report()
+end
+
+function EVENTMONITOR_OPEN()
+    requested_view, settings, placeholder, last_route = "open", false, nil, nil
+    if ready_at then update() else simple_row("waiting") end
+    ui.SetTopMostFrame(frame())
+end
+
+function EVENTMONITOR_START(_, msg)
+    -- Initialization may precede the system menu. Recheck it independently
+    -- of the character and render directly, even with a dormant hidden timer.
+    ensure_menu(true)
+    last_route = nil
+    if not ready_at then ready_at = now() + 4 end
+    if msg == "GAME_START_3SEC" then ready_at = now() end
+    update()
 end
 
 function EVENTMONITOR_TICK()
-    local ok = pcall(tick)
-    if not ok and pending then pcall(fail) end
+    last_tick, startup.timer = now(), "running"
+    update()
     return 1
 end
 
-function EVENTMONITOR_ON_INIT(addon, f)
-    EVENTMONITOR_LOADING()
-    for _, msg in ipairs({fanfare, information, "NOTICE_Dm_!", "NOTICE_SCREEN"}) do
-        addon:RegisterMsg(msg, "EVENTMONITOR_NOTICE")
-    end
-    addon:RegisterMsg("START_LOADING", "EVENTMONITOR_LOADING")
-    addon:RegisterMsg("BARRACK_GOSELECT", "EVENTMONITOR_LOADING")
-    addon:RegisterMsg("GAME_START", "EVENTMONITOR_START")
-    addon:RegisterMsg("GAME_START_3SEC", "EVENTMONITOR_START")
-    f:EnableMove(1)
-    f:SetEventScript(ui.LBUTTONUP, "EVENTMONITOR_MOVED")
+function EVENTMONITOR_FPS()
+    local t = now()
+    if last_tick and t >= last_tick and t - last_tick < 1 then return end
+    last_tick, startup.timer = t, "fallback"
+    update()
+end
+
+local function start_timer(f)
+    if f.EnableHideProcess then f:EnableHideProcess(1) end
     local timer = GET_CHILD(f, "addontimer", "ui::CAddOnTimer")
     timer:Stop()
     timer:SetUpdateScript("EVENTMONITOR_TICK")
     timer:EnableHideUpdate(1)
     timer:Start(0.5)
+end
+
+function EVENTMONITOR_ON_INIT(addon, f)
+    window, last_tick, last_report = f, nil, nil
+    startup = {ok="init", wait="entry"}
+    report()
+    EVENTMONITOR_LOADING()
+    for _, msg in ipairs({"GAME_START", "ZONE_ENTER_COMPLETE", "GAME_START_3SEC"}) do
+        addon:RegisterMsg(msg, "EVENTMONITOR_START")
+    end
+    for _, msg in ipairs({"START_LOADING", "MOVE_ZONE", "BARRACK_GOSELECT"}) do
+        addon:RegisterMsg(msg, "EVENTMONITOR_LOADING")
+    end
+    addon:RegisterMsg("FPS_UPDATE", "EVENTMONITOR_FPS")
+    for _, msg in ipairs({fanfare, information, "NOTICE_Dm_!", "NOTICE_SCREEN"}) do
+        addon:RegisterMsg(msg, "EVENTMONITOR_NOTICE")
+    end
+    startup.ok = "callbacks"
+    ensure_menu(true)
+    if pcall(start_timer, f) then
+        startup.timer = "armed"
+    else
+        startup.error, startup.timer = "timer", "failed"
+    end
+    report()
+    f:EnableMove(1)
+    f:SetEventScript(ui.LBUTTONUP, "EVENTMONITOR_MOVED")
 end

@@ -12,7 +12,7 @@ const read = name => fs.readFileSync(path.join(__dirname, name));
 const entries = new Map(['lua', 'xml'].map(ext => [
   'addon_d.ipf/eventmonitor/eventmonitor.' + ext, read('../src/eventmonitor.' + ext)
 ]));
-const built = path.join(root, '_dist/manual/_eventmonitor-💧-v0.1.0.ipf');
+const built = path.join(root, '_dist/manual/_eventmonitor-💧-v0.1.1.ipf');
 const target = process.argv[2] || built;
 if (!process.argv[2]) {
   fs.mkdirSync(path.dirname(built), { recursive: true });
@@ -28,12 +28,14 @@ for (const [key, bytes] of entries) {
   files[path.extname(key)] = new TextDecoder('utf8', { fatal: true }).decode(actual);
 }
 const lua = files['.lua'], xml = files['.xml'];
-assert.match(lua, /"eventmonitor", "v0\.1\.0"/);
+assert.match(lua, /"eventmonitor", "v0\.1\.1"/);
 assert.equal((lua.match(/\bui\.Chat,\s*"\/event"/g) || []).length, 1);
 assert.doesNotMatch(lua, /CHAT_SYSTEM|ui\.SysMsg|:SetDuration|os\.execute/);
 assert.match(xml, /uiframe name="eventmonitor"/);
 assert.match(xml, /name="message" parent="viewport"/);
 assert.match(xml, /timer name="addontimer"/);
+assert.match(xml, /richtext name="startup"/);
+assert.match(xml, /button name="startup_close".*LBtnUpScp="EVENTMONITOR_CLOSE"/);
 assertHudLayer(xml, process.env.EVGAME);
 
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'eventmonitor-'));
