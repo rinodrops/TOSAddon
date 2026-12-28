@@ -1,6 +1,9 @@
 -- Event Monitor. Keep the client's localized response intact, including its arguments.
-local ID, VERSION = "eventmonitor", "v1.0.0"
+local ID, VERSION = "eventmonitor", "v1.1.0"
 local ACTIVE, INACTIVE, TIMEOUT = 300, 86400, 4
+-- UI labels fall back to English for other languages. Polling requires an explicit match.
+local auto_languages = {Japanese=true, English=true, en=true, kr=true}
+local auto_services = {GLOBAL_JP=true, GLOBAL=true, GLOBAL_KOR=true}
 local fanfare, information = "NOTICE_Dm_fanfare", "NOTICE_Dm_information"
 local team, cid, path, language, map, prefs
 local library, input, guard, retry_menu, last_route, last_reopen
@@ -33,7 +36,8 @@ local words = {
     retry = {"「更新」で再試行", "Refresh to retry", "새로고침으로 다시 시도"},
     last = {"最終確認", "Last checked", "마지막 확인"},
     daily = {"次回確認", "Next check", "다음 확인"},
-    manual = {"手動で /event を入力してください", "Use /event manually", "/event 를 직접 입력하세요"},
+    manual = {"手動更新のみ（/event）", "Manual refresh only (/event)", "수동 갱신만 가능 (/event)"},
+    conflict = {"他のアドオンが /event を使用中", "Another addon uses /event", "다른 애드온이 /event 사용 중"},
     old = {"前回の結果", "Previous result", "이전 결과"},
     storage = {"設定を保存できません", "Settings unavailable", "설정 저장 실패"}
 }
@@ -185,12 +189,15 @@ local function due()
     return not r or time >= r.at + ACTIVE
 end
 
+local function command_taken()
+    return library and library.slashCommands and library.slashCommands["/event"]
+end
+
 local function route()
-    -- Only the Japanese service and its /event spelling have been tested.
-    return language == "Japanese" and config and type(config.GetServiceNation) == "function"
-        and read(config.GetServiceNation) == "GLOBAL_JP" and type(ui.Chat) == "function"
+    return auto_languages[language] and config and type(config.GetServiceNation) == "function"
+        and auto_services[read(config.GetServiceNation)] and type(ui.Chat) == "function"
         and type(UI_CHAT) == "function" and type(NOTICE_ON_MSG) == "function"
-        and input and not (library and library.slashCommands and library.slashCommands["/event"])
+        and input and not command_taken()
 end
 
 local function align_badge(dock, key)
@@ -411,7 +418,7 @@ local function status(r)
         table.insert(lines, "{#FFCD96}" .. tr("stale") .. " · " .. tr(r and "old" or "empty"))
         if route() then table.insert(lines, tr("retry")) end
     end
-    if not route() then table.insert(lines, tr("manual")) end
+    if not route() then table.insert(lines, tr(command_taken() and "conflict" or "manual")) end
     if read_only or unsaved then table.insert(lines, "{#FFCD96}" .. tr("storage")) end
     return font(13) .. table.concat(lines, "{nl}" .. font(13)), #lines
 end
@@ -690,6 +697,13 @@ local function begin(manual)
     return pending
 end
 
+-- ChatAlias also accepts the Korean spelling. Outgoing requests always use /event.
+local function is_event_command(msg)
+    if type(msg) ~= "string" then return false end
+    local command = msg:match("^%s*(/%S+)%s*$") or msg:match("^%s*/[rpysgw]%s+(/%S+)%s*$")
+    return command == "/event" or command == "/이벤트"
+end
+
 -- Keep the player's command on its original path, including while closed.
 -- Any manual input during a poll gives priority to the normal center notice.
 local function attach_input()
@@ -698,8 +712,7 @@ local function attach_input()
     input = original
     guard = function(msg, ...)
         if pending then pending.interrupted = true end
-        if type(msg) == "string" and (msg:match("^%s*/event%s*$") or msg:match("^%s*/[rpysgw]%s+/event%s*$"))
-            and current() then
+        if is_event_command(msg) and current() then
             begin(true)
             pcall(draw)
         end

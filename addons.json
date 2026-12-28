@@ -3,10 +3,10 @@
     "name": "Event Monitor",
     "file": "eventmonitor",
     "extension": "ipf",
-    "fileVersion": "v1.0.0",
-    "releaseTag": "eventmonitor-v1.0.0",
+    "fileVersion": "v1.1.0",
+    "releaseTag": "eventmonitor-v1.1.0",
     "unicode": "💧",
-    "description": "/event の進捗を移動・幅調整できる小窓に表示します。<br>v1.0.0 日本語版では開催中は5分ごとに自動更新。EM タブで収納すると更新を休止し、展開時に再取得します。ほかの言語では /event を手入力してください。<br><br>Keep /event progress in a movable, resizable window.<br>v1.0.0 Type /event to update. Automatic refresh is available only on the Japanese client. Click the EM tab to dock the window and pause updates. Click again to reopen.<br><br>/event로 확인한 이벤트 진행 상황을 작은 창에 표시합니다.<br>v1.0.0 한국어로 플레이할 때는 /event를 직접 입력하세요. 자동 갱신은 일본 서비스에서 일본어를 사용할 때만 지원합니다. EM 탭을 누르면 창을 접거나 펼칠 수 있습니다.",
+    "description": "/event の進捗を小窓に表示します。<br>v1.1.0 日本語・英語・韓国語で初回から自動取得。開催中は5分ごとに更新します。<br>v1.0.0 移動・幅調整に対応。EM タブで収納すると更新を休止します。<br><br>Keep /event progress on screen.<br>v1.1.0 Checks automatically from first login in Japanese, English and Korean, then every five minutes during events.<br>v1.0.0 Move or resize the window. Click the EM tab to dock it and pause updates.<br><br>/event로 확인한 이벤트 진행 상황을 작은 창에 표시합니다.<br>v1.1.0 한국어, 일본어, 영어로 처음 로그인할 때부터 자동으로 확인합니다. 이벤트 진행 중에는 5분마다 갱신합니다.<br>v1.0.0 창 위치와 너비를 조절할 수 있습니다. EM 탭으로 창을 접으면 갱신이 멈춥니다.",
     "tags": ["eventmonitor", "event", "progress", "hud", "rinodrops"]
   },
   {
