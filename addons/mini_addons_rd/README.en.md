@@ -2,7 +2,7 @@
 
 [日本語](README.md) · **English** · [한국어](README.ko.md)
 
-Customize the Tree of Savior interface and common actions with 49 options across six tabs. Use RD on its own, with New Nexus Addons, or with [Nexus Addons P](#nexus-p).
+Customize the Tree of Savior interface and common actions with 50 options across six tabs. Use RD on its own, with New Nexus Addons, or with [Nexus Addons P](#nexus-p).
 
 [Installation and updates](#installation-and-updates) · [Import settings](#import-settings) · [General settings](#general-settings) · [Recovery and removal](#recovery-and-removal) · [Changes from the original](#changes-from-the-original) · [Testing and support](#testing-and-support)
 
@@ -11,7 +11,7 @@ Customize the Tree of Savior interface and common actions with 49 options across
 ## Installation and updates
 
 1. Exit the game. Move the original **standalone Mini Addons** IPF out of `data/`. Keep its settings. Use only one Nexus package at a time.
-2. In **Addon Manager**, search for **RD Mini Addons** and install or update it. For a manual installation, move any older RD IPF out of `data/`, then download `mini_addons_rd-v1.2.2-manual.zip` from [Releases](https://github.com/rinodrops/TOSAddon/releases). Merge `data/` and `addons/` into the matching game folders. Leave `source/` in the archive.
+2. In **Addon Manager**, search for **RD Mini Addons** and install or update it. For a manual installation, move any older RD IPF out of `data/`, then download `mini_addons_rd-v1.3.0-manual.zip` from [Releases](https://github.com/rinodrops/TOSAddon/releases). Merge `data/` and `addons/` into the matching game folders. Leave `source/` in the archive.
 3. After logging in, choose **Addons → RD Mini Addons** from the document icon at the bottom right or type `/minird`. If RD finds old settings, follow the steps below or choose **Start fresh**.
 
 Choose **Start fresh** to begin with every feature off. RD updates keep your settings, so you can skip the import. RD uses the game’s `json_imc.lua` to save settings. If you install only the IPF, also create `addons/mini_addons_rd/`.
@@ -152,6 +152,16 @@ Use the game’s stop button, close the event window, change the offer settings,
 | Hide Kupole potions | Hides the potion bar. RD does not save its position. |
 | Hide pet menu | Closes the companion’s radial menu. |
 | Play town BGM | Play a track in town with the game’s BGM player. RD replays it once on your next town visit if the title and row still match. Stopping playback or changing the playlist can prevent replay. |
+| [Boss entry](#boss-entry) | Add two raid entry buttons above the Favorites list on the content board. |
+
+### Boss entry
+
+Turn on **Tools → Boss entry → Show buttons on Favorites** (off by default). Open Favorites on the content board. Both buttons stay above the list, leaving all ten slots available.
+
+- **Enter Weekly Boss Raid** shows this week’s remaining attempts and starts a **normal run**. Use the game’s Weekly Boss Raid tab for practice.
+- **Enter Joint Strike Raid** works during the server’s admission window. For re-entry after the deadline, use the game’s Joint Strike Raid tab.
+
+**Skip normal confirmation** is on by default. When you can accept the relevant weekly quest, only **Skip with a quest reminder** applies. It starts off, so you still see the reminder. Turn both off to confirm every entry. These options apply only to RD’s buttons.
 
 ## Battle
 
@@ -299,7 +309,7 @@ RD uses the standard right-click action and checks the stack decrease and corres
 
 ## Changes from the original
 
-RD covers 48 of the original 56 options. The game provides six, including hair enchant repeats. RD's hair preset helper brings its total to 49. Imports cover 38 switches.
+RD covers 48 of the original 56 options. The game provides six, including hair enchant repeats. Hair presets and boss entry shortcuts bring RD's total to 50. Imports cover 38 switches.
 
 | Original option | Current behavior |
 | --- | --- |
@@ -312,13 +322,13 @@ RD omits the old EP13 reputation shop shortcut, forced changes to shared menus a
 
 ## Testing and support
 
-Simulations cover 49 options using the Lua extracted from the packaged IPF. We checked the Japanese client’s UI definitions and ran selected New Nexus Addons v1.3.7 callbacks in both load orders, including Indun Panel, Dungeon RP Charger, Quickslot Operate, Separate Buff Custom, Continue Reinforce, Inventory Plus, Archeology Helper, No Check and Silent Velnice Ranking.
+Simulations cover 50 options using the Lua extracted from the packaged IPF. We checked the Japanese client’s UI definitions and ran selected New Nexus Addons v1.3.7 callbacks in both load orders, including Indun Panel, Dungeon RP Charger, Quickslot Operate, Separate Buff Custom, Continue Reinforce, Inventory Plus, Archeology Helper, No Check and Silent Velnice Ranking.
 
 | Coverage | Features |
 | --- | --- |
 | Checked in the Japanese client | Gauge alignment for your character and other players, raid record layout, size labels, party buff picker layout, chat link placement, tab captions, hiding and restoring Ragana without leaving a click target, and the Goddess' Grace settings screen. |
 | Partially checked | Party buff filtering in combat, bag decorations and search, and equipment alerts still need individual checks. |
-| Simulations only | Addons menu, `/minird`, independent shop bar, HP color and marker changes at the thresholds, gear and effect detection, language switching, current party buff eligibility, weekly boss and Velnice claims, automatic offers during an event, storage focus, the short-party shortcut, coin use, RP refills, repeat stat upgrades and hair enchant presets. |
+| Simulations only | Boss entry from Favorites, Addons menu, `/minird`, independent shop bar, HP color and marker changes at the thresholds, gear and effect detection, language switching, current party buff eligibility, weekly boss and Velnice claims, automatic offers during an event, storage focus, the short-party shortcut, coin use, RP refills, repeat stat upgrades and hair enchant presets. |
 
 Windows may overlap with some display settings or add-on combinations. Some Japanese boss and system messages may use unrecognized formats.
 
