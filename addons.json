@@ -13,10 +13,10 @@
     "name": "RD Mini Addons",
     "file": "mini_addons_rd",
     "extension": "ipf",
-    "fileVersion": "v1.2.0",
-    "releaseTag": "mini_addons_rd-v1.2.0",
+    "fileVersion": "v1.2.2",
+    "releaseTag": "mini_addons_rd-v1.2.2",
     "unicode": "💧",
-    "description": "キャラクターゲージ、PT バフの絞り込み、所持品の表示、自動奉納など 49 項目。日本語・英語・韓国語対応。旧単体版は外してください。<br>v1.2.0 HP の割合と状態名をバーの左上に表示できます。復讐の点は 44%（初期値）か 34% に切り替えられます。<br>v1.1.4 Nexus Addons P v2.33.2 でクポルポーション欄・PT 欄の幅・分離バフの背景を個別に OFF にすると、RD で設定できます。<br>v1.1.3 スイッチの ON の位置に「P待機」などを表示。詳しい理由はカーソルを合わせて確認できます。<br>v1.1.2 Nexus Addons P と併用時は競合する機能だけ待機します。<br><br>49 options for character gauges, party buff filters, inventory, automatic offerings and more. Supports Japanese, English and Korean. Remove the original standalone Mini Addons.<br>v1.2.0 Show HP percentages and optional state labels above the bar. Set the Revenge marker to 44% (default) or 34%.<br>v1.1.4 Turn off individual options in Nexus Addons P v2.33.2 to let RD handle the Kupole potion panel, party width or split buff background.<br>v1.1.3 Switches now show “P wait” in place of ON. Hover for details.<br>v1.1.2 RD yields to Nexus Addons P by feature.",
+    "description": "キャラクターゲージ、PT バフの絞り込み、所持品の表示、自動奉納など 49 項目。日本語・英語・韓国語対応。旧単体版は外してください。<br>v1.2.2 HP 割合の文字サイズを 13～36 で調整できます。<br>v1.2.1 シールドが HP の割合に重なると、数字が横に移動します。<br>v1.2.0 HP の割合と状態名をバーの左上に表示できます。復讐の点は 44%（初期値）か 34% に切り替えられます。<br>v1.1.4 Nexus Addons P v2.33.2 でクポルポーション欄・PT 欄の幅・分離バフの背景を個別に OFF にすると、RD で設定できます。<br><br>49 options for character gauges, party buff filters, inventory, automatic offerings and more. Supports Japanese, English and Korean. Remove the original standalone Mini Addons.<br>v1.2.2 Adjust the HP percentage font size from 13 to 36.<br>v1.2.1 HP percentages move aside when a shield would cover them.<br>v1.2.0 Show HP percentages and optional state labels above the bar. Set the Revenge marker to 44% (default) or 34%.<br>v1.1.4 Turn off individual options in Nexus Addons P v2.33.2 to let RD handle the Kupole potion panel, party width or split buff background.",
     "tags": ["mini_addons", "mini", "quests", "party", "relic", "buff", "rinodrops"]
   },
   {

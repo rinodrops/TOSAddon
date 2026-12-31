@@ -295,6 +295,7 @@ local messages = {
     gauge_marks = {"HPの点", "HP markers", "HP 표시점"},
     gauge_percent = {"HPの割合", "HP percentage", "HP 비율"},
     gauge_label = {"状態名", "Label", "상태명"},
+    percent_size = {"HP割合の文字サイズ", "HP % font size", "HP 비율 글자 크기"},
     gauge_off = {"なし", "Off", "없음"},
     gauge_shared = {"共通", "UI", "공통"},
     gauge_limit = {"復讐の基準", "Revenge cutoff", "복수 기준"},
@@ -310,7 +311,7 @@ local messages = {
     gauge_ratio = {"比率しか分からない場合は現在値と最大値を省略します。", "Current and maximum values require actual totals.", "비율만 알면 현재값과 최대값을 생략합니다."},
     gauge_mgt = {"MiniGaugeTextの数値を優先します。", "MiniGaugeText already shows values.", "MiniGaugeText 수치를 우선합니다."},
     gauge_nexus = {"Vakarine Equipの表示を優先します。", "Vakarine Equip uses this space.", "Vakarine Equip 표시를 우선합니다."},
-    gauge_shield = {"シールドの表示を優先します。", "The shield occupies the marker area.", "보호막 표시를 우선합니다."},
+    gauge_shield = {"シールドに重なる状態名や点を省略します。", "Labels and markers that overlap the shield are hidden.", "보호막과 겹치는 상태명이나 표시점은 숨깁니다."},
     separated_buff = {"分離バフの背景を隠す", "Hide split buff background", "분리 버프 배경 숨기기"},
     pause = {"一括停止", "Pause all", "모두 중지"},
     resume = {"再開", "Resume", "다시 시작"},
@@ -523,6 +524,7 @@ local function buff_preview(source, saved)
 end
 
 local gauges = {
+    min_size = 13, max_size = 36,
     rows = {
         {"gauge_tint", "self_tint", "other_tint"},
         {"gauge_marks", "self_marks", "other_marks"},
@@ -543,6 +545,7 @@ end
 local function defaults()
     local options = {version = 2, paused = false, zoom = 336, ui_scale = 115, channel_scale = 115,
         shop_size = 56, ui_language = "auto", party_ids = "", gauge_label = "off", revenge_limit = 44}
+    options.percent_size = gauges.min_size
     options.weekly_boss_reward, options.keep_first, options.reward_week = false, false, "previous"
     options.coin_use, options.coin_scope = false, "new"
     options.bet_enabled, options.bet_first, options.bet_second = false, true, true
@@ -896,6 +899,10 @@ local function load_prefs()
     if data.version == 2 then
         for _, key in ipairs(gauges.fields) do valid[key] = data[key] == true end
         if data.revenge_limit == 34 then valid.revenge_limit = 34 end
+        local size = data.percent_size
+        if type(size) == "number" and size >= gauges.min_size and size <= gauges.max_size and size % 1 == 0 then
+            valid.percent_size = size
+        end
         if data.gauge_label == "shared" or languages[data.gauge_label] then valid.gauge_label = data.gauge_label end
         valid.gauge_layout = data.gauge_layout == true or nil
         if data.hair_presets ~= nil and type(data.hair_presets) ~= "string" then return false end
@@ -1545,10 +1552,10 @@ do
 
     -- These lines extend left of the HP fill. Keep them on the nameplate
     -- itself so the narrow gauge group cannot clip or offset them.
-    local function caption(frame, key, x, y, width, size, color, value)
+    local function caption(frame, key, x, y, width, height, size, color, value)
         local c = frame:GetChild(key)
         if not c then
-            c = control(frame, "richtext", key, x, y, width, 14)
+            c = control(frame, "richtext", key, x, y, width, height)
             c:EnableHitTest(0)
             c:EnableResizeByText(0)
             c:SetTextFixWidth(1)
@@ -1556,17 +1563,20 @@ do
             c:SetTextAlign("left", "center")
         else
             AUTO_CAST(c)
-            fit(c, x, y, width, 14)
+            fit(c, x, y, width, height)
         end
-        local token = color .. "/" .. value .. "/" .. width
-        if c:GetUserValue("MINI_RD_CAPTION") ~= token then
+        local token = color .. "/" .. value .. "/" .. width .. "/" .. size
+        local cached = c:GetUserValue("MINI_RD_CAPTION")
+        if cached ~= token then
+            -- A long label may stay too wide for the entire shield duration.
+            if cached == "omit/" .. token then return false end
             c:SetTextMaxWidth(width)
             for n = size, 11, -1 do
                 c:SetText("{ol}{s" .. n .. "}{#" .. color .. "}" .. value)
                 if c:GetTextWidth() <= width then break end
                 if n == 11 then
                     c:ShowWindow(0)
-                    c:SetUserValue("MINI_RD_CAPTION", "")
+                    c:SetUserValue("MINI_RD_CAPTION", "omit/" .. token)
                     return false
                 end
             end
@@ -1576,25 +1586,81 @@ do
         return true
     end
 
-    local function overlaps(c, bottom)
-        return c and c:GetY() < bottom and c:GetY() + c:GetHeight() > bottom - 14
+    local function overlaps(c, bottom, height)
+        return c and c:GetY() < bottom and c:GetY() + c:GetHeight() > bottom - height
     end
 
-    local function annotate(frame, health, mode, color, x, fill, bottom, external, shield)
+    -- Keep an outline gap even when only the label row crosses the shield.
+    local shield_gap = 3
+    local function room(c, left, bottom, width, height)
+        if not overlaps(c, bottom, height) or left >= c:GetX() + c:GetWidth() + shield_gap then return width end
+        return math.min(width, c:GetX() - left - shield_gap)
+    end
+
+    local function beside_bar(frame, hp, shield, external, bottom, height, minimum)
+        local preferred = math.max(48, minimum)
+        local left, right = hp:GetX(), hp:GetX() + hp:GetWidth()
+        if overlaps(shield, bottom, height) then
+            left = math.min(left, shield:GetX())
+            right = math.max(right, shield:GetX() + shield:GetWidth())
+        end
+        if overlaps(external, bottom, height) then
+            left = math.min(left, external:GetX())
+            right = math.max(right, external:GetX() + external:GetWidth())
+        end
+        local cap = frame:GetChild("pcinfo_bg_L")
+        if visible(cap) and overlaps(cap, bottom, height) then left = math.min(left, cap:GetX()) end
+        local width = math.min(preferred, left - shield_gap - 1)
+        if width >= minimum then return left - shield_gap - width, width end
+
+        cap = frame:GetChild("pcinfo_bg_R")
+        if visible(cap) and overlaps(cap, bottom, height) then right = math.max(right, cap:GetX() + cap:GetWidth()) end
+        width = math.min(preferred, frame:GetWidth() - right - shield_gap - 1)
+        if width >= minimum then return right + shield_gap, width end
+    end
+
+    local function percent_bounds(frame, hp, fill, base, external, shield, size)
+        local x = hp:GetX()
         local left = math.max(0, x - 9)
-        local reason
-        if overlaps(external, bottom) then bottom, reason = external:GetY() - 1, "gauge_mgt" end
-        if overlaps(shield, bottom) then bottom, reason = shield:GetY() - 1, "gauge_shield" end
+        -- Size 13 keeps the original layout. Larger sizes reserve a full
+        -- three-digit percentage and its outline even when HP drops to 1%.
+        local small = size == gauges.min_size
+        local height = small and 14 or size + 4
+        local minimum = small and 36 or size * 3 + 3
+        local bottom = base
+        if overlaps(external, bottom, height) then bottom = external:GetY() - 1 end
         -- Reserve the marker's full halo and a gap even at 100% HP.
         local width = x - left + math.floor(fill * prefs.revenge_limit / 100 + 0.5) - 6
-        if bottom < 14 or width < 1 or overlaps(external, bottom) then
+        local fits = (small or width >= minimum) and left + width <= frame:GetWidth()
+        local blocked = room(shield, left, bottom, width, height) < width
+        if fits and bottom >= height and not blocked then return left, bottom - height, width, height end
+        local edge = math.max(bottom, height + 1)
+        local side, space = beside_bar(frame, hp, shield, external, edge, height, minimum)
+        if side and edge <= frame:GetHeight() then return side, edge - height, space, height end
+        if fits and blocked then
+            bottom = shield:GetY() - 1
+            if bottom >= height and not overlaps(external, bottom, height) then
+                return left, bottom - height, width, height
+            end
+        end
+    end
+
+    local function annotate(frame, health, mode, color, hp, fill, bottom, external, shield)
+        local size = state.percent_preview or prefs.percent_size
+        local left, top, width, height = percent_bounds(frame, hp, fill, bottom, external, shield, size)
+        if not left and size > gauges.min_size then
+            -- A custom nameplate may have room only for the original layout.
+            size = gauges.min_size
+            left, top, width, height = percent_bounds(frame, hp, fill, bottom, external, shield, size)
+        end
+        if not left or width < 1 then
             conceal(frame, "rd_hp_percent")
             conceal(frame, "rd_hp_state")
-            return reason or "gauge_space"
+            return external and "gauge_mgt" or "gauge_space"
         end
         local percent = math.floor(health[1] * 100 / health[2])
         if health[1] > 0 then percent = math.max(1, percent) end
-        if not caption(frame, "rd_hp_percent", left, bottom - 14, width, 13, color, percent .. "%") then
+        if not caption(frame, "rd_hp_percent", left, top, width, height, size, color, percent .. "%") then
             conceal(frame, "rd_hp_state")
             return "gauge_space"
         end
@@ -1604,11 +1670,12 @@ do
         end
         local text = messages["gauge_" .. mode][languages[prefs.gauge_label] or language]
         -- A shield may cover just the upper line. Keep the percentage in place.
-        local blocked = overlaps(shield, bottom - 14) and "gauge_shield"
-            or overlaps(external, bottom - 14) and "gauge_mgt"
-        if bottom < 28 or blocked or not caption(frame, "rd_hp_state", left, bottom - 28, x - left + fill, 12, color, text) then
+        local full = math.min(fill + 9, frame:GetWidth() - left)
+        local space = room(shield, left, top, full, 14)
+        local blocked = room(external, left, top, space, 14) < space
+        if top < 14 or blocked or space < 1 or not caption(frame, "rd_hp_state", left, top - 14, space, 14, 12, color, text) then
             conceal(frame, "rd_hp_state")
-            return blocked or reason or "gauge_space"
+            return blocked and "gauge_mgt" or space < full and "gauge_shield" or "gauge_space"
         end
     end
 
@@ -1671,8 +1738,8 @@ do
         local shield = frame:GetChild("pcShieldGauge")
         local has_shield = (marks or percent) and visible(shield)
         if has_shield then
-            local points = fraction(shield)
-            if points and points[1] == 0 then has_shield = false end
+            AUTO_CAST(shield)
+            if shield.GetCurPoint and shield:GetCurPoint() == 0 then has_shield = false end
         end
         local shield_overlap = has_shield and shield:GetY() + shield:GetHeight() > top - offset - 4
         local blocked = marks and (effect_text or top < offset + 4 or shield_overlap)
@@ -1696,7 +1763,7 @@ do
         local text_hint
         if percent and not effect_text then
             local bottom = top - (numbers and not tall and 2 or 1)
-            text_hint = annotate(frame, health, mode, color, x, fill, bottom,
+            text_hint = annotate(frame, health, mode, color, hp, fill, bottom,
                 visible(hp_text) and hp_text, has_shield and shield)
         else
             conceal(frame, "rd_hp_percent")
@@ -1822,7 +1889,7 @@ do
         state.gauge_pending, state.gauge_party = nil, nil
     end
 
-    local function update(event, party_only)
+    local function update(event, party_only, preview)
         local map = session.GetMapName()
         if not map or map:find("GuildColony_", 1, true) then
             stop()
@@ -1846,6 +1913,12 @@ do
             if gauges.others() then
                 local ok, found = pcall(others, handle, party_only)
                 if ok then targets = found end
+                -- Dragging must not start a proximity scan on every slider step.
+                if preview then
+                    for h, nearby_pc in pairs(state.gauge_handles or {}) do
+                        if nearby_pc and not targets[h] then targets[h] = true end
+                    end
+                end
             end
             if not event then
                 state.gauge_other_hint, state.other_percent_hint = nil, nil
@@ -1854,7 +1927,7 @@ do
             for h, member in pairs(targets) do
                 local target = ui.GetFrame("charbaseinfo1_" .. h)
                 if target then
-                    state.gauge_handles[h] = true
+                    state.gauge_handles[h] = member == true
                     local ok, hint, held = pcall(paint, target, h, member ~= true and member or nil, false)
                     if not ok then
                         clear(target, false)
@@ -1871,6 +1944,14 @@ do
     end
 
     features.relic_gauge = {update = update, stop = stop}
+
+    function gauges.preview_size(value)
+        state.percent_preview = value
+        if state.active and not state.left_map and state.running.relic_gauge
+            and (prefs.self_percent or prefs.other_percent) and not coexist.blocked("relic_gauge") then
+            pcall(update, true, true, true)
+        end
+    end
 
     function MINI_ADDONS_RD_GAUGE_EVENT(_, msg)
         if not state.active or state.left_map or not state.running.relic_gauge
@@ -7165,6 +7246,7 @@ local function remember_party()
 end
 
 function MINI_ADDONS_RD_CLEAR_SEEN()
+    state.percent_preview, state.percent_slider = nil, nil
     state.coins, state.coin_entry = nil, nil
     rewards.cancel()
     seen = {}
@@ -7586,6 +7668,46 @@ do
     end
 end
 
+function gauges.save_size(value)
+    value = math.max(gauges.min_size, math.min(gauges.max_size, value))
+    if not state.left_map and value ~= prefs.percent_size then
+        commit_changes({{key = "percent_size", after = value}})
+    end
+    -- A failed write leaves prefs intact. Always repaint from committed settings.
+    gauges.preview_size(nil)
+    state.percent_sync = true
+end
+
+function gauges.size_row(panel, mutable)
+    local value = state.percent_preview or prefs.percent_size
+    fixed_label(panel, "percent_title", 9, 236, 115, 25, 12, tr("percent_size"))
+    local function configure()
+        local frame = ui.GetFrame(id)
+        if not (mutable and frame.RunUpdateScript and mouse and mouse.IsLBtnPressed) then return false end
+        local bar = rd_control(panel, "slidebar", "percent_slider", 156, 235, 95, 27)
+        if not bar.GetLevel then return false end
+        bar:SetSkinName("slidebar")
+        bar:SetMinSlideLevel(0)
+        bar:SetMaxSlideLevel(gauges.max_size - gauges.min_size)
+        bar:SetLevel(value - gauges.min_size)
+        bar:EnableHitTest(1)
+        bar:ShowWindow(1)
+        if not state.percent_slider then frame:RunUpdateScript("MINI_ADDONS_RD_PERCENT_TICK", 0.03) end
+        return true
+    end
+    if state.percent_slider == nil or (state.percent_slider and state.percent_sync) then
+        local ok, ready = pcall(configure)
+        state.percent_slider = ok and ready
+        if not state.percent_slider then hide(panel, "percent_slider") end
+    end
+    state.percent_sync = nil
+    action(panel, "percent_minus", 126, 236, 26, 25, "−", "percent_minus"):SetEnable(
+        mutable and value > gauges.min_size and 1 or 0)
+    action(panel, "percent_plus", 282, 236, 26, 25, "+", "percent_plus"):SetEnable(
+        mutable and value < gauges.max_size and 1 or 0)
+    fixed_label(panel, "percent_value", state.percent_slider and 252 or 202, 236, 29, 25, 14, tostring(value), "center")
+end
+
 function gauges.render(panel, mutable)
     local self_hint = status.relic_gauge
     local other_hint = state.gauge_other_hint
@@ -7635,7 +7757,8 @@ function gauges.render(panel, mutable)
     fixed_label(panel, "limit_title", 9, 208, 140, 23, 13, tr("gauge_limit"))
     segments(panel, "revenge_limit_", {34, 44}, prefs.revenge_limit, 151, 206, mutable, 13,
         function(limit) return limit .. "%" end)
-    fixed_label(panel, "legend", 6, 236, 306, 22, 12, string.format(tr("gauge_note"), prefs.revenge_limit), "center")
+    gauges.size_row(panel, mutable)
+    fixed_label(panel, "legend", 6, 266, 306, 22, 12, string.format(tr("gauge_note"), prefs.revenge_limit), "center")
 end
 
 -- The summary button remains usable even when the detail switch is waiting.
@@ -7901,6 +8024,8 @@ local function render_review(panel)
 end
 
 local function main_view()
+    if state.percent_preview then gauges.preview_size(nil) end
+    state.percent_slider, state.percent_sync = nil, nil
     state.bet_dirty = nil
     if state.editor then hide_picker() end
     state.view, state.sources, state.origin, state.source = nil, nil, nil, nil
@@ -7913,7 +8038,7 @@ local function render_header(frame, mutable)
     local reason = state.duplicate and "duplicate" or not state.ready and "loading"
         or state.retry and "retry" or state.read_only and "invalid" or state.unsaved and "unsaved"
         or main and prefs.paused and "paused" or main and state.p_reason
-    local title = main and "RD Mini Addons   v1.2.0"
+    local title = main and "RD Mini Addons   v1.2.2"
         or state.view == "gauges" and tr("gauges")
         or state.view == "coins" and tr("coins")
         or state.view == "goddess" and tr("goddess")
@@ -7971,7 +8096,7 @@ local function render()
     frame:SetSkinName("chat_window")
     local page = pages[state.tab or 1]
     local height = state.view == "review" and review_height() or state.view == "settings" and 175
-        or state.view == "gauges" and 263 or state.view == "goddess" and 220 or (state.view == "rewards" or state.view == "coins") and 148 or state.view and 142
+        or state.view == "gauges" and 293 or state.view == "goddess" and 220 or (state.view == "rewards" or state.view == "coins") and 148 or state.view and 142
         or 38 + 26 * (#page - 1) + (page[1] == "hud" and 30
             or (page[1] == "content" or page[1] == "equipment" or page[1] == "buttons") and 26 or 0)
     -- A single key for the whole tab replaces the per-row explanation bands.
@@ -8016,6 +8141,36 @@ local function render()
     elseif view == "settings" then render_settings(panel)
     elseif view == "review" then render_review(panel)
     else render_prompt(panel) end
+end
+
+-- Read the native control only while the gauge page is open. Preview values
+-- never enter the settings table, even if another feature saves during a drag.
+function MINI_ADDONS_RD_PERCENT_TICK()
+    if not state.percent_slider or not state.expanded or state.view ~= "gauges" or state.left_map
+        or state.duplicate or state.read_only then return 0 end
+    local frame = ui.GetFrame(id)
+    local panel = frame and frame:GetChild("options")
+    local bar = panel and panel:GetChild("percent_slider")
+    if bar then AUTO_CAST(bar) end
+    local ok, level = pcall(bar and bar.GetLevel, bar)
+    if not ok or type(level) ~= "number" or level < 0 or level > gauges.max_size - gauges.min_size then
+        state.percent_slider = false
+        gauges.preview_size(nil)
+        if panel then hide(panel, "percent_slider") end
+        render()
+        return 0
+    end
+    local size = gauges.min_size + math.floor(level + 0.5)
+    if mouse.IsLBtnPressed() == 0 then
+        if state.percent_preview or size ~= prefs.percent_size then
+            gauges.save_size(size)
+            render()
+        end
+    elseif size ~= (state.percent_preview or prefs.percent_size) then
+        gauges.preview_size(size)
+        fixed_label(panel, "percent_value", 252, 236, 29, 25, 14, tostring(size), "center")
+    end
+    return 1
 end
 
 function MINI_ADDONS_RD_SHOP(_, ctrl, arg)
@@ -8184,6 +8339,10 @@ function MINI_ADDONS_RD_ACTION(_, ctrl, arg)
         go_back(arg == "cancel")
         return render()
     elseif view == "gauges" and not state.read_only then
+        if arg == "percent_minus" or arg == "percent_plus" then
+            gauges.save_size(prefs.percent_size + (arg == "percent_plus" and 1 or -1))
+            return render()
+        end
         local key, value = arg, not prefs[arg]
         local limit = tonumber(arg:match("^revenge_limit_(%d+)$"))
         local code = arg:match("^gauge_label_(%a+)$")
@@ -8358,7 +8517,10 @@ function MINI_ADDONS_RD_TICK()
     local changed = refresh()
     coins.tick()
     rewards.solo_tick()
-    if state.redraw or (changed and state.expanded and (not state.view or state.view == "gauges")) then render() end
+    -- Rebuilding the panel hides the slider briefly and can interrupt a drag.
+    if not state.percent_preview and (state.redraw or (changed and state.expanded and (not state.view or state.view == "gauges"))) then
+        render()
+    end
 end
 
 function MINI_ADDONS_RD_START()
