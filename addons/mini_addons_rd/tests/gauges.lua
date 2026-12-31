@@ -125,18 +125,22 @@ return function(t)
     local function overlay(f, key)
         local c = f:GetChild("rd_hp_" .. key)
         if c and c.visible == 1 then
-            assert(c.hit == 0 and c.horizontal == "left" and c.x == f.children.pcHpGauge.x - 9)
+            assert(c.hit == 0 and c.horizontal == "left" and c.x >= 0 and c.x+c.width <= f.width)
             assert(c.y >= 0 and c:GetTextWidth() <= c.width)
             return c
         end
     end
-    local function expect(f, percent, state)
+    local function expect(f, percent, state, side)
         local value, name = overlay(f, "percent"), overlay(f, "state")
         if percent then
             assert(value and value.text:gsub("{[^}]*}", "") == percent .. "%", tostring(value and value.text))
             assert(value.y + value.height <= f.children.pcHpGauge.y + 4)
             local marker = shown(f, "revenge_rim")
-            if marker then assert(value.x + value.width < board(f).x + marker.x - 2) end
+            if not side then assert(value.x == f.children.pcHpGauge.x - 9) end
+            if marker then
+                local x = board(f).x + marker.x
+                assert(value.x + value.width < x - 2 or value.x > x + marker.width + 2)
+            end
         else
             assert(not value)
         end
@@ -454,24 +458,112 @@ return function(t)
     assert(not shown(me,"hp_value") and not shown(me,"perfect_dot"))
     t.check_switch("self_values","ON","Vakarine Equip")
     me.children.effecttext.visible=0
-    local shield=me:add("pcShieldGauge")
+    local function add_shield(f,y)
+        local c=f:add("pcShieldGauge")
+        c.x,c.y,c.width,c.height=(f.width-104)/2,y,104,15
+        return c
+    end
+    local function beside(f,percent,state,side)
+        local shield=f.children.pcShieldGauge
+        local bar=f.children.pcHpGauge
+        expect(f,percent,state,side)
+        local value=overlay(f,"percent")
+        if side=="left" then
+            assert(value.x+value.width < math.min(shield.x,bar.x))
+        else
+            assert(value.x > math.max(shield.x+shield.width,bar.x+bar.width))
+        end
+        for _,c in ipairs({value,overlay(f,"state")}) do
+            assert(c.x+c.width < shield.x or c.x > shield.x+shield.width or
+                c.y+c.height <= shield.y or c.y >= shield.y+shield.height)
+        end
+        return value.x
+    end
+    local shield=add_shield(me,4)
+    gear=nil
+    event("EQUIP_ITEM_LIST_GET")
     mine.HP=10000
+    tick()
+    local origin=beside(me,100,"Perfect","left")
+    local row=overlay(me,"percent").y
+    for _,pct in ipairs({1,44,60,100}) do
+        mine.HP=pct*100
+        tick()
+        local state=pct<=44 and "Revenge" or pct==100 and "Perfect" or nil
+        assert(beside(me,pct,state,"left")==origin and overlay(me,"percent").y==row)
+        assert(shield.x==298 and shield.y==4 and shield.width==104 and shield.height==15)
+        assert(shown(me,"hp_value"))
+    end
+    press("gauge_label_ja")
+    beside(me,100,nil,"left")
+    tick()
+    t.check_switch("self_percent","ON","shield")
+    shield.visible=0
+    tick()
+    expect(me,100,"パーフェクト")
+    shield.visible=1
+    press("gauge_label_en")
+    local other_shield=add_shield(nearby,7)
+    local left_cap=nearby:add("pcinfo_bg_L")
+    left_cap.x,left_cap.y,left_cap.width=126,30,25
+    tick()
+    beside(nearby,90,"Perfect","left")
+    local other_value=overlay(nearby,"percent")
+    assert(other_value.x+other_value.width < left_cap.x)
+    -- A reused player frame must not inherit the previous shield offset.
+    local previous=nearby
+    nearby=hud("charbaseinfo1_33")
+    tick()
+    expect(nearby,90,"Perfect")
+    nearby,t.frames.charbaseinfo1_33=previous,previous
+    tick()
+    beside(nearby,90,"Perfect","left")
+    other_shield.visible=0
+    tick()
+    expect(nearby,90,"Perfect")
+    assert(overlay(me,"percent").x==origin)
+    -- Only the label row is obstructed here.
     shield.y,shield.height=2,9
     tick()
     expect(me,100)
     assert(overlay(me,"percent").y>=shield.y+shield.height)
+    -- Sharing the same vertical range alone does not require a move.
+    shield.x,shield.y,shield.height=420,4,15
+    tick()
+    expect(me,100,"Perfect")
+    shield.x=298
     shield.y,shield.height=18,10
     tick()
-    expect(me,100)
+    beside(me,100,"Perfect","left")
     shield.y,shield.height=12,16
     tick()
-    expect(me)
-    t.check_switch("self_percent","ON","shield")
+    beside(me,100,"Perfect","left")
     assert(not shown(me,"perfect_dot") and shield.visible==1)
+    -- A narrow left margin sends the percentage to the other side.
+    local bar=me.children.pcHpGauge
+    bar.x,shield.x=16,16
+    tick()
+    beside(me,100,"Perfect","right")
+    -- Neither side is wide enough, but the strip above the shield is free.
+    me.width,shield.y,shield.height=136,18,10
+    tick()
+    expect(me,100)
+    assert(overlay(me,"percent").y+14 < shield.y)
+    me.width,bar.x,shield.x,shield.y,shield.height=700,298,298,4,15
+    tick()
+    assert(beside(me,100,"Perfect","left")==origin)
+    flip("self_percent")
+    expect(me)
+    flip("self_percent")
+    beside(me,100,"Perfect","left")
     shield.GetCurPoint=function() return 0 end
-    shield.GetMaxPoint=function() return 100 end
+    shield.GetMaxPoint=function() return 0 end
     tick()
     assert(shown(me,"perfect_dot") and shown(me,"hp_value"))
+    expect(me,100,"Perfect")
+    assert(overlay(me,"percent").y==row)
+    shield.GetMaxPoint=function() return 100 end
+    tick()
     expect(me,100,"Perfect")
     local rp_owner=me:add("pcRelicGauge")
     tick()
@@ -492,19 +584,32 @@ return function(t)
     assert(overlay(me,"percent").y+14<=hptext.y)
     assert(marker and board(me).y+marker.y+marker.height<=hptext.y)
     assert(hptext.y==21 and external.y==58 and me.children.name.y==78)
+    shield.visible=1
+    shield.GetCurPoint=function() return 50 end
+    shield.GetMaxPoint=function() return 100 end
+    tick()
+    beside(me,45,nil,"left")
+    assert(overlay(me,"percent").y+14<=hptext.y and not shown(me,"hp_value"))
     hptext.visible, external.visible=0,0
     tick()
     assert(shown(me,"hp_value") and me.children.name.y==83)
+    beside(me,45,nil,"left")
+    other_shield.visible=1
+    tick()
+    beside(nearby,90,"Perfect","left")
     event("TAKE_DAMAGE")
     event("BARRACK_GOSELECT")
     e[pending]()
     assert(board(me).visible==0 and me.children.pcStaGauge.visible==1)
     expect(me)
     expect(nearby)
+    shield.visible,other_shield.visible=0,0
     event("GAME_START")
     t.panel()
     press("gauge_details")
     assert(shown(me,"hp_value") and shown(me,"rp") and shown(nearby,"hp"))
+    expect(me,45)
+    expect(nearby,90,"Perfect")
     t.fail(true)
     e.MINI_ADDONS_RD_ACTION(nil,nil,"other_tint")
     t.fail(false)
@@ -535,6 +640,7 @@ return function(t)
     assert(#t.errors==1,t.errors[2])
     print("PASS character gauge alignment, compact rows, decorated HUDs, empty and full fills")
     print("PASS HP percentages, optional state labels, moving Revenge marker, persistence and collisions")
+    print("PASS shielded self and other HP percentages, side placement, tight margins and restoration")
     print("PASS character gauges: 128 combinations, three locales and sizes, HP boundaries, party and field PCs")
     print("PASS equipment, buffs, normalized HP, skin restoration, guild labels, external numbers and cleanup")
 end

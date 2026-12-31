@@ -310,7 +310,7 @@ local messages = {
     gauge_ratio = {"比率しか分からない場合は現在値と最大値を省略します。", "Current and maximum values require actual totals.", "비율만 알면 현재값과 최대값을 생략합니다."},
     gauge_mgt = {"MiniGaugeTextの数値を優先します。", "MiniGaugeText already shows values.", "MiniGaugeText 수치를 우선합니다."},
     gauge_nexus = {"Vakarine Equipの表示を優先します。", "Vakarine Equip uses this space.", "Vakarine Equip 표시를 우선합니다."},
-    gauge_shield = {"シールドの表示を優先します。", "The shield occupies the marker area.", "보호막 표시를 우선합니다."},
+    gauge_shield = {"シールドに重なる状態名や点を省略します。", "Labels and markers that overlap the shield are hidden.", "보호막과 겹치는 상태명이나 표시점은 숨깁니다."},
     separated_buff = {"分離バフの背景を隠す", "Hide split buff background", "분리 버프 배경 숨기기"},
     pause = {"一括停止", "Pause all", "모두 중지"},
     resume = {"再開", "Resume", "다시 시작"},
@@ -1559,14 +1559,17 @@ do
             fit(c, x, y, width, 14)
         end
         local token = color .. "/" .. value .. "/" .. width
-        if c:GetUserValue("MINI_RD_CAPTION") ~= token then
+        local cached = c:GetUserValue("MINI_RD_CAPTION")
+        if cached ~= token then
+            -- A long label may stay too wide for the entire shield duration.
+            if cached == "omit/" .. token then return false end
             c:SetTextMaxWidth(width)
             for n = size, 11, -1 do
                 c:SetText("{ol}{s" .. n .. "}{#" .. color .. "}" .. value)
                 if c:GetTextWidth() <= width then break end
                 if n == 11 then
                     c:ShowWindow(0)
-                    c:SetUserValue("MINI_RD_CAPTION", "")
+                    c:SetUserValue("MINI_RD_CAPTION", "omit/" .. token)
                     return false
                 end
             end
@@ -1580,13 +1583,44 @@ do
         return c and c:GetY() < bottom and c:GetY() + c:GetHeight() > bottom - 14
     end
 
-    local function annotate(frame, health, mode, color, x, fill, bottom, external, shield)
+    -- Keep an outline gap even when only the label row crosses the shield.
+    local shield_gap = 3
+    local function shield_room(shield, left, bottom, width)
+        if not overlaps(shield, bottom) or left >= shield:GetX() + shield:GetWidth() + shield_gap then return width end
+        return math.min(width, shield:GetX() - left - shield_gap)
+    end
+
+    local function beside_shield(frame, hp, shield, bottom)
+        -- Reserve a fixed column for 100% regardless of the current digits.
+        local preferred, minimum = 48, 36
+        local left = math.min(hp:GetX(), shield:GetX())
+        local cap = frame:GetChild("pcinfo_bg_L")
+        if visible(cap) and overlaps(cap, bottom) then left = math.min(left, cap:GetX()) end
+        local width = math.min(preferred, left - shield_gap - 1)
+        if width >= minimum then return left - shield_gap - width, width end
+
+        local right = math.max(hp:GetX() + hp:GetWidth(), shield:GetX() + shield:GetWidth())
+        cap = frame:GetChild("pcinfo_bg_R")
+        if visible(cap) and overlaps(cap, bottom) then right = math.max(right, cap:GetX() + cap:GetWidth()) end
+        width = math.min(preferred, frame:GetWidth() - right - shield_gap - 1)
+        if width >= minimum then return right + shield_gap, width end
+    end
+
+    local function annotate(frame, health, mode, color, hp, fill, bottom, external, shield)
+        local x = hp:GetX()
         local left = math.max(0, x - 9)
         local reason
         if overlaps(external, bottom) then bottom, reason = external:GetY() - 1, "gauge_mgt" end
-        if overlaps(shield, bottom) then bottom, reason = shield:GetY() - 1, "gauge_shield" end
         -- Reserve the marker's full halo and a gap even at 100% HP.
         local width = x - left + math.floor(fill * prefs.revenge_limit / 100 + 0.5) - 6
+        if shield_room(shield, left, bottom, width) < width then
+            local side, space = beside_shield(frame, hp, shield, bottom)
+            if side then
+                left, width = side, space
+            else
+                bottom, reason = shield:GetY() - 1, "gauge_shield"
+            end
+        end
         if bottom < 14 or width < 1 or overlaps(external, bottom) then
             conceal(frame, "rd_hp_percent")
             conceal(frame, "rd_hp_state")
@@ -1604,11 +1638,12 @@ do
         end
         local text = messages["gauge_" .. mode][languages[prefs.gauge_label] or language]
         -- A shield may cover just the upper line. Keep the percentage in place.
-        local blocked = overlaps(shield, bottom - 14) and "gauge_shield"
-            or overlaps(external, bottom - 14) and "gauge_mgt"
-        if bottom < 28 or blocked or not caption(frame, "rd_hp_state", left, bottom - 28, x - left + fill, 12, color, text) then
+        local full = math.min(fill + 9, frame:GetWidth() - left)
+        local space = shield_room(shield, left, bottom - 14, full)
+        local blocked = overlaps(external, bottom - 14) and "gauge_mgt"
+        if bottom < 28 or blocked or space < 1 or not caption(frame, "rd_hp_state", left, bottom - 28, space, 12, color, text) then
             conceal(frame, "rd_hp_state")
-            return blocked or reason or "gauge_space"
+            return blocked or space < full and "gauge_shield" or reason or "gauge_space"
         end
     end
 
@@ -1671,8 +1706,8 @@ do
         local shield = frame:GetChild("pcShieldGauge")
         local has_shield = (marks or percent) and visible(shield)
         if has_shield then
-            local points = fraction(shield)
-            if points and points[1] == 0 then has_shield = false end
+            AUTO_CAST(shield)
+            if shield.GetCurPoint and shield:GetCurPoint() == 0 then has_shield = false end
         end
         local shield_overlap = has_shield and shield:GetY() + shield:GetHeight() > top - offset - 4
         local blocked = marks and (effect_text or top < offset + 4 or shield_overlap)
@@ -1696,7 +1731,7 @@ do
         local text_hint
         if percent and not effect_text then
             local bottom = top - (numbers and not tall and 2 or 1)
-            text_hint = annotate(frame, health, mode, color, x, fill, bottom,
+            text_hint = annotate(frame, health, mode, color, hp, fill, bottom,
                 visible(hp_text) and hp_text, has_shield and shield)
         else
             conceal(frame, "rd_hp_percent")
@@ -7913,7 +7948,7 @@ local function render_header(frame, mutable)
     local reason = state.duplicate and "duplicate" or not state.ready and "loading"
         or state.retry and "retry" or state.read_only and "invalid" or state.unsaved and "unsaved"
         or main and prefs.paused and "paused" or main and state.p_reason
-    local title = main and "RD Mini Addons   v1.2.0"
+    local title = main and "RD Mini Addons   v1.2.1"
         or state.view == "gauges" and tr("gauges")
         or state.view == "coins" and tr("coins")
         or state.view == "goddess" and tr("goddess")
