@@ -30,7 +30,7 @@ local daily_id = id .. "_daily"
 local pages = {
     {"display", "daily_quest", "pt_info", "relic_gauge", "separated_buff", "party_buff"},
     {"hud", "auto_zoom", "pc_name", "quest_hide", "party_info", "automatch_layer", "auto_gacha", "goodbye_ragana", "channel_info"},
-    {"buttons", "mini_btn", "market_display", "cupole_portion", "pet_ring", "bgm"},
+    {"buttons", "mini_btn", "market_display", "cupole_portion", "pet_ring", "bgm", "boss_entry"},
     {"content", "multiple_item", "raid_record", "restart_move", "auto_cast", "chat_recv", "velnice", "boss_rank", "under_staff", "rp_charge", "solodun_reward"},
     {"equipment", "equip_info", "vakarine", "enchant_tooltip", "skill_enchant", "inventory_mod", "icor_status_search", "reroll_option", "auto_craft", "status_upgrade", "hair_enchant"},
     {"social", "chat_frame", "memberinfo", "chat_new_btn", "group_chat", "chat_system", "event_shout", "baubas_call", "dialog_ctrl"}
@@ -41,6 +41,18 @@ for _, page in ipairs(pages) do
     for i = 2, #page do keys[#keys + 1] = page[i] end
 end
 local messages = {
+    boss_entry = {"ボス入場", "Boss entry", "보스 입장"},
+    boss_show = {"お気に入りに入場ボタンを表示", "Show buttons on Favorites", "즐겨찾기에 입장 버튼 표시"},
+    boss_skip = {"通常時は確認しない", "Skip normal confirmation", "일반 입장 확인 생략"},
+    boss_skip_quest = {"クエスト未受注時も確認しない", "Skip with a quest reminder", "퀘스트 미수락 시에도 확인 생략"},
+    boss_hint = {"RD の入場ボタンにのみ適用", "Applies only to RD entry buttons", "RD 입장 버튼에만 적용됩니다"},
+    boss_quest_hint = {"受注できる週間クエストがあるときは下の設定を使用", "The last switch applies when a weekly quest is available.", "수락 가능한 주간 퀘스트가 있으면 마지막 설정을 사용합니다"},
+    boss_weekly = {"週間ボスレイドに入場", "Enter Weekly Boss Raid", "주간 보스 레이드 입장"},
+    boss_joint = {"ボス協同戦に入場", "Enter Joint Strike Raid", "보스 협동전 입장"},
+    boss_left = {"残り%d回", "%d remaining", "%d회 남음"},
+    boss_open = {"受付中", "Open", "입장 가능"},
+    boss_closed = {"受付時間外", "Closed", "입장 시간 아님"},
+    boss_unknown = {"情報未取得", "Unavailable", "정보 없음"},
     coins = {"コインの自動使用", "Auto-use coins", "코인 자동 사용"},
     coin_use = {"街で自動使用", "Auto-use in town", "마을에서 자동 사용"},
     coin_scope = {"対象範囲", "Scope", "사용 범위"},
@@ -548,6 +560,7 @@ local function defaults()
     options.percent_size = gauges.min_size
     options.weekly_boss_reward, options.keep_first, options.reward_week = false, false, "previous"
     options.coin_use, options.coin_scope = false, "new"
+    options.boss_skip, options.boss_skip_quest = true, false
     options.bet_enabled, options.bet_first, options.bet_second = false, true, true
     options.bet_rate1, options.bet_count1 = 20, 10
     options.bet_rate2, options.bet_count2 = 1, 99999998
@@ -615,7 +628,10 @@ do
     local windows = {daily_quest="mini_addons_p_q7quest", channel_info="mini_addons_p_channel"}
     local seen_mini = false
     local all = {"weekly_boss_reward", "keep_first", "coin_use"}
-    for _, key in ipairs(keys) do all[#all + 1] = key end
+    -- RD's separate Favorites buttons do not share a control or entry handler with P.
+    for _, key in ipairs(keys) do
+        if key ~= "boss_entry" then all[#all + 1] = key end
+    end
 
     local function switch(settings, key)
         local value = settings[key]
@@ -725,6 +741,7 @@ do
     end
 
     function coexist.live(key)
+        if key == "boss_entry" then return end
         if not state.p_detected and type(_G._NEXUS_ADDONS_P_ON_INIT) ~= "function"
             and type(_G.MINI_ADDONS_ON_INIT) ~= "function" then return end
         local ok, value = pcall(read, key)
@@ -856,7 +873,7 @@ local optional = {
     equip_info = true, vakarine = true, enchant_tooltip = true, skill_enchant = true,
     inventory_mod = true, icor_status_search = true,
     reroll_option = true, auto_craft = true, boss_rank = true, under_staff = true, rp_charge = true, status_upgrade = true,
-    hair_enchant = true, solodun_reward = true,
+    hair_enchant = true, solodun_reward = true, boss_entry = true,
     chat_frame = true, memberinfo = true, chat_new_btn = true,
     channel_info = true, group_chat = true, chat_system = true, event_shout = true, baubas_call = true
 }
@@ -889,7 +906,7 @@ local function load_prefs()
         elseif optional[key] then
             if data[key] ~= nil and type(data[key]) ~= "boolean" then return false end
             local opt_in = key == "under_staff" or key == "rp_charge" or key == "status_upgrade" or key == "hair_enchant"
-                or key == "solodun_reward"
+                or key == "solodun_reward" or key == "boss_entry"
             valid[key] = data.version == 2 and data[key] == true and not (opt_in and state.recovered)
         elseif i <= 4 or data.version == 2 then
             if type(data[key]) ~= "boolean" then return false end
@@ -897,6 +914,12 @@ local function load_prefs()
         end
     end
     if data.version == 2 then
+        for _, key in ipairs({"boss_skip", "boss_skip_quest"}) do
+            if data[key] ~= nil then
+                if type(data[key]) ~= "boolean" then return false end
+                if not state.recovered then valid[key] = data[key] end
+            end
+        end
         for _, key in ipairs(gauges.fields) do valid[key] = data[key] == true end
         if data.revenge_limit == 34 then valid.revenge_limit = 34 end
         local size = data.percent_size
@@ -3965,6 +3988,199 @@ do
                 h.active = false
                 if _G[name] == h.callback then _G[name], hooks[name] = h.original, nil end
             end
+        end
+    end
+
+    -- The board owns the rows, selection, counters and cleanup overlay. Reserve
+    -- space in the shared scroll viewport before the stock tab draws its rows.
+    do
+        local key, gap = "boss_entry", 58
+        local names = {weekly = "mini_rd_weekly", joint = "mini_rd_joint"}
+        local quests = {weekly = "P_W_EP13_12", joint = "P_W_EP13_13"}
+        local function whole(n, low, high)
+            return type(n) == "number" and n % 1 == 0 and n >= low and (not high or n <= high)
+        end
+
+        local function weekly()
+            local week, category = session.weeklyboss.GetNowWeekNum(), g_weeklyBossCategory
+            if not whole(week, 1) or not whole(category, 1) then return end
+            local cls = GetClassByNumProp("Indun", "PlayPerResetType", category)
+            local acc = GetMyAccountObj()
+            if not cls or not acc then return end
+            local used = TryGetProp(acc, "IndunWeeklyEnteredCount_" .. category)
+            local limit = TryGetProp(cls, "PlayPerReset")
+            if not whole(used, 0) or not whole(limit, 1) then return end
+            local left = math.max(0, limit - used)
+            -- The stock normal-entry handler makes exceptions for weeks 1 and 2.
+            local token = (left > 0 or week <= 2) and table.concat({week, used, limit}, "/") or nil
+            return string.format(tr("boss_left"), left), token, used, limit
+        end
+
+        local function joint()
+            -- Use today's sessions on the connected server. The hidden tab may
+            -- point at another day or at a round eligible only for re-entry.
+            local hours, duration = INDUNINFO_V3_FIELDBOSS_HOURS()
+            local now = geTime.GetServerSystemTime()
+            if not hours or #hours == 0 or not whole(duration, 1, 86400) or not now
+                or not whole(now.wHour, 0, 23) or not whole(now.wMinute, 0, 59)
+                or not whole(now.wSecond, 0, 59) or not whole(now.wDay, 1, 31)
+                or not whole(now.wMonth, 1, 12) or not whole(now.wYear, 1) then return end
+            local sec = now.wHour * 3600 + now.wMinute * 60 + now.wSecond
+            local round
+            for _, hour in ipairs(hours) do
+                if not whole(hour, 0, 23) then return end
+                local elapsed = sec - hour * 3600
+                if elapsed >= 0 and elapsed < duration then round = hour end
+            end
+            if not round then return tr("boss_closed") end
+            return tr("boss_open"), table.concat({now.wYear, now.wMonth, now.wDay, round, duration}, "/")
+        end
+
+        local function snapshot(kind)
+            local ok, text, token, used, limit = pcall(kind == "weekly" and weekly or joint)
+            if not ok or not text then return tr("boss_unknown") end
+            return text, token, used, limit
+        end
+
+        local function draw(box, kind, x, y, width)
+            local name = names[kind]
+            local b = box:GetChild(name)
+            if not b then
+                b = control(box, "button", name, x, y, width, gap - 8)
+                b:EnableTextColorTone(false)
+                b:SetEventScript(ui.LBUTTONUP, "MINI_ADDONS_RD_BOSS_ENTER")
+                b:SetEventScriptArgString(ui.LBUTTONUP, kind)
+            end
+            fit(b, x, y, width, gap - 8)
+            local text, token = snapshot(kind)
+            local title = tr(kind == "weekly" and "boss_weekly" or "boss_joint")
+            local caption = "{ol}{s16}{b}" .. title .. "{/}{/}{nl}{s14}"
+                .. (token and "{#FFE6A1}" or "{#DDDDDD}") .. text .. "{/}{/}{/}"
+            local stamp = token or text
+            if b:GetUserValue("RD_SESSION") ~= stamp or b:GetUserIValue("RD_LANGUAGE") ~= language then
+                b:SetSkinName(token and "stf0_btn_legacy_primary" or "stf0_btn_blocked")
+                b:SetText(caption)
+                b:SetEnable(token and 1 or 0)
+                b:SetUserValue("RD_SESSION", stamp)
+                b:SetUserValue("RD_LANGUAGE", language)
+            end
+            if b:IsVisible() == 0 then b:ShowWindow(1) end
+        end
+
+        local function favorites(frame)
+            local tab = frame and frame:GetChild("tab")
+            if not tab or frame:IsVisible() ~= 1 then return false end
+            AUTO_CAST(tab)
+            return tab:GetSelectItemIndex() == 0
+        end
+
+        local function layout(frame, show)
+            local box = frame and frame:GetChild("v3ListBox")
+            if not box then return end
+            local rows = box:GetChild("v3ListRows")
+            if not rows then return end
+            local y = tonumber(rows:GetUserValue("MINI_RD_TOP"))
+            if not show and not y then return end
+            AUTO_CAST(box)
+            AUTO_CAST(rows)
+            local margin, w, h = rows:GetMargin(), rows:GetWidth(), rows:GetHeight()
+            local height = tonumber(rows:GetUserValue("MINI_RD_HEIGHT"))
+            local moved, shrunk = y and margin.top == y + gap, height and h == height - gap
+            if not show or w < 440 or (height or h) < gap + 120 or (y and not (moved and shrunk)) then
+                for _, name in pairs(names) do hide(box, name) end
+                -- A rebuild may already have reset one of these dimensions.
+                if moved then rows:SetMargin(margin.left, y, margin.right, margin.bottom) end
+                if shrunk then rows:Resize(w, height) end
+                if moved or shrunk then rows:Update() end
+                if y then
+                    rows:SetUserValue("MINI_RD_TOP", "None")
+                    rows:SetUserValue("MINI_RD_HEIGHT", "None")
+                end
+                return
+            end
+            if not y then
+                y = margin.top
+                rows:SetUserValue("MINI_RD_TOP", y)
+                rows:SetUserValue("MINI_RD_HEIGHT", h)
+                rows:SetMargin(margin.left, y + gap, margin.right, margin.bottom)
+                rows:Resize(w, h - gap)
+                rows:Update()
+            end
+            local width = math.floor((w - 24) / 2)
+            draw(box, "weekly", 8, y + 4, width)
+            draw(box, "joint", width + 16, y + 4, width)
+        end
+
+        local function toggle(before, frame, index, ...)
+            pcall(layout, frame, index == 0)
+            return before(frame, index, ...)
+        end
+
+        features.boss_entry = {
+            update = function()
+                if state.left_map then return end
+                bind(key, "INDUNINFO_V3_ON_TOGGLE", toggle)
+                local frame = ui.GetFrame("induninfo")
+                if frame then layout(frame, favorites(frame)) end
+            end,
+            stop = function()
+                unbind(key)
+                layout(ui.GetFrame("induninfo"), false)
+            end
+        }
+
+        local function skip_prompt(kind)
+            local pc = GetMyPCObject()
+            if not pc then return false end
+            -- Match SCR_REPUTAION_WEEKQUEST_POSSIBLECHECK. An unknown status
+            -- must not silently opt the player out of a reminder.
+            local result = SCR_QUEST_CHECK(pc, quests[kind])
+            if result == "POSSIBLE" then return prefs.boss_skip_quest end
+            if result == "PROGRESS" or result == "SUCCESS" or result == "IMPOSSIBLE"
+                or result == "COMPLETE" then return prefs.boss_skip end
+            return false
+        end
+
+        local function enter(ctrl, kind)
+            if not names[kind] or not enabled(key) or not state.running[key] or state.read_only
+                or tostring(session.loginInfo.GetAID()) ~= state.aid then return end
+            local frame = ui.GetFrame("induninfo")
+            if not favorites(frame) or ui.CheckHoldedUI() ~= false or ui.GetFirstMsgBox() then return end
+            local overlay, box = frame:GetChild("v3FavOverlay"), frame:GetChild("v3ListBox")
+            if not box or box:IsVisible() ~= 1 or (overlay and overlay:IsVisible() == 1) then return end
+            local b = box:GetChild(names[kind])
+            if not b or b:IsVisible() ~= 1 or b:IsEnable() ~= 1 or ctrl:GetName() ~= b:GetName() then return end
+            local now = imcTime.GetAppTime()
+            if state.boss_until and now < state.boss_until then return end
+            local _, token, used, limit = snapshot(kind)
+            if not token or b:GetUserValue("RD_SESSION") ~= token or ctrl:GetUserValue("RD_SESSION") ~= token then
+                layout(frame, true)
+                return
+            end
+            local is_weekly = kind == "weekly"
+            local stock = child(frame, is_weekly and "joinenter" or "field_boss_joinenter")
+            if not stock then return end
+            if is_weekly then
+                -- The native callback reads these even when the Weekly tab has
+                -- never been opened and the hidden button still says 0/0.
+                SET_WEEKLYBOSS_INDUN_COUNT(frame)
+                if tonumber(stock:GetTextByKey("cur")) ~= used or tonumber(stock:GetTextByKey("max")) ~= limit then return end
+            end
+            local known, skip = pcall(skip_prompt, kind)
+            state.boss_until = now + 2
+            if known and skip then
+                if is_weekly then WEEKLY_BOSS_JOIN_ENTER_CLICK_MSG(0)
+                else FIELD_BOSS_JOIN_ENTER_CLICK_MSG() end
+            elseif is_weekly then
+                WEEKLY_BOSS_JOIN_ENTER_CLICK(stock:GetParent(), stock)
+            else
+                FIELD_BOSS_JOIN_ENTER_CLICK(stock:GetParent(), stock)
+            end
+        end
+
+        function MINI_ADDONS_RD_BOSS_ENTER(_, ctrl, kind)
+            local ok, err = pcall(enter, ctrl, kind)
+            if not ok then print("[RD Mini Addons] Boss entry failed: " .. tostring(err)) end
         end
     end
 
@@ -7251,6 +7467,7 @@ function MINI_ADDONS_RD_CLEAR_SEEN()
     rewards.cancel()
     seen = {}
     state.left_map, state.bag_checked = true, nil
+    stop("boss_entry")
     stop("market_display")
     stop("relic_gauge")
     stop("inventory_mod")
@@ -7785,6 +8002,7 @@ local function render_tabs(panel, mutable)
     hide(panel, "buff_details")
     hide(panel, "reward_details")
     hide(panel, "coin_details")
+    hide(panel, "boss_details")
     hide(panel, "goddess_details")
     hide(panel, "gauge_details")
     if page[1] == "content" or page[1] == "equipment" then
@@ -7811,12 +8029,16 @@ local function render_tabs(panel, mutable)
         if page[1] == "buttons" and i > 3 then y = y + 26 end
         local text = tr(key)
         if key == "auto_zoom" then text = text .. "  " .. prefs.zoom end
-        if key == "relic_gauge" then
-            local b = action(panel, "gauge_details", 10, y, 298, 23, "", "gauge_details", true)
-            rd_label(b, "caption", 0, 1, 198, 22, 14, tr("gauges"))
-            local active = prefs.relic_gauge
-            for _, field in ipairs(gauges.fields) do active = active or prefs[field] end
-            coexist.summary(b, key, on_off(active), tr("gauge_hint"))
+        if key == "relic_gauge" or key == "boss_entry" then
+            local gauge = key == "relic_gauge"
+            local name = gauge and "gauge_details" or "boss_details"
+            local b = action(panel, name, 10, y, 298, 23, "", name, true)
+            rd_label(b, "caption", 0, 1, 198, 22, 14, gauge and tr("gauges") or text)
+            local active = prefs[key]
+            if gauge then
+                for _, field in ipairs(gauges.fields) do active = active or prefs[field] end
+            end
+            coexist.summary(b, key, on_off(active), tr(gauge and "gauge_hint" or "boss_show"))
             rd_label(b, "arrow", 278, 0, 20, 22, 15, "{#ffe6a1}›")
             b:SetEnable(mutable and 1 or 0)
             for _, scale in ipairs(scales) do hide(panel, "toggle_" .. scale .. "_" .. (i - 1)) end
@@ -7840,7 +8062,9 @@ local function render_tabs(panel, mutable)
             local width = key == "auto_zoom" and 132 or 218
             rd_label(panel, "name_" .. key, 10, y + 1, width, 22, 14, text)
         end
-        if key ~= "auto_gacha" and key ~= "relic_gauge" then render_switch(panel, i - 1, y, key, mutable) end
+        if key ~= "auto_gacha" and key ~= "relic_gauge" and key ~= "boss_entry" then
+            render_switch(panel, i - 1, y, key, mutable)
+        end
     end
     for i, arg in ipairs({"minus", "plus"}) do
         local c = action(panel, arg, 148 + (i - 1) * 40, 34, 38, 23, i == 1 and "-" or "+", arg)
@@ -7887,6 +8111,16 @@ local function render_options(panel, mutable, detail)
     if not detail then return render_tabs(panel, mutable) end
     local last = prefs.reward_week == "previous"
     local can_edit = mutable and not state.read_only
+    if detail == "boss" then
+        for row, key in ipairs({"boss_entry", "boss_skip", "boss_skip_quest"}) do
+            local y = 8 + (row - 1) * 34
+            rd_label(panel, "name_" .. key, 10, y + 1, 218, 22, 14, tr(row == 1 and "boss_show" or key))
+            local switch = render_switch(panel, row, y, key, can_edit and (row == 1 or prefs.boss_entry))
+            if row > 1 then switch:SetTextTooltip(font(13) .. tr("boss_quest_hint")) end
+        end
+        rd_label(panel, "boss_note", 10, 111, 298, 21, 13, "{#ffe6a1}" .. tr("boss_hint"))
+        return
+    end
     if detail == "coins" then
         local all = prefs.coin_scope == "all"
         rd_label(panel, "coin_switch", 10, 7, 218, 22, 14, tr("coin_use"))
@@ -8038,7 +8272,8 @@ local function render_header(frame, mutable)
     local reason = state.duplicate and "duplicate" or not state.ready and "loading"
         or state.retry and "retry" or state.read_only and "invalid" or state.unsaved and "unsaved"
         or main and prefs.paused and "paused" or main and state.p_reason
-    local title = main and "RD Mini Addons   v1.2.2"
+    local title = main and "RD Mini Addons   v1.3.0"
+        or state.view == "boss" and tr("boss_entry")
         or state.view == "gauges" and tr("gauges")
         or state.view == "coins" and tr("coins")
         or state.view == "goddess" and tr("goddess")
@@ -8119,7 +8354,8 @@ local function render()
     local mutable = state.ready and not state.duplicate
     render_header(frame, mutable)
     local view = state.view
-    local name = (not view or view == "gauges" or view == "rewards" or view == "goddess" or view == "coins") and "options"
+    local name = (not view or view == "gauges" or view == "rewards" or view == "goddess" or view == "coins"
+        or view == "boss") and "options"
         or (view == "settings" or view == "review") and view or "prompt"
     local panel = rd_control(frame, "groupbox", name, 0, 29, 318, viewport)
     panel:SetSkinName("blackbox_op_80")
@@ -8279,6 +8515,9 @@ function MINI_ADDONS_RD_ACTION(_, ctrl, arg)
         elseif arg == "goddess_details" and state.tab == 2 then
             state.view = "goddess"
             return render()
+        elseif arg == "boss_details" and state.tab == 3 then
+            state.view = "boss"
+            return render()
         elseif arg == "coin_details" and state.tab == 5 then
             state.view = "coins"
             return render()
@@ -8330,13 +8569,18 @@ function MINI_ADDONS_RD_ACTION(_, ctrl, arg)
             end
             refresh({"rp_charge"})
             return render()
-        elseif features[arg] and arg ~= "auto_gacha" and arg ~= "relic_gauge" then
+        elseif features[arg] and arg ~= "auto_gacha" and arg ~= "relic_gauge" and arg ~= "boss_entry" then
             prefs[arg] = not prefs[arg]
         else
             return
         end
     elseif arg == "back" or arg == "cancel" then
         go_back(arg == "cancel")
+        return render()
+    elseif view == "boss" and not state.read_only then
+        if arg == "boss_entry" or prefs.boss_entry and (arg == "boss_skip" or arg == "boss_skip_quest") then
+            if commit_changes({{key = arg, after = not prefs[arg]}}) then refresh({"boss_entry"}) end
+        end
         return render()
     elseif view == "gauges" and not state.read_only then
         if arg == "percent_minus" or arg == "percent_plus" then

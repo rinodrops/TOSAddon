@@ -9,7 +9,7 @@ const { open } = require('../../../tools/ipf.cjs');
 
 const id = 'mini_addons_rd';
 const { addon, files, prefix, manual } = build(id);
-assert.equal(path.basename(manual), '_mini_addons_rd-💧-v1.2.2.ipf');
+assert.equal(path.basename(manual), '_mini_addons_rd-💧-v1.3.0.ipf');
 assert.equal(files.size, 2);
 const source = files.get(prefix + id + '.lua')().toString();
 assert(source.includes(`"RD Mini Addons   ${addon.fileVersion}"`));
@@ -29,8 +29,9 @@ const optionKeys = pages.flatMap(row => [...row.matchAll(/"(\w+)"/g)].slice(1).m
 optionKeys.push('weekly_boss_reward', 'keep_first', 'coin_use');
 const suite = fs.readFileSync(path.join(__dirname, 'nexus_p.lua'), 'utf8');
 const tested = [...suite.split('local keys = {')[1].split('}')[0].matchAll(/"(\w+)"/g)].map(m => m[1]);
-assert.equal(new Set(optionKeys).size, 49);
-assert.deepEqual(tested, optionKeys);
+assert.equal(new Set(optionKeys).size, 50);
+assert.deepEqual(tested, optionKeys.filter(key => key !== 'boss_entry'));
+assert.doesNotMatch(source, /ReqEnter(?:Weekly|Field)BossIndun|WEEKLY_BOSS_JOIN_PRACTICE_ENTER_CLICK|FAVORITE_INDUN_\d/);
 // Check all translations, including rarely reached error and notification paths.
 const catalog = source.split('local messages = {')[1].split('local language =')[0];
 const translations = [...catalog.matchAll(/^\s*(\w+) = \{\s*"([^"]+)"\s*,\s*"([^"]+)"\s*,\s*"([^"]+)"\s*\}/gm)];
@@ -95,6 +96,7 @@ function fixtures(base) {
     325831: ['addon.ipf/chatpopup_main/chatpopup_main.lua'],
     340085: ['addon.ipf/indun_editmsgbox/indun_editmsgbox.lua'],
     346206: ['addon.ipf/chat/chat.lua', 'ui.ipf/uiscp/chat.lua'],
+    354969: ['shared.ipf/script/reputation_shared.lua'],
     362229: ['addon.ipf/bgmplayer/bgmplayer.lua'],
     367699: ['addon.ipf/reroll_item_option/reroll_item_option.lua',
       'addon.ipf/restart_contents/restart_contents.xml'],
@@ -110,7 +112,8 @@ function fixtures(base) {
     413920: ['addon.ipf/chat_grouplist/chat_grouplist.lua'],
     417421: ['addon.ipf/buff_separatedlist/buff_separatedlist.xml', 'addon.ipf/dialogselect/dialogselect.lua',
       'addon.ipf/hairenchant_option/hairenchant_option.xml', 'addon.ipf/high_hairenchant/high_hairenchant.lua',
-      'addon.ipf/induninfo/induninfo.lua', 'addon.ipf/itemcraft/itemCraft.lua', 'addon.ipf/notice/notice.lua',
+      'addon.ipf/induninfo/induninfo.lua', 'addon.ipf/induninfo/induninfo.xml',
+      'addon.ipf/itemcraft/itemCraft.lua', 'addon.ipf/notice/notice.lua',
       'addon.ipf/questinfoset_2/questinfoset_2.lua', 'addon.ipf/raid_record/raid_record.lua',
       'addon.ipf/raid_record/raid_record.xml', 'addon.ipf/relicmanager/relicmanager.lua',
       'addon.ipf/reroll_item/reroll_item.lua', 'addon.ipf/restart/restart.lua',
@@ -126,12 +129,13 @@ function fixtures(base) {
       'addon.ipf/goddess_equip_manager/goddess_equip_manager.xml',
       'addon.ipf/hairenchant_option/hairenchant_option.lua', 'addon.ipf/headsupdisplay/headsupdisplay.lua',
       'addon.ipf/indunenter/indunenter.lua', 'addon.ipf/indunenter/indunenter.xml',
-      'addon.ipf/induninfo/induninfo_v3.lua', 'addon.ipf/party/party.lua', 'addon.ipf/partyinfo/partyinfo.lua',
+      'addon.ipf/party/party.lua', 'addon.ipf/partyinfo/partyinfo.lua',
       'addon.ipf/solo_d_timer/solo_d_timer.lua', 'addon.ipf/solodungeonrankingpage/solodungeonrankingpage.xml',
       'addon.ipf/sysmenu/sysmenu.lua', 'addon.ipf/sysmenu/sysmenu.xml', 'shared.ipf/script/inventory_item_tags.lua',
       'shared.ipf/script/sharedscript.lua', 'ui.ipf/baseskinset/baseskinset.xml', 'ui.ipf/uiscp/base.lua',
       'ui.ipf/uixml/controlset.xml'],
-    418936: ['addon.ipf/inventory/inventory.lua', 'addon.ipf/systemoption/systemoption.lua']
+    418936: ['addon.ipf/inventory/inventory.lua', 'addon.ipf/systemoption/systemoption.lua'],
+    420940: ['addon.ipf/induninfo/induninfo_v3.lua']
   };
   for (const [rev, names] of Object.entries(wanted)) {
     const archive = open(path.join(base, 'patch', rev + '_001001.ipf')).files;
@@ -153,7 +157,7 @@ function fixtures(base) {
     const mini = archive.get(entry)().toString().split('local addon_name = "MINI_ADDONS_P"')[1];
     const defaults = mini.split('local DEFAULT_SETTINGS = {')[1].split(/\r?\n}/)[0];
     const nested = source.split('local nested = {')[1].split('}')[0];
-    for (const key of optionKeys) {
+    for (const key of tested) {
       const value = defaults.split(new RegExp('^    ' + key + ' = ', 'm'))[1];
       assert(value, key);
       if (nested.includes(key + '=true')) assert.match(value.split('    }')[0], /^\{[^]*?\buse = [01]\b/, key);
@@ -357,7 +361,24 @@ if (process.argv[2]) {
   assert.match(solo, /function SOLODUNGEON_RANKINGPAGE_GET_REWARD\(\)\s*soloDungeonClient\.ReqSoloDungeonReward\(\)\s*end/);
   assert.match(data['addon.ipf/induninfo/induninfo_v3.lua'].src, /imcTime\.AddSec\(now, -passed\)/);
   const acutil = addons['release/lua/acutil.lua']?.src;
+  const boardXml = data['addon.ipf/induninfo/induninfo.xml']?.src;
+  const reputation = data['shared.ipf/script/reputation_shared.lua']?.src;
+  if (boardXml) {
+    assert.match(boardXml, /name="v3ListRows" parent="v3ListBox"[^>]+scrollbar="true"/);
+    for (const name of ['tab', 'joinenter', 'field_boss_joinenter', 'v3FavOverlay']) {
+      assert(boardXml.includes('name="' + name + '"'), name);
+    }
+  }
   const helpers = [
+    ...(reputation ? [
+      'function TEST_BOSS_ENTRY()',
+      ...functions(reputation, 'SCR_REPUTAION_WEEKQUEST_POSSIBLECHECK'),
+      ...functions(stock('induninfo'), 'SET_WEEKLYBOSS_INDUN_COUNT', 'FIELD_BOSS_GET_SCHEDULE_CLASS',
+        'WEEKLY_BOSS_JOIN_ENTER_CLICK', 'WEEKLY_BOSS_JOIN_ENTER_CLICK_MSG',
+        'FIELD_BOSS_JOIN_ENTER_CLICK', 'FIELD_BOSS_JOIN_ENTER_CLICK_MSG'),
+      ...functions(data['addon.ipf/induninfo/induninfo_v3.lua'].src, 'INDUNINFO_V3_FIELDBOSS_HOURS'),
+      'end'
+    ] : []),
     ...(acutil ? [
       'function TEST_ACUTIL(acutil)',
       ...functions(acutil, 'acutil.tableLength', 'acutil.slashCommand', 'acutil.addSysIcon',
