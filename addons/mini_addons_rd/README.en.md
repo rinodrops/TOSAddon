@@ -11,7 +11,7 @@ Customize the Tree of Savior interface and common actions with 49 options across
 ## Installation and updates
 
 1. Exit the game. Move the original **standalone Mini Addons** IPF out of `data/`. Keep its settings. Use only one Nexus package at a time.
-2. In **Addon Manager**, search for **RD Mini Addons** and install or update it. For a manual installation, move any older RD IPF out of `data/`, then download `mini_addons_rd-v1.1.4-manual.zip` from [Releases](https://github.com/rinodrops/TOSAddon/releases). Merge `data/` and `addons/` into the matching game folders. Leave `source/` in the archive.
+2. In **Addon Manager**, search for **RD Mini Addons** and install or update it. For a manual installation, move any older RD IPF out of `data/`, then download `mini_addons_rd-v1.2.0-manual.zip` from [Releases](https://github.com/rinodrops/TOSAddon/releases). Merge `data/` and `addons/` into the matching game folders. Leave `source/` in the archive.
 3. After logging in, choose **Addons → RD Mini Addons** from the document icon at the bottom right or type `/minird`. If RD finds old settings, follow the steps below or choose **Start fresh**.
 
 Choose **Start fresh** to begin with every feature off. RD updates keep your settings, so you can skip the import. RD uses the game’s `json_imc.lua` to save settings. If you install only the IPF, also create `addons/mini_addons_rd/`.
@@ -80,9 +80,12 @@ Open the gear at the top right of **RD Mini**. Click **Back** to return to the p
 
 Open **View → Character gauges ›**. The **Self** and **Others** columns apply to visible overhead gauges, including players outside your party. The upper-left HUD and the party list stay unchanged.
 
-- **HP bar colors** uses green for Perfect (90% or more), crimson for Revenge (above 0% and below 45%) and bright orange otherwise. Exactly 45% is orange. Switch colors off to use the original palette.
-- **HP markers** places dots at 90% and 45% along the top edge. A dot lights up when the condition is met. RD uses only the relevant threshold when it recognizes gear or effects. Otherwise it estimates both from HP. These indicators cannot confirm an active effect.
-- **Current / max** shows values on each bar. With bar colors off, the HP text changes color instead. RD omits values when only a ratio is available. It yields overlapping labels or markers to MiniGaugeText and New Nexus Vakarine Equip. Hover over the switch for details.
+- **HP percentage** shows a whole percentage above the left edge of the bar. RD rounds down and shows at least 1% while you are alive. It can show a percentage even when exact totals are unavailable. Both switches start off.
+- **Label** adds a left-aligned state name above the percentage. Select Off (default), UI (follow the RD display language), Japanese, English, or Korean. The name disappears in the normal range and at zero HP.
+- **Revenge cutoff** lets you choose 44% (default) or 34%. At 40% HP, for example, the 44% setting shows Revenge and the 34% setting shows the normal state. The language and cutoff apply to both columns.
+- **HP markers** shows one dot at the selected Revenge cutoff and one at 90% for Perfect. Changing the cutoff moves the Revenge dot. Each dot lights up in range and stays hollow otherwise. RD limits the indicators to relevant effects when it recognizes your gear or buffs. These are estimates based on HP.
+- **HP bar colors** uses green for Perfect (90% or higher), crimson for Revenge (1% through the selected cutoff) and bright orange otherwise. Turn it off to restore the original palette. The cutoff still applies to colors and markers when percentages are hidden.
+- **Current / max** shows values on each bar. With bar colors off, the HP text changes color instead. RD omits exact values when only a ratio is available. Overlapping text or markers yield to shields, MiniGaugeText and Vakarine Equip until space is available. Hover over the switch for details.
 - **Stamina + RP** controls both extra bars for your character. The four rows are HP, SP, stamina and RP. Without a relic, only the first three appear. The stack is 25 px high without numbers. Switching this off restores two bars at their original height. This setting never refills RP.
 
 The previous **Relic RP gauge** setting carries over to **Stamina + RP**. Colors, markers and values start off. A fresh installation keeps the original gauges until you customize them. Pausing RD or entering a colony map restores the original display.

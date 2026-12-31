@@ -292,12 +292,22 @@ local messages = {
     gauge_self = {"自分", "Self", "나"},
     gauge_other = {"他の人", "Others", "다른 유저"},
     gauge_tint = {"HPバーの色分け", "HP bar colors", "HP 바 색상"},
-    gauge_marks = {"HPの点（90%・45%）", "HP markers", "HP 표시점"},
+    gauge_marks = {"HPの点", "HP markers", "HP 표시점"},
+    gauge_percent = {"HPの割合", "HP percentage", "HP 비율"},
+    gauge_label = {"状態名", "Label", "상태명"},
+    gauge_off = {"なし", "Off", "없음"},
+    gauge_shared = {"共通", "UI", "공통"},
+    gauge_limit = {"復讐の基準", "Revenge cutoff", "복수 기준"},
+    gauge_revenge = {"復讐", "Revenge", "복수"},
+    gauge_perfect = {"パーフェクト", "Perfect", "퍼펙트"},
+    gauge_space = {"上の空きに収まらない文字を省略中です。", "Some text does not fit above the bar.", "게이지 위 공간이 부족해 일부 문구를 생략합니다."},
+    gauge_percent_tip = {"HPの割合を整数で表示します。{nl}生存中は最低1%です。", "Shows whole HP percentages, rounded down.{nl}The minimum while alive is 1%.", "HP 비율의 소수점 이하는 버립니다.{nl}생존 중에는 최소 1%로 표시합니다."},
+    gauge_label_tip = {"HPの割合の上に状態名を表示します。{nl}「共通」はRDの表示言語を使います。", "Shows the state above the HP percentage.{nl}UI follows the RD display language.", "HP 비율 위에 상태명을 표시합니다.{nl}공통은 RD 표시 언어를 따릅니다."},
     gauge_values = {"現在値／最大値", "Current / max", "현재값 / 최대값"},
     relic_gauge = {"スタミナ・RPゲージ", "Stamina + RP", "스태미나·RP"},
-    gauge_hint = {"装備が不明な場合はHPで推定します。{nl}緑 90%以上／橙 通常／深紅 45%未満", "Uses HP when gear is unknown.{nl}Green at 90%+, orange normally, crimson below 45%.", "장비를 모르면 HP로 추정합니다.{nl}초록 90% 이상 / 주황 보통 / 진홍 45% 미만"},
-    gauge_note = {"{#70FF94}パーフェクト 90%以上{/}　{#FF8C9F}復讐 45%未満{/}", "{#70FF94}Perfect ≥90%{/} · {#FF8C9F}Revenge <45%{/}", "{#70FF94}퍼펙트 90% 이상{/} · {#FF8C9F}복수 45% 미만{/}"},
-    gauge_ratio = {"HPの比率のみの場合は数値を省略します。", "No numbers when only the ratio is known.", "HP 비율만 알면 수치를 생략합니다."},
+    gauge_hint = {"HPから推定した目安です。実際の発動とは異なる場合があります。", "Estimated from HP. Actual effects may differ.", "HP 기준 추정치로 실제 발동과 다를 수 있습니다."},
+    gauge_note = {"{#70FF94}パーフェクト 90%%以上{/}　{#FF8C9F}復讐 %d%%以下{/}", "{#70FF94}Perfect ≥90%%{/} · {#FF8C9F}Revenge ≤%d%%{/}", "{#70FF94}퍼펙트 90%% 이상{/} · {#FF8C9F}복수 %d%% 이하{/}"},
+    gauge_ratio = {"比率しか分からない場合は現在値と最大値を省略します。", "Current and maximum values require actual totals.", "비율만 알면 현재값과 최대값을 생략합니다."},
     gauge_mgt = {"MiniGaugeTextの数値を優先します。", "MiniGaugeText already shows values.", "MiniGaugeText 수치를 우선합니다."},
     gauge_nexus = {"Vakarine Equipの表示を優先します。", "Vakarine Equip uses this space.", "Vakarine Equip 표시를 우선합니다."},
     gauge_shield = {"シールドの表示を優先します。", "The shield occupies the marker area.", "보호막 표시를 우선합니다."},
@@ -513,12 +523,26 @@ local function buff_preview(source, saved)
 end
 
 local gauges = {
-    fields = {"self_tint", "other_tint", "self_marks", "other_marks", "self_values", "other_values"}
+    rows = {
+        {"gauge_tint", "self_tint", "other_tint"},
+        {"gauge_marks", "self_marks", "other_marks"},
+        {"gauge_values", "self_values", "other_values"},
+        {"gauge_percent", "self_percent", "other_percent"},
+        {"relic_gauge", "relic_gauge"}
+    },
+    fields = {},
+    labels = {"off", "shared", "ja", "en", "ko"}
 }
+for _, row in ipairs(gauges.rows) do
+    if row[3] then
+        gauges.fields[#gauges.fields + 1] = row[2]
+        gauges.fields[#gauges.fields + 1] = row[3]
+    end
+end
 
 local function defaults()
     local options = {version = 2, paused = false, zoom = 336, ui_scale = 115, channel_scale = 115,
-        shop_size = 56, ui_language = "auto", party_ids = ""}
+        shop_size = 56, ui_language = "auto", party_ids = "", gauge_label = "off", revenge_limit = 44}
     options.weekly_boss_reward, options.keep_first, options.reward_week = false, false, "previous"
     options.coin_use, options.coin_scope = false, "new"
     options.bet_enabled, options.bet_first, options.bet_second = false, true, true
@@ -535,12 +559,16 @@ end
 
 -- Keep the original RP key for imports. Explicitly switching the pair off
 -- selects two bars, while an untouched installation keeps the client's HUD.
-function gauges.own()
+function gauges.own_rows()
     return prefs.relic_gauge or prefs.gauge_layout or prefs.self_tint or prefs.self_marks or prefs.self_values
 end
 
+function gauges.own()
+    return gauges.own_rows() or prefs.self_percent
+end
+
 function gauges.others()
-    return prefs.other_tint or prefs.other_marks or prefs.other_values
+    return prefs.other_tint or prefs.other_marks or prefs.other_values or prefs.other_percent
 end
 
 local function requested(key)
@@ -867,6 +895,8 @@ local function load_prefs()
     end
     if data.version == 2 then
         for _, key in ipairs(gauges.fields) do valid[key] = data[key] == true end
+        if data.revenge_limit == 34 then valid.revenge_limit = 34 end
+        if data.gauge_label == "shared" or languages[data.gauge_label] then valid.gauge_label = data.gauge_label end
         valid.gauge_layout = data.gauge_layout == true or nil
         if data.hair_presets ~= nil and type(data.hair_presets) ~= "string" then return false end
         valid.hair_presets = data.hair_presets
@@ -1385,7 +1415,7 @@ do
         if pair and pair[1] > 0 then
             local hp, max = pair[1] * 100, pair[2]
             mode = perfect and hp >= 90 * max and "perfect"
-                or revenge and hp < 45 * max and "revenge" or "normal"
+                or revenge and hp < (prefs.revenge_limit + 1) * max and "revenge" or "normal"
         end
         return mode, perfect, revenge
     end
@@ -1492,14 +1522,93 @@ do
         end
     end
 
-    local function clear(frame, mine)
-        if not frame then return end
-        local box = frame:GetChild("rd_gauges")
-        if visible(box) then box:ShowWindow(0) end
-        if mine and frame:GetUserIValue("MINI_RD_LAYOUT_ACTIVE") == 1 then
+    local function restore_rows(frame)
+        if frame:GetUserIValue("MINI_RD_LAYOUT_ACTIVE") == 1 then
             native_rows(frame, nil)
             place_nameplate(frame, nil)
             frame:SetUserValue("MINI_RD_LAYOUT_ACTIVE", 0)
+        end
+    end
+
+    local function conceal(frame, name)
+        local c = frame:GetChild(name)
+        if visible(c) then c:ShowWindow(0) end
+    end
+
+    local function clear(frame, mine)
+        if not frame then return end
+        conceal(frame, "rd_gauges")
+        conceal(frame, "rd_hp_percent")
+        conceal(frame, "rd_hp_state")
+        if mine then restore_rows(frame) end
+    end
+
+    -- These lines extend left of the HP fill. Keep them on the nameplate
+    -- itself so the narrow gauge group cannot clip or offset them.
+    local function caption(frame, key, x, y, width, size, color, value)
+        local c = frame:GetChild(key)
+        if not c then
+            c = control(frame, "richtext", key, x, y, width, 14)
+            c:EnableHitTest(0)
+            c:EnableResizeByText(0)
+            c:SetTextFixWidth(1)
+            c:EnableTextOmitByWidth(0)
+            c:SetTextAlign("left", "center")
+        else
+            AUTO_CAST(c)
+            fit(c, x, y, width, 14)
+        end
+        local token = color .. "/" .. value .. "/" .. width
+        if c:GetUserValue("MINI_RD_CAPTION") ~= token then
+            c:SetTextMaxWidth(width)
+            for n = size, 11, -1 do
+                c:SetText("{ol}{s" .. n .. "}{#" .. color .. "}" .. value)
+                if c:GetTextWidth() <= width then break end
+                if n == 11 then
+                    c:ShowWindow(0)
+                    c:SetUserValue("MINI_RD_CAPTION", "")
+                    return false
+                end
+            end
+            c:SetUserValue("MINI_RD_CAPTION", token)
+        end
+        if not visible(c) then c:ShowWindow(1) end
+        return true
+    end
+
+    local function overlaps(c, bottom)
+        return c and c:GetY() < bottom and c:GetY() + c:GetHeight() > bottom - 14
+    end
+
+    local function annotate(frame, health, mode, color, x, fill, bottom, external, shield)
+        local left = math.max(0, x - 9)
+        local reason
+        if overlaps(external, bottom) then bottom, reason = external:GetY() - 1, "gauge_mgt" end
+        if overlaps(shield, bottom) then bottom, reason = shield:GetY() - 1, "gauge_shield" end
+        -- Reserve the marker's full halo and a gap even at 100% HP.
+        local width = x - left + math.floor(fill * prefs.revenge_limit / 100 + 0.5) - 6
+        if bottom < 14 or width < 1 or overlaps(external, bottom) then
+            conceal(frame, "rd_hp_percent")
+            conceal(frame, "rd_hp_state")
+            return reason or "gauge_space"
+        end
+        local percent = math.floor(health[1] * 100 / health[2])
+        if health[1] > 0 then percent = math.max(1, percent) end
+        if not caption(frame, "rd_hp_percent", left, bottom - 14, width, 13, color, percent .. "%") then
+            conceal(frame, "rd_hp_state")
+            return "gauge_space"
+        end
+        if prefs.gauge_label == "off" or not mode or mode == "normal" then
+            conceal(frame, "rd_hp_state")
+            return
+        end
+        local text = messages["gauge_" .. mode][languages[prefs.gauge_label] or language]
+        -- A shield may cover just the upper line. Keep the percentage in place.
+        local blocked = overlaps(shield, bottom - 14) and "gauge_shield"
+            or overlaps(external, bottom - 14) and "gauge_mgt"
+        if bottom < 28 or blocked or not caption(frame, "rd_hp_state", left, bottom - 28, x - left + fill, 12, color, text) then
+            conceal(frame, "rd_hp_state")
+            return blocked or reason or "gauge_space"
         end
     end
 
@@ -1523,6 +1632,7 @@ do
         end
         local prefix = mine and "self_" or "other_"
         local tint, marks, numbers = prefs[prefix .. "tint"], prefs[prefix .. "marks"], prefs[prefix .. "values"]
+        local percent = prefs[prefix .. "percent"]
         local hp_text, sp_text = frame:GetChild("hptext"), frame:GetChild("sptext")
         local external = visible(hp_text) or visible(sp_text)
         local effect_text = visible(frame:GetChild("effecttext"))
@@ -1537,7 +1647,8 @@ do
             return "wait_ui"
         end
         local mode, high, low
-        if tint or marks or numbers then mode, high, low = resolve(health, handle, member, mine) end
+        if tint or marks or numbers or percent then mode, high, low = resolve(health, handle, member, mine) end
+        local color = mode == "perfect" and "70FF94" or mode == "revenge" and "FF8C9F" or "FFFFFF"
         local sta, rp, reason
         if mine then
             sta, rp, reason = extra(frame, energy)
@@ -1558,13 +1669,14 @@ do
         local offset = numbers and (tall and 5 or 6) or 4
         if visible(hp_text) then offset = math.max(offset, top - hp_text:GetY() + 4) end
         local shield = frame:GetChild("pcShieldGauge")
-        local shield_overlap = marks and visible(shield) and shield:GetY() + shield:GetHeight() > top - offset - 4
-        if shield_overlap then
+        local has_shield = (marks or percent) and visible(shield)
+        if has_shield then
             local points = fraction(shield)
-            if points and points[1] == 0 then shield_overlap = false end
+            if points and points[1] == 0 then has_shield = false end
         end
+        local shield_overlap = has_shield and shield:GetY() + shield:GetHeight() > top - offset - 4
         local blocked = marks and (effect_text or top < offset + 4 or shield_overlap)
-        if mine then
+        if mine and gauges.own_rows() then
             local bottom = top + height
             if visible(sp_text) then
                 local size = tonumber((sp_text:GetText() or ""):match("{s(%d+)}")) or 11
@@ -1578,21 +1690,32 @@ do
                 return "wait_rp_space"
             end
             native_rows(frame, count)
+        elseif mine then
+            restore_rows(frame)
+        end
+        local text_hint
+        if percent and not effect_text then
+            local bottom = top - (numbers and not tall and 2 or 1)
+            text_hint = annotate(frame, health, mode, color, x, fill, bottom,
+                visible(hp_text) and hp_text, has_shield and shield)
+        else
+            conceal(frame, "rd_hp_percent")
+            conceal(frame, "rd_hp_state")
+            if percent then text_hint = "gauge_nexus" end
         end
         if numbers and (health.ratio or not mana or mana.ratio) then values_held = "gauge_ratio" end
         local note = values_held or blocked and (effect_text and "gauge_nexus" or "gauge_shield") or reason
         local draw_marks = marks and not blocked
         if not (tint or numbers or draw_marks or sta) then
-            local prior = frame:GetChild("rd_gauges")
-            if visible(prior) then prior:ShowWindow(0) end
-            return note
+            conceal(frame, "rd_gauges")
+            return note, text_hint
         end
 
         -- Cache only a description of what was painted on this specific frame.
         -- The game may discard it and create another with the same handle.
         local pad = draw_marks and offset + 4 or 4
         local sp_y = sp:GetY() - top
-        local token = table.concat({w, height, pad, sp_y, tint and 1 or 0, numbers and 1 or 0,
+        local token = table.concat({w, height, pad, sp_y, prefs.revenge_limit, tint and 1 or 0, numbers and 1 or 0,
             draw_marks and 1 or 0, high and 1 or 0, low and 1 or 0, mode or "dead",
             health[1], health[2], health.ratio and 1 or 0, mana and mana[1] or -1, mana and mana[2] or -1,
             mana and mana.ratio and 1 or 0, sta and sta[1] or -1, sta and sta[2] or -1, sta and sta.ratio and 1 or 0,
@@ -1606,7 +1729,7 @@ do
         end
         fit(box, x, top - pad, w, height + pad + 5)
         if not visible(box) then box:ShowWindow(1) end
-        if box:GetUserValue("MINI_RD_PAINT") == token then return note end
+        if box:GetUserValue("MINI_RD_PAINT") == token then return note, text_hint end
         -- Make sure a newly enabled background never covers older labels.
         local layout = table.concat({count, tint and 1 or 0, numbers and 1 or 0}, "/")
         if box:GetUserValue("MINI_RD_LAYOUT") ~= layout then
@@ -1634,17 +1757,16 @@ do
         end
         if draw_marks then
             if high then dot(box, "perfect", 90, fill, pad - offset, mode == "perfect") end
-            if low then dot(box, "revenge", 45, fill, pad - offset, mode == "revenge") end
+            if low then dot(box, "revenge", prefs.revenge_limit, fill, pad - offset, mode == "revenge") end
         end
         if numbers then
-            local color = mode == "perfect" and "70FF94" or mode == "revenge" and "FF8C9F" or "FFFFFF"
             number(box, "hp", health, y + math.floor(rows[1] / 2), fill, tint and "FFFFFF" or color)
             number(box, "sp", mana, sp_top + math.floor(rows[2] / 2), fill)
             if sta then number(box, "sta", sta, sta_top + 5, fill) end
             if rp then number(box, "rp", rp, rp_top + 5, fill) end
         end
         box:SetUserValue("MINI_RD_PAINT", token)
-        return note
+        return note, text_hint
     end
 
     local function nearby(my_handle)
@@ -1696,6 +1818,7 @@ do
         clear(ui.GetFrame("charbaseinfo1_my"), true)
         clear_others()
         state.gauge_gear, state.gauge_buffs, state.gauge_other_hint = nil, nil, nil
+        state.self_percent_hint, state.other_percent_hint = nil, nil
         state.gauge_pending, state.gauge_party = nil, nil
     end
 
@@ -1707,38 +1830,42 @@ do
         end
         local frame = ui.GetFrame("charbaseinfo1_my")
         local handle = session.GetMyHandle and session.GetMyHandle()
-        local reason
+        local reason, text_hint
         if gauges.own() and frame then
-            reason = paint(frame, handle, nil, true)
+            reason, text_hint = paint(frame, handle, nil, true)
         elseif gauges.own() then
             reason = "wait_ui"
         else
             clear(frame, true)
         end
+        if state.self_percent_hint ~= text_hint and state.view == "gauges" then state.redraw = true end
+        state.self_percent_hint = text_hint
         if not event or party_only then
-            local previous = state.gauge_other_hint
+            local previous, previous_text = state.gauge_other_hint, state.other_percent_hint
             local targets = {}
             if gauges.others() then
                 local ok, found = pcall(others, handle, party_only)
                 if ok then targets = found end
             end
             if not event then
-                state.gauge_other_hint = nil
+                state.gauge_other_hint, state.other_percent_hint = nil, nil
                 clear_others(targets)
             end
             for h, member in pairs(targets) do
                 local target = ui.GetFrame("charbaseinfo1_" .. h)
                 if target then
                     state.gauge_handles[h] = true
-                    local ok, hint = pcall(paint, target, h, member ~= true and member or nil, false)
+                    local ok, hint, held = pcall(paint, target, h, member ~= true and member or nil, false)
                     if not ok then
                         clear(target, false)
                         hint = "wait_ui"
                     end
                     if hint and hint ~= "wait_ui" then state.gauge_other_hint = hint end
+                    if held then state.other_percent_hint = held end
                 end
             end
-            if previous ~= state.gauge_other_hint and state.view == "gauges" then state.redraw = true end
+            if state.view == "gauges" and (previous ~= state.gauge_other_hint
+                or previous_text ~= state.other_percent_hint) then state.redraw = true end
         end
         return reason
     end
@@ -7471,30 +7598,44 @@ function gauges.render(panel, mutable)
     fixed_label(panel, "own_header", 151, 4, 74, 23, 13, "{#ffe198}" .. tr("gauge_self"), "center")
     fixed_label(panel, "other_header", 234, 4, 74, 23, 13, "{#ffe198}" .. tr("gauge_other"), "center")
     mark(panel, "rule", px(10), px(27), px(298), 1, "68D0C8B6")
-    for i, key in ipairs({"gauge_tint", "gauge_marks", "gauge_values", "relic_gauge"}) do
+    for i, row in ipairs(gauges.rows) do
+        local key = row[1]
         local y = 31 + (i - 1) * 27
         fixed_label(panel, "row_" .. i, 9, y, 140, 23, 13, tr(key))
         local a, b = (i - 1) * 2 + 1, i * 2
-        local own = gauges.fields[a] or "relic_gauge"
         local function relevant(hint)
-            if hint == "gauge_shield" then return i == 2 end
-            if hint == "gauge_ratio" or hint == "gauge_mgt" then return i == 3 end
-            if hint == "gauge_nexus" then return i == 2 or i == 3 end
-            if hint == "wait_relic" or hint == "wait_rp" or hint == "held" then return i == 4 end
+            if hint == "gauge_shield" then return key == "gauge_marks" end
+            if hint == "gauge_ratio" or hint == "gauge_mgt" then return key == "gauge_values" end
+            if hint == "gauge_nexus" then return key == "gauge_marks" or key == "gauge_values" end
+            if hint == "wait_relic" or hint == "wait_rp" or hint == "held" then return key == "relic_gauge" end
             return true
         end
         local function toggle(n, k, x, reason)
             local hint = prefs[k] and relevant(reason) and tip(reason) or ""
+            if key == "gauge_percent" and prefs[k] and state[k .. "_hint"] then
+                hint = tip(state[k .. "_hint"])
+            end
             local c = render_switch(panel, n, y, k, mutable, x, hint)
-            if hint == "" and i <= 3 then
-                c:SetTextTooltip(font(13) .. tr(i == 3 and "gauge_ratio" or "gauge_hint"))
+            if hint == "" and row[3] then
+                c:SetTextTooltip(font(13) .. tr(key == "gauge_values" and "gauge_ratio"
+                    or key == "gauge_percent" and "gauge_percent_tip" or "gauge_hint"))
             end
         end
-        toggle(a, own, 151, self_hint)
-        if i < 4 then toggle(b, gauges.fields[b], 234, other_hint) end
+        toggle(a, row[2], 151, self_hint)
+        if row[3] then toggle(b, row[3], 234, other_hint) end
     end
-    fixed_label(panel, "absent", 234, 112, 74, 23, 13, "{#94a4a6}—", "center")
-    fixed_label(panel, "legend", 6, 140, 306, 22, 12, tr("gauge_note"), "center")
+    fixed_label(panel, "absent", 234, 139, 74, 23, 13, "{#94a4a6}—", "center")
+    mark(panel, "gauge_rule", px(10), px(167), px(298), 1, "68D0C8B6")
+    fixed_label(panel, "label_title", 9, 176, 60, 23, 13, tr("gauge_label"))
+    segments(panel, "gauge_label_", gauges.labels, prefs.gauge_label, 72, 174, mutable, 11,
+        function(code) return language_names[languages[code]] or tr("gauge_" .. code) end)
+    for _, code in ipairs(gauges.labels) do
+        panel:GetChild("gauge_label_" .. code):SetTextTooltip(font(13) .. tr("gauge_label_tip"))
+    end
+    fixed_label(panel, "limit_title", 9, 208, 140, 23, 13, tr("gauge_limit"))
+    segments(panel, "revenge_limit_", {34, 44}, prefs.revenge_limit, 151, 206, mutable, 13,
+        function(limit) return limit .. "%" end)
+    fixed_label(panel, "legend", 6, 236, 306, 22, 12, string.format(tr("gauge_note"), prefs.revenge_limit), "center")
 end
 
 -- The summary button remains usable even when the detail switch is waiting.
@@ -7772,7 +7913,7 @@ local function render_header(frame, mutable)
     local reason = state.duplicate and "duplicate" or not state.ready and "loading"
         or state.retry and "retry" or state.read_only and "invalid" or state.unsaved and "unsaved"
         or main and prefs.paused and "paused" or main and state.p_reason
-    local title = main and "RD Mini Addons   v1.1.4"
+    local title = main and "RD Mini Addons   v1.2.0"
         or state.view == "gauges" and tr("gauges")
         or state.view == "coins" and tr("coins")
         or state.view == "goddess" and tr("goddess")
@@ -7830,7 +7971,7 @@ local function render()
     frame:SetSkinName("chat_window")
     local page = pages[state.tab or 1]
     local height = state.view == "review" and review_height() or state.view == "settings" and 175
-        or state.view == "gauges" and 168 or state.view == "goddess" and 220 or (state.view == "rewards" or state.view == "coins") and 148 or state.view and 142
+        or state.view == "gauges" and 263 or state.view == "goddess" and 220 or (state.view == "rewards" or state.view == "coins") and 148 or state.view and 142
         or 38 + 26 * (#page - 1) + (page[1] == "hud" and 30
             or (page[1] == "content" or page[1] == "equipment" or page[1] == "buttons") and 26 or 0)
     -- A single key for the whole tab replaces the per-row explanation bands.
@@ -8043,10 +8184,19 @@ function MINI_ADDONS_RD_ACTION(_, ctrl, arg)
         go_back(arg == "cancel")
         return render()
     elseif view == "gauges" and not state.read_only then
-        local known = arg == "relic_gauge"
-        for _, key in ipairs(gauges.fields) do known = known or arg == key end
-        if not known then return end
-        if commit_changes({{key = arg, after = not prefs[arg]}}) then
+        local key, value = arg, not prefs[arg]
+        local limit = tonumber(arg:match("^revenge_limit_(%d+)$"))
+        local code = arg:match("^gauge_label_(%a+)$")
+        if limit == 34 or limit == 44 then
+            key, value = "revenge_limit", limit
+        elseif code == "off" or code == "shared" or languages[code] then
+            key, value = "gauge_label", code
+        else
+            local known = arg == "relic_gauge"
+            for _, field in ipairs(gauges.fields) do known = known or arg == field end
+            if not known then return end
+        end
+        if value ~= prefs[key] and commit_changes({{key = key, after = value}}) then
             if status.relic_gauge == "failed" then stop("relic_gauge") end
             refresh({"relic_gauge"})
         end

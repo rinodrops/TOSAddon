@@ -228,7 +228,10 @@ return function(t)
                     assert(panel.p_legend.visible == 0)
                     check_fit(size)
                     if i == 1 then
-                        assert(panel[toggle .. 7].tip:find("RP") and panel[toggle .. 7].checked == 1)
+                        local rp = panel[toggle .. 9]
+                        assert(rp.args[1] == "relic_gauge" and rp.tip:find("RP") and rp.checked == 1)
+                        assert(panel[toggle .. 7].args[1] == "self_percent")
+                        assert(panel[toggle .. 8].args[1] == "other_percent")
                     elseif i == 2 then
                         e.MINI_ADDONS_RD_BET_EDIT()
                         check_fit(size)

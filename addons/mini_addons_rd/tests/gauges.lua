@@ -122,16 +122,52 @@ return function(t)
         end
     end
     local normal, red, green = "FFFF8C14","FFFF0035","FF23C572"
+    local function overlay(f, key)
+        local c = f:GetChild("rd_hp_" .. key)
+        if c and c.visible == 1 then
+            assert(c.hit == 0 and c.horizontal == "left" and c.x == f.children.pcHpGauge.x - 9)
+            assert(c.y >= 0 and c:GetTextWidth() <= c.width)
+            return c
+        end
+    end
+    local function expect(f, percent, state)
+        local value, name = overlay(f, "percent"), overlay(f, "state")
+        if percent then
+            assert(value and value.text:gsub("{[^}]*}", "") == percent .. "%", tostring(value and value.text))
+            assert(value.y + value.height <= f.children.pcHpGauge.y + 4)
+            local marker = shown(f, "revenge_rim")
+            if marker then assert(value.x + value.width < board(f).x + marker.x - 2) end
+        else
+            assert(not value)
+        end
+        if state then
+            assert(name and name.text:gsub("{[^}]*}", "") == state, tostring(name and name.text))
+            assert(name.x == value.x and name.y + name.height <= value.y)
+        else
+            assert(not name)
+        end
+    end
     for _, lang in ipairs({"English","Japanese","kr"}) do
         for _, size in ipairs({100,115,130}) do
             setup(size,lang,true)
             local controls=t.ui.children.options.children
-            for _, k in ipairs({"own_header","other_header","row_1","row_2","row_3","row_4","legend"}) do
+            for _, k in ipairs({"own_header","other_header","row_1","row_2","row_3","row_4","row_5","legend",
+                "label_title","limit_title","gauge_label_off","gauge_label_shared","gauge_label_en",
+                "gauge_label_ja","gauge_label_ko","revenge_limit_34","revenge_limit_44"}) do
                 local c=controls[k]
                 assert(c.visible==1 and c:GetTextWidth()<=c.width,k .. " " .. c.text)
             end
             assert(shown(me,"rp") and not shown(me,"hp") and not shown(me,"hp_value"))
             assert(shown(me,"rp").width==73 and not shown(mate,"hp"))
+            expect(me)
+            expect(mate)
+            flip("other_percent")
+            expect(mate,44)
+            expect(nearby,92)
+            press("gauge_label_shared")
+            expect(mate,44,({English="Revenge",Japanese="復讐",kr="복수"})[lang])
+            expect(nearby,92,({English="Perfect",Japanese="パーフェクト",kr="퍼펙트"})[lang])
+            assert(saved().revenge_limit==44 and controls.legend.text:find("44%",1,true))
             press("back")
             t.layout(t.ui)
             assert(controls.gauge_details.visible==1 and controls.row_1.visible==0)
@@ -139,6 +175,67 @@ return function(t)
     end
     setup()
     assert(me.children.pcStaGauge.visible==1 and not shown(me,"rp"))
+    -- Percent-only mode leaves both the native stack and the nameplate alone.
+    flip("self_percent")
+    expect(me,45)
+    expect(mate)
+    assert(saved().gauge_label=="off" and me.children.pcStaGauge.visible==1 and me.children.name.y==56)
+    press("gauge_label_en")
+    flip("self_marks")
+    local controls=t.ui.children.options.children
+    local start_scans, start_queries=scans, queries
+    for _, hp in ipairs({2800,4000,10000}) do
+        mine.HP=hp
+        tick()
+        local original=shown(me,"revenge_dot")
+        for _, limit in ipairs({44,34,44}) do
+            press("revenge_limit_" .. limit)
+            local pct=hp/100
+            local active=pct<=limit
+            assert(saved().revenge_limit==limit and controls.legend.text:find(limit .. "%",1,true))
+            assert(shown(me,"revenge_dot")==original and original.x+3==limit)
+            assert(shown(me,"perfect_dot").x+3==91)
+            for _, part in ipairs({"edge","rim","dot","dot_y","core","halo","shine"}) do
+                local c=shown(me,"revenge_" .. part)
+                if part=="halo" or part=="shine" then assert((not not c)==active) else assert(c) end
+                if c then assert(c.x+c.width/2==limit) end
+            end
+            expect(me,pct,active and "Revenge" or hp==10000 and "Perfect" or nil)
+        end
+    end
+    assert(scans==start_scans and queries==start_queries)
+    press("gauge_label_ja")
+    expect(me,100,"パーフェクト")
+    press("gauge_label_ko")
+    expect(me,100,"퍼펙트")
+    press("gauge_label_off")
+    expect(me,100)
+    press("gauge_label_shared")
+    press("revenge_limit_34")
+    t.init()
+    t.panel()
+    press("gauge_details")
+    expect(me,100,"Perfect")
+    assert(shown(me,"revenge_dot").x+3==34 and saved().gauge_label=="shared")
+    local snapshot=t.disk[path]
+    e.MINI_ADDONS_RD_ACTION(nil,nil,"revenge_limit_45")
+    e.MINI_ADDONS_RD_ACTION(nil,nil,"gauge_label_unknown")
+    t.fail(true)
+    e.MINI_ADDONS_RD_ACTION(nil,nil,"revenge_limit_44")
+    t.fail(false)
+    assert(t.disk[path]==snapshot and shown(me,"revenge_dot").x+3==34)
+    local invalid=saved()
+    invalid.revenge_limit,invalid.gauge_label=45,"unknown"
+    t.disk[path]=vim.json.encode(invalid)
+    t.init()
+    t.panel()
+    press("gauge_details")
+    expect(me,100)
+    assert(shown(me,"revenge_dot").x+3==44)
+    flip("self_percent")
+    expect(me)
+    mine.HP=4500
+    setup()
     local keys={"self_tint","other_tint","self_marks","other_marks","self_values","other_values","relic_gauge"}
     flip("relic_gauge")
     flip("relic_gauge")
@@ -179,7 +276,7 @@ return function(t)
                 end
                 if flags[j+2] then
                     local rim=shown(f,"perfect_rim")
-                    assert(shown(f,"perfect_dot").x+3==91 and shown(f,"revenge_dot").x+3==45)
+                    assert(shown(f,"perfect_dot").x+3==91 and shown(f,"revenge_dot").x+3==44)
                     local label=shown(f,"hp_value")
                     assert(rim.y+rim.height <= (label and label.y or f.children.pcHpGauge.y+inset+2-b.y))
                 end
@@ -191,6 +288,26 @@ return function(t)
         assert(me.children.pcinfo_bg_L.image==(flags[7] and "pcinfo3_bg_L" or "pcinfo_bg_L"))
     end
     assert(shown(me,"sta_value").text:find("43/55") and shown(me,"rp_value").text:find("720/1000"))
+    flip("self_percent")
+    flip("other_percent")
+    press("gauge_label_en")
+    expect(mate,44,"Revenge")
+    expect(nearby,92,"Perfect")
+    expect(npc)
+    for _, limit in ipairs({34,44}) do
+        press("revenge_limit_" .. limit)
+        for _, hp in ipairs({0,1,3399,3400,3401,3499,3500,3501,4399,4400,4401,4499,4500,4501,8999,9000,9001,9999,10000}) do
+            mine.HP=hp
+            tick()
+            local pct=hp>0 and math.max(1,math.floor(hp/100)) or 0
+            local name=hp>0 and pct<=limit and "Revenge" or pct>=90 and "Perfect" or nil
+            expect(me,pct,name)
+            assert(overlay(me,"percent").text:find(name=="Revenge" and "FF8C9F" or name=="Perfect" and "70FF94" or "FFFFFF"))
+            if hp>0 then tone(me,name=="Revenge" and red or name=="Perfect" and green or normal) end
+        end
+    end
+    mine.HP=4500
+    tick()
     assert(me.children.name.y==83)
     check_fill(me,"hp",1,45,11)
     check_fill(me,"rp",37,73,11)
@@ -258,11 +375,13 @@ return function(t)
     event("EQUIP_ITEM_LIST_GET")
     tick()
     assert(not shown(me,"perfect_dot") and shown(me,"revenge_dot"))
+    expect(me,92)
     tone(me,normal)
     gear=equipped("aurellius_bless",4)
     event("EQUIP_ITEM_LIST_GET")
     tick()
     assert(queries==n+3 and not shown(me,"revenge_dot"))
+    expect(me,92,"Perfect")
     tone(me,green)
     mine.HP, pc_buff, buff=4100,552,552
     tick()
@@ -296,17 +415,21 @@ return function(t)
     hp.GetMaxPoint=function() return 100 end
     tick()
     tone(nearby,red)
+    expect(nearby,42,"Revenge")
     assert(not shown(nearby,"hp_value") and not shown(nearby,"sp_value"))
     hp.GetMaxPoint=function() return 0 end
     tick()
     assert(board(nearby).visible==0)
+    expect(nearby)
     remote={HP=9000,maxHP=10000,SP=80,maxSP=141}
     nearby=hud("charbaseinfo1_33")
     tick()
     tone(nearby,green)
+    expect(nearby,90,"Perfect")
     linked=false
     tick()
     assert(board(mate).visible==0)
+    expect(mate)
     linked,on_map=true,false
     tick()
     assert(board(mate).visible==0)
@@ -316,6 +439,7 @@ return function(t)
     mate.children.pcHpGauge.visible=0
     tick()
     assert(board(mate).visible==0 and mate.children.pcHpGauge.visible==0)
+    expect(mate)
     mate.children.pcHpGauge.visible=1
     local external=me:add("sptext","{s11}601/851")
     external.y, external.height=58,8
@@ -325,17 +449,36 @@ return function(t)
     external.visible=0
     me:add("effecttext")
     tick()
+    expect(me)
+    t.check_switch("self_percent","ON","Vakarine Equip")
     assert(not shown(me,"hp_value") and not shown(me,"perfect_dot"))
     t.check_switch("self_values","ON","Vakarine Equip")
     me.children.effecttext.visible=0
     local shield=me:add("pcShieldGauge")
+    mine.HP=10000
+    shield.y,shield.height=2,9
+    tick()
+    expect(me,100)
+    assert(overlay(me,"percent").y>=shield.y+shield.height)
+    shield.y,shield.height=18,10
+    tick()
+    expect(me,100)
     shield.y,shield.height=12,16
     tick()
+    expect(me)
+    t.check_switch("self_percent","ON","shield")
     assert(not shown(me,"perfect_dot") and shield.visible==1)
     shield.GetCurPoint=function() return 0 end
     shield.GetMaxPoint=function() return 100 end
     tick()
     assert(shown(me,"perfect_dot") and shown(me,"hp_value"))
+    expect(me,100,"Perfect")
+    local rp_owner=me:add("pcRelicGauge")
+    tick()
+    expect(me,100,"Perfect")
+    assert(not shown(me,"rp") and rp_owner.visible==1 and shown(me,"sta"))
+    rp_owner.visible=0
+    mine.HP=4500
     shield.visible=0
     local hptext=me:add("hptext","{s11}4500/10000")
     hptext.y,hptext.height=21,11
@@ -345,6 +488,8 @@ return function(t)
     check_fill(me,"hp",4,45,6)
     check_fill(me,"rp",21,73,4)
     local marker=shown(me,"perfect_rim")
+    expect(me,45)
+    assert(overlay(me,"percent").y+14<=hptext.y)
     assert(marker and board(me).y+marker.y+marker.height<=hptext.y)
     assert(hptext.y==21 and external.y==58 and me.children.name.y==78)
     hptext.visible, external.visible=0,0
@@ -354,6 +499,8 @@ return function(t)
     event("BARRACK_GOSELECT")
     e[pending]()
     assert(board(me).visible==0 and me.children.pcStaGauge.visible==1)
+    expect(me)
+    expect(nearby)
     event("GAME_START")
     t.panel()
     press("gauge_details")
@@ -368,12 +515,18 @@ return function(t)
     press("back")
     t.pause()
     assert(board(me).visible==0 and board(nearby).visible==0 and me.children.name.y==56)
+    expect(me)
+    expect(nearby)
     assert(me.children.pcStaGauge.visible==1)
     press("resume")
     tick()
     assert(board(me).visible==1 and board(nearby).visible==1)
+    expect(me,45)
+    expect(nearby,90,"Perfect")
     map="GuildColony_Test"
     tick()
+    expect(me)
+    expect(mate)
     assert(board(me).visible==0 and board(mate).visible==0)
     map="Town"
     tick()
@@ -381,6 +534,7 @@ return function(t)
     assert(board(me).visible==0 and board(mate).visible==0)
     assert(#t.errors==1,t.errors[2])
     print("PASS character gauge alignment, compact rows, decorated HUDs, empty and full fills")
+    print("PASS HP percentages, optional state labels, moving Revenge marker, persistence and collisions")
     print("PASS character gauges: 128 combinations, three locales and sizes, HP boundaries, party and field PCs")
     print("PASS equipment, buffs, normalized HP, skin restoration, guild labels, external numbers and cleanup")
 end

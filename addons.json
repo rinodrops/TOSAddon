@@ -13,10 +13,10 @@
     "name": "RD Mini Addons",
     "file": "mini_addons_rd",
     "extension": "ipf",
-    "fileVersion": "v1.1.4",
-    "releaseTag": "mini_addons_rd-v1.1.4",
+    "fileVersion": "v1.2.0",
+    "releaseTag": "mini_addons_rd-v1.2.0",
     "unicode": "💧",
-    "description": "キャラクターゲージ、PT バフの絞り込み、所持品の表示、自動奉納など 49 項目。日本語・英語・韓国語対応。旧単体版は外してください。<br>v1.1.4 Nexus Addons P v2.33.2 でクポルポーション欄・PT 欄の幅・分離バフの背景を個別に OFF にすると、RD で設定できます。<br>v1.1.3 スイッチの ON の位置に「P待機」などを表示。詳しい理由はカーソルを合わせて確認できます。<br>v1.1.2 Nexus Addons P と併用時は競合する機能だけ待機します。<br>v1.1.1 RD Mini Addons に改称。補助窓の見出しを透明にしました。<br><br>49 options for character gauges, party buff filters, inventory, automatic offerings and more. Supports Japanese, English and Korean. Remove the original standalone Mini Addons.<br>v1.1.4 Turn off individual options in Nexus Addons P v2.33.2 to let RD handle the Kupole potion panel, party width or split buff background.<br>v1.1.3 Switches now show “P wait” in place of ON. Hover for details.<br>v1.1.2 RD yields to Nexus Addons P by feature.<br>v1.1.1 Renamed to RD Mini Addons. Secondary windows now have transparent headers.",
+    "description": "キャラクターゲージ、PT バフの絞り込み、所持品の表示、自動奉納など 49 項目。日本語・英語・韓国語対応。旧単体版は外してください。<br>v1.2.0 HP の割合と状態名をバーの左上に表示できます。復讐の点は 44%（初期値）か 34% に切り替えられます。<br>v1.1.4 Nexus Addons P v2.33.2 でクポルポーション欄・PT 欄の幅・分離バフの背景を個別に OFF にすると、RD で設定できます。<br>v1.1.3 スイッチの ON の位置に「P待機」などを表示。詳しい理由はカーソルを合わせて確認できます。<br>v1.1.2 Nexus Addons P と併用時は競合する機能だけ待機します。<br><br>49 options for character gauges, party buff filters, inventory, automatic offerings and more. Supports Japanese, English and Korean. Remove the original standalone Mini Addons.<br>v1.2.0 Show HP percentages and optional state labels above the bar. Set the Revenge marker to 44% (default) or 34%.<br>v1.1.4 Turn off individual options in Nexus Addons P v2.33.2 to let RD handle the Kupole potion panel, party width or split buff background.<br>v1.1.3 Switches now show “P wait” in place of ON. Hover for details.<br>v1.1.2 RD yields to Nexus Addons P by feature.",
     "tags": ["mini_addons", "mini", "quests", "party", "relic", "buff", "rinodrops"]
   },
   {
