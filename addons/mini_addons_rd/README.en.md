@@ -163,6 +163,8 @@ Turn on **Tools → Boss entry → Show buttons on Favorites** (off by default).
 
 **Skip normal confirmation** is on by default. When you can accept the relevant weekly quest, only **Skip with a quest reminder** applies. It starts off, so you still see the reminder. Turn both off to confirm every entry. These options apply only to RD’s buttons.
 
+**Using Nexus Addons P v2.35.0?** If P automatically collects weekly boss rewards, the board may be invisible for about 10 seconds after you log in to town. Wait for collection to finish, then press F10 again.
+
 ## Battle
 
 | Option | What it does |
@@ -326,9 +328,9 @@ Simulations cover 50 options using the Lua extracted from the packaged IPF. We c
 
 | Coverage | Features |
 | --- | --- |
-| Checked in the Japanese client | Gauge alignment for your character and other players, raid record layout, size labels, party buff picker layout, chat link placement, tab captions, hiding and restoring Ragana without leaving a click target, and the Goddess' Grace settings screen. |
+| Checked in the Japanese client | Favorites button placement, normal Weekly Boss Raid entry and attempt count, closed Joint Strike Raid button, Gauge alignment for your character and other players, raid record layout, size labels, party buff picker layout, chat link placement, tab captions, hiding and restoring Ragana without leaving a click target, and the Goddess' Grace settings screen. |
 | Partially checked | Party buff filtering in combat, bag decorations and search, and equipment alerts still need individual checks. |
-| Simulations only | Boss entry from Favorites, Addons menu, `/minird`, independent shop bar, HP color and marker changes at the thresholds, gear and effect detection, language switching, current party buff eligibility, weekly boss and Velnice claims, automatic offers during an event, storage focus, the short-party shortcut, coin use, RP refills, repeat stat upgrades and hair enchant presets. |
+| Simulations only | Joint Strike Raid entry, all four confirmation settings, Addons menu, `/minird`, independent shop bar, HP color and marker changes at the thresholds, gear and effect detection, language switching, current party buff eligibility, weekly boss and Velnice claims, automatic offers during an event, storage focus, the short-party shortcut, coin use, RP refills, repeat stat upgrades and hair enchant presets. |
 
 Windows may overlap with some display settings or add-on combinations. Some Japanese boss and system messages may use unrecognized formats.
 
