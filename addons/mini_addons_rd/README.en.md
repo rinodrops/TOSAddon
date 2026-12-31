@@ -11,7 +11,7 @@ Customize the Tree of Savior interface and common actions with 49 options across
 ## Installation and updates
 
 1. Exit the game. Move the original **standalone Mini Addons** IPF out of `data/`. Keep its settings. Use only one Nexus package at a time.
-2. In **Addon Manager**, search for **RD Mini Addons** and install or update it. For a manual installation, move any older RD IPF out of `data/`, then download `mini_addons_rd-v1.2.1-manual.zip` from [Releases](https://github.com/rinodrops/TOSAddon/releases). Merge `data/` and `addons/` into the matching game folders. Leave `source/` in the archive.
+2. In **Addon Manager**, search for **RD Mini Addons** and install or update it. For a manual installation, move any older RD IPF out of `data/`, then download `mini_addons_rd-v1.2.2-manual.zip` from [Releases](https://github.com/rinodrops/TOSAddon/releases). Merge `data/` and `addons/` into the matching game folders. Leave `source/` in the archive.
 3. After logging in, choose **Addons → RD Mini Addons** from the document icon at the bottom right or type `/minird`. If RD finds old settings, follow the steps below or choose **Start fresh**.
 
 Choose **Start fresh** to begin with every feature off. RD updates keep your settings, so you can skip the import. RD uses the game’s `json_imc.lua` to save settings. If you install only the IPF, also create `addons/mini_addons_rd/`.
@@ -81,7 +81,8 @@ Open the gear at the top right of **RD Mini**. Click **Back** to return to the p
 Open **View → Character gauges ›**. The **Self** and **Others** columns apply to visible overhead gauges, including players outside your party. The upper-left HUD and the party list stay unchanged.
 
 - **HP percentage** shows a whole percentage above the left edge of the bar. RD rounds down and shows at least 1% while you are alive. It can show a percentage even when exact totals are unavailable. Both switches start off.
-  - If a shield would cover the percentage, the number moves to the left. If space is tight, RD tries the right side and then the area above the shield. The number returns when the shield disappears or reaches zero.
+- **HP % font size** applies to you and other players. Drag the slider to preview sizes from 13 (default) to 36. Release to save. The − and + buttons adjust the size by one.
+  - When the percentage needs more space or would overlap a marker or shield, it moves to the left of the bar. RD tries the right side if space is tight. The percentage returns when it fits again. The optional label appears only when it fits above the percentage.
 - **Label** adds a left-aligned state name above the percentage. Select Off (default), UI (follow the RD display language), Japanese, English, or Korean. The name disappears in the normal range and at zero HP.
 - **Revenge cutoff** lets you choose 44% (default) or 34%. At 40% HP, for example, the 44% setting shows Revenge and the 34% setting shows the normal state. The language and cutoff apply to both columns.
 - **HP markers** shows one dot at the selected Revenge cutoff and one at 90% for Perfect. Changing the cutoff moves the Revenge dot. Each dot lights up in range and stays hollow otherwise. RD limits the indicators to relevant effects when it recognizes your gear or buffs. These are estimates based on HP.
