@@ -12,7 +12,7 @@
 | --- | --- | --- | --- |
 | [Event Monitor](addons/eventmonitor/README.md) · [English](addons/eventmonitor/README.en.md) · [한국어](addons/eventmonitor/README.ko.md) | `/event` の進捗を小窓に表示。日本語・英語・韓国語で自動更新 | 単独で動作。完全に非表示にするには `acutil.lua` | `eventmonitor-v1.1.0-manual.zip` |
 | [ObjectFinder](addons/cloverfinder_rd/README.md) | 特殊モンスターの接近通知、地図表示と名前検索（旧 CloverFinder RD） | `acutil.lua`、`json.lua` | `cloverfinder_rd-v2.0.1-manual.zip` |
-| [RD Mini Addons](addons/mini_addons_rd/README.md) · [English](addons/mini_addons_rd/README.en.md) · [한국어](addons/mini_addons_rd/README.ko.md) | キャラクターゲージ、PT バフの絞り込み、所持品の表示、報酬受領など 49 項目 | 単独で動作。Addons とコマンドに `acutil.lua` | `mini_addons_rd-v1.2.2-manual.zip` |
+| [RD Mini Addons](addons/mini_addons_rd/README.md) · [English](addons/mini_addons_rd/README.en.md) · [한국어](addons/mini_addons_rd/README.ko.md) | キャラクターゲージ、PT バフの絞り込み、所持品の表示、報酬受領など 50 項目 | 単独で動作。Addons とコマンドに `acutil.lua` | `mini_addons_rd-v1.3.0-manual.zip` |
 | [RD Popup Quest Warp](addons/popupquestwarp_rd/README.md) | クエストの行き先、街の帰還石・スクロール、お気に入りを一覧表示 | コマンドのみ `acutil.lua` | `popupquestwarp_rd-v1.0.2-manual.zip` |
 | [SkipSwitch](addons/skipswitch/README.md) | NPC の会話送りとカードブックの確認省略を個別に切り替え | なし | `skipswitch-v1.2.1-manual.zip` |
 | [RD tpJoyExt](addons/tpjoyext_rd/README.md) | ゲームパッド用の40枠を上下2段に表示 | `tpUtil`（別途導入） | `tpjoyext_rd-v1.1.2-manual.zip` |
@@ -57,6 +57,8 @@ Addon Manager では CloverFinder RD をそのまま更新してください。�
 Toukibi さんの Clover Finder v2.0.1 をもとにしています。[コマンド一覧](addons/cloverfinder_rd/README.md#コマンド) ・ [原作とライセンス](NOTICE.md#objectfinder)
 
 ### RD Mini Addons
+
+**v1.3.0**　「ボタン → ボス入場」で「お気に入り」に週間ボスレイドとボス協同戦の入場ボタンを追加できます。初期設定は OFF です。
 
 **v1.2.2**　「表示 → キャラクターゲージ」で HP 割合の文字サイズを 13～36 に調整できます。スライダーを動かすとゲーム画面の数字が変わります。
 
@@ -158,7 +160,7 @@ Select an addon name to open its English guide.
 | --- | --- | --- | --- |
 | [Event Monitor](addons/eventmonitor/README.en.md) · [日本語](addons/eventmonitor/README.md) · [한국어](addons/eventmonitor/README.ko.md) | Keeps `/event` progress on screen. Auto-refresh in Japanese, English, and Korean | Standalone. `acutil.lua` to hide it completely | `eventmonitor-v1.1.0-manual.zip` |
 | [ObjectFinder](addons/cloverfinder_rd/README.md#english) | Nearby special monster alerts, map markers and name search (formerly CloverFinder RD) | `acutil.lua` and `json.lua` | `cloverfinder_rd-v2.0.1-manual.zip` |
-| [RD Mini Addons](addons/mini_addons_rd/README.en.md) · [日本語](addons/mini_addons_rd/README.md) · [한국어](addons/mini_addons_rd/README.ko.md) | 49 options including character gauges, party buff filters, bag decorations and reward claims | Standalone. `acutil.lua` for Addons and the command | `mini_addons_rd-v1.2.2-manual.zip` |
+| [RD Mini Addons](addons/mini_addons_rd/README.en.md) · [日本語](addons/mini_addons_rd/README.md) · [한국어](addons/mini_addons_rd/README.ko.md) | 50 options including character gauges, party buff filters, bag decorations and reward claims | Standalone. `acutil.lua` for Addons and the command | `mini_addons_rd-v1.3.0-manual.zip` |
 | [RD Popup Quest Warp](addons/popupquestwarp_rd/README.md#english) | Lists quest destinations, town stones, scrolls and favorite maps | `acutil.lua` for commands only | `popupquestwarp_rd-v1.0.2-manual.zip` |
 | [SkipSwitch](addons/skipswitch/README.md#english) | Toggles NPC dialogue advancement and card book prompts independently | None | `skipswitch-v1.2.1-manual.zip` |
 | [RD tpJoyExt](addons/tpjoyext_rd/README.md#english) | Displays 40 gamepad quickslots in two rows | `tpUtil` (install separately) | `tpjoyext_rd-v1.1.2-manual.zip` |
@@ -203,6 +205,8 @@ Update the existing CloverFinder RD entry in Addon Manager. Your settings and `/
 Based on Clover Finder v2.0.1 by Toukibi. [Commands](addons/cloverfinder_rd/README.md#commands) · [Credits and license](addons/cloverfinder_rd/README.md#license)
 
 #### RD Mini Addons
+
+**v1.3.0** — Add Weekly Boss Raid and Joint Strike Raid buttons to Favorites under Tools → Boss entry. They are off by default.
 
 **v1.2.2** — Adjust the HP percentage font size from 13 to 36 in View → Character gauges. Drag the slider to preview the size in game.
 
