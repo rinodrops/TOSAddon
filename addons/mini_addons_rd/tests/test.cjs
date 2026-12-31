@@ -9,7 +9,7 @@ const { open } = require('../../../tools/ipf.cjs');
 
 const id = 'mini_addons_rd';
 const { addon, files, prefix, manual } = build(id);
-assert.equal(path.basename(manual), '_mini_addons_rd-💧-v1.2.0.ipf');
+assert.equal(path.basename(manual), '_mini_addons_rd-💧-v1.2.2.ipf');
 assert.equal(files.size, 2);
 const source = files.get(prefix + id + '.lua')().toString();
 assert(source.includes(`"RD Mini Addons   ${addon.fileVersion}"`));
@@ -235,8 +235,10 @@ if (process.argv[2]) {
   assert.match(overhead, /name="pcSpGauge" rect="0 0 104 8" margin="0 39 0 0"/);
   assert.match(other, /name="pcHpGauge" rect="0 0 103 12" margin="-1 31 0 0"/);
   assert.match(other, /name="pcSpGauge" rect="0 0 103 13" margin="-1 43 0 0"/);
+  assert.match(overhead, /name="pcShieldGauge" rect="0 0 104 15" margin="0 4 0 0" layout_gravity="center top"/);
+  assert.match(other, /name="pcShieldGauge" rect="0 0 104 15" margin="0 7 0 0" layout_gravity="center top"/);
   for (const hud of [overhead, other]) {
-    for (const key of ['pcSpGauge', 'pcShieldGauge', 'pcinfo_bg_L', 'pcinfo_bg_R']) {
+    for (const key of ['pcSpGauge', 'pcinfo_bg_L', 'pcinfo_bg_R']) {
       assert(hud.includes('name="' + key + '"'));
     }
   }
