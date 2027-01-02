@@ -8,7 +8,8 @@
 -- Modified by rinodrops on 2026-12-26: exact display name search and map highlights.
 -- Modified by rinodrops on 2026-12-26: literal substring and quoted searches from the panel or /finder.
 -- Modified by rinodrops on 2026-12-26: rename to ObjectFinder, isolate scan failures and flag legacy addons.
-local NAME, VERSION = "ObjectFinder", "v2.0.1"
+-- Modified by rinodrops on 2027-01-02: customizable marker colors and paired minimap samples.
+local NAME, VERSION = "ObjectFinder", "v2.1.0"
 local ID = "cloverfinder_rd"
 local SETTINGS, LEGACY = "../addons/cloverfinder_rd/setting.json", "../addons/cloverfinder/setting.json"
 local INTERVAL, RADIUS, MAP_RADIUS = 0.25, 200, 700
@@ -49,6 +50,22 @@ local followers = {active = {}}
 local query
 local page, previous_page = "special", "special"
 local highlight = "FF49FFEC"
+local palette, poll_palette, finish_palette
+
+local function parse_rgb(text)
+  if type(text) ~= "string" then return end
+  local rgb = text:match("^#?(%x%x%x%x%x%x)$")
+  if rgb then return rgb:upper() end
+end
+
+local function default_rgb(key)
+  return (styles[key] and styles[key].color or types[key][7]):sub(3)
+end
+
+local function marker_tone(key)
+  if palette and palette.key == key then return palette.tone end
+  return "FF" .. settings["color_" .. key]
+end
 
 local function general_enabled()
   for _, key in ipairs(categories) do
@@ -70,9 +87,11 @@ local function defaults()
   }
   for _, key in ipairs(order) do
     result["alert_" .. key], result["map_" .. key] = true, true
+    result["color_" .. key] = default_rgb(key)
   end
   for _, key in ipairs(categories) do
     result["map_" .. key], result["blink_" .. key] = false, false
+    result["color_" .. key] = default_rgb(key)
   end
   return result
 end
@@ -149,7 +168,11 @@ local function load_settings()
   end
   for key, value in pairs(data or {}) do
     if not migrate or key == "Enabled" or key == "UsePartyChat" or key == "Lang" then
-      if settings[key] == nil or type(settings[key]) == type(value) then settings[key] = value end
+      if settings[key] and key:match("^color_") then
+        settings[key] = parse_rgb(value) or settings[key]
+      elseif settings[key] == nil or type(settings[key]) == type(value) then
+        settings[key] = value
+      end
     end
   end
   if settings.Lang == "ja" then settings.Lang = "jp" end
@@ -312,6 +335,12 @@ local function display_name(entry)
   end
 end
 
+local function paint_marker(frame, prefix, x, y, size, color, icon, edge)
+  picture(frame, prefix .. "edge", "fullwhite", x, y, size, size, edge or "FF14181E")
+  picture(frame, prefix .. "fill", "fullwhite", x+1, y+1, size-2, size-2, color)
+  if icon then picture(frame, prefix .. "icon", icon, x+3, y+3, size-6, size-6) end
+end
+
 local function draw_pin(view, pins, handle, entry)
   local frame, kind = view.frame, entry.kind
   local key = entry.category
@@ -321,7 +350,7 @@ local function draw_pin(view, pins, handle, entry)
   if not x then return end
   local prefix = "ofrd_pin_" .. (entry.demo and "test" or handle) .. "_"
   local pin = pins[prefix]
-  local icon = key and kind.icon or kind[2]
+  local icon = kind.icon or kind[2]
   local matched = false
   if query and not entry.demo then
     local ok, name = pcall(display_name, entry)
@@ -331,21 +360,19 @@ local function draw_pin(view, pins, handle, entry)
     end
   end
   local pulse = key and settings["blink_" .. key] and view.dim
-  local color = pulse and "FF464F5A" or kind.color or kind[7]
+  local color = pulse and "FF464F5A" or entry.demo and kind[7] or marker_tone(key or order[kind[1]])
   -- Keep the original marker centered and clickable map space unchanged, even at the edge.
   local pad = matched and math.min(3, x, y, view.width-x-size, view.height-y-size) or 0
   if not pin or pin.kind ~= kind or pin.matched ~= matched or pin.pad ~= pad
       or (pad > 0 and not frame:GetChild(prefix .. "match")) or not frame:GetChild(prefix .. "edge")
       or not frame:GetChild(prefix .. "fill") or (icon and not frame:GetChild(prefix .. "icon")) then
     if pin then drop_pin(frame, prefix) end
-    pin = {kind = kind, matched = matched, pad = pad}
+    pin = {kind = kind, matched = matched, pad = pad, demo = entry.demo}
     pins[prefix] = pin
     if pad > 0 then
       picture(frame, prefix .. "match", "fullwhite", x-pad, y-pad, size+2*pad, size+2*pad, highlight)
     end
-    picture(frame, prefix .. "edge", "fullwhite", x, y, size, size, matched and pad == 0 and highlight or "FF14181E")
-    picture(frame, prefix .. "fill", "fullwhite", x+1, y+1, size-2, size-2, color)
-    if icon then picture(frame, prefix .. "icon", icon, x+3, y+3, size-6, size-6) end
+    paint_marker(frame, prefix, x, y, size, color, icon, matched and pad == 0 and highlight)
   else
     if x ~= pin.x or y ~= pin.y then
       if pad > 0 then frame:GetChild(prefix .. "match"):SetOffset(x-pad, y-pad) end
@@ -355,7 +382,7 @@ local function draw_pin(view, pins, handle, entry)
     end
     if color ~= pin.color then frame:GetChild(prefix .. "fill"):SetColorTone(color) end
   end
-  pin.x, pin.y, pin.seen, pin.color = x, y, true, color
+  pin.x, pin.y, pin.seen, pin.color, pin.dim = x, y, true, color, pulse
   if view.mx and math.abs(view.mx - x - size/2) <= size/2 and math.abs(view.my - y - size/2) <= size/2 then
     if matched or not view.hover_match then view.hover, view.hover_match = entry, matched end
   end
@@ -440,6 +467,7 @@ local function clear_tracking()
 end
 
 function CLOVERFINDER_RD_RESET()
+  if palette then finish_palette(false) end
   stats = {scans = 0, wide = 0, hits = 0, errors = 0, ms = 0, peak = 0, wide_errors = 0,
            ticks = 0, fallback = 0}
   clear_tracking()
@@ -847,8 +875,12 @@ local function deadline(now, due, interval)
   return due + interval
 end
 
-local refresh_search
+local refresh_search, refresh_samples
 local function update(timer)
+  if palette then
+    local ok, err = pcall(poll_palette)
+    if not ok then report_error(err) end
+  end
   if not settings or (not settings.Enabled and not preview) then return 1 end
   local now = imcTime.GetAppTime()
   if timer then stats.ticks = stats.ticks + 1 end
@@ -858,6 +890,7 @@ local function update(timer)
   local ok, err = pcall(scan, now, next_time - INTERVAL)
   next_scan = next_time
   if not ok then report_error(err) end
+  if palette then refresh_samples() end
   if page == "search" then
     local refreshed, reason = pcall(refresh_search)
     if not refreshed then report_error(reason) end
@@ -1016,6 +1049,16 @@ local words = {
   alert = {"Nearby alerts", "接近時の通知", "접근 시 알림"},
   pins = {"Map markers", "地図への表示", "지도에 표시"},
   type = {"Type", "種類", "종류"},
+  colors = {"Marker color", "マーカーの色", "마커 색상"},
+  edit_color = {"Change color", "色を変更", "색상 변경"},
+  before = {"Before", "変更前", "변경 전"},
+  after = {"After", "変更後", "변경 후"},
+  hex = {"Color code", "カラーコード", "색상 코드"},
+  invalid_rgb = {"Use #RRGGBB", "#RRGGBB で入力", "#RRGGBB 형식"},
+  read_only = {"Read only", "読み取り専用", "읽기 전용"},
+  restore_color = {"Default color", "初期色に戻す", "기본 색상"},
+  cancel = {"Cancel", "キャンセル", "취소"},
+  apply_color = {"Apply", "決定", "확인"},
   Minimap = {"Minimap", "ミニマップ", "미니맵"},
   AreaMap = {"Area map (M)", "エリアマップ（M）", "지역 지도 (M)"},
   Overhead = {"Overhead markers", "頭上マーク", "머리 위 표시"},
@@ -1075,14 +1118,24 @@ local function rule(f, id, x, y, width, active)
     active and "FFF4CE7D" or "695D7883")
 end
 
+local function swatch(f, key, x, y, size, icon)
+  picture(f, "swatch_" .. key, "fullwhite", px(x), px(y), px(size), px(size), marker_tone(key))
+  if icon then
+    local inset = size == 22 and 2 or 1
+    picture(f, "icon_" .. key, icon, px(x+inset), px(y+inset), px(size-2*inset), px(size-2*inset))
+  end
+  -- A transparent button covers both the icon and the surrounding color.
+  action(f, "pick_" .. key, "pick_" .. key, 13, y-math.floor((25-size)/2), 26, "")
+    :SetTextTooltip(tr("edit_color") .. "  #" .. settings["color_" .. key])
+end
+
 local function special_page(f)
   label(f, "type", 16, 72, 122, 24, font(13, muted) .. tr("type"))
   label(f, "alert", 143, 72, 125, 24, font(13, muted) .. tr("alert"), "center")
   label(f, "pins", 268, 72, 124, 24, font(13, muted) .. tr("pins"), "center")
   for i, key in ipairs(order) do
     local y, kind = 98 + (i-1)*30, types[key]
-    picture(f, "swatch_" .. key, "fullwhite", px(16), px(y+1), px(22), px(22), kind[7])
-    picture(f, "icon_" .. key, kind[2], px(18), px(y+3), px(18), px(18))
+    swatch(f, key, 16, y+1, 22, kind[2])
     label(f, "kind_" .. key, 45, y, 102, 24, font(14) .. kind[lang()])
     toggle(f, i, "alert_" .. key, 169, y)
     toggle(f, i+6, "map_" .. key, 293, y)
@@ -1095,8 +1148,7 @@ local function targets_page(f)
   label(f, "blink", 268, 72, 124, 24, font(13, muted) .. tr("blink"), "center")
   for i, key in ipairs(categories) do
     local style, y = styles[key], 97 + (i-1)*26
-    picture(f, "swatch_" .. key, "fullwhite", px(17), px(y+3), px(18), px(18), style.color)
-    if style.icon then picture(f, "icon_" .. key, style.icon, px(18), px(y+4), px(16), px(16)) end
+    swatch(f, key, 17, y+3, 18, style.icon)
     label(f, "kind_" .. key, 41, y, 126, 24, font(13) .. style.label[lang()-3])
     toggle(f, i, "map_" .. key, 174, y)
     toggle(f, i+7, "blink_" .. key, 293, y)
@@ -1234,6 +1286,163 @@ local function common_page(f)
   action(f, "center", "center", 16, 205, 170, font(13) .. tr("center"), "test_gray_button")
 end
 
+-- Samples never enter the scan, map counters, hover list, or the timed /finder test.
+local sides = {"before", "after"}
+local function clear_samples()
+  local frame = ui.GetFrame("minimap")
+  if frame then
+    for _, side in ipairs(sides) do
+      local prefix = "ofrd_sample_" .. side .. "_"
+      drop_pin(frame, prefix)
+      if frame:GetChild(prefix .. "label") then frame:RemoveChild(prefix .. "label") end
+    end
+  end
+  palette.samples = nil
+end
+
+local function sample_position(view)
+  local x, y = project(view, session.GetMyHandle(), 0)
+  if not x then return end
+  -- Fit both labels within the visible part of the panned map picture.
+  local left, right = math.max(0, view.x)+2, math.min(view.width, view.x+view.w)-2
+  local top, bottom = math.max(0, view.y)+2, math.min(view.height, view.y+view.h)-2
+  local width, height = 120, 20 + (palette.kind.size or view.size)
+  if right-left < width or bottom-top < height then return end
+  local origin = x+20
+  if origin+width > right then origin = x-20-width end
+  origin = math.max(left, math.min(right-width, origin))
+  if y-20-height >= top then return origin, y-20-height end
+  if y+20+height <= bottom then return origin, y+20 end
+end
+
+local function position_samples()
+  local view = settings.Enabled and not paused and GetMyPCObject() and allowed() and map_view("minimap")
+  if not view then return end
+  local x, y = sample_position(view)
+  if not x then return end
+  local f, kind = view.frame, palette.kind
+  local last = palette.samples
+  if last and last.x == x and last.y == y and last.tone == palette.tone
+      and last.lang == settings.Lang and f:GetChild("ofrd_sample_after_fill") then return true end
+  palette.samples = {x=x, y=y, tone=palette.tone, lang=settings.Lang}
+  local size = kind.size or view.size
+  for i, side in ipairs(sides) do
+    local prefix = "ofrd_sample_" .. side .. "_"
+    local column = x + (i-1)*60
+    local text = control(f, "richtext", prefix .. "label", column, y, 60, 18)
+    text:EnableHitTest(0)
+    text:EnableResizeByText(0)
+    text:SetTextAlign("center", "center")
+    text:SetText("{ol}{b}{s12}{#FFFFFF}" .. tr(side))
+    paint_marker(f, prefix, column+math.floor((60-size)/2), y+20, size,
+      i == 1 and palette.original or palette.tone, kind.icon or kind[2])
+  end
+  return true
+end
+
+refresh_samples = function()
+  local ok, visible = pcall(position_samples)
+  if (not ok or not visible) and palette.samples then clear_samples() end
+  if not ok then report_error(visible) end
+end
+
+-- Recolor only the visible fills. Keep blinking pins dim until their next bright phase.
+local function repaint(kind, tone)
+  for name, pins in pairs(drawn) do
+    local frame = ui.GetFrame(name)
+    if frame then
+      for prefix, pin in pairs(pins) do
+        if pin.kind == kind and not pin.demo and not pin.dim and pin.color ~= tone then
+          local fill = frame:GetChild(prefix .. "fill")
+          if fill then fill:SetColorTone(tone) pin.color = tone end
+        end
+      end
+    end
+  end
+end
+
+local presets = {}
+for rgb in ([[
+  FFACAF FFC29D FFD588 FFF092 CDEB8A 96E7A4 83EECD 8DE7EF 97CDFF B4A9FF D7A2FD FEA6D7
+  FF6361 FF9047 FFB92F FFE047 A5D837 49D569 24D7A3 27D5E3 459FFF 8270FF C269F3 F35CA8
+  B52238 D75319 D78706 C4A40D 6F9E14 209447 00976C 008D9E 1765CB 5244D5 9130BD C52E81
+  74182C 893419 86510D 786314 405F11 115C31 005641 005364 123C80 302975 5C1B80 801854
+  FFFFFF E9EEF1 D1D7DA B7BFC4 A2A9AF 8A9198 727A83 59616A 424953 2F343B 1B1E23 000000
+]]):gmatch("%x+") do presets[#presets+1] = rgb end
+
+local function cell(i)
+  return 16 + ((i-1)%12)*31, 86 + math.floor((i-1)/12)*28 + (i > 48 and 5 or 0)
+end
+
+local function color_input(f)
+  local edit = f and f:GetChild("color_input")
+  if edit then AUTO_CAST(edit) end
+  return edit
+end
+
+local function update_color(f, raw, set_text)
+  palette.raw = raw
+  if set_text then color_input(f):SetText(raw) end
+  local rgb = parse_rgb(raw)
+  f:GetChild("color_apply"):SetEnable(rgb and not read_only and 1 or 0)
+  f:GetChild("color_error"):ShowWindow((not rgb or read_only) and 1 or 0)
+  if not rgb then return end
+  palette.tone = "FF" .. rgb
+  f:GetChild("color_after"):SetColorTone(palette.tone)
+  local outline, check = f:GetChild("color_selection"), f:GetChild("color_check")
+  outline:ShowWindow(0)
+  check:ShowWindow(0)
+  for i, swatch_rgb in ipairs(presets) do
+    if swatch_rgb == rgb then
+      local x, y = cell(i)
+      outline:SetOffset(px(x-2), px(y-2))
+      check:SetOffset(px(x), px(y))
+      outline:ShowWindow(1)
+      check:ShowWindow(1)
+      break
+    end
+  end
+  repaint(palette.kind, palette.tone)
+  refresh_samples()
+end
+
+local function palette_page(f)
+  local kind = palette.kind
+  local title = kind.label and kind.label[lang()-3] or kind[lang()]
+  label(f, "color_title", 16, 45, 164, 26, font(14) .. title)
+  for i, side in ipairs(sides) do
+    local x = 180 + (i-1)*111
+    label(f, "color_label_" .. side, x, 46, 60, 24, font(13, muted) .. tr(side), "right")
+    picture(f, "color_" .. side, "fullwhite", px(x+67), px(46), px(24), px(24), palette.original)
+  end
+  label(f, "color_arrow", 273, 46, 24, 24, font(15, gold) .. "→", "center")
+  rule(f, "color_rule", 12, 76, 376)
+  picture(f, "color_selection", "fullwhite", 0, 0, px(30), px(27), "FFFFEAC0")
+  for i, rgb in ipairs(presets) do
+    local x, y = cell(i)
+    local c = picture(f, "color_cell_" .. i, "fullwhite", px(x), px(y), px(26), px(23), "FF" .. rgb)
+    c:EnableHitTest(1)
+    bind(c, "preset_" .. i)
+    c:SetTextTooltip("#" .. rgb)
+  end
+  label(f, "color_check", 0, 0, 26, 23, font(15) .. "✓", "center")
+  label(f, "color_code", 16, 238, 108, 26, font(13, muted) .. tr("hex"))
+  picture(f, "color_edge", "fullwhite", px(126), px(238), px(111), px(26), "FF80989F")
+  picture(f, "color_bg", "fullwhite", px(126)+1, px(238)+1, px(111)-2, px(26)-2, "FF0D171B")
+  local edit = control(f, "edit", "color_input", px(130), px(239), px(103), px(24))
+  edit:SetSkinName("None")
+  edit:SetFontName("white_" .. px(14) .. "_ol")
+  edit:SetTextAlign("center", "center")
+  edit:SetMaxLen(32)
+  edit:SetEventScript(ui.ENTERKEY, "CLOVERFINDER_RD_COLOR_ENTER")
+  label(f, "color_error", 244, 238, 145, 26, font(12, "FFAC9E") .. tr(read_only and "read_only" or "invalid_rgb"))
+  rule(f, "color_actions", 12, 273, 376)
+  action(f, "color_default", "color_default", 13, 281, 127, font(13, gold) .. tr("restore_color"))
+  action(f, "color_cancel", "color_cancel", 164, 281, 111, font(13) .. tr("cancel"), "test_gray_button")
+  action(f, "color_apply", "color_apply", 284, 281, 100, font(13, gold) .. tr("apply_color"), "test_gray_button")
+  update_color(f, palette.raw, true)
+end
+
 local function draw(f, center)
   local w, h = px(400), px(316)
   local width, height = ui.GetClientInitialWidth(), ui.GetClientInitialHeight()
@@ -1251,11 +1460,15 @@ local function draw(f, center)
   bg:EnableHitTest(0)
   label(f, "grip", 3, 9, 14, 25, font(13, "9ADFFD") .. "||", "center")
   label(f, "title", 20, 9, 267, 25, font(16) .. NAME .. "  " .. font(12, muted) .. VERSION)
+  action(f, "close", "close", 355, 9, 30, font(14) .. "X", "test_gray_button"):SetTextTooltip(tr("close"))
+  if palette then
+    label(f, "palette_header", 203, 9, 141, 25, font(13, gold) .. tr("colors"), "right")
+    return palette_page(f)
+  end
   local common = page == "common"
   local gear = action(f, "gear", "gear", 300, 9, 54,
     common and font(13, gold) .. tr("back") or "{img option_icon " .. px(18) .. " " .. px(18) .. "}")
   gear:SetTextTooltip(common and tr("back") or NAME .. "  " .. tr("common"))
-  action(f, "close", "close", 355, 9, 30, font(14) .. "X", "test_gray_button"):SetTextTooltip(tr("close"))
   rule(f, "nav", 12, 69, 376)
   if common then common_page(f)
   else
@@ -1286,12 +1499,14 @@ function CLOVERFINDER_RD_OPEN()
   pcall(check_badges, dock(), true)
   local f = ui.GetFrame(ID)
   if not f then return end
+  if palette then poll_palette() end
   draw(f, not centered)
   centered = true
   f:ShowWindow(1)
 end
 
 local function change(key, value)
+  if palette and (key == "reset" or key == "Enabled") then finish_palette(false) end
   local candidate = {}
   for k, v in pairs(settings) do candidate[k] = v end
   if key == "reset" then
@@ -1322,9 +1537,66 @@ local function change(key, value)
   if f and f:IsVisible() == 1 then draw(f, false) end
 end
 
+finish_palette = function(commit)
+  local f, current = ui.GetFrame(ID), palette
+  local visible = f and f:IsVisible() == 1
+  local edit = color_input(f)
+  local rgb
+  if commit and visible and edit and current.zone == session.GetMapName() then
+    -- Read the control again in case Apply arrived before the next timer tick.
+    local raw = edit:GetText()
+    rgb = parse_rgb(raw)
+    if not rgb or read_only then return update_color(f, raw, false) end
+  end
+  clear_samples()
+  palette = nil
+  if edit then edit:ReleaseFocus() end
+  if rgb and rgb ~= settings["color_" .. current.key] then
+    change("color_" .. current.key, rgb)
+  elseif visible then
+    draw(f, false)
+  end
+  -- The saved settings remain authoritative even after a failed disk write.
+  repaint(current.kind, marker_tone(current.key))
+end
+
+poll_palette = function()
+  local f = ui.GetFrame(ID)
+  local edit = color_input(f)
+  if not edit or f:IsVisible() ~= 1 or palette.zone ~= session.GetMapName() then
+    return finish_palette(false)
+  end
+  local raw = edit:GetText()
+  if raw ~= palette.raw then update_color(f, raw, false) end
+end
+
+function CLOVERFINDER_RD_COLOR_ENTER()
+  if palette then finish_palette(true) end
+end
+
 function CLOVERFINDER_RD_ACTION(parent, ctrl, key)
   local f = ui.GetFrame(ID)
   if not settings or not f then return end
+  if palette then
+    if key == "close" then
+      finish_palette(false)
+      return f:ShowWindow(0)
+    end
+    if key == "color_cancel" then return finish_palette(false) end
+    if key == "color_apply" then return finish_palette(true) end
+    local index = key:match("^preset_(%d+)$")
+    local rgb = key == "color_default" and default_rgb(palette.key) or presets[tonumber(index)]
+    if rgb then update_color(f, "#" .. rgb, true) end
+    return
+  end
+  local pick = key:match("^pick_(%w+)$")
+  local kind = page == "targets" and styles[pick] or page == "special" and types[pick]
+  if kind then
+    local rgb = settings["color_" .. pick]
+    palette = {key=pick, kind=kind, original="FF" .. rgb, tone="FF" .. rgb, raw="#" .. rgb,
+               zone=session.GetMapName()}
+    return draw(f, false)
+  end
   if page == "search" then
     local edit = search_input(f)
     if key == "clear" then edit:SetText("") end

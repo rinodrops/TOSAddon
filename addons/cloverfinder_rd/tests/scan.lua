@@ -256,6 +256,7 @@ return function(source, helpers, switches, codec)
     error("Attempt to remove a missing control")
   end
   function C:EnableHitTest(v) self.hit=v end
+  function C:SetEnable(v) self.enabled=v end
   function C:SetImage(v) self.img=v end
   function C:SetText(v) self.caption=v end
   function C:GetText() return self.caption end
@@ -1247,5 +1248,260 @@ return function(source, helpers, switches, codec)
   results(0,0,0)
   assert(pin(area,"test") and not ring(area,"test"))
   print("PASS unique counts, clipped markers, map selection, category changes, no new notifications and cleanup")
+  local function test_palette()
+    local function sample(side, part)
+      return mini:GetChild("ofrd_sample_"..side.."_"..(part or "fill"))
+    end
+    local function samples_absent()
+      for _,map in ipairs({mini,area}) do
+        for _,c in ipairs(map.children) do assert(not c.name:match("^ofrd_sample_"),c.name) end
+      end
+    end
+    local function pair(old,new,size,icon)
+      local left,right=sample("before","edge"),sample("after","edge")
+      assert(left and right and left.x+size<right.x and left.y==right.y)
+      assert(left.w==size and right.w==size)
+      assert(sample("before").color=="FF"..old and sample("after").color=="FF"..new)
+      for _,side in ipairs({"before","after"}) do
+        local image=sample(side,"icon")
+        assert((image and image.img)==icon)
+        local label=sample(side,"label")
+        assert(label.caption and label.y+label.h<=left.y)
+      end
+      for _,c in ipairs(mini.children) do
+        if c.name:match("^ofrd_sample_") then
+          assert(c.hit==0 and c.x>=0 and c.y>=0 and c.x+c.w<=mini.w and c.y+c.h<=mini.h)
+        end
+      end
+      assert(not area:GetChild("ofrd_sample_before_fill"))
+    end
+    local function input_color(text)
+      local edit=panel:GetChild("color_input")
+      edit.focused=true
+      edit:SetText(text)
+      timers.callback()
+      assert(edit.focused and edit.caption==text)
+    end
+    objects,group,far={},{},{}
+    slash({"reset"})
+    zoom(1000,500)
+    for _,key in ipairs(keys) do action("map_"..key) end
+    tick(2)
+    finder({})
+    local untouched,scans,scans_all,sounds,chats=files[target],wide_calls,bases,alerts,#party
+    local cases={
+      {"monster","FF6361",7},{"boss","FF9A54",17,"icon_fieldboss"},{"npc","FFDF78",8},
+      {"crystal","D592FF",9},{"chest","68F7C5",15,"icon_item_jewelrybox"},
+      {"item","F2F5F7",6},{"player","58C6FF",7},
+      {"gold","FFC338",18,"icon_item_jewelrybox"},{"silver","DAEAFA",18,"icon_item_jewelrybox"},
+      {"blue","58CAFF",18,"icon_expup_total"},{"red","FF5965",18,"icon_state_medium"},
+      {"elite","FF9849",18,"icon_fieldboss"},{"challenge","CD96FF",18,"minimap_indun"}
+    }
+    for i,c in ipairs(cases) do
+      click(i<=7 and "tab_targets" or "tab_special")
+      click("pick_"..c[1])
+      check_panel()
+      pair(c[2],c[2],c[3],c[4])
+      click("color_cell_25")
+      tick()
+      pair(c[2],"B52238",c[3],c[4])
+      click("color_cancel")
+      samples_absent()
+      assert(panel:GetChild("swatch_"..c[1]).color=="FF"..c[2])
+    end
+    click("tab_targets")
+    click("pick_monster")
+    local used={}
+    for i=1,60 do
+      local cell=panel:GetChild("color_cell_"..i)
+      assert(cell.hit==1 and not used[cell.color])
+      used[cell.color]=true
+      click(cell.name)
+      assert(panel:GetChild("color_check").x==cell.x and panel:GetChild("color_check").y==cell.y)
+      assert(panel:GetChild("color_input").caption=="#"..cell.color:sub(3))
+      assert(sample("after").color==cell.color and panel:GetChild("color_after").color==cell.color)
+    end
+    tick(20)
+    assert(scans==wide_calls and scans_all==bases and alerts==sounds and #party==chats)
+    finder({"status"})
+    assert(logs[#logs-1]:find("pins mini 0 / area 0"),logs[#logs-1])
+    assert(files[target]==untouched)
+    input_color("2a0b9c")
+    assert(panel:GetChild("color_selection").visible==0)
+    for _,invalid in ipairs({"","#","fff","ff00ff00","#ab12345","#gg1100"," #123456","##123456"}) do
+      input_color(invalid)
+      assert(panel:GetChild("color_apply").enabled==0 and panel:GetChild("color_error").visible==1)
+      click("color_apply")
+      pair("FF6361","2A0B9C",7)
+      assert(files[target]==untouched)
+    end
+    input_color("#aBcD01")
+    assert(panel:GetChild("color_apply").enabled==1 and panel:GetChild("color_error").visible==0)
+    pair("FF6361","ABCD01",7)
+    local edit=panel:GetChild("color_input")
+    edit:SetText("bEef02")
+    env[edit.enter]()
+    assert(not edit.focused and saved().color_monster=="BEEF02" and not saved().map_monster)
+    samples_absent()
+    init()
+    tick()
+    finder({})
+    click("tab_targets")
+    click("pick_monster")
+    pair("BEEF02","BEEF02",7)
+    click("color_default")
+    pair("BEEF02","FF6361",7)
+    click("close")
+    samples_absent()
+    assert(saved().color_monster=="BEEF02" and panel.visible==0)
+    print("PASS all 13 colors, 60 swatches, RGB validation, paired samples without scans or alerts, reload and close")
+
+    finder({})
+    for _,language in ipairs({"jp","kr","en"}) do
+      slash({language})
+      click("gear")
+      action("smaller")
+      for scale=100,130,15 do
+        click("gear")
+        click("pick_crystal")
+        check_panel()
+        input_color("##")
+        check_panel()
+        click("color_cancel")
+        click("gear")
+        if scale<130 then click("larger") end
+      end
+      click("smaller")
+      click("gear")
+    end
+    click("pick_boss")
+    local before=sample("before","edge")
+    zoom(1500,750)
+    tick()
+    assert(before==sample("before","edge"))
+    for _,point in ipairs({{5,5},{305,5},{5,225},{305,225}}) do
+      m:SetOffset(point[1]-m.w/2,point[2]-m.h/2)
+      tick()
+      pair("FF9A54","FF9A54",17,"icon_fieldboss")
+      local label=sample("before","label")
+      assert(label.y>point[2]+15 or sample("before","edge").y+17<point[2]-15)
+    end
+    zoom(1000,500)
+    mini.visible=0
+    tick()
+    samples_absent()
+    mini.visible=1
+    mini.w=110
+    tick()
+    samples_absent()
+    mini.w=310
+    tick()
+    pair("FF9A54","FF9A54",17,"icon_fieldboss")
+    restricted=true
+    tick()
+    samples_absent()
+    restricted=false
+    tick()
+    click("color_cell_1")
+    zone="palette_field"
+    tick()
+    samples_absent()
+    assert(saved().color_boss=="FF9A54" and panel:GetChild("pick_boss").visible==1)
+    action("Minimap")
+    click("pick_boss")
+    tick()
+    samples_absent()
+    click("color_cancel")
+    action("Minimap")
+    click("pick_boss")
+    slash({"off"})
+    samples_absent()
+    click("pick_boss")
+    input_color("123456")
+    samples_absent()
+    slash({"on"})
+    assert(saved().color_boss=="FF9A54")
+    print("PASS localized layouts, arrows, edges, zoom, visibility, restrictions, disable and map changes")
+
+    entity(601,"Monster","Popolion_Blue").Name="Onion"
+    action("map_monster")
+    finder({names.Onion})
+    tick(3)
+    local function real(rgb)
+      for _,map in ipairs({mini,area}) do
+        assert(map:GetChild("ofrd_pin_601_fill").color=="FF"..rgb)
+        assert(ring(map,601) and ring(map,601).color=="FF49FFEC")
+      end
+    end
+    real("BEEF02")
+    click("pick_monster")
+    local disk,n,b=files[target],visits,bases
+    click("color_cell_25")
+    real("B52238")
+    input_color("#102030")
+    real("102030")
+    assert(visits==n and bases==b and files[target]==disk)
+    failRename=true
+    click("color_apply")
+    failRename=false
+    samples_absent()
+    assert(files[target]==disk and logs[#logs]:find("Could not save settings"))
+    real("BEEF02")
+    click("pick_monster")
+    click("color_default")
+    real("FF6361")
+    click("color_apply")
+    assert(saved().color_monster=="FF6361" and saved().color_boss=="FF9A54")
+    action("blink_monster")
+    click("pick_monster")
+    click("color_cell_25")
+    local dim,bright=false,false
+    for i=1,5 do
+      tick()
+      pair("FF6361","B52238",7)
+      local tone=mini:GetChild("ofrd_pin_601_fill").color
+      dim=dim or tone=="FF464F5A"
+      bright=bright or tone=="FFB52238"
+    end
+    assert(dim and bright)
+    finder({"test"})
+    tick()
+    pair("FF6361","B52238",7)
+    assert(pin(mini,"test") and pin(area,"test"))
+    panel:ShowWindow(0)
+    tick()
+    samples_absent()
+    assert(pin(mini,"test") and saved().color_monster=="FF6361")
+    finder({})
+    click("tab_search")
+    results(1,1,1)
+    local seed={color_monster="F4z000",color_npc="ffad00",color_elite=3,Unknown="keep",FinderVersion=2}
+    files[target]=json.encode(seed)
+    init()
+    finder({})
+    click("tab_targets")
+    click("pick_boss")
+    click("color_cell_25")
+    click("color_apply")
+    local record=saved()
+    assert(record.color_monster=="FF6361" and record.color_npc=="FFAD00" and record.color_elite=="FF9849")
+    assert(record.Unknown=="keep" and record.color_boss=="B52238")
+    click("pick_boss")
+    slash({"reset"})
+    samples_absent()
+    assert(saved().color_boss=="FF9A54")
+    files[target]="bad"
+    init()
+    finder({})
+    click("tab_targets")
+    click("pick_npc")
+    click("color_cell_3")
+    assert(panel:GetChild("color_apply").enabled==0)
+    click("color_apply")
+    click("color_cancel")
+    assert(files[target]=="bad")
+    print("PASS real pins, search, blink, test coexistence, save rollback, reset and read-only protection")
+  end
+  test_palette()
   print("PASS ObjectFinder settings, preview, opt-in chat and recovery", helpers and "client" or "mock")
 end
