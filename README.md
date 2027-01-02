@@ -11,7 +11,7 @@
 | アドオン | 主な機能 | 必要なもの | 手動導入用 ZIP |
 | --- | --- | --- | --- |
 | [Event Monitor](addons/eventmonitor/README.md) · [English](addons/eventmonitor/README.en.md) · [한국어](addons/eventmonitor/README.ko.md) | `/event` の進捗を小窓に表示。日本語・英語・韓国語で自動更新 | 単独で動作。完全に非表示にするには `acutil.lua` | `eventmonitor-v1.1.0-manual.zip` |
-| [ObjectFinder](addons/cloverfinder_rd/README.md) | 特殊モンスターの接近通知、地図表示と名前検索（旧 CloverFinder RD） | `acutil.lua`、`json.lua` | `cloverfinder_rd-v2.0.1-manual.zip` |
+| [ObjectFinder](addons/cloverfinder_rd/README.md) | 特殊モンスターの接近通知、地図表示と名前検索（旧 CloverFinder RD） | `acutil.lua`、`json.lua` | `cloverfinder_rd-v2.1.0-manual.zip` |
 | [RD Mini Addons](addons/mini_addons_rd/README.md) · [English](addons/mini_addons_rd/README.en.md) · [한국어](addons/mini_addons_rd/README.ko.md) | キャラクターゲージ、PT バフの絞り込み、所持品の表示、報酬受領など 50 項目 | 単独で動作。Addons とコマンドに `acutil.lua` | `mini_addons_rd-v1.3.0-manual.zip` |
 | [RD Popup Quest Warp](addons/popupquestwarp_rd/README.md) | クエストの行き先、街の帰還石・スクロール、お気に入りを一覧表示 | コマンドのみ `acutil.lua` | `popupquestwarp_rd-v1.0.2-manual.zip` |
 | [SkipSwitch](addons/skipswitch/README.md) | NPC の会話送りとカードブックの確認省略を個別に切り替え | なし | `skipswitch-v1.2.1-manual.zip` |
@@ -42,6 +42,8 @@ ObjectFinder には、Addon Manager が導入する `release/lua/acutil.lua` と
 **v1.0.0**　`/event` の結果を移動・幅調整できる小窓に残します。EM タブで収納すると自動更新が止まり、展開すると再取得します。
 
 ### ObjectFinder
+
+**v2.1.0**　「検出対象」「特殊モンスター」の色見本をクリックして、13種類のマーカーの色を個別に設定できます。60色から選ぶかカラーコードを入力し、ミニマップ上で変更前と変更後を比較できます。[色の変え方](addons/cloverfinder_rd/README.md#マーカーの色を変える)
 
 **v2.0.1**　設定と共通設定の見出しを透明にし、左端に移動用の二本線を追加しました。
 
@@ -159,7 +161,7 @@ Select an addon name to open its English guide.
 | Addon | What it does | Requires | Manual ZIP |
 | --- | --- | --- | --- |
 | [Event Monitor](addons/eventmonitor/README.en.md) · [日本語](addons/eventmonitor/README.md) · [한국어](addons/eventmonitor/README.ko.md) | Keeps `/event` progress on screen. Auto-refresh in Japanese, English, and Korean | Standalone. `acutil.lua` to hide it completely | `eventmonitor-v1.1.0-manual.zip` |
-| [ObjectFinder](addons/cloverfinder_rd/README.md#english) | Nearby special monster alerts, map markers and name search (formerly CloverFinder RD) | `acutil.lua` and `json.lua` | `cloverfinder_rd-v2.0.1-manual.zip` |
+| [ObjectFinder](addons/cloverfinder_rd/README.md#english) | Nearby special monster alerts, map markers and name search (formerly CloverFinder RD) | `acutil.lua` and `json.lua` | `cloverfinder_rd-v2.1.0-manual.zip` |
 | [RD Mini Addons](addons/mini_addons_rd/README.en.md) · [日本語](addons/mini_addons_rd/README.md) · [한국어](addons/mini_addons_rd/README.ko.md) | 50 options including character gauges, party buff filters, bag decorations and reward claims | Standalone. `acutil.lua` for Addons and the command | `mini_addons_rd-v1.3.0-manual.zip` |
 | [RD Popup Quest Warp](addons/popupquestwarp_rd/README.md#english) | Lists quest destinations, town stones, scrolls and favorite maps | `acutil.lua` for commands only | `popupquestwarp_rd-v1.0.2-manual.zip` |
 | [SkipSwitch](addons/skipswitch/README.md#english) | Toggles NPC dialogue advancement and card book prompts independently | None | `skipswitch-v1.2.1-manual.zip` |
@@ -190,6 +192,8 @@ ObjectFinder requires `release/lua/acutil.lua` and `release/lua/json.lua`. Addon
 **v1.0.0** — Keep `/event` progress in a movable window with adjustable width. Click the EM tab to dock the window and pause automatic checks. Click again to reopen it and refresh.
 
 #### ObjectFinder
+
+**v2.1.0** — Click a swatch in Objects or Special monsters to customize any of the 13 marker colors. Choose a preset or enter a hex code and compare the colors side by side on the minimap. [Change marker colors](addons/cloverfinder_rd/README.md#change-marker-colors)
 
 **v2.0.1** — The settings window now has a transparent header with a drag handle on the left.
 

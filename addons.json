@@ -33,10 +33,10 @@
     "name": "ObjectFinder",
     "file": "cloverfinder_rd",
     "extension": "ipf",
-    "fileVersion": "v2.0.1",
-    "releaseTag": "cloverfinder_rd-v2.0.1",
+    "fileVersion": "v2.1.0",
+    "releaseTag": "cloverfinder_rd-v2.1.0",
     "unicode": "💧",
-    "description": "CloverFinder RD から設定を引き継いで更新できます。特殊モンスター6種を地図に表示し、接近時に通知します。通常モンスターや NPC など7種も選択できます。/finder で設定、/finder ポポ で名前を部分一致検索。旧 Clover Finder と Object Detector は併用しないでください。<br>v2.0.1 設定と共通設定の見出しを透明にし、左端に移動用の二本線を追加しました。<br><br>Formerly CloverFinder RD. Update in place to keep your settings. Mark six special monster types on both maps and get nearby alerts. Add seven optional categories, including NPCs and regular monsters. Open settings from Addons or /finder. Use /finder Kepa to highlight names containing Kepa. Avoid running the original Clover Finder or Object Detector alongside it. Based on Toukibi's Clover Finder v2.0.1.<br>v2.0.1 The settings window now has a transparent header with a drag handle on the left.<br><br>CloverFinder RD의 설정을 유지한 채 업데이트할 수 있습니다. 특수 몬스터 6종을 지도에 표시하고 접근 시 알려 줍니다. 일반 몬스터와 NPC 등 7종도 선택할 수 있습니다. /finder로 설정을 열고 /finder 케파로 이름을 검색하세요. 기존 Clover Finder 및 Object Detector와 함께 사용하지 마세요.<br>v2.0.1 설정 창의 제목 표시줄을 투명하게 바꾸고 왼쪽에 이동 손잡이를 추가했습니다.",
+    "description": "CloverFinder RD から設定を引き継いで更新できます。特殊モンスター6種を地図に表示し、接近時に通知します。通常モンスターや NPC など7種も選択できます。/finder で設定、/finder ポポ で名前を部分一致検索。旧 Clover Finder と Object Detector は併用しないでください。<br>v2.1.0 「検出対象」「特殊モンスター」の色見本をクリックし、60色またはカラーコードで種類ごとに色を変更できます。ミニマップで変更前と変更後を比較できます。<br><br>Formerly CloverFinder RD. Update in place to keep your settings. Mark six special monster types on both maps and get nearby alerts. Add seven optional categories, including NPCs and regular monsters. Open settings from Addons or /finder. Use /finder Kepa to highlight names containing Kepa. Avoid running the original Clover Finder or Object Detector alongside it. Based on Toukibi's Clover Finder v2.0.1.<br>v2.1.0 Click a swatch in Objects or Special monsters to choose one of 60 colors or enter a hex code. Compare both colors on the minimap.<br><br>CloverFinder RD의 설정을 유지한 채 업데이트할 수 있습니다. 특수 몬스터 6종을 지도에 표시하고 접근 시 알려 줍니다. 일반 몬스터와 NPC 등 7종도 선택할 수 있습니다. /finder로 설정을 열고 /finder 케파로 이름을 검색하세요. 기존 Clover Finder 및 Object Detector와 함께 사용하지 마세요.<br>v2.1.0 탐지 대상 또는 특수 몬스터의 색상 견본을 클릭하세요. 60가지 색상 중 하나를 선택하거나 색상 코드를 입력하고 미니맵에서 변경 전후를 비교할 수 있습니다.",
     "tags": ["objectfinder", "map", "cloverfinder", "clover", "monster", "buff", "rinodrops"]
   },
   {
