@@ -2,7 +2,7 @@
 
 日本語 · [English](#english) · [한국어](#한국어) · [License](#license)
 
-**ObjectFinder v2.0.1（旧 CloverFinder RD）** は、希少な特殊モンスター（クローバーモンスター）を地図に表示し、近づくと頭上のマークと音で知らせます。通常モンスターや NPC、ドロップ品なども地図に追加し、名前で探せます。
+**ObjectFinder v2.1.0（旧 CloverFinder RD）** は、希少な特殊モンスター（クローバーモンスター）を地図に表示し、近づくと頭上のマークと音で知らせます。通常モンスターや NPC、ドロップ品なども地図に追加し、名前で探せます。
 
 右下の書類アイコンで **Addons → ObjectFinder** を選びます。`/finder` と `/clover` でも開けます。 たとえば「検出対象」で通常モンスターの地図表示を ON にして `/finder ポポ` と入力すると、地図上の「ポポリオン」などに水色の枠が付きます。
 
@@ -12,7 +12,7 @@ Toukibi さんの [Clover Finder v2.0.1](https://github.com/Toukibi/ToSAddon/tre
 
 1. ゲームを終了し、更新前の IPF と設定をバックアップします。旧 Clover Finder と Object Detector は通知やマークが重複するため、各 IPF を `data/` の外に退避してください。重複を検知すると注意を表示します。ファイルは自動で削除しません。
 2. **Addon Manager** で ObjectFinder を導入します。CloverFinder RD v1 をお使いの場合は既存の登録を更新してください。識別名は `cloverfinder_rd` のままです。
-3. **手動導入** の場合は ZIP の `data/` と `addons/` をゲームの同名フォルダーに統合します。更新時は本アドオンの旧 IPF を退避し、`_cloverfinder_rd-💧-v2.0.1.ipf` に入れ替えます。`source/` のコピーは不要です。どちらの方法でも、Addon Manager が提供する `release/lua/acutil.lua` と `release/lua/json.lua` が必要です。
+3. **手動導入** の場合は ZIP の `data/` と `addons/` をゲームの同名フォルダーに統合します。更新時は本アドオンの旧 IPF を退避し、`_cloverfinder_rd-💧-v2.1.0.ipf` に入れ替えます。`source/` のコピーは不要です。どちらの方法でも、Addon Manager が提供する `release/lua/acutil.lua` と `release/lua/json.lua` が必要です。
 
 **設定の引き継ぎ**　`addons/cloverfinder_rd/setting.json` はそのまま残します。v1 の検出状態、言語、PT 通知を維持し、初回の設定変更時に旧形式のファイルを `setting.json.v1.bak` に退避します。新規導入時は検出 ON、PT 通知 OFF です。ObjectFinder の設定がない場合は原作の `addons/cloverfinder/setting.json` から上記の3項目を読み込みます。**以前の PT 通知が ON なら引き継ぎ後も ON です。**
 
@@ -33,6 +33,15 @@ Toukibi さんの [Clover Finder v2.0.1](https://github.com/Toukibi/ToSAddon/tre
 | 赤色 | 仲間の呼び出し |
 | エリート | フィールドボス |
 | チャレンジモード | ダンジョン入口 |
+
+### マーカーの色を変える
+
+1. `/finder` で「検出対象」または「特殊モンスター」を開き、変更したい種類の左端の色見本をクリックします。ボスや宝箱はアイコンの上からでも選べます。
+2. 60 色から選ぶか、「カラーコード」に `#B52238` のような 6 桁の 16 進数を入力します。先頭の `#` は省略できます。入力途中は最後に選んだ有効な色を表示します。
+3. ミニマップで、左の「変更前」と右の「変更後」を比べます。見本は点滅せず、対象が近くにいないときや、その種類の地図表示が OFF のときも出ます。実際に表示中のマーカーにも両方の地図で候補色が反映されます。
+4. 「決定」または入力欄で Enter を押すと、その種類の色を保存します。「初期色に戻す」で元の配色を試してから決定することもできます。「キャンセル」、窓を閉じる操作、マップ移動で未保存の変更を取り消します。
+
+見本が出ないときは「表示」の「ミニマップ」と検出が ON か確認してください。ミニマップを閉じているとき、検出が制限される場所、見本を置く余白がないときは設定窓の中で比較できます。
 
 ### 名前で探す
 
@@ -82,7 +91,7 @@ Toukibi さんの [Clover Finder v2.0.1](https://github.com/Toukibi/ToSAddon/tre
 
 ## English
 
-**ObjectFinder v2.0.1 (formerly CloverFinder RD)** marks rare special monsters on the minimap and area map. When you get close, it plays a sound and displays a marker above the monster. You can also add objects to the maps and search by name.
+**ObjectFinder v2.1.0 (formerly CloverFinder RD)** marks rare special monsters on the minimap and area map. When you get close, it plays a sound and displays a marker above the monster. You can also add objects to the maps and search by name.
 
 Open **Addons → ObjectFinder** from the document icon at the bottom right, or enter `/finder` or `/clover`. To try a search, enable **Monsters** under **Objects**, then type `/finder Kepa`.
 
@@ -92,7 +101,7 @@ This unofficial fork of [Clover Finder v2.0.1 by Toukibi](https://github.com/Tou
 
 1. Close the game and back up your current IPF and settings. Move the original Clover Finder and Object Detector IPFs out of `data/` to prevent duplicate alerts or markers. ObjectFinder warns when it detects these addons but leaves their files alone.
 2. In **Addon Manager**, install ObjectFinder or update the existing CloverFinder RD entry. The ID remains `cloverfinder_rd`.
-3. For a **manual installation**, merge the ZIP’s `data/` and `addons/` folders into the matching game folders. When upgrading, move the previous ObjectFinder or CloverFinder RD IPF out of `data/` and use `_cloverfinder_rd-💧-v2.0.1.ipf`. Keep `source/` outside the game directory. Both methods require `release/lua/acutil.lua` and `release/lua/json.lua` from Addon Manager.
+3. For a **manual installation**, merge the ZIP’s `data/` and `addons/` folders into the matching game folders. When upgrading, move the previous ObjectFinder or CloverFinder RD IPF out of `data/` and use `_cloverfinder_rd-💧-v2.1.0.ipf`. Keep `source/` outside the game directory. Both methods require `release/lua/acutil.lua` and `release/lua/json.lua` from Addon Manager.
 
 **Settings** — Keep `addons/cloverfinder_rd/setting.json`. ObjectFinder retains your v1 detection, language and party chat settings. It backs up the v1 file as `setting.json.v1.bak` on the first change. Detection starts on and party chat starts off for new users. If ObjectFinder has no settings, it imports these three preferences from the original `addons/cloverfinder/setting.json`. **Previously enabled party chat stays on.**
 
@@ -103,6 +112,15 @@ This unofficial fork of [Clover Finder v2.0.1 by Toukibi](https://github.com/Tou
 Under **Special monsters**, nearby alerts and map markers start on for all six types. You can change each option independently. Distant sightings are silent. Use **Display** for the minimap, area map (M) and overhead markers. Use **Alerts** for sound and party chat. The gear opens detection, UI size and language settings. Only objects available to the client can appear. Detection pauses in PvP and Colony Wars.
 
 In **Objects**, enable map markers and blinking separately for monsters, bosses, NPCs, root crystals, chests, drops and other players. All start off. These categories never send alerts. Special monster settings take precedence. Hover over a marker for details. Some objects may be unavailable on certain maps. The addon excludes your character, pets and players identified as hidden or whose visibility cannot be determined.
+
+### Change marker colors
+
+1. Enter `/finder`, open **Objects** or **Special monsters**, and click the color swatch beside a type. You can also click the icon on the swatch.
+2. Choose one of 60 colors or enter a six-digit hex code such as `#B52238` in **Color code**. The leading `#` is optional. The last valid color stays visible while you type.
+3. Compare **Before** on the left with **After** on the right of the minimap preview. Both samples stay steady even if the type blinks, is turned off, or has no objects nearby. Matching markers on both maps also preview the new color.
+4. Click **Apply** or press Enter in the field to save the color for that type. **Default color** previews the original color. Click **Cancel**, close the window, or change maps to discard unsaved changes.
+
+If the samples are missing, check **Display → Minimap** and **Detection**. You can still compare colors in the settings window when the minimap is closed, detection is restricted, or there is too little space for both samples.
 
 ### Name search
 
@@ -146,7 +164,7 @@ New enemies are checked every 0.25 seconds, then every two seconds if detection 
 
 ## 한국어
 
-**ObjectFinder v2.0.1**(이전 이름 CloverFinder RD)은 희귀한 특수 몬스터를 미니맵과 지역 지도에 표시합니다. 가까이 다가가면 몬스터 머리 위에 표시가 나타나고 알림음이 울립니다. 일반 몬스터, NPC, 드롭 아이템 등도 지도에 표시하고 이름으로 찾을 수 있습니다.
+**ObjectFinder v2.1.0**(이전 이름 CloverFinder RD)은 희귀한 특수 몬스터를 미니맵과 지역 지도에 표시합니다. 가까이 다가가면 몬스터 머리 위에 표시가 나타나고 알림음이 울립니다. 일반 몬스터, NPC, 드롭 아이템 등도 지도에 표시하고 이름으로 찾을 수 있습니다.
 
 오른쪽 아래 문서 아이콘에서 **Addons → ObjectFinder**를 선택하거나 `/finder` 또는 `/clover`를 입력하세요. **탐지 대상**에서 일반 몬스터의 지도 표시를 켜고 `/finder 케파`를 입력하면 이름에 ‘케파’가 들어가는 몬스터를 찾을 수 있습니다.
 
@@ -156,7 +174,7 @@ Toukibi 님의 [Clover Finder v2.0.1](https://github.com/Toukibi/ToSAddon/tree/4
 
 1. 게임을 종료하고 기존 IPF와 설정 파일을 백업하세요. 알림이나 표시가 중복되지 않도록 원본 Clover Finder와 Object Detector의 IPF는 `data/` 밖으로 옮기세요. 기존 애드온이 하나라도 감지되면 경고만 표시하며 파일을 자동으로 삭제하지 않습니다.
 2. **Addon Manager**에서 ObjectFinder를 설치하세요. CloverFinder RD 사용자는 기존 항목을 업데이트하면 됩니다. 식별자는 `cloverfinder_rd`로 유지됩니다.
-3. **수동 설치** 시 ZIP의 `data/`와 `addons/`를 게임의 같은 이름의 폴더에 합치세요. 업데이트할 때는 이 애드온의 이전 IPF를 `data/` 밖으로 옮기고 `_cloverfinder_rd-💧-v2.0.1.ipf`로 교체하세요. `source/`는 복사할 필요가 없습니다. 두 설치 방법 모두 Addon Manager가 제공하는 `release/lua/acutil.lua`와 `release/lua/json.lua`가 필요합니다.
+3. **수동 설치** 시 ZIP의 `data/`와 `addons/`를 게임의 같은 이름의 폴더에 합치세요. 업데이트할 때는 이 애드온의 이전 IPF를 `data/` 밖으로 옮기고 `_cloverfinder_rd-💧-v2.1.0.ipf`로 교체하세요. `source/`는 복사할 필요가 없습니다. 두 설치 방법 모두 Addon Manager가 제공하는 `release/lua/acutil.lua`와 `release/lua/json.lua`가 필요합니다.
 
 **설정 유지**　`addons/cloverfinder_rd/setting.json`을 그대로 두세요. v1의 탐지 상태, 언어, 파티 알림을 유지하며 처음 설정을 변경할 때 기존 파일을 `setting.json.v1.bak`으로 백업합니다. 새로 설치하면 탐지는 켜지고 파티 알림은 꺼집니다. ObjectFinder 설정이 없으면 원본 `addons/cloverfinder/setting.json`에서 위 세 항목을 가져옵니다. **기존에 켜 둔 파티 알림은 계속 켜져 있습니다.**
 
@@ -167,6 +185,15 @@ Toukibi 님의 [Clover Finder v2.0.1](https://github.com/Toukibi/ToSAddon/tree/4
 **특수 몬스터**에서 금색, 은색, 파란색, 빨간색, 엘리트, 챌린지의 접근 시 알림과 지도 표시를 각각 선택할 수 있습니다. 기본값은 모두 켜짐입니다. 멀리 있는 몬스터는 지도에만 표시됩니다. **표시**에서 미니맵, 지역 지도(M), 머리 위 표시를 선택하고 **알림**에서 알림음과 파티 알림을 설정하세요. 톱니바퀴에서 탐지, UI 크기, 언어를 변경할 수 있습니다. PvP와 콜로니전에서는 탐지가 중지됩니다.
 
 **탐지 대상**에서 일반 몬스터, 보스, NPC, 나무뿌리 수정, 보물 상자, 드롭 아이템, 다른 플레이어의 지도 표시와 깜박임을 각각 선택할 수 있습니다. 기본값은 모두 꺼짐이며 지도에만 표시됩니다. 특수 몬스터 설정이 우선합니다. 지도나 클라이언트에 따라 일부 대상은 표시되지 않을 수 있습니다. 본인, 동행하는 펫, 은신 상태이거나 표시 여부를 확인할 수 없는 플레이어는 제외합니다.
+
+### 마커 색상 변경
+
+1. `/finder`로 **탐지 대상** 또는 **특수 몬스터**를 열고 종류 왼쪽의 색상 견본을 클릭하세요. 견본 위의 아이콘을 클릭해도 됩니다.
+2. 60가지 색상 중 하나를 선택하거나 **색상 코드**에 `#B52238`처럼 6자리 16진수를 입력하세요. 앞의 `#`은 생략할 수 있습니다. 입력이 끝날 때까지 마지막으로 유효했던 색상이 표시됩니다.
+3. 미니맵에서 왼쪽의 **변경 전**과 오른쪽의 **변경 후**를 비교하세요. 두 견본은 깜박이지 않으며 근처에 대상이 없거나 해당 종류의 지도 표시가 꺼져 있어도 나타납니다. 두 지도에 표시 중인 해당 마커에도 선택한 색상이 바로 반영됩니다.
+4. **확인**을 클릭하거나 입력란에서 Enter를 누르면 해당 종류의 색상이 저장됩니다. **기본 색상**을 눌러 원래 색상을 미리 볼 수 있습니다. **취소**를 누르거나 창을 닫거나 맵을 이동하면 저장하지 않은 변경 사항은 취소됩니다.
+
+견본이 보이지 않으면 **표시 → 미니맵**과 **탐지**가 켜져 있는지 확인하세요. 미니맵을 닫았거나 탐지가 제한되거나 공간이 부족해도 설정 창에서 색상을 비교할 수 있습니다.
 
 ### 이름 검색
 
@@ -203,6 +230,8 @@ Toukibi 님의 [Clover Finder v2.0.1](https://github.com/Toukibi/ToSAddon/tree/4
 일본어 클라이언트에서 일반 몬스터, NPC, 드롭 아이템, 인형과 큐폴 제외, 이름 검색과 테스트 표시를 확인했습니다. **희귀 특수 몬스터 6종의 접근 알림은 모의 환경에서 검사했습니다.** 미리보기에서는 표시와 소리만 확인할 수 있습니다. 대상이 탐지 범위를 벗어났다가 돌아오면 알림이 다시 울릴 수 있습니다. 보스, 나무뿌리 수정, 보물 상자, 은신 플레이어, PvP와 콜로니전은 실제 게임에서 충분히 확인하지 못했습니다. 문제가 생기면 지도 이름과 `/finder status` 결과를 첨부해 [알려 주세요](https://github.com/rinodrops/TOSAddon#contact).
 
 ## License
+
+On 2027-01-02, rinodrops added per-type marker colors, a palette, and a side-by-side minimap preview.
 
 Clover Finder v2.0.1 by Toukibi. On 2026-12-16, rinodrops modified detection, marker cleanup and settings migration for CloverFinder RD. On 2026-12-26, rinodrops renamed the addon to ObjectFinder, added independent map markers and nearby alerts, an Addons settings panel, seven optional map categories, follower filters, drop detection, inspection and name search. The same update isolated scan failures and added warnings for overlapping addons.
 
